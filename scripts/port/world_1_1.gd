@@ -1,0 +1,754 @@
+extends Node2D
+## Escena del 1-1 construida en tiempo de ejecución a partir del ROM del jugador.
+
+const TILE := 16
+const SPRITE_GOOMBA := 148
+const SPRITE_KOOPA := 149
+const SPRITE_GOAL := 32
+const SPRITE_STAR_COIN := 235   # número de moneda en el nibble bajo del byte 3
+const SPRITE_MIDWAY := 132      # banderín de mitad de nivel
+# 45, 117, 155, 198, 199 y 264 no se ven en el juego original (controladores invisibles).
+const START_LIVES := 5
+
+static var lives := START_LIVES
+static var coins := 0
+static var score := 0
+static var checkpoint := Vector2.ZERO
+static var star_coins := [false, false, false]
+# Zona actual (1 = principal, 3 = sala de la tubería) y entrada por la que se llega (-1 = inicio).
+static var area := 1
+static var entry := -1
+static var carry_time := -1.0
+static var reload_reason := ""  # "pipe" al cambiar de zona (lo usan las pruebas de repetición)
+static var carry_big := false
+## Nivel que se carga ("A01" = 1-1). Cualquier curso del ROM vale: la zona sale de `area`.
+static var level := "A01"
+## Si es false (benchmarks/herramientas) no se recarga la escena al morir o cambiar de zona.
+static var allow_reload := true
+signal reload_requested
+var level_cfg := {}
+# Tiempos de las tuberías medidos en el original (fotogramas a 60 Hz).
+const PIPE_PAUSE := 3        # tras meterse del todo, antes de la cortina
+const PIPE_BLACK := 37  # medido 39 en negro; 2 de ellos los gasta aquí la recarga de la escena       # pantalla negra antes de cambiar de zona
+const PIPE_REVEAL_DELAY := 3 # al llegar, antes de descubrir la pantalla
+const PIPE_EXIT_WAIT := 73   # al llegar, antes de que Mario empiece a salir
+
+var data: Dictionary
+var mario: PortMario
+var camera := PortCamera.new()
+var hud := PortHud.new()
+var clear_text := PortClearText.new()
+var time_left := 400.0
+var finished := false
+var _backgrounds: Array = []
+var _midway_x := 0.0
+var _midway_y := 0.0
+var _midway_icon_t := -1
+var _castle_flag: Node2D
+var _goal_x := 0.0
+var _goal_ground := 0.0
+var _goal_top := 0.0
+var _level_bottom := 512.0
+var _flag: PortNitroSprite
+var wipe := PortPipeWipe.new()
+var _in_pipe := false
+
+
+func _ready() -> void:
+	# Después de que Mario se mueva (como en el original, la meta y el reloj miran su
+	# posición de este fotograma) y antes que la cámara.
+	process_physics_priority = 5
+	if not RomStore.is_ready():
+		get_tree().change_scene_to_file.call_deferred("res://scenes/port/rom_loader.tscn")
+		return
+	await get_tree().process_frame
+	var builder := NsmbLevelBuilder.new(RomStore.get_file)
+	level_cfg = NsmbLevelBuilder.config_for("%s_%d" % [level, area])
+	if level_cfg.is_empty():
+		push_error("Zona %s_%d sin datos de tileset" % [level, area])
+		level_cfg = NsmbLevelBuilder.LEVEL_1_1
+	data = builder.build(level_cfg)
+	add_child(sound)
+	_build_world()
+	sound.play_bgm(_area_bgm())
+	mario.mega_done_music.connect(func(): sound.play_bgm(_area_bgm()))
+	var dev := PortDevOverlay.new()
+	dev.world = self
+	add_child(dev)
+	_build_ui()
+
+
+## Música de la zona. 1-1 y su sala están medidas; el resto se elige por tileset (provisional).
+func _area_bgm() -> String:
+	if level == "A01" and area == 1:
+		return "BGM_CHIJOU_CONT"
+	var unt: String = level_cfg.tilesets[1].unt if level_cfg.has("tilesets") and level_cfg.tilesets.size() > 1 else ""
+	if "chika" in unt or level == "A01":
+		return "BGM_CHIKA"
+	return "BGM_CHIJOU_CONT"
+
+
+var ui_layer: CanvasLayer
+var sound := PortSound.new()
+var mega_meter: PortMegaMeter
+var bottom_layer: CanvasLayer
+var bottom := PortBottomScreen.new()
+## Por defecto, vista ancha con el HUD estilo Wii si el jugador tiene sus archivos del Wii
+## (WIDE=0 fuerza las dos pantallas de la DS; Tab cambia en juego).
+static var show_bottom := _default_bottom()
+
+
+static func _default_bottom() -> bool:
+	var w := OS.get_environment("WIDE")
+	if w != "":
+		return w == "0"
+	return not PortWiiAssets.available()
+## Objeto en reserva ("" si no hay). Se suelta con la acción "use_item" (Q / Select).
+static var reserve := ""
+var wide_hud: PortWideHud
+
+
+func _place_bottom() -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	tree.root.content_scale_size = Vector2i(384, 408) if show_bottom else Vector2i(384, 216)
+	bottom_layer.visible = show_bottom
+	# Vista ancha (una sola pantalla) con el HUD estilo Wii si el jugador tiene sus archivos.
+	var wide := not show_bottom and wide_hud != null
+	tree.root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if wide else Window.CONTENT_SCALE_MODE_VIEWPORT
+	hud.visible = not wide
+	if tree.root.mode == Window.MODE_WINDOWED and not Engine.is_embedded_in_editor():
+		var k := int(OS.get_environment("WIN_SCALE")) if OS.get_environment("WIN_SCALE") != "" else 2
+		tree.root.size = tree.root.content_scale_size * k
+	if wide_hud:
+		wide_hud.visible = wide
+	bottom_layer.offset = Vector2(0, PortCamera.GAME_SIZE.y)
+	bottom.position = Vector2((PortCamera.GAME_SIZE.x - 256.0) / 2.0, 0)
+
+
+func _use_reserve() -> void:
+	if reserve == "" or mario == null or mario.state != PortMario.State.NORMAL:
+		return
+	var cam := get_viewport().get_camera_2d()
+	var item := PortItem.new()
+	item.kind = reserve
+	item.dropped = true
+	var top := (cam.get_screen_center_position().y - PortCamera.GAME_SIZE.y / 2.0) if cam else mario.global_position.y - 200.0
+	item.position = Vector2(mario.global_position.x, top + 8.0)
+	add_child(item)
+	reserve = ""
+	sound.play_se("SE_SYS_STOCK_ITEM_USE")
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("use_item"):
+		_use_reserve()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F6:
+		PortWiiSound.enabled = not PortWiiSound.enabled  # sonidos del Wii sí/no
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_TAB:
+		show_bottom = not show_bottom
+		_place_bottom()
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_E:
+		_cycle_reserve()
+
+
+## E: elige el objeto de la reserva (flor de hielo y Super Hoja solo si están los recursos del jugador).
+func _cycle_reserve() -> void:
+	var opts := ["mushroom", "flower"]
+	if PortModAssets.available():
+		opts += ["ice", "leaf", "shell"]
+	opts.append("")
+	reserve = opts[(opts.find(reserve) + 1) % opts.size()]
+	sound.play_se("SE_SYS_CURSOR")
+
+
+func _build_ui() -> void:
+	var layer := CanvasLayer.new()
+	ui_layer = layer
+	add_child(layer)
+	layer.add_child(hud)
+	if not InputMap.has_action("use_item"):
+		InputMap.add_action("use_item")
+		var k := InputEventKey.new()
+		k.physical_keycode = KEY_Q
+		InputMap.action_add_event("use_item", k)
+		var jb := InputEventJoypadButton.new()
+		jb.button_index = JOY_BUTTON_BACK
+		InputMap.action_add_event("use_item", jb)
+	if PortWiiAssets.available():
+		wide_hud = PortWideHud.new()
+		layer.add_child(wide_hud)
+	mega_meter = PortMegaMeter.new()
+	mega_meter.position = Vector2((PortCamera.GAME_SIZE.x - 256.0) / 2.0, 0)
+	mega_meter.visible = false
+	layer.add_child(mega_meter)
+	clear_text.ds_origin = Vector2((PortCamera.GAME_SIZE.x - 256.0) / 2.0, PortCamera.GAME_SIZE.y - 192.0)
+	clear_text.view_w = PortCamera.GAME_SIZE.x
+	layer.add_child(clear_text)
+	layer.add_child(PortPauseHandler.new())
+	layer.add_child(wipe)
+	# Pantalla inferior de la DS debajo del juego (Tab la muestra u oculta).
+	bottom_layer = CanvasLayer.new()
+	bottom_layer.layer = 2
+	add_child(bottom_layer)
+	var wall := PortBottomScreen.wall_strip()
+	if wall:
+		bottom_layer.add_child(wall)
+	bottom_layer.add_child(bottom)
+	_place_bottom()
+	if entry >= 0:
+		wipe.closing = false
+		wipe.progress = 0.0
+		_reveal()
+	else:
+		wipe.visible = false
+
+
+func _reveal() -> void:
+	for i in PIPE_REVEAL_DELAY:
+		await get_tree().physics_frame
+	await wipe.run(false)
+	wipe.visible = false
+
+
+func _tex(img: Image) -> ImageTexture:
+	return ImageTexture.create_from_image(img)
+
+
+func _build_world() -> void:
+	var size_px := Vector2(data.size_tiles) * TILE
+	_level_bottom = size_px.y
+	time_left = float(data.time) if carry_time < 0.0 else carry_time
+
+	# Fondos (medidos en melonDS: ver PortBackground)
+	var z := -10
+	for b in data.backgrounds:
+		var bg := PortBackground.new()
+		bg.image = b.image
+		bg.kx = b.kx
+		bg.c = b.c
+		bg.bands = b.bands
+		bg.first_once = b.first_once
+		bg.camera = camera
+		# Deriva de las nubes desde el inicio del nivel (el reloj baja 92/4096 por fotograma).
+		bg.frame = roundi((float(data.time) - time_left) * 4096.0 / 92.0)
+		bg.z_index = z
+		z += 1
+		add_child(bg)
+		_backgrounds.append(bg)
+
+	# Terreno
+	var terrain := Sprite2D.new()
+	terrain.texture = _tex(data.terrain)
+	terrain.centered = false
+	add_child(terrain)
+	var body := StaticBody2D.new()
+	body.collision_layer = 1
+	add_child(body)
+	for r in data.solid_rects:
+		var cs := CollisionShape2D.new()
+		var rs := RectangleShape2D.new()
+		rs.size = Vector2(r.size) * TILE
+		cs.shape = rs
+		cs.position = Vector2(r.position) * TILE + rs.size / 2.0
+		body.add_child(cs)
+	for g in data.pipe_groups:
+		var pipe := PortPipe.new()
+		pipe.setup(g.rect, g.image)
+		add_child(pipe)
+	for r in data.cap_rects:
+		var cs2 := CollisionShape2D.new()
+		var rs2 := RectangleShape2D.new()
+		rs2.size = r.size
+		cs2.shape = rs2
+		cs2.position = r.position + r.size / 2.0
+		body.add_child(cs2)
+	for poly in data.slopes:
+		var cp := CollisionPolygon2D.new()
+		cp.polygon = poly
+		body.add_child(cp)
+
+	var tex := {}
+	for k in data.textures:
+		tex[k] = _tex(data.textures[k])
+	var anim_tex := {}
+	for id in data.anim:
+		var fr := []
+		for im in data.anim[id].frames:
+			fr.append(_tex(im))
+		anim_tex[id] = {"frames": fr, "durations": data.anim[id].durations}
+	if anim_tex.has(71):
+		tex["qblock_anim"] = anim_tex[71]
+	if anim_tex.has(80):
+		tex["brick_anim"] = anim_tex[80]
+
+	for c in data.coins:
+		var coin := PortCoin.new()
+		coin.setup(tex.coin, anim_tex[34].frames if anim_tex.has(34) else [], anim_tex[34].durations if anim_tex.has(34) else [])
+		coin.position = Vector2(c) * TILE
+		coin.collected.connect(_add_coin)
+		add_child(coin)
+	if OS.get_environment("BLKLOG") != "":
+		for q in data.qblocks: print("QB ", q.cell, " ", q.contents)
+		for b in data.bricks: print("BR ", b.cell, " ", b.contents, " ", b.get("id", -1))
+		for c in data.coins: print("CO ", c)
+		for g in data.pipe_groups: print("PIPE ", g.rect)
+	for q in data.qblocks:
+		_add_block(PortBlock.Kind.QUESTION, q.cell, q.contents, tex)
+	for b in data.bricks:
+		_add_block(PortBlock.Kind.BRICK, b.cell, b.contents, tex)
+	for h in data.hidden:
+		_add_block(PortBlock.Kind.HIDDEN, h, "coin", tex)
+
+	for s in data.sprites:
+		PortActors.spawn(self, s)
+
+	# Mario
+	mario = PortMario.new()
+	var start: Vector2 = data.entrances[0].pos if not data.entrances.is_empty() else Vector2(80, 464)
+	mario.position = checkpoint if checkpoint != Vector2.ZERO else start + Vector2(8, 16)
+	var arrive = _entrance(entry) if entry >= 0 else null
+	if arrive != null:
+		mario.position = arrive.pos + (Vector2(16, 14) if arrive.type == 4 else Vector2(16, 34))
+	mario.died.connect(_on_died)
+	mario.dying.connect(_on_dying)
+	mario.shrunk.connect(_on_shrunk)
+	mario.mega_freeze.connect(_freeze_world)
+	add_child(mario)
+	var mario_view := PortMarioView.new()
+	mario_view.mario = mario
+	mario.view = mario_view
+	mario.add_child(mario_view)
+	if carry_big:
+		mario.size = PortMario.Size.BIG
+		mario._apply_hitbox()
+
+	var view: Rect2 = data.view
+	camera.limit_left = 0  # en el original la cámara empieza en x = 0
+	camera.limit_right = int(view.end.x) if view.size.x > 0 else int(size_px.x)
+	camera.limit_top = 0
+	camera.limit_bottom = int(view.end.y) if view.size.y > 0 else int(size_px.y)
+	camera.view_bottom = float(camera.limit_bottom)
+	camera.ds_min = view.position.x if view.size.x > 0 else 0.0
+	camera.target = mario
+	add_child(camera)
+	camera.make_current()
+	if arrive != null:
+		_in_pipe = true
+		# Medido: tubería del techo (tipo 4) baja 22 px; tubería del suelo (tipo 3) sube 34 px.
+		if arrive.type == 4:
+			mario.start_pipe(Vector2.DOWN, 22.0, PIPE_EXIT_WAIT)
+		else:
+			mario.start_pipe(Vector2.UP, 34.0, PIPE_EXIT_WAIT)
+		await mario.pipe_done
+		mario.end_pipe()
+		_in_pipe = false
+
+
+## Bandera de la meta: modelo 3D original (`obj_goal_flag`) colgado a la izquierda del mástil.
+func spawn_star_coin(s: Dictionary) -> void:
+	var idx: int = s.data[3] & 0x0F
+	if idx < 3 and not star_coins[idx]:
+		var sc := PortStarCoin.new()
+		sc.index = idx
+		sc.position = Vector2(s.cell) * TILE + Vector2(16, 32)
+		sc.collected.connect(_on_star_coin)
+		add_child(sc)
+
+
+func set_midway(s: Dictionary) -> void:
+	# Invisible en el original (no hay banderín en pantalla); solo marca el punto.
+	_midway_x = s.cell.x * TILE
+	_midway_y = s.cell.y * TILE
+
+
+func set_goal(s: Dictionary) -> void:
+	_goal_x = s.cell.x * TILE
+	_goal_ground = (s.cell.y + 1) * TILE
+	_goal_top = _goal_ground - 9 * TILE
+	_add_goal_flag()
+	_add_goal_base_edge()
+
+
+func _add_goal_flag() -> void:
+	var m := RomStore.get_model("/enemy/obj_goal_flag.nsbmd", 0, {"@texmtx": 1})
+	if m == null:
+		return
+	_flag = PortNitroSprite.new()
+	_flag.setup(m, RomStore.get_anim("/enemy/obj_goal_flag.nsbca"))
+	# De cara a la cámara y apuntando a la izquierda del mástil (comparado con melonDS).
+	_flag.yaw = -PI / 2.0
+	_flag.play("wait")
+	_flag.target_px *= 0.75  # tamaño medido en melonDS (~29×25 px)
+	_flag.position = Vector2(_goal_x, _goal_top + 36)  # borde superior ~8 px bajo la bola (melonDS)
+	_flag.z_index = 0  # delante del terreno (colina amarilla y arbustos), como en el original
+	add_child(_flag)
+	# Bandera del castillo (mismo modelo `s_flag`), escondida detrás del castillo hasta el final.
+	var fm := RomStore.get_model("/enemy/s_flag.nsbmd")
+	if fm:
+		var cf := PortNitroSprite.new()
+		cf.setup(fm, RomStore.get_anim("/enemy/s_flag.nsbca"))
+		cf.yaw = 0.0
+		cf.play("s_flag")
+		cf.position = Vector2(_goal_x + CASTLE_FLAG_DX, _goal_ground + CASTLE_FLAG_Y)
+		cf.z_index = -1
+		add_child(cf)
+		_castle_flag = cf
+
+
+func _add_block(kind: PortBlock.Kind, cell: Vector2i, contents: String, tex: Dictionary) -> void:
+	var b := PortBlock.new()
+	b.setup(kind, contents, tex)
+	b.position = Vector2(cell) * TILE
+	b.coin_collected.connect(_add_coin)
+	b.spawn_item.connect(_spawn_item)
+	add_child(b)
+
+
+func _spawn_item(kind: String, at: Vector2) -> void:
+	if OS.get_environment("ITEMLOG") != "":
+		print("ITEM ", kind, " ", at, " f", Engine.get_physics_frames())
+	PortEffect.sparkle(self, at + Vector2(0, -8))
+	sound.play_se("SE_OBJ_HUGE_KINO_APP" if kind == "mega" else "SE_OBJ_ITEM_APPEAR")
+	var item := PortItem.new()
+	item.kind = kind
+	item.position = at
+	item.z_index = -1
+	add_child(item)
+
+
+## Puntos medidos en el original: moneda 100, moneda estrella 1000, pisotón 200 en cadena.
+func add_score(points: int, at = null) -> void:
+	score += points
+	if at != null:
+		var tex := PortScorePopup.glyph(points)
+		if tex:
+			var p := PortScorePopup.new()
+			p.texture = tex
+			p.position = (at as Vector2).round()
+			add_child(p)
+
+
+func _on_star_coin(i: int) -> void:
+	PortEffect.sparkle(self, mario.global_position + Vector2(0, -16))
+	sound.play_se("SE_OBJ_GET_DRAGON_COIN")
+	star_coins[i] = true
+	score += 1000
+
+
+func _add_coin() -> void:
+	sound.play_se("SE_OBJ_GET_COIN")
+	score += 100
+	coins += 1
+	if coins >= 100:
+		coins -= 100
+		lives += 1
+
+
+func _physics_process(delta: float) -> void:
+	if mario == null or finished:
+		_update_hud()
+		return
+	if not _in_pipe and mario.state == PortMario.State.NORMAL:
+		_check_pipes()
+	if mario.state != PortMario.State.DEAD and mario.state != PortMario.State.GOAL and not _in_pipe:
+		# Medido en la RAM del original: el reloj baja 92/4096 por fotograma (1 unidad ≈ 0,74 s)
+		# y se muestra redondeado hacia arriba.
+		time_left -= 92.0 / 4096.0
+		if time_left <= 0.0:
+			time_left = 0.0
+			mario.kill()
+		# Medido (partida 5): muere al vacío con los pies a más de 54 px bajo el fondo del nivel.
+		if mario.global_position.y > _level_bottom + 54.0:
+			mario.kill_pit()
+		# Medido: el punto intermedio se activa al pisar suelo pasado su x y como mucho 6 casillas por
+		# debajo del sprite (en la partida 1, al aterrizar en x 2857, y 464; a ras de suelo, y 480, no).
+		if _midway_x > 0.0 and checkpoint == Vector2.ZERO and mario.global_position.x > _midway_x \
+				and mario.is_on_floor() and mario.global_position.y <= _midway_y + 6 * TILE:
+			checkpoint = mario.global_position
+			_midway_icon_t = 2  # el icono del mapa sale 2 fotogramas después
+		# Medido: sobre la base agarra el mástil con el centro a 6 px; en el aire, a ~2 px.
+		var reach := 6.0 if mario.global_position.y >= _goal_ground - 0.5 else 2.0
+		if _goal_x > 0.0 and mario.global_position.x >= _goal_x - reach and mario.global_position.y > _goal_top:
+			_reach_goal()
+	if mario.state == PortMario.State.GOAL:
+		_goal_frame()
+	if _midway_icon_t > 0:
+		_midway_icon_t -= 1
+		if _midway_icon_t == 0 and bottom:
+			bottom.show_midway(_midway_x)
+	_update_hud()
+
+
+func _entrance(id: int):
+	for e in data.entrances:
+		if e.id == id:
+			return e
+	return null
+
+
+## Entradas de tubería: tipo 3 = boca hacia arriba (pulsar abajo encima), tipo 5 = boca lateral
+## a la izquierda (andar hacia la derecha contra ella). 0x80 en ajustes = solo salida.
+func _check_pipes() -> void:
+	if not mario.is_on_floor():
+		return
+	var p := mario.global_position
+	for e in data.entrances:
+		if e.flags & 0x80:
+			continue
+		var ex: float = e.pos.x
+		var ey: float = e.pos.y
+		if e.type == 3 and Input.is_action_pressed("move_down") and absf(p.y - ey) < 2.0 and p.x >= ex + 4.0 and p.x <= ex + 28.0:
+			# Medido: se centra a 1 px/f en x = entrada + 12 y baja 34 px a 0,75 px/f. Partida 5: a
+			# 2,16 px del centro no se mueve en x y empieza a bajar 2 fotogramas después de pulsar.
+			# El original mira la tubería antes de mover a Mario: este fotograma no avanza.
+			mario.global_position = mario.frame_start_pos
+			p = mario.global_position
+			var cx := ex + 12.0 if absf(p.x - (ex + 12.0)) > 3.0 else NAN
+			mario.start_pipe(Vector2.DOWN, 34.0, 1, false, cx)
+			_go_through(e)
+			return
+		if e.type == 5 and Input.is_action_pressed("move_right") and absf(p.y - (ey + 32.0)) < 2.0 and p.x >= ex - 9.0 and p.x < ex + 16.0:
+			mario.facing = 1
+			mario.start_pipe(Vector2.RIGHT, ex + 16.0 - p.x, 0, true)
+			_go_through(e)
+			return
+
+
+func _go_through(e: Dictionary) -> void:
+	_in_pipe = true
+	await mario.pipe_done
+	for i in PIPE_PAUSE:
+		await get_tree().physics_frame
+	wipe.visible = true
+	await wipe.run(true)
+	for i in PIPE_BLACK:
+		await get_tree().physics_frame
+	area = e.dest_area
+	entry = e.dest_id
+	carry_time = time_left
+	carry_big = mario.size == PortMario.Size.BIG
+	reload_reason = "pipe"
+	_reload()
+
+
+## Puntos del mástil por altura sobre la base: 0 px → 100 y 19 px → 200 (medidos); el resto de
+## la tabla (franjas de 16 px) sigue la serie del juego pero está sin medir.
+const POLE_POINTS := [100, 200, 400, 800, 1000, 2000, 4000, 8000]
+var _bonus_t := -1
+## Medido en los registros del SPU del original: el sonido de la bandera se suelta a los 71
+## fotogramas de empezar y la fanfarria arranca a los 100.
+var _goal_snd_t := -1
+var _end_t := -1
+
+## Bajada de la bandera de la meta: borde superior medido en melonDS cada fotograma desde que
+## Mario agarra el mástil (partida 2).
+const FLAG_DROP := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 2, 3, 3, 3, 3, 4, 5, 7, 8, 10, 11, 12, 12, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24, 26, 28, 29, 31, 32, 34, 35, 37, 39, 41, 42, 44, 46, 47, 49, 51, 52, 54, 55, 56, 58, 59, 61, 61, 63, 65, 66, 68, 69, 71, 72, 74, 76, 78, 79, 81, 83, 85, 86, 88, 90, 92, 93, 95, 96, 98, 99, 101, 102, 103, 103, 105, 106, 107]
+var _flag_t := -1
+var _flag_y0 := 0.0
+
+
+func _reach_goal() -> void:
+	sound.stop_bgm()
+	sound.play_se("SE_SYS_GOAL_FLAG")
+	_goal_snd_t = 0
+	var band := int(clampf((_goal_ground - mario.global_position.y) / 16.0, 0.0, POLE_POINTS.size() - 1))
+	var pts: int = POLE_POINTS[band]
+	score += pts
+	var tex := PortScorePopup.glyph(pts)
+	if tex:
+		var p := PortScorePopup.new()
+		p.texture = tex
+		p.goal_top = _goal_top - 3.0
+		p.position = Vector2(_goal_x - 24.0 + 6.0, floorf(mario.global_position.y) - 24.0)
+		add_child(p)
+	mario.start_goal(_goal_x, _goal_ground)
+	_flag_t = 0
+
+
+## Al encoger, el original congela todo (Mario incluido) 44 fotogramas.
+const SHRINK_FREEZE := 44
+
+## Pausa del mundo mientras Mario se transforma en Mega (o vuelve); Mario sigue con su animación.
+## El reloj sigue corriendo (como al encoger).
+func _freeze_world(frames: int) -> void:
+	var frozen := []
+	for n in get_children():
+		if n != camera and n != mario and not (n is CanvasLayer) and not (n is PortBackground) and n != sound and n.process_mode != Node.PROCESS_MODE_DISABLED:
+			frozen.append(n)
+			n.set_deferred("process_mode", Node.PROCESS_MODE_DISABLED)
+	for i in frames:
+		await get_tree().physics_frame
+		time_left = maxf(time_left - 92.0 / 4096.0, 0.0)
+	for n in frozen:
+		if is_instance_valid(n):
+			n.process_mode = Node.PROCESS_MODE_INHERIT
+
+
+func _on_shrunk() -> void:
+	var frozen := []
+	for n in get_children():
+		if n != camera and not (n is CanvasLayer) and not (n is PortBackground) and n != sound and n.process_mode != Node.PROCESS_MODE_DISABLED:
+			frozen.append(n)
+			n.set_deferred("process_mode", Node.PROCESS_MODE_DISABLED)
+	set_physics_process(false)
+	var flash := mario.fire_flash >= 0
+	if flash and mario.view:
+		mario.view.process_mode = Node.PROCESS_MODE_ALWAYS  # el parpadeo de colores sigue
+	for i in SHRINK_FREEZE:
+		if flash:
+			mario.fire_flash = i
+		await get_tree().physics_frame
+		time_left = maxf(time_left - 92.0 / 4096.0, 0.0)  # medido: el reloj sigue corriendo
+	for n in frozen:
+		if is_instance_valid(n):
+			n.process_mode = Node.PROCESS_MODE_INHERIT
+	if flash:
+		mario.fire_flash = -1
+		if mario.view:
+			mario.view.process_mode = Node.PROCESS_MODE_INHERIT
+	set_physics_process(true)
+
+
+## En el original todo el nivel se congela mientras Mario está quieto al morir (30 fotogramas).
+func _on_dying() -> void:
+	sound.play_bgm("BGM_DOWN")
+	for n in get_children():
+		if n != mario and n != camera and n != sound and not (n is CanvasLayer) and not (n is PortBackground):
+			n.set_deferred("process_mode", Node.PROCESS_MODE_DISABLED)
+
+
+## Medido: la cortina se cierra en 24 fotogramas, la pantalla queda negra 78 y se vuelve a empezar.
+const DEATH_WIPE_FRAMES := 24
+const DEATH_BLACK_FRAMES := 78
+
+
+func _on_died() -> void:
+	var dw := PortDeathWipe.new()
+	ui_layer.add_child(dw)
+	dw.center = PortCamera.GAME_SIZE / 2.0  # como en el original, hacia el centro de la pantalla
+	for i in DEATH_WIPE_FRAMES:
+		dw.progress = float(i + 1) / DEATH_WIPE_FRAMES
+		await get_tree().physics_frame
+	for i in DEATH_BLACK_FRAMES:
+		await get_tree().physics_frame
+	area = 1
+	entry = -1
+	carry_time = -1.0
+	carry_big = false
+	lives -= 1
+	if lives <= 0:
+		lives = START_LIVES
+		coins = 0
+		score = 0
+		checkpoint = Vector2.ZERO
+		star_coins = [false, false, false]
+	_reload()
+
+
+func _update_hud() -> void:
+	hud.set_values(coins, int(ceil(time_left)))
+	if wide_hud and wide_hud.visible:
+		wide_hud.set_values(lives, coins, score, int(ceil(time_left)), star_coins, reserve)
+	if mega_meter and mario:
+		mega_meter.visible = mario.is_mega() or mario.state == PortMario.State.MEGA_GROW
+		mega_meter.set_value(mario.mega_meter)
+	if mario and bottom_layer and bottom_layer.visible:
+		bottom.set_values(score, lives, mario.global_position.x if area == 1 else 0.0, star_coins)
+
+
+## Tras aterrizar del mástil (medido): a los 112 fotogramas el reloj baja 3 unidades por fotograma
+## y cada unidad vale 50 puntos; el nivel acaba cuando Mario llega a la puerta del castillo.
+func _goal_frame() -> void:
+	if _flag and _flag_t >= 0:
+		if _flag_t == 0:
+			_flag_y0 = _flag.position.y
+		_flag.position.y = _flag_y0 + FLAG_DROP[mini(_flag_t, FLAG_DROP.size() - 1)]
+		_flag_t += 1
+	if _goal_snd_t >= 0:
+		_goal_snd_t += 1
+		if _goal_snd_t == 71:
+			sound.stop_se("SE_SYS_GOAL_FLAG")
+		elif _goal_snd_t == 100:
+			sound.play_bgm("BGM_COURSE_CLEAR")
+		elif _goal_snd_t == 234:
+			sound.play_se("SE_VOC_MA_WIN")  # medido en el SPU: la voz de Mario sale 234 fotogramas después
+	match mario.goal_phase:
+		2:
+			clear_text.step(camera.goal_cam_t, 0)
+		3:
+			clear_text.step(0, camera.goal_cam_t)
+		_:
+			clear_text.hide_text()
+	if mario.goal_phase >= 2:
+		if _bonus_t < 0:
+			_bonus_t = 0
+
+		_bonus_t += 1
+		if _bonus_t > 112 and time_left > 0.0:
+			var units := minf(3.0, ceilf(time_left))
+			time_left = maxf(time_left - 3.0, 0.0)
+			score += int(units) * 50
+	if mario.goal_done and time_left <= 0.0 and not finished:
+		finished = true
+		mario.visible = false
+		_end_level()
+
+
+## Fin del nivel, medido en melonDS desde que Mario llega a la puerta (fotograma D):
+## D+1 la bandera del castillo sube 2 px/f (47 px); D+56 cortina con la cabeza de Mario (384 px,
+## −12 px/f); la pantalla inferior se oscurece en 15 pasos cada 2 fotogramas desde D+57;
+## todo negro desde D+88 y el juego sale al mapa en D+167 (aquí se vuelve a empezar el nivel).
+const CASTLE_FLAG_RISE := 47.0
+const CASTLE_FLAG_DX := 192.0  # medido: mástil en x = meta + 192 (pantalla 218–222 con la cámara en 4004)
+const CASTLE_FLAG_Y := -32.0   # medido: al final el pie del mástil queda en y = suelo − 95 (oculto tras el castillo)
+const END_WIPE_AT := 56
+const END_WIPE_FRAMES := 32
+const END_BOTTOM_AT := 57
+const END_EXIT_AT := 167
+
+func _end_level() -> void:
+	var wipe: PortDeathWipe = null
+	for t in range(1, END_EXIT_AT + 1):
+		if _castle_flag and t <= int(CASTLE_FLAG_RISE / 2.0) + 1:
+			_castle_flag.position.y = maxf(_castle_flag.position.y - 2.0, _goal_ground + CASTLE_FLAG_Y - CASTLE_FLAG_RISE)
+		if t == END_WIPE_AT:
+			wipe = PortDeathWipe.new()
+			wipe.mario_head = true
+			ui_layer.add_child(wipe)
+			wipe.center = PortCamera.GAME_SIZE / 2.0
+		if wipe:
+			wipe.progress = float(t - END_WIPE_AT) / END_WIPE_FRAMES
+		if t >= END_BOTTOM_AT and bottom_layer:
+			var n := clampi((t - END_BOTTOM_AT + 1) / 2, 0, 15)
+			for ch in bottom_layer.get_children():
+				if ch is CanvasItem:
+					var k := 1.0 - n / 15.0
+					(ch as CanvasItem).modulate = Color(k, k, k, 1.0)
+		await get_tree().physics_frame
+	checkpoint = Vector2.ZERO
+	star_coins = [false, false, false]
+	_reload()
+
+
+## Medido: la base del mástil para a Mario 1 px antes que una casilla normal (a x = base − 8).
+func _add_goal_base_edge() -> void:
+	var b := StaticBody2D.new()
+	var cs := CollisionShape2D.new()
+	var r := RectangleShape2D.new()
+	r.size = Vector2(1, 16)
+	cs.shape = r
+	cs.position = Vector2(_goal_x - 16 - 0.5, _goal_ground + 8)
+	b.add_child(cs)
+	add_child(b)
+
+
+func _reload() -> void:
+	if allow_reload:
+		get_tree().reload_current_scene()
+	else:
+		reload_requested.emit()

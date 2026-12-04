@@ -1,0 +1,3435 @@
+{
+  "source": "rom_extract_private/course",
+  "course_count": 381,
+  "courses": [
+    {
+      "id": "A01_1",
+      "source_path": "rom_extract_private/course/A01_1.bin",
+      "file_size": 824,
+      "world_group": "A",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "A01_1_bgdat",
+      "source_path": "rom_extract_private/course/A01_1_bgdat.bin",
+      "file_size": 1972,
+      "world_group": "A",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "A01_2",
+      "source_path": "rom_extract_private/course/A01_2.bin",
+      "file_size": 500,
+      "world_group": "A",
+      "level": "01",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "A01_2_bgdat",
+      "source_path": "rom_extract_private/course/A01_2_bgdat.bin",
+      "file_size": 82,
+      "world_group": "A",
+      "level": "01",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "A01_3",
+      "source_path": "rom_extract_private/course/A01_3.bin",
+      "file_size": 372,
+      "world_group": "A",
+      "level": "01",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "A01_3_bgdat",
+      "source_path": "rom_extract_private/course/A01_3_bgdat.bin",
+      "file_size": 422,
+      "world_group": "A",
+      "level": "01",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "A02_1",
+      "source_path": "rom_extract_private/course/A02_1.bin",
+      "file_size": 964,
+      "world_group": "A",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "A02_1_bgdat",
+      "source_path": "rom_extract_private/course/A02_1_bgdat.bin",
+      "file_size": 3822,
+      "world_group": "A",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "A02_2",
+      "source_path": "rom_extract_private/course/A02_2.bin",
+      "file_size": 444,
+      "world_group": "A",
+      "level": "02",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "A02_2_bgdat",
+      "source_path": "rom_extract_private/course/A02_2_bgdat.bin",
+      "file_size": 332,
+      "world_group": "A",
+      "level": "02",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "A02_3",
+      "source_path": "rom_extract_private/course/A02_3.bin",
+      "file_size": 576,
+      "world_group": "A",
+      "level": "02",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "A02_3_bgdat",
+      "source_path": "rom_extract_private/course/A02_3_bgdat.bin",
+      "file_size": 282,
+      "world_group": "A",
+      "level": "02",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "A03_1",
+      "source_path": "rom_extract_private/course/A03_1.bin",
+      "file_size": 968,
+      "world_group": "A",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "A03_1_bgdat",
+      "source_path": "rom_extract_private/course/A03_1_bgdat.bin",
+      "file_size": 2342,
+      "world_group": "A",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "A04_1",
+      "source_path": "rom_extract_private/course/A04_1.bin",
+      "file_size": 760,
+      "world_group": "A",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "A04_1_bgdat",
+      "source_path": "rom_extract_private/course/A04_1_bgdat.bin",
+      "file_size": 2842,
+      "world_group": "A",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "A04_2",
+      "source_path": "rom_extract_private/course/A04_2.bin",
+      "file_size": 368,
+      "world_group": "A",
+      "level": "04",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "A04_2_bgdat",
+      "source_path": "rom_extract_private/course/A04_2_bgdat.bin",
+      "file_size": 372,
+      "world_group": "A",
+      "level": "04",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "A04_3",
+      "source_path": "rom_extract_private/course/A04_3.bin",
+      "file_size": 352,
+      "world_group": "A",
+      "level": "04",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "A04_3_bgdat",
+      "source_path": "rom_extract_private/course/A04_3_bgdat.bin",
+      "file_size": 392,
+      "world_group": "A",
+      "level": "04",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "A05_1",
+      "source_path": "rom_extract_private/course/A05_1.bin",
+      "file_size": 1452,
+      "world_group": "A",
+      "level": "05",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "A05_1_bgdat",
+      "source_path": "rom_extract_private/course/A05_1_bgdat.bin",
+      "file_size": 1702,
+      "world_group": "A",
+      "level": "05",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "A05_2",
+      "source_path": "rom_extract_private/course/A05_2.bin",
+      "file_size": 836,
+      "world_group": "A",
+      "level": "05",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "A05_2_bgdat",
+      "source_path": "rom_extract_private/course/A05_2_bgdat.bin",
+      "file_size": 312,
+      "world_group": "A",
+      "level": "05",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "A06_1",
+      "source_path": "rom_extract_private/course/A06_1.bin",
+      "file_size": 548,
+      "world_group": "A",
+      "level": "06",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "A06_1_bgdat",
+      "source_path": "rom_extract_private/course/A06_1_bgdat.bin",
+      "file_size": 802,
+      "world_group": "A",
+      "level": "06",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "A06_2",
+      "source_path": "rom_extract_private/course/A06_2.bin",
+      "file_size": 1216,
+      "world_group": "A",
+      "level": "06",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "A06_2_bgdat",
+      "source_path": "rom_extract_private/course/A06_2_bgdat.bin",
+      "file_size": 5342,
+      "world_group": "A",
+      "level": "06",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "A06_3_bgdat",
+      "source_path": "rom_extract_private/course/A06_3_bgdat.bin",
+      "file_size": 112,
+      "world_group": "A",
+      "level": "06",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "A07_1",
+      "source_path": "rom_extract_private/course/A07_1.bin",
+      "file_size": 1516,
+      "world_group": "A",
+      "level": "07",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "A07_1_bgdat",
+      "source_path": "rom_extract_private/course/A07_1_bgdat.bin",
+      "file_size": 3002,
+      "world_group": "A",
+      "level": "07",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "A07_2",
+      "source_path": "rom_extract_private/course/A07_2.bin",
+      "file_size": 336,
+      "world_group": "A",
+      "level": "07",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "A07_2_bgdat",
+      "source_path": "rom_extract_private/course/A07_2_bgdat.bin",
+      "file_size": 72,
+      "world_group": "A",
+      "level": "07",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "A07_3",
+      "source_path": "rom_extract_private/course/A07_3.bin",
+      "file_size": 296,
+      "world_group": "A",
+      "level": "07",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "A07_3_bgdat",
+      "source_path": "rom_extract_private/course/A07_3_bgdat.bin",
+      "file_size": 222,
+      "world_group": "A",
+      "level": "07",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "A08_1",
+      "source_path": "rom_extract_private/course/A08_1.bin",
+      "file_size": 936,
+      "world_group": "A",
+      "level": "08",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "A08_1_bgdat",
+      "source_path": "rom_extract_private/course/A08_1_bgdat.bin",
+      "file_size": 1402,
+      "world_group": "A",
+      "level": "08",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "A08_2",
+      "source_path": "rom_extract_private/course/A08_2.bin",
+      "file_size": 296,
+      "world_group": "A",
+      "level": "08",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "A08_2_bgdat",
+      "source_path": "rom_extract_private/course/A08_2_bgdat.bin",
+      "file_size": 112,
+      "world_group": "A",
+      "level": "08",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "A08_3",
+      "source_path": "rom_extract_private/course/A08_3.bin",
+      "file_size": 444,
+      "world_group": "A",
+      "level": "08",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "A08_3_bgdat",
+      "source_path": "rom_extract_private/course/A08_3_bgdat.bin",
+      "file_size": 512,
+      "world_group": "A",
+      "level": "08",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "A09_1",
+      "source_path": "rom_extract_private/course/A09_1.bin",
+      "file_size": 296,
+      "world_group": "A",
+      "level": "09",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "A09_1_bgdat",
+      "source_path": "rom_extract_private/course/A09_1_bgdat.bin",
+      "file_size": 562,
+      "world_group": "A",
+      "level": "09",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "B01_1",
+      "source_path": "rom_extract_private/course/B01_1.bin",
+      "file_size": 812,
+      "world_group": "B",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "B01_1_bgdat",
+      "source_path": "rom_extract_private/course/B01_1_bgdat.bin",
+      "file_size": 1952,
+      "world_group": "B",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "B01_2",
+      "source_path": "rom_extract_private/course/B01_2.bin",
+      "file_size": 360,
+      "world_group": "B",
+      "level": "01",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "B01_2_bgdat",
+      "source_path": "rom_extract_private/course/B01_2_bgdat.bin",
+      "file_size": 332,
+      "world_group": "B",
+      "level": "01",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "B01_3",
+      "source_path": "rom_extract_private/course/B01_3.bin",
+      "file_size": 304,
+      "world_group": "B",
+      "level": "01",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "B01_3_bgdat",
+      "source_path": "rom_extract_private/course/B01_3_bgdat.bin",
+      "file_size": 452,
+      "world_group": "B",
+      "level": "01",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "B02_1",
+      "source_path": "rom_extract_private/course/B02_1.bin",
+      "file_size": 708,
+      "world_group": "B",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "B02_1_bgdat",
+      "source_path": "rom_extract_private/course/B02_1_bgdat.bin",
+      "file_size": 2912,
+      "world_group": "B",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "B02_2",
+      "source_path": "rom_extract_private/course/B02_2.bin",
+      "file_size": 400,
+      "world_group": "B",
+      "level": "02",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "B02_2_bgdat",
+      "source_path": "rom_extract_private/course/B02_2_bgdat.bin",
+      "file_size": 282,
+      "world_group": "B",
+      "level": "02",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "B03_1",
+      "source_path": "rom_extract_private/course/B03_1.bin",
+      "file_size": 504,
+      "world_group": "B",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "B03_1_bgdat",
+      "source_path": "rom_extract_private/course/B03_1_bgdat.bin",
+      "file_size": 422,
+      "world_group": "B",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "B03_2",
+      "source_path": "rom_extract_private/course/B03_2.bin",
+      "file_size": 1560,
+      "world_group": "B",
+      "level": "03",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "B03_2_bgdat",
+      "source_path": "rom_extract_private/course/B03_2_bgdat.bin",
+      "file_size": 12962,
+      "world_group": "B",
+      "level": "03",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "B04_1",
+      "source_path": "rom_extract_private/course/B04_1.bin",
+      "file_size": 1136,
+      "world_group": "B",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "B04_1_bgdat",
+      "source_path": "rom_extract_private/course/B04_1_bgdat.bin",
+      "file_size": 4382,
+      "world_group": "B",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "B04_2",
+      "source_path": "rom_extract_private/course/B04_2.bin",
+      "file_size": 352,
+      "world_group": "B",
+      "level": "04",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "B04_2_bgdat",
+      "source_path": "rom_extract_private/course/B04_2_bgdat.bin",
+      "file_size": 532,
+      "world_group": "B",
+      "level": "04",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "B05_1",
+      "source_path": "rom_extract_private/course/B05_1.bin",
+      "file_size": 640,
+      "world_group": "B",
+      "level": "05",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "B05_1_bgdat",
+      "source_path": "rom_extract_private/course/B05_1_bgdat.bin",
+      "file_size": 2072,
+      "world_group": "B",
+      "level": "05",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "B05_2",
+      "source_path": "rom_extract_private/course/B05_2.bin",
+      "file_size": 464,
+      "world_group": "B",
+      "level": "05",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "B05_2_bgdat",
+      "source_path": "rom_extract_private/course/B05_2_bgdat.bin",
+      "file_size": 1022,
+      "world_group": "B",
+      "level": "05",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "B06_1",
+      "source_path": "rom_extract_private/course/B06_1.bin",
+      "file_size": 492,
+      "world_group": "B",
+      "level": "06",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "B06_1_bgdat",
+      "source_path": "rom_extract_private/course/B06_1_bgdat.bin",
+      "file_size": 612,
+      "world_group": "B",
+      "level": "06",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "B06_2",
+      "source_path": "rom_extract_private/course/B06_2.bin",
+      "file_size": 976,
+      "world_group": "B",
+      "level": "06",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "B06_2_bgdat",
+      "source_path": "rom_extract_private/course/B06_2_bgdat.bin",
+      "file_size": 1072,
+      "world_group": "B",
+      "level": "06",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "B07_1",
+      "source_path": "rom_extract_private/course/B07_1.bin",
+      "file_size": 684,
+      "world_group": "B",
+      "level": "07",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "B07_1_bgdat",
+      "source_path": "rom_extract_private/course/B07_1_bgdat.bin",
+      "file_size": 3162,
+      "world_group": "B",
+      "level": "07",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "B07_2",
+      "source_path": "rom_extract_private/course/B07_2.bin",
+      "file_size": 448,
+      "world_group": "B",
+      "level": "07",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "B07_2_bgdat",
+      "source_path": "rom_extract_private/course/B07_2_bgdat.bin",
+      "file_size": 1082,
+      "world_group": "B",
+      "level": "07",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "B07_3",
+      "source_path": "rom_extract_private/course/B07_3.bin",
+      "file_size": 296,
+      "world_group": "B",
+      "level": "07",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "B07_3_bgdat",
+      "source_path": "rom_extract_private/course/B07_3_bgdat.bin",
+      "file_size": 202,
+      "world_group": "B",
+      "level": "07",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "B08_1",
+      "source_path": "rom_extract_private/course/B08_1.bin",
+      "file_size": 1300,
+      "world_group": "B",
+      "level": "08",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "B08_1_bgdat",
+      "source_path": "rom_extract_private/course/B08_1_bgdat.bin",
+      "file_size": 10362,
+      "world_group": "B",
+      "level": "08",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "B08_2",
+      "source_path": "rom_extract_private/course/B08_2.bin",
+      "file_size": 448,
+      "world_group": "B",
+      "level": "08",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "B08_2_bgdat",
+      "source_path": "rom_extract_private/course/B08_2_bgdat.bin",
+      "file_size": 2502,
+      "world_group": "B",
+      "level": "08",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "B08_3",
+      "source_path": "rom_extract_private/course/B08_3.bin",
+      "file_size": 336,
+      "world_group": "B",
+      "level": "08",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "B08_3_bgdat",
+      "source_path": "rom_extract_private/course/B08_3_bgdat.bin",
+      "file_size": 82,
+      "world_group": "B",
+      "level": "08",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "B09_1",
+      "source_path": "rom_extract_private/course/B09_1.bin",
+      "file_size": 644,
+      "world_group": "B",
+      "level": "09",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "B09_1_bgdat",
+      "source_path": "rom_extract_private/course/B09_1_bgdat.bin",
+      "file_size": 2282,
+      "world_group": "B",
+      "level": "09",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "B09_2",
+      "source_path": "rom_extract_private/course/B09_2.bin",
+      "file_size": 584,
+      "world_group": "B",
+      "level": "09",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "B09_2_bgdat",
+      "source_path": "rom_extract_private/course/B09_2_bgdat.bin",
+      "file_size": 1522,
+      "world_group": "B",
+      "level": "09",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "B09_3",
+      "source_path": "rom_extract_private/course/B09_3.bin",
+      "file_size": 372,
+      "world_group": "B",
+      "level": "09",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "B09_3_bgdat",
+      "source_path": "rom_extract_private/course/B09_3_bgdat.bin",
+      "file_size": 1082,
+      "world_group": "B",
+      "level": "09",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "B10_1",
+      "source_path": "rom_extract_private/course/B10_1.bin",
+      "file_size": 296,
+      "world_group": "B",
+      "level": "10",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "B10_1_bgdat",
+      "source_path": "rom_extract_private/course/B10_1_bgdat.bin",
+      "file_size": 422,
+      "world_group": "B",
+      "level": "10",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "C01_1",
+      "source_path": "rom_extract_private/course/C01_1.bin",
+      "file_size": 516,
+      "world_group": "C",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "C01_1_bgdat",
+      "source_path": "rom_extract_private/course/C01_1_bgdat.bin",
+      "file_size": 282,
+      "world_group": "C",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "C01_2",
+      "source_path": "rom_extract_private/course/C01_2.bin",
+      "file_size": 1936,
+      "world_group": "C",
+      "level": "01",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "C01_2_bgdat",
+      "source_path": "rom_extract_private/course/C01_2_bgdat.bin",
+      "file_size": 4452,
+      "world_group": "C",
+      "level": "01",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "C02_1",
+      "source_path": "rom_extract_private/course/C02_1.bin",
+      "file_size": 1432,
+      "world_group": "C",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "C02_1_bgdat",
+      "source_path": "rom_extract_private/course/C02_1_bgdat.bin",
+      "file_size": 1902,
+      "world_group": "C",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "C02_2",
+      "source_path": "rom_extract_private/course/C02_2.bin",
+      "file_size": 364,
+      "world_group": "C",
+      "level": "02",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "C02_2_bgdat",
+      "source_path": "rom_extract_private/course/C02_2_bgdat.bin",
+      "file_size": 1062,
+      "world_group": "C",
+      "level": "02",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "C03_1",
+      "source_path": "rom_extract_private/course/C03_1.bin",
+      "file_size": 516,
+      "world_group": "C",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "C03_1_bgdat",
+      "source_path": "rom_extract_private/course/C03_1_bgdat.bin",
+      "file_size": 482,
+      "world_group": "C",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "C03_2",
+      "source_path": "rom_extract_private/course/C03_2.bin",
+      "file_size": 1340,
+      "world_group": "C",
+      "level": "03",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "C03_2_bgdat",
+      "source_path": "rom_extract_private/course/C03_2_bgdat.bin",
+      "file_size": 9702,
+      "world_group": "C",
+      "level": "03",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "C03_3",
+      "source_path": "rom_extract_private/course/C03_3.bin",
+      "file_size": 460,
+      "world_group": "C",
+      "level": "03",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "C03_3_bgdat",
+      "source_path": "rom_extract_private/course/C03_3_bgdat.bin",
+      "file_size": 2472,
+      "world_group": "C",
+      "level": "03",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "C04_1",
+      "source_path": "rom_extract_private/course/C04_1.bin",
+      "file_size": 1500,
+      "world_group": "C",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "C04_1_bgdat",
+      "source_path": "rom_extract_private/course/C04_1_bgdat.bin",
+      "file_size": 4342,
+      "world_group": "C",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "C04_2",
+      "source_path": "rom_extract_private/course/C04_2.bin",
+      "file_size": 384,
+      "world_group": "C",
+      "level": "04",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "C04_2_bgdat",
+      "source_path": "rom_extract_private/course/C04_2_bgdat.bin",
+      "file_size": 272,
+      "world_group": "C",
+      "level": "04",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "C04_3",
+      "source_path": "rom_extract_private/course/C04_3.bin",
+      "file_size": 448,
+      "world_group": "C",
+      "level": "04",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "C04_3_bgdat",
+      "source_path": "rom_extract_private/course/C04_3_bgdat.bin",
+      "file_size": 192,
+      "world_group": "C",
+      "level": "04",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "C05_1",
+      "source_path": "rom_extract_private/course/C05_1.bin",
+      "file_size": 828,
+      "world_group": "C",
+      "level": "05",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "C05_1_bgdat",
+      "source_path": "rom_extract_private/course/C05_1_bgdat.bin",
+      "file_size": 1502,
+      "world_group": "C",
+      "level": "05",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "C05_2",
+      "source_path": "rom_extract_private/course/C05_2.bin",
+      "file_size": 376,
+      "world_group": "C",
+      "level": "05",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "C05_2_bgdat",
+      "source_path": "rom_extract_private/course/C05_2_bgdat.bin",
+      "file_size": 252,
+      "world_group": "C",
+      "level": "05",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "C06_1",
+      "source_path": "rom_extract_private/course/C06_1.bin",
+      "file_size": 744,
+      "world_group": "C",
+      "level": "06",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "C06_1_bgdat",
+      "source_path": "rom_extract_private/course/C06_1_bgdat.bin",
+      "file_size": 3132,
+      "world_group": "C",
+      "level": "06",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "C06_2",
+      "source_path": "rom_extract_private/course/C06_2.bin",
+      "file_size": 452,
+      "world_group": "C",
+      "level": "06",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "C06_2_bgdat",
+      "source_path": "rom_extract_private/course/C06_2_bgdat.bin",
+      "file_size": 492,
+      "world_group": "C",
+      "level": "06",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "C07_1",
+      "source_path": "rom_extract_private/course/C07_1.bin",
+      "file_size": 576,
+      "world_group": "C",
+      "level": "07",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "C07_1_bgdat",
+      "source_path": "rom_extract_private/course/C07_1_bgdat.bin",
+      "file_size": 2432,
+      "world_group": "C",
+      "level": "07",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "C07_2",
+      "source_path": "rom_extract_private/course/C07_2.bin",
+      "file_size": 616,
+      "world_group": "C",
+      "level": "07",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "C07_2_bgdat",
+      "source_path": "rom_extract_private/course/C07_2_bgdat.bin",
+      "file_size": 1452,
+      "world_group": "C",
+      "level": "07",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "C07_3",
+      "source_path": "rom_extract_private/course/C07_3.bin",
+      "file_size": 424,
+      "world_group": "C",
+      "level": "07",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "C07_3_bgdat",
+      "source_path": "rom_extract_private/course/C07_3_bgdat.bin",
+      "file_size": 282,
+      "world_group": "C",
+      "level": "07",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "C08_1",
+      "source_path": "rom_extract_private/course/C08_1.bin",
+      "file_size": 1500,
+      "world_group": "C",
+      "level": "08",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "C08_1_bgdat",
+      "source_path": "rom_extract_private/course/C08_1_bgdat.bin",
+      "file_size": 4392,
+      "world_group": "C",
+      "level": "08",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "C08_2",
+      "source_path": "rom_extract_private/course/C08_2.bin",
+      "file_size": 348,
+      "world_group": "C",
+      "level": "08",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "C08_2_bgdat",
+      "source_path": "rom_extract_private/course/C08_2_bgdat.bin",
+      "file_size": 82,
+      "world_group": "C",
+      "level": "08",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "C09_1",
+      "source_path": "rom_extract_private/course/C09_1.bin",
+      "file_size": 688,
+      "world_group": "C",
+      "level": "09",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "C09_1_bgdat",
+      "source_path": "rom_extract_private/course/C09_1_bgdat.bin",
+      "file_size": 3262,
+      "world_group": "C",
+      "level": "09",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "C09_2",
+      "source_path": "rom_extract_private/course/C09_2.bin",
+      "file_size": 384,
+      "world_group": "C",
+      "level": "09",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "C09_2_bgdat",
+      "source_path": "rom_extract_private/course/C09_2_bgdat.bin",
+      "file_size": 452,
+      "world_group": "C",
+      "level": "09",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "C10_1",
+      "source_path": "rom_extract_private/course/C10_1.bin",
+      "file_size": 320,
+      "world_group": "C",
+      "level": "10",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "C10_1_bgdat",
+      "source_path": "rom_extract_private/course/C10_1_bgdat.bin",
+      "file_size": 632,
+      "world_group": "C",
+      "level": "10",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "D01_1",
+      "source_path": "rom_extract_private/course/D01_1.bin",
+      "file_size": 2440,
+      "world_group": "D",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "D01_1_bgdat",
+      "source_path": "rom_extract_private/course/D01_1_bgdat.bin",
+      "file_size": 3212,
+      "world_group": "D",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "D02_1",
+      "source_path": "rom_extract_private/course/D02_1.bin",
+      "file_size": 976,
+      "world_group": "D",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "D02_1_bgdat",
+      "source_path": "rom_extract_private/course/D02_1_bgdat.bin",
+      "file_size": 2682,
+      "world_group": "D",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "D02_2",
+      "source_path": "rom_extract_private/course/D02_2.bin",
+      "file_size": 412,
+      "world_group": "D",
+      "level": "02",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "D02_2_bgdat",
+      "source_path": "rom_extract_private/course/D02_2_bgdat.bin",
+      "file_size": 52,
+      "world_group": "D",
+      "level": "02",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "D03_1",
+      "source_path": "rom_extract_private/course/D03_1.bin",
+      "file_size": 504,
+      "world_group": "D",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "D03_1_bgdat",
+      "source_path": "rom_extract_private/course/D03_1_bgdat.bin",
+      "file_size": 692,
+      "world_group": "D",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "D03_2",
+      "source_path": "rom_extract_private/course/D03_2.bin",
+      "file_size": 1496,
+      "world_group": "D",
+      "level": "03",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "D03_2_bgdat",
+      "source_path": "rom_extract_private/course/D03_2_bgdat.bin",
+      "file_size": 4552,
+      "world_group": "D",
+      "level": "03",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "D04_1",
+      "source_path": "rom_extract_private/course/D04_1.bin",
+      "file_size": 1128,
+      "world_group": "D",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "D04_1_bgdat",
+      "source_path": "rom_extract_private/course/D04_1_bgdat.bin",
+      "file_size": 4222,
+      "world_group": "D",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "D04_2",
+      "source_path": "rom_extract_private/course/D04_2.bin",
+      "file_size": 328,
+      "world_group": "D",
+      "level": "04",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "D04_2_bgdat",
+      "source_path": "rom_extract_private/course/D04_2_bgdat.bin",
+      "file_size": 1142,
+      "world_group": "D",
+      "level": "04",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "D05_1",
+      "source_path": "rom_extract_private/course/D05_1.bin",
+      "file_size": 592,
+      "world_group": "D",
+      "level": "05",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "D05_1_bgdat",
+      "source_path": "rom_extract_private/course/D05_1_bgdat.bin",
+      "file_size": 292,
+      "world_group": "D",
+      "level": "05",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "D05_2",
+      "source_path": "rom_extract_private/course/D05_2.bin",
+      "file_size": 752,
+      "world_group": "D",
+      "level": "05",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "D05_2_bgdat",
+      "source_path": "rom_extract_private/course/D05_2_bgdat.bin",
+      "file_size": 2082,
+      "world_group": "D",
+      "level": "05",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "D05_3",
+      "source_path": "rom_extract_private/course/D05_3.bin",
+      "file_size": 388,
+      "world_group": "D",
+      "level": "05",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "D05_3_bgdat",
+      "source_path": "rom_extract_private/course/D05_3_bgdat.bin",
+      "file_size": 422,
+      "world_group": "D",
+      "level": "05",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "D06_1",
+      "source_path": "rom_extract_private/course/D06_1.bin",
+      "file_size": 1840,
+      "world_group": "D",
+      "level": "06",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "D06_1_bgdat",
+      "source_path": "rom_extract_private/course/D06_1_bgdat.bin",
+      "file_size": 3472,
+      "world_group": "D",
+      "level": "06",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "D06_2",
+      "source_path": "rom_extract_private/course/D06_2.bin",
+      "file_size": 524,
+      "world_group": "D",
+      "level": "06",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "D06_2_bgdat",
+      "source_path": "rom_extract_private/course/D06_2_bgdat.bin",
+      "file_size": 1392,
+      "world_group": "D",
+      "level": "06",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "D07_1",
+      "source_path": "rom_extract_private/course/D07_1.bin",
+      "file_size": 1248,
+      "world_group": "D",
+      "level": "07",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "D07_1_bgdat",
+      "source_path": "rom_extract_private/course/D07_1_bgdat.bin",
+      "file_size": 4182,
+      "world_group": "D",
+      "level": "07",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "D07_2",
+      "source_path": "rom_extract_private/course/D07_2.bin",
+      "file_size": 540,
+      "world_group": "D",
+      "level": "07",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "D07_2_bgdat",
+      "source_path": "rom_extract_private/course/D07_2_bgdat.bin",
+      "file_size": 382,
+      "world_group": "D",
+      "level": "07",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "D08_1",
+      "source_path": "rom_extract_private/course/D08_1.bin",
+      "file_size": 736,
+      "world_group": "D",
+      "level": "08",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "D08_1_bgdat",
+      "source_path": "rom_extract_private/course/D08_1_bgdat.bin",
+      "file_size": 3012,
+      "world_group": "D",
+      "level": "08",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "D08_2",
+      "source_path": "rom_extract_private/course/D08_2.bin",
+      "file_size": 776,
+      "world_group": "D",
+      "level": "08",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "D08_2_bgdat",
+      "source_path": "rom_extract_private/course/D08_2_bgdat.bin",
+      "file_size": 1542,
+      "world_group": "D",
+      "level": "08",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "D08_3",
+      "source_path": "rom_extract_private/course/D08_3.bin",
+      "file_size": 424,
+      "world_group": "D",
+      "level": "08",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "D08_3_bgdat",
+      "source_path": "rom_extract_private/course/D08_3_bgdat.bin",
+      "file_size": 392,
+      "world_group": "D",
+      "level": "08",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "D09_1",
+      "source_path": "rom_extract_private/course/D09_1.bin",
+      "file_size": 2044,
+      "world_group": "D",
+      "level": "09",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "D09_1_bgdat",
+      "source_path": "rom_extract_private/course/D09_1_bgdat.bin",
+      "file_size": 3612,
+      "world_group": "D",
+      "level": "09",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "D09_2",
+      "source_path": "rom_extract_private/course/D09_2.bin",
+      "file_size": 336,
+      "world_group": "D",
+      "level": "09",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "D09_2_bgdat",
+      "source_path": "rom_extract_private/course/D09_2_bgdat.bin",
+      "file_size": 102,
+      "world_group": "D",
+      "level": "09",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "D10_1",
+      "source_path": "rom_extract_private/course/D10_1.bin",
+      "file_size": 916,
+      "world_group": "D",
+      "level": "10",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "D10_1_bgdat",
+      "source_path": "rom_extract_private/course/D10_1_bgdat.bin",
+      "file_size": 2752,
+      "world_group": "D",
+      "level": "10",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "D10_2",
+      "source_path": "rom_extract_private/course/D10_2.bin",
+      "file_size": 456,
+      "world_group": "D",
+      "level": "10",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "D10_2_bgdat",
+      "source_path": "rom_extract_private/course/D10_2_bgdat.bin",
+      "file_size": 662,
+      "world_group": "D",
+      "level": "10",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "D11_1",
+      "source_path": "rom_extract_private/course/D11_1.bin",
+      "file_size": 296,
+      "world_group": "D",
+      "level": "11",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "D11_1_bgdat",
+      "source_path": "rom_extract_private/course/D11_1_bgdat.bin",
+      "file_size": 432,
+      "world_group": "D",
+      "level": "11",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "E01_1",
+      "source_path": "rom_extract_private/course/E01_1.bin",
+      "file_size": 968,
+      "world_group": "E",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "E01_1_bgdat",
+      "source_path": "rom_extract_private/course/E01_1_bgdat.bin",
+      "file_size": 2542,
+      "world_group": "E",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "E02_1",
+      "source_path": "rom_extract_private/course/E02_1.bin",
+      "file_size": 684,
+      "world_group": "E",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "E02_1_bgdat",
+      "source_path": "rom_extract_private/course/E02_1_bgdat.bin",
+      "file_size": 1062,
+      "world_group": "E",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "E02_2",
+      "source_path": "rom_extract_private/course/E02_2.bin",
+      "file_size": 1204,
+      "world_group": "E",
+      "level": "02",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "E02_2_bgdat",
+      "source_path": "rom_extract_private/course/E02_2_bgdat.bin",
+      "file_size": 4232,
+      "world_group": "E",
+      "level": "02",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "E03_1",
+      "source_path": "rom_extract_private/course/E03_1.bin",
+      "file_size": 936,
+      "world_group": "E",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "E03_1_bgdat",
+      "source_path": "rom_extract_private/course/E03_1_bgdat.bin",
+      "file_size": 6282,
+      "world_group": "E",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "E03_2",
+      "source_path": "rom_extract_private/course/E03_2.bin",
+      "file_size": 316,
+      "world_group": "E",
+      "level": "03",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "E03_2_bgdat",
+      "source_path": "rom_extract_private/course/E03_2_bgdat.bin",
+      "file_size": 352,
+      "world_group": "E",
+      "level": "03",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "E04_1",
+      "source_path": "rom_extract_private/course/E04_1.bin",
+      "file_size": 1288,
+      "world_group": "E",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "E04_1_bgdat",
+      "source_path": "rom_extract_private/course/E04_1_bgdat.bin",
+      "file_size": 2062,
+      "world_group": "E",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "E05_1",
+      "source_path": "rom_extract_private/course/E05_1.bin",
+      "file_size": 952,
+      "world_group": "E",
+      "level": "05",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "E05_1_bgdat",
+      "source_path": "rom_extract_private/course/E05_1_bgdat.bin",
+      "file_size": 1032,
+      "world_group": "E",
+      "level": "05",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "E05_2",
+      "source_path": "rom_extract_private/course/E05_2.bin",
+      "file_size": 392,
+      "world_group": "E",
+      "level": "05",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "E05_2_bgdat",
+      "source_path": "rom_extract_private/course/E05_2_bgdat.bin",
+      "file_size": 152,
+      "world_group": "E",
+      "level": "05",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "E06_1",
+      "source_path": "rom_extract_private/course/E06_1.bin",
+      "file_size": 1012,
+      "world_group": "E",
+      "level": "06",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "E06_1_bgdat",
+      "source_path": "rom_extract_private/course/E06_1_bgdat.bin",
+      "file_size": 5412,
+      "world_group": "E",
+      "level": "06",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "E07_1",
+      "source_path": "rom_extract_private/course/E07_1.bin",
+      "file_size": 680,
+      "world_group": "E",
+      "level": "07",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "E07_1_bgdat",
+      "source_path": "rom_extract_private/course/E07_1_bgdat.bin",
+      "file_size": 872,
+      "world_group": "E",
+      "level": "07",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "E07_2",
+      "source_path": "rom_extract_private/course/E07_2.bin",
+      "file_size": 1288,
+      "world_group": "E",
+      "level": "07",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "E07_2_bgdat",
+      "source_path": "rom_extract_private/course/E07_2_bgdat.bin",
+      "file_size": 2892,
+      "world_group": "E",
+      "level": "07",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "E08_1",
+      "source_path": "rom_extract_private/course/E08_1.bin",
+      "file_size": 560,
+      "world_group": "E",
+      "level": "08",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "E08_1_bgdat",
+      "source_path": "rom_extract_private/course/E08_1_bgdat.bin",
+      "file_size": 4212,
+      "world_group": "E",
+      "level": "08",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "E08_2",
+      "source_path": "rom_extract_private/course/E08_2.bin",
+      "file_size": 592,
+      "world_group": "E",
+      "level": "08",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "E08_2_bgdat",
+      "source_path": "rom_extract_private/course/E08_2_bgdat.bin",
+      "file_size": 3222,
+      "world_group": "E",
+      "level": "08",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "E08_3",
+      "source_path": "rom_extract_private/course/E08_3.bin",
+      "file_size": 424,
+      "world_group": "E",
+      "level": "08",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "E08_3_bgdat",
+      "source_path": "rom_extract_private/course/E08_3_bgdat.bin",
+      "file_size": 492,
+      "world_group": "E",
+      "level": "08",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "E09_1",
+      "source_path": "rom_extract_private/course/E09_1.bin",
+      "file_size": 760,
+      "world_group": "E",
+      "level": "09",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "E09_1_bgdat",
+      "source_path": "rom_extract_private/course/E09_1_bgdat.bin",
+      "file_size": 1702,
+      "world_group": "E",
+      "level": "09",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "E09_2",
+      "source_path": "rom_extract_private/course/E09_2.bin",
+      "file_size": 336,
+      "world_group": "E",
+      "level": "09",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "E09_2_bgdat",
+      "source_path": "rom_extract_private/course/E09_2_bgdat.bin",
+      "file_size": 202,
+      "world_group": "E",
+      "level": "09",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "E10_1",
+      "source_path": "rom_extract_private/course/E10_1.bin",
+      "file_size": 748,
+      "world_group": "E",
+      "level": "10",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "E10_1_bgdat",
+      "source_path": "rom_extract_private/course/E10_1_bgdat.bin",
+      "file_size": 3692,
+      "world_group": "E",
+      "level": "10",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "E10_2",
+      "source_path": "rom_extract_private/course/E10_2.bin",
+      "file_size": 372,
+      "world_group": "E",
+      "level": "10",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "E10_2_bgdat",
+      "source_path": "rom_extract_private/course/E10_2_bgdat.bin",
+      "file_size": 322,
+      "world_group": "E",
+      "level": "10",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "E11_1",
+      "source_path": "rom_extract_private/course/E11_1.bin",
+      "file_size": 332,
+      "world_group": "E",
+      "level": "11",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "E11_1_bgdat",
+      "source_path": "rom_extract_private/course/E11_1_bgdat.bin",
+      "file_size": 392,
+      "world_group": "E",
+      "level": "11",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "F01_1",
+      "source_path": "rom_extract_private/course/F01_1.bin",
+      "file_size": 936,
+      "world_group": "F",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "F01_1_bgdat",
+      "source_path": "rom_extract_private/course/F01_1_bgdat.bin",
+      "file_size": 5772,
+      "world_group": "F",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "F01_2",
+      "source_path": "rom_extract_private/course/F01_2.bin",
+      "file_size": 472,
+      "world_group": "F",
+      "level": "01",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "F01_2_bgdat",
+      "source_path": "rom_extract_private/course/F01_2_bgdat.bin",
+      "file_size": 412,
+      "world_group": "F",
+      "level": "01",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "F02_1",
+      "source_path": "rom_extract_private/course/F02_1.bin",
+      "file_size": 1464,
+      "world_group": "F",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "F02_1_bgdat",
+      "source_path": "rom_extract_private/course/F02_1_bgdat.bin",
+      "file_size": 5872,
+      "world_group": "F",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "F02_2",
+      "source_path": "rom_extract_private/course/F02_2.bin",
+      "file_size": 2144,
+      "world_group": "F",
+      "level": "02",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "F02_2_bgdat",
+      "source_path": "rom_extract_private/course/F02_2_bgdat.bin",
+      "file_size": 122,
+      "world_group": "F",
+      "level": "02",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "F03_1",
+      "source_path": "rom_extract_private/course/F03_1.bin",
+      "file_size": 800,
+      "world_group": "F",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "F03_1_bgdat",
+      "source_path": "rom_extract_private/course/F03_1_bgdat.bin",
+      "file_size": 2622,
+      "world_group": "F",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "F03_2",
+      "source_path": "rom_extract_private/course/F03_2.bin",
+      "file_size": 688,
+      "world_group": "F",
+      "level": "03",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "F03_2_bgdat",
+      "source_path": "rom_extract_private/course/F03_2_bgdat.bin",
+      "file_size": 1492,
+      "world_group": "F",
+      "level": "03",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "F04_1",
+      "source_path": "rom_extract_private/course/F04_1.bin",
+      "file_size": 1352,
+      "world_group": "F",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "F04_1_bgdat",
+      "source_path": "rom_extract_private/course/F04_1_bgdat.bin",
+      "file_size": 5432,
+      "world_group": "F",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "F05_1",
+      "source_path": "rom_extract_private/course/F05_1.bin",
+      "file_size": 504,
+      "world_group": "F",
+      "level": "05",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "F05_1_bgdat",
+      "source_path": "rom_extract_private/course/F05_1_bgdat.bin",
+      "file_size": 272,
+      "world_group": "F",
+      "level": "05",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "F05_2",
+      "source_path": "rom_extract_private/course/F05_2.bin",
+      "file_size": 1416,
+      "world_group": "F",
+      "level": "05",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "F05_2_bgdat",
+      "source_path": "rom_extract_private/course/F05_2_bgdat.bin",
+      "file_size": 5672,
+      "world_group": "F",
+      "level": "05",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "F06_1",
+      "source_path": "rom_extract_private/course/F06_1.bin",
+      "file_size": 948,
+      "world_group": "F",
+      "level": "06",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "F06_1_bgdat",
+      "source_path": "rom_extract_private/course/F06_1_bgdat.bin",
+      "file_size": 4812,
+      "world_group": "F",
+      "level": "06",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "F06_2",
+      "source_path": "rom_extract_private/course/F06_2.bin",
+      "file_size": 432,
+      "world_group": "F",
+      "level": "06",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "F06_2_bgdat",
+      "source_path": "rom_extract_private/course/F06_2_bgdat.bin",
+      "file_size": 1022,
+      "world_group": "F",
+      "level": "06",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "F06_3",
+      "source_path": "rom_extract_private/course/F06_3.bin",
+      "file_size": 692,
+      "world_group": "F",
+      "level": "06",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "F06_3_bgdat",
+      "source_path": "rom_extract_private/course/F06_3_bgdat.bin",
+      "file_size": 1642,
+      "world_group": "F",
+      "level": "06",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "F07_1",
+      "source_path": "rom_extract_private/course/F07_1.bin",
+      "file_size": 908,
+      "world_group": "F",
+      "level": "07",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "F07_1_bgdat",
+      "source_path": "rom_extract_private/course/F07_1_bgdat.bin",
+      "file_size": 2272,
+      "world_group": "F",
+      "level": "07",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "F07_2",
+      "source_path": "rom_extract_private/course/F07_2.bin",
+      "file_size": 456,
+      "world_group": "F",
+      "level": "07",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "F07_2_bgdat",
+      "source_path": "rom_extract_private/course/F07_2_bgdat.bin",
+      "file_size": 1292,
+      "world_group": "F",
+      "level": "07",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "F08_1",
+      "source_path": "rom_extract_private/course/F08_1.bin",
+      "file_size": 1136,
+      "world_group": "F",
+      "level": "08",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "F08_1_bgdat",
+      "source_path": "rom_extract_private/course/F08_1_bgdat.bin",
+      "file_size": 5762,
+      "world_group": "F",
+      "level": "08",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "F09_1",
+      "source_path": "rom_extract_private/course/F09_1.bin",
+      "file_size": 1032,
+      "world_group": "F",
+      "level": "09",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "F09_1_bgdat",
+      "source_path": "rom_extract_private/course/F09_1_bgdat.bin",
+      "file_size": 6352,
+      "world_group": "F",
+      "level": "09",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "F09_2",
+      "source_path": "rom_extract_private/course/F09_2.bin",
+      "file_size": 348,
+      "world_group": "F",
+      "level": "09",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "F09_2_bgdat",
+      "source_path": "rom_extract_private/course/F09_2_bgdat.bin",
+      "file_size": 52,
+      "world_group": "F",
+      "level": "09",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "F10_1",
+      "source_path": "rom_extract_private/course/F10_1.bin",
+      "file_size": 640,
+      "world_group": "F",
+      "level": "10",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "F10_1_bgdat",
+      "source_path": "rom_extract_private/course/F10_1_bgdat.bin",
+      "file_size": 3952,
+      "world_group": "F",
+      "level": "10",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "F10_2",
+      "source_path": "rom_extract_private/course/F10_2.bin",
+      "file_size": 420,
+      "world_group": "F",
+      "level": "10",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "F10_2_bgdat",
+      "source_path": "rom_extract_private/course/F10_2_bgdat.bin",
+      "file_size": 72,
+      "world_group": "F",
+      "level": "10",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "F11_1",
+      "source_path": "rom_extract_private/course/F11_1.bin",
+      "file_size": 1120,
+      "world_group": "F",
+      "level": "11",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "F11_1_bgdat",
+      "source_path": "rom_extract_private/course/F11_1_bgdat.bin",
+      "file_size": 2632,
+      "world_group": "F",
+      "level": "11",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "F11_2",
+      "source_path": "rom_extract_private/course/F11_2.bin",
+      "file_size": 360,
+      "world_group": "F",
+      "level": "11",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "F11_2_bgdat",
+      "source_path": "rom_extract_private/course/F11_2_bgdat.bin",
+      "file_size": 162,
+      "world_group": "F",
+      "level": "11",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "F12_1",
+      "source_path": "rom_extract_private/course/F12_1.bin",
+      "file_size": 296,
+      "world_group": "F",
+      "level": "12",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "F12_1_bgdat",
+      "source_path": "rom_extract_private/course/F12_1_bgdat.bin",
+      "file_size": 422,
+      "world_group": "F",
+      "level": "12",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "G01_1",
+      "source_path": "rom_extract_private/course/G01_1.bin",
+      "file_size": 1692,
+      "world_group": "G",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "G01_1_bgdat",
+      "source_path": "rom_extract_private/course/G01_1_bgdat.bin",
+      "file_size": 2972,
+      "world_group": "G",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "G02_1",
+      "source_path": "rom_extract_private/course/G02_1.bin",
+      "file_size": 528,
+      "world_group": "G",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "G02_1_bgdat",
+      "source_path": "rom_extract_private/course/G02_1_bgdat.bin",
+      "file_size": 302,
+      "world_group": "G",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "G02_2",
+      "source_path": "rom_extract_private/course/G02_2.bin",
+      "file_size": 1072,
+      "world_group": "G",
+      "level": "02",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "G02_2_bgdat",
+      "source_path": "rom_extract_private/course/G02_2_bgdat.bin",
+      "file_size": 972,
+      "world_group": "G",
+      "level": "02",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "G03_1",
+      "source_path": "rom_extract_private/course/G03_1.bin",
+      "file_size": 612,
+      "world_group": "G",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "G03_1_bgdat",
+      "source_path": "rom_extract_private/course/G03_1_bgdat.bin",
+      "file_size": 882,
+      "world_group": "G",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "G03_2",
+      "source_path": "rom_extract_private/course/G03_2.bin",
+      "file_size": 992,
+      "world_group": "G",
+      "level": "03",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "G03_2_bgdat",
+      "source_path": "rom_extract_private/course/G03_2_bgdat.bin",
+      "file_size": 1122,
+      "world_group": "G",
+      "level": "03",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "G04_1",
+      "source_path": "rom_extract_private/course/G04_1.bin",
+      "file_size": 1372,
+      "world_group": "G",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "G04_1_bgdat",
+      "source_path": "rom_extract_private/course/G04_1_bgdat.bin",
+      "file_size": 3842,
+      "world_group": "G",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "G05_1",
+      "source_path": "rom_extract_private/course/G05_1.bin",
+      "file_size": 968,
+      "world_group": "G",
+      "level": "05",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "G05_1_bgdat",
+      "source_path": "rom_extract_private/course/G05_1_bgdat.bin",
+      "file_size": 3582,
+      "world_group": "G",
+      "level": "05",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "G05_2",
+      "source_path": "rom_extract_private/course/G05_2.bin",
+      "file_size": 304,
+      "world_group": "G",
+      "level": "05",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "G05_2_bgdat",
+      "source_path": "rom_extract_private/course/G05_2_bgdat.bin",
+      "file_size": 152,
+      "world_group": "G",
+      "level": "05",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "G05_3",
+      "source_path": "rom_extract_private/course/G05_3.bin",
+      "file_size": 412,
+      "world_group": "G",
+      "level": "05",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "G05_3_bgdat",
+      "source_path": "rom_extract_private/course/G05_3_bgdat.bin",
+      "file_size": 262,
+      "world_group": "G",
+      "level": "05",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "G06_1",
+      "source_path": "rom_extract_private/course/G06_1.bin",
+      "file_size": 1256,
+      "world_group": "G",
+      "level": "06",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "G06_1_bgdat",
+      "source_path": "rom_extract_private/course/G06_1_bgdat.bin",
+      "file_size": 2832,
+      "world_group": "G",
+      "level": "06",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "G06_2",
+      "source_path": "rom_extract_private/course/G06_2.bin",
+      "file_size": 448,
+      "world_group": "G",
+      "level": "06",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "G06_2_bgdat",
+      "source_path": "rom_extract_private/course/G06_2_bgdat.bin",
+      "file_size": 282,
+      "world_group": "G",
+      "level": "06",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "G06_3",
+      "source_path": "rom_extract_private/course/G06_3.bin",
+      "file_size": 384,
+      "world_group": "G",
+      "level": "06",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "G06_3_bgdat",
+      "source_path": "rom_extract_private/course/G06_3_bgdat.bin",
+      "file_size": 542,
+      "world_group": "G",
+      "level": "06",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "G07_1",
+      "source_path": "rom_extract_private/course/G07_1.bin",
+      "file_size": 1112,
+      "world_group": "G",
+      "level": "07",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "G07_1_bgdat",
+      "source_path": "rom_extract_private/course/G07_1_bgdat.bin",
+      "file_size": 1352,
+      "world_group": "G",
+      "level": "07",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "G08_1",
+      "source_path": "rom_extract_private/course/G08_1.bin",
+      "file_size": 496,
+      "world_group": "G",
+      "level": "08",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "G08_1_bgdat",
+      "source_path": "rom_extract_private/course/G08_1_bgdat.bin",
+      "file_size": 472,
+      "world_group": "G",
+      "level": "08",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "G08_2",
+      "source_path": "rom_extract_private/course/G08_2.bin",
+      "file_size": 2572,
+      "world_group": "G",
+      "level": "08",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "G08_2_bgdat",
+      "source_path": "rom_extract_private/course/G08_2_bgdat.bin",
+      "file_size": 2982,
+      "world_group": "G",
+      "level": "08",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "G09_1",
+      "source_path": "rom_extract_private/course/G09_1.bin",
+      "file_size": 1320,
+      "world_group": "G",
+      "level": "09",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "G09_1_bgdat",
+      "source_path": "rom_extract_private/course/G09_1_bgdat.bin",
+      "file_size": 2342,
+      "world_group": "G",
+      "level": "09",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "G09_2",
+      "source_path": "rom_extract_private/course/G09_2.bin",
+      "file_size": 416,
+      "world_group": "G",
+      "level": "09",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "G09_2_bgdat",
+      "source_path": "rom_extract_private/course/G09_2_bgdat.bin",
+      "file_size": 1452,
+      "world_group": "G",
+      "level": "09",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "G09_3",
+      "source_path": "rom_extract_private/course/G09_3.bin",
+      "file_size": 448,
+      "world_group": "G",
+      "level": "09",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "G09_3_bgdat",
+      "source_path": "rom_extract_private/course/G09_3_bgdat.bin",
+      "file_size": 182,
+      "world_group": "G",
+      "level": "09",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "G10_1",
+      "source_path": "rom_extract_private/course/G10_1.bin",
+      "file_size": 1672,
+      "world_group": "G",
+      "level": "10",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "G10_1_bgdat",
+      "source_path": "rom_extract_private/course/G10_1_bgdat.bin",
+      "file_size": 3432,
+      "world_group": "G",
+      "level": "10",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "G10_2",
+      "source_path": "rom_extract_private/course/G10_2.bin",
+      "file_size": 384,
+      "world_group": "G",
+      "level": "10",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "G10_2_bgdat",
+      "source_path": "rom_extract_private/course/G10_2_bgdat.bin",
+      "file_size": 42,
+      "world_group": "G",
+      "level": "10",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "G11_1",
+      "source_path": "rom_extract_private/course/G11_1.bin",
+      "file_size": 1840,
+      "world_group": "G",
+      "level": "11",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "G11_1_bgdat",
+      "source_path": "rom_extract_private/course/G11_1_bgdat.bin",
+      "file_size": 1892,
+      "world_group": "G",
+      "level": "11",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "G11_2",
+      "source_path": "rom_extract_private/course/G11_2.bin",
+      "file_size": 372,
+      "world_group": "G",
+      "level": "11",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "G11_2_bgdat",
+      "source_path": "rom_extract_private/course/G11_2_bgdat.bin",
+      "file_size": 532,
+      "world_group": "G",
+      "level": "11",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "H01_1",
+      "source_path": "rom_extract_private/course/H01_1.bin",
+      "file_size": 932,
+      "world_group": "H",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "H01_1_bgdat",
+      "source_path": "rom_extract_private/course/H01_1_bgdat.bin",
+      "file_size": 1842,
+      "world_group": "H",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "H01_2",
+      "source_path": "rom_extract_private/course/H01_2.bin",
+      "file_size": 364,
+      "world_group": "H",
+      "level": "01",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "H01_2_bgdat",
+      "source_path": "rom_extract_private/course/H01_2_bgdat.bin",
+      "file_size": 22,
+      "world_group": "H",
+      "level": "01",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "H02_1",
+      "source_path": "rom_extract_private/course/H02_1.bin",
+      "file_size": 580,
+      "world_group": "H",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "H02_1_bgdat",
+      "source_path": "rom_extract_private/course/H02_1_bgdat.bin",
+      "file_size": 292,
+      "world_group": "H",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "H02_2",
+      "source_path": "rom_extract_private/course/H02_2.bin",
+      "file_size": 1220,
+      "world_group": "H",
+      "level": "02",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "H02_2_bgdat",
+      "source_path": "rom_extract_private/course/H02_2_bgdat.bin",
+      "file_size": 1842,
+      "world_group": "H",
+      "level": "02",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "H02_3",
+      "source_path": "rom_extract_private/course/H02_3.bin",
+      "file_size": 424,
+      "world_group": "H",
+      "level": "02",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "H02_3_bgdat",
+      "source_path": "rom_extract_private/course/H02_3_bgdat.bin",
+      "file_size": 382,
+      "world_group": "H",
+      "level": "02",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "H03_1",
+      "source_path": "rom_extract_private/course/H03_1.bin",
+      "file_size": 552,
+      "world_group": "H",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "H03_1_bgdat",
+      "source_path": "rom_extract_private/course/H03_1_bgdat.bin",
+      "file_size": 412,
+      "world_group": "H",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "H03_2",
+      "source_path": "rom_extract_private/course/H03_2.bin",
+      "file_size": 1756,
+      "world_group": "H",
+      "level": "03",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "H03_2_bgdat",
+      "source_path": "rom_extract_private/course/H03_2_bgdat.bin",
+      "file_size": 10642,
+      "world_group": "H",
+      "level": "03",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "H04_1",
+      "source_path": "rom_extract_private/course/H04_1.bin",
+      "file_size": 844,
+      "world_group": "H",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "H04_1_bgdat",
+      "source_path": "rom_extract_private/course/H04_1_bgdat.bin",
+      "file_size": 2022,
+      "world_group": "H",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "H04_2",
+      "source_path": "rom_extract_private/course/H04_2.bin",
+      "file_size": 412,
+      "world_group": "H",
+      "level": "04",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "H04_2_bgdat",
+      "source_path": "rom_extract_private/course/H04_2_bgdat.bin",
+      "file_size": 542,
+      "world_group": "H",
+      "level": "04",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "H05_1",
+      "source_path": "rom_extract_private/course/H05_1.bin",
+      "file_size": 1224,
+      "world_group": "H",
+      "level": "05",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "H05_1_bgdat",
+      "source_path": "rom_extract_private/course/H05_1_bgdat.bin",
+      "file_size": 812,
+      "world_group": "H",
+      "level": "05",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "H05_2",
+      "source_path": "rom_extract_private/course/H05_2.bin",
+      "file_size": 336,
+      "world_group": "H",
+      "level": "05",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "H05_2_bgdat",
+      "source_path": "rom_extract_private/course/H05_2_bgdat.bin",
+      "file_size": 152,
+      "world_group": "H",
+      "level": "05",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "H06_1",
+      "source_path": "rom_extract_private/course/H06_1.bin",
+      "file_size": 1124,
+      "world_group": "H",
+      "level": "06",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "H06_1_bgdat",
+      "source_path": "rom_extract_private/course/H06_1_bgdat.bin",
+      "file_size": 2962,
+      "world_group": "H",
+      "level": "06",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "H06_2",
+      "source_path": "rom_extract_private/course/H06_2.bin",
+      "file_size": 348,
+      "world_group": "H",
+      "level": "06",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "H06_2_bgdat",
+      "source_path": "rom_extract_private/course/H06_2_bgdat.bin",
+      "file_size": 622,
+      "world_group": "H",
+      "level": "06",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "H07_1",
+      "source_path": "rom_extract_private/course/H07_1.bin",
+      "file_size": 1392,
+      "world_group": "H",
+      "level": "07",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "H07_1_bgdat",
+      "source_path": "rom_extract_private/course/H07_1_bgdat.bin",
+      "file_size": 3442,
+      "world_group": "H",
+      "level": "07",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "H08_1",
+      "source_path": "rom_extract_private/course/H08_1.bin",
+      "file_size": 768,
+      "world_group": "H",
+      "level": "08",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "H08_1_bgdat",
+      "source_path": "rom_extract_private/course/H08_1_bgdat.bin",
+      "file_size": 1712,
+      "world_group": "H",
+      "level": "08",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "H08_2",
+      "source_path": "rom_extract_private/course/H08_2.bin",
+      "file_size": 316,
+      "world_group": "H",
+      "level": "08",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "H08_2_bgdat",
+      "source_path": "rom_extract_private/course/H08_2_bgdat.bin",
+      "file_size": 2492,
+      "world_group": "H",
+      "level": "08",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "H09_1",
+      "source_path": "rom_extract_private/course/H09_1.bin",
+      "file_size": 784,
+      "world_group": "H",
+      "level": "09",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "H09_1_bgdat",
+      "source_path": "rom_extract_private/course/H09_1_bgdat.bin",
+      "file_size": 3472,
+      "world_group": "H",
+      "level": "09",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "H09_2",
+      "source_path": "rom_extract_private/course/H09_2.bin",
+      "file_size": 384,
+      "world_group": "H",
+      "level": "09",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "H09_2_bgdat",
+      "source_path": "rom_extract_private/course/H09_2_bgdat.bin",
+      "file_size": 242,
+      "world_group": "H",
+      "level": "09",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "H10_1",
+      "source_path": "rom_extract_private/course/H10_1.bin",
+      "file_size": 2716,
+      "world_group": "H",
+      "level": "10",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "H10_1_bgdat",
+      "source_path": "rom_extract_private/course/H10_1_bgdat.bin",
+      "file_size": 5952,
+      "world_group": "H",
+      "level": "10",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "H10_2",
+      "source_path": "rom_extract_private/course/H10_2.bin",
+      "file_size": 408,
+      "world_group": "H",
+      "level": "10",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "H10_2_bgdat",
+      "source_path": "rom_extract_private/course/H10_2_bgdat.bin",
+      "file_size": 102,
+      "world_group": "H",
+      "level": "10",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "H11_1",
+      "source_path": "rom_extract_private/course/H11_1.bin",
+      "file_size": 988,
+      "world_group": "H",
+      "level": "11",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "H11_1_bgdat",
+      "source_path": "rom_extract_private/course/H11_1_bgdat.bin",
+      "file_size": 1512,
+      "world_group": "H",
+      "level": "11",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "H11_2",
+      "source_path": "rom_extract_private/course/H11_2.bin",
+      "file_size": 384,
+      "world_group": "H",
+      "level": "11",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "H11_2_bgdat",
+      "source_path": "rom_extract_private/course/H11_2_bgdat.bin",
+      "file_size": 482,
+      "world_group": "H",
+      "level": "11",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "H12_1",
+      "source_path": "rom_extract_private/course/H12_1.bin",
+      "file_size": 1536,
+      "world_group": "H",
+      "level": "12",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "H12_1_bgdat",
+      "source_path": "rom_extract_private/course/H12_1_bgdat.bin",
+      "file_size": 6562,
+      "world_group": "H",
+      "level": "12",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "H12_2",
+      "source_path": "rom_extract_private/course/H12_2.bin",
+      "file_size": 568,
+      "world_group": "H",
+      "level": "12",
+      "variant": "2",
+      "has_bgdat": false
+    },
+    {
+      "id": "H12_2_bgdat",
+      "source_path": "rom_extract_private/course/H12_2_bgdat.bin",
+      "file_size": 2052,
+      "world_group": "H",
+      "level": "12",
+      "variant": "2",
+      "has_bgdat": true
+    },
+    {
+      "id": "H12_3",
+      "source_path": "rom_extract_private/course/H12_3.bin",
+      "file_size": 384,
+      "world_group": "H",
+      "level": "12",
+      "variant": "3",
+      "has_bgdat": false
+    },
+    {
+      "id": "H12_3_bgdat",
+      "source_path": "rom_extract_private/course/H12_3_bgdat.bin",
+      "file_size": 422,
+      "world_group": "H",
+      "level": "12",
+      "variant": "3",
+      "has_bgdat": true
+    },
+    {
+      "id": "I01_1",
+      "source_path": "rom_extract_private/course/I01_1.bin",
+      "file_size": 368,
+      "world_group": "I",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "I01_1_bgdat",
+      "source_path": "rom_extract_private/course/I01_1_bgdat.bin",
+      "file_size": 62,
+      "world_group": "I",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "I02_1",
+      "source_path": "rom_extract_private/course/I02_1.bin",
+      "file_size": 316,
+      "world_group": "I",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "I02_1_bgdat",
+      "source_path": "rom_extract_private/course/I02_1_bgdat.bin",
+      "file_size": 72,
+      "world_group": "I",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "I03_1",
+      "source_path": "rom_extract_private/course/I03_1.bin",
+      "file_size": 316,
+      "world_group": "I",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "I03_1_bgdat",
+      "source_path": "rom_extract_private/course/I03_1_bgdat.bin",
+      "file_size": 72,
+      "world_group": "I",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "I04_1",
+      "source_path": "rom_extract_private/course/I04_1.bin",
+      "file_size": 376,
+      "world_group": "I",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "I04_1_bgdat",
+      "source_path": "rom_extract_private/course/I04_1_bgdat.bin",
+      "file_size": 72,
+      "world_group": "I",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "J01_1",
+      "source_path": "rom_extract_private/course/J01_1.bin",
+      "file_size": 548,
+      "world_group": "J",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "J01_1_bgdat",
+      "source_path": "rom_extract_private/course/J01_1_bgdat.bin",
+      "file_size": 502,
+      "world_group": "J",
+      "level": "01",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "J02_1",
+      "source_path": "rom_extract_private/course/J02_1.bin",
+      "file_size": 500,
+      "world_group": "J",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "J02_1_bgdat",
+      "source_path": "rom_extract_private/course/J02_1_bgdat.bin",
+      "file_size": 292,
+      "world_group": "J",
+      "level": "02",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "J03_1",
+      "source_path": "rom_extract_private/course/J03_1.bin",
+      "file_size": 500,
+      "world_group": "J",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "J03_1_bgdat",
+      "source_path": "rom_extract_private/course/J03_1_bgdat.bin",
+      "file_size": 1152,
+      "world_group": "J",
+      "level": "03",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "J04_1",
+      "source_path": "rom_extract_private/course/J04_1.bin",
+      "file_size": 596,
+      "world_group": "J",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "J04_1_bgdat",
+      "source_path": "rom_extract_private/course/J04_1_bgdat.bin",
+      "file_size": 732,
+      "world_group": "J",
+      "level": "04",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "J05_1",
+      "source_path": "rom_extract_private/course/J05_1.bin",
+      "file_size": 560,
+      "world_group": "J",
+      "level": "05",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "J05_1_bgdat",
+      "source_path": "rom_extract_private/course/J05_1_bgdat.bin",
+      "file_size": 942,
+      "world_group": "J",
+      "level": "05",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "J06_1",
+      "source_path": "rom_extract_private/course/J06_1.bin",
+      "file_size": 732,
+      "world_group": "J",
+      "level": "06",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "J06_1_bgdat",
+      "source_path": "rom_extract_private/course/J06_1_bgdat.bin",
+      "file_size": 1742,
+      "world_group": "J",
+      "level": "06",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "J07_1",
+      "source_path": "rom_extract_private/course/J07_1.bin",
+      "file_size": 1016,
+      "world_group": "J",
+      "level": "07",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "J07_1_bgdat",
+      "source_path": "rom_extract_private/course/J07_1_bgdat.bin",
+      "file_size": 962,
+      "world_group": "J",
+      "level": "07",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "J08_1",
+      "source_path": "rom_extract_private/course/J08_1.bin",
+      "file_size": 1272,
+      "world_group": "J",
+      "level": "08",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "J08_1_bgdat",
+      "source_path": "rom_extract_private/course/J08_1_bgdat.bin",
+      "file_size": 2082,
+      "world_group": "J",
+      "level": "08",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "J09_1",
+      "source_path": "rom_extract_private/course/J09_1.bin",
+      "file_size": 680,
+      "world_group": "J",
+      "level": "09",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "J09_1_bgdat",
+      "source_path": "rom_extract_private/course/J09_1_bgdat.bin",
+      "file_size": 1562,
+      "world_group": "J",
+      "level": "09",
+      "variant": "1",
+      "has_bgdat": true
+    },
+    {
+      "id": "J10_1",
+      "source_path": "rom_extract_private/course/J10_1.bin",
+      "file_size": 956,
+      "world_group": "J",
+      "level": "10",
+      "variant": "1",
+      "has_bgdat": false
+    },
+    {
+      "id": "J10_1_bgdat",
+      "source_path": "rom_extract_private/course/J10_1_bgdat.bin",
+      "file_size": 2452,
+      "world_group": "J",
+      "level": "10",
+      "variant": "1",
+      "has_bgdat": true
+    }
+  ]
+}

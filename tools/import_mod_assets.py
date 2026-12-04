@@ -1,0 +1,800 @@
+#!/usr/bin/env python3
+"""Extrae de la copia del jugador de Mario vs Luigi y de MiiBumm's Mega Item Mod los recursos que usa el
+port (flor de hielo y Super Hoja) a una carpeta propia. Nada de esto va en el proyecto: el juego la lee en
+tiempo de ejecución (variable MOD_ASSETS, user://mod_assets o la carpeta mod_assets/ del proyecto, ignorada).
+
+Uso: python3 import_mod_assets.py <carpeta MarioVsLuigi-Win64> <carpeta MMIM> <salida>
+Requiere UnityPy (pip install UnityPy)."""
+import glob, json, os, sys
+import UnityPy
+
+mvl, mmim, out = sys.argv[1:4]
+os.makedirs(out, exist_ok=True)
+open(os.path.join(out, ".gdignore"), "w").close()  # Godot no la importa: se lee en tiempo de ejecución
+
+
+def save(img, name):
+    img.convert("RGBA").save(os.path.join(out, name))
+
+
+def tr(t):
+    p, r = t.m_LocalPosition, t.m_LocalRotation
+    return {"pos": [p.x, p.y, p.z], "rot": [r.x, r.y, r.z, r.w], "scale": t.m_LocalScale.x}
+
+
+# --- Mario vs Luigi: flor de hielo ---
+env = UnityPy.load(glob.glob(os.path.join(mvl, "*_Data", "data.unity3d"))[0])
+want = {"IceFlower": "ice_flower.png", "reserve-ice": "reserve_ice.png"}
+for i in range(4):
+    want["iceball_%d" % i] = "iceball_%d.png" % i
+for i in (4, 5, 6):
+    want["Iceball_%d" % i] = "iceball_bit_%d.png" % i
+for o in env.objects:
+    if o.type.name == "Sprite" and o.peek_name() in want:
+        s = o.read()
+        save(s.image, want.pop(s.m_Name))
+    elif o.type.name == "Texture2D" and o.peek_name() in ("mario_tx_all_albedo", "mario_tx_all_iceflower_albedo", "mario_tx_cap_albedo", "mario_tx_cap_iceflower_albedo"):
+        t = o.read()  # texturas de Mario normal y de hielo (para pasar sus píxeles al modelo de la DS)
+        save(t.image, t.m_Name.replace("_albedo", "").replace("mario_tx_", "mvl_") + ".png")
+    elif o.type.name == "Texture2D" and o.peek_name() in ("frozencube", "ice-break"):
+        t = o.read()
+        save(t.image, t.m_Name.replace("-", "_") + ".png")
+
+# --- MMIM: Super Hoja (Mario mapache: orejas + cola, las piezas del propio Mario del mod) ---
+import numpy as np
+
+
+def mat4(t):
+    p, r, sc = t.m_LocalPosition, t.m_LocalRotation, t.m_LocalScale
+    x, y, z, w = r.x, r.y, r.z, r.w
+    R = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                  [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                  [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+    M = np.eye(4)
+    M[:3, :3] = R @ np.diag([sc.x, sc.y, sc.z])
+    M[:3, 3] = [p.x, p.y, p.z]
+    return M
+
+
+def chain_of(go):
+    t = [c.read() for c in go.m_Components if c.read().object_reader.type.name == "Transform"][0]
+    out = []
+    while t is not None:
+        out.append(t)
+        t = t.m_Father.read() if t.m_Father and t.m_Father.path_id else None
+    return out
+
+
+def model_mat(chain):
+    """Matriz del nodo en el espacio de `mario_model_mg` (sin su escala ×100)."""
+    names = [t.m_GameObject.read().m_Name for t in chain]
+    M = np.eye(4)
+    for t in chain[:names.index("mario_model_mg")]:
+        M = mat4(t) @ M
+    return M, names
+
+
+# Unity (mano izquierda, Z arriba bajo mario_model_mg) → modelo de la DS (Y arriba): (−x, z, −y) × 100.
+C = np.array([[-1, 0, 0], [0, 0, 1], [0, -1, 0]], float) * 100.0
+
+
+def bake(name, mesh, node_chain, bone, tex, skin=None):
+    M, names = model_mat(node_chain)
+    bi = names.index(bone)
+    B, _ = model_mat(node_chain[bi:])
+    if skin is not None:
+        # Malla con huesos: sus vértices están en el espacio de enlace; se colocan con el primer hueso
+        # (raíz de la cola): mundo = hueso · bindpose.
+        bones, bind = skin
+        bp = np.array([[bind[0].e00, bind[0].e01, bind[0].e02, bind[0].e03], [bind[0].e10, bind[0].e11, bind[0].e12, bind[0].e13],
+                       [bind[0].e20, bind[0].e21, bind[0].e22, bind[0].e23], [0, 0, 0, 1]])
+        M = model_mat(chain_of(bones[0].read().m_GameObject.read()))[0] @ bp
+    # Del hueso en la pose del prefab a su pose de enlace (= reposo de la DS): exacto aunque el prefab
+    # esté guardado en otra pose.
+    G = UB[bone] @ np.linalg.inv(B)
+    v, uv, f = [], [], []
+    for line in mesh.export().splitlines():
+        p = line.split()
+        if p and p[0] == "v":
+            # el OBJ de UnityPy ya invierte X: se deshace para usar las coordenadas de Unity
+            pu = np.array([-float(p[1]), float(p[2]), float(p[3]), 1.0])
+            v.append([round(float(x), 4) for x in C @ (G @ M @ pu)[:3]])
+        elif p and p[0] == "vt":
+            uv.append([float(x) for x in p[1:3]])
+        elif p and p[0] == "f":
+            f.append([int(x.split("/")[0]) - 1 for x in p[1:4]])
+    json.dump({"v": v, "uv": uv, "f": f, "bone": {"head": "face_1"}.get(bone, bone), "space": "model"}, open(os.path.join(out, name + ".json"), "w"))
+    save(tex.images[0] if hasattr(tex, "images") else tex.image, name + ".png")
+
+
+env = UnityPy.load(*glob.glob(os.path.join(mmim, "*_Data", "*.assets")))
+# Poses de enlace de los huesos del Mario del mod (malla `mario_model_mg.001`), en el espacio de
+# mario_model_mg con las mismas unidades que las poses del prefab.
+UB = {}
+for o in env.objects:
+    if o.type.name == "SkinnedMeshRenderer" and not UB:
+        try:
+            r = o.read()
+            go = r.m_GameObject.read()
+            ch = chain_of(go)
+            if go.m_Name != "mario_model_mg.001" or "PlayerMario" not in [t.m_GameObject.read().m_Name for t in ch]:
+                continue
+        except Exception:
+            continue
+        Wm = model_mat(ch)[0]
+        for b, bp in zip(r.m_Bones, r.m_Mesh.read().m_BindPose):
+            Bm = np.array([[bp.e00, bp.e01, bp.e02, bp.e03], [bp.e10, bp.e11, bp.e12, bp.e13], [bp.e20, bp.e21, bp.e22, bp.e23], [0, 0, 0, 1]])
+            W = Wm @ np.linalg.inv(Bm)
+            Rm = W[:3, :3] / np.linalg.norm(W[:3, :3], axis=0)
+            U = np.eye(4)
+            U[:3, :3] = Rm
+            U[:3, 3] = W[:3, 3] * 100.0
+            UB[b.read().m_GameObject.read().m_Name] = U
+done = set()
+for o in env.objects:
+    tn = o.type.name
+    if tn == "Texture2DArray" and o.peek_name() in ("tanooki", "mario_big") and o.peek_name() not in done:
+        done.add(o.peek_name())  # textura del traje de tanuki y la normal de Mario (mismo esquema)
+        save(o.read().images[0], "mmim_" + o.peek_name() + ".png")
+    elif tn == "Texture2D" and o.peek_name() in ("smb3leaf", "tailslash") and o.peek_name() not in done:
+        t = o.read()
+        done.add(t.m_Name)
+        img = t.image.convert("RGBA")
+        if t.m_Name == "smb3leaf":  # dos fotogramas de 16×18
+            for k in range(2):
+                save(img.crop((16 * k, 0, 16 * k + 16, 18)), "leaf_%d.png" % k)
+        else:
+            save(img, "tailslash.png")
+    elif tn == "Sprite" and o.peek_name() == "reserve_leaf" and "reserve_leaf" not in done:
+        done.add("reserve_leaf")
+        save(o.read().image, "reserve_leaf.png")
+    elif tn == "Sprite" and o.peek_name() in ("leaffall_0", "leaffall_1", "leaffall_2") and o.peek_name() not in done:
+        done.add(o.peek_name())  # hoja del nivel al estilo NSMB (con ojos), 3 fotogramas de balanceo
+        save(o.read().image, o.peek_name() + ".png")
+    elif tn in ("SkinnedMeshRenderer", "MeshRenderer"):
+        r = o.read()
+        try:
+            go = r.m_GameObject.read()
+            chain = chain_of(go)
+            names = [t.m_GameObject.read().m_Name for t in chain]
+            mats = [m.read() for m in r.m_Materials]
+        except Exception:
+            continue
+        if "PlayerMario" not in names or "LargeMario" not in names and "mario_model_mg" not in names:
+            continue
+        mname = mats[0].m_Name if mats else ""
+        texs = [v.m_Texture.read() for k, v in mats[0].m_SavedProperties.m_TexEnvs if v.m_Texture] if mats else []
+        if not texs:
+            continue
+        if tn == "MeshRenderer" and len(names) > 2 and names[1] == "tanookihands":
+            # Guantes del traje de tanuki (su malla no trae manos): A y B en cada muñeca.
+            side = "l" if names[2] == "wrist_l1" else "r"
+            key = "hand%s_%s" % (go.m_Name[-1], side)
+            if key not in done:
+                done.add(key)
+                mf = [c.read() for c in go.m_Components if c.read().object_reader.type.name == "MeshFilter"][0]
+                bake(key, mf.m_Mesh.read(), chain, names[2], texs[0])
+        elif go.m_Name == "scarf" and "scarf" not in done:
+            done.add("scarf")  # pañuelo rojo del cuello de Mario
+            if tn == "SkinnedMeshRenderer":
+                mesh = r.m_Mesh.read()
+                bake("scarf", mesh, chain, "spin", texs[0], (r.m_Bones, mesh.m_BindPose))
+            else:
+                mf = [c.read() for c in go.m_Components if c.read().object_reader.type.name == "MeshFilter"][0]
+                bake("scarf", mf.m_Mesh.read(), chain, "spin", texs[0])
+        elif tn == "SkinnedMeshRenderer" and mname == "tail" and "tail" not in done:
+            done.add("tail")
+            mesh = r.m_Mesh.read()
+            bake("tail", mesh, chain, "spin", texs[0], (r.m_Bones, mesh.m_BindPose))
+print("listo:", sorted(os.listdir(out)))
+
+
+# --- Cola de MMIM animada: sus clips (tailwait, tailattack, tailfly) aplicados a su esqueleto y piel,
+# guardados como posiciones de vértices por fotograma (60 por segundo) en el espacio de la DS. ---
+import struct, zlib
+from UnityPy.helpers.MeshHelper import MeshHandler
+
+
+def quat_mat(x, y, z, w):
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                     [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                     [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+
+
+def trs(p, q, s):
+    M = np.eye(4)
+    M[:3, :3] = quat_mat(*q) @ np.diag(s)
+    M[:3, 3] = p
+    return M
+
+
+def clip_curves(clip):
+    """Curvas del clip (streamed + dense + constantes) → función f(t) -> lista de valores."""
+    mc = clip.m_MuscleClip.m_Clip.data
+    raw = struct.pack("<%dI" % len(mc.m_StreamedClip.data), *mc.m_StreamedClip.data)
+    ns = mc.m_StreamedClip.curveCount
+    keys = {i: [] for i in range(ns)}  # índice -> [(t0, coefs)]
+    o = 0
+    while o + 8 <= len(raw):
+        t, n = struct.unpack_from("<fI", raw, o)
+        o += 8
+        for _ in range(n):
+            idx, a, b, c, d = struct.unpack_from("<I4f", raw, o)
+            o += 20
+            if idx in keys:
+                keys[idx].append((t, (a, b, c, d)))
+    dense = mc.m_DenseClip
+    nd = dense.m_CurveCount
+    const = list(mc.m_ConstantClip.data)
+
+    def at(t):
+        vals = []
+        for i in range(ns):
+            ks = keys[i]
+            k = ks[0]
+            for kk in ks:
+                if kk[0] <= t:
+                    k = kk
+            dt = t - k[0]
+            a, b, c, d = k[1]
+            vals.append(((a * dt + b) * dt + c) * dt + d)
+        if nd:
+            fi = min(int((t - dense.m_BeginTime) * dense.m_SampleRate), dense.m_FrameCount - 1)
+            vals += list(dense.m_SampleArray[fi * nd:(fi + 1) * nd])
+        return vals + const
+    return at
+
+
+tail_r = None
+clips = {}
+for o in env.objects:
+    if o.type.name == "AnimationClip" and o.peek_name() in ("tailwait", "tailattack", "tailfly") and o.peek_name() not in clips:
+        clips[o.peek_name()] = o.read()
+    elif o.type.name == "SkinnedMeshRenderer" and tail_r is None:
+        r = o.read()
+        try:
+            names = [t.m_GameObject.read().m_Name for t in chain_of(r.m_GameObject.read())]
+            if "PlayerMario" in names and r.m_Materials[0].read().m_Name == "tail":
+                tail_r = r
+        except Exception:
+            pass
+if tail_r is not None:
+    node_chain = chain_of(tail_r.m_GameObject.read())[1:]  # nodo padre con el Animator (raíz de las rutas)
+    root_t = node_chain[0]
+    Wroot, names = model_mat(node_chain)
+    Gspin = UB["spin"] @ np.linalg.inv(model_mat(node_chain[names.index("spin"):])[0])
+    # Árbol de transforms bajo el nodo raíz: ruta -> (transform, ruta del padre)
+    tree = {}
+
+    def walk(t, pre, parent):
+        for k in t.m_Children:
+            kt = k.read()
+            p = pre + kt.m_GameObject.read().m_Name
+            tree[p] = (kt, parent)
+            walk(kt, p + "/", p)
+    walk(root_t, "", None)
+    hash2path = {zlib.crc32(p.encode()): p for p in tree}
+    mesh = tail_r.m_Mesh.read()
+    h = MeshHandler(mesh)
+    h.process()
+    verts = [np.array(list(v[:3]) + [1.0]) for v in h.m_Vertices]
+    bw, bi = h.m_BoneWeights, h.m_BoneIndices
+    bone_paths = []
+    for b in tail_r.m_Bones:
+        bt = b.read()
+        bone_paths.append([p for p, (t, _) in tree.items() if t.object_reader.path_id == bt.object_reader.path_id][0])
+    binds = [np.array([[m.e00, m.e01, m.e02, m.e03], [m.e10, m.e11, m.e12, m.e13], [m.e20, m.e21, m.e22, m.e23], [0, 0, 0, 1]]) for m in mesh.m_BindPose]
+
+    def local_of(t):
+        p, q, s = t.m_LocalPosition, t.m_LocalRotation, t.m_LocalScale
+        return [p.x, p.y, p.z], [q.x, q.y, q.z, q.w], [s.x, s.y, s.z]
+
+    def frame_verts(overrides):
+        cache = {}
+
+        def world(p):
+            if p in cache:
+                return cache[p]
+            t, parent = tree[p]
+            pos, q, s = overrides.get(p, local_of(t))
+            M = trs(pos, q, s)
+            cache[p] = (world(parent) if parent else Wroot) @ M
+            return cache[p]
+        skin = [world(bp) @ binds[i] for i, bp in enumerate(bone_paths)]
+        out = []
+        for vi, v in enumerate(verts):
+            acc = np.zeros(4)
+            ws = bw[vi] if bw else [1.0]
+            ids = bi[vi] if bi else [0]
+            for w, j in zip(ws, ids):
+                if w > 0:
+                    acc += w * (skin[int(j)] @ v)
+            out.append([round(float(x), 4) for x in C @ (Gspin @ acc)[:3]])
+        return out
+    anims = {}
+    for cname, clip in clips.items():
+        at = clip_curves(clip)
+        binds_ = clip.m_ClipBindingConstant.genericBindings
+        frames = []
+        n = max(1, int(round(clip.m_MuscleClip.m_StopTime * 60)))
+        for fi in range(n):
+            vals = at(fi / 60.0)
+            ov = {}
+            k = 0
+            for b in binds_:
+                cnt = {1: 3, 2: 4, 3: 3, 4: 3}.get(b.attribute, 1)
+                p = hash2path.get(b.path)
+                if p is not None and b.typeID == 4:
+                    cur = ov.get(p) or [list(x) for x in local_of(tree[p][0])]
+                    seg = vals[k:k + cnt]
+                    if b.attribute == 1:
+                        cur[0] = seg
+                    elif b.attribute == 2:
+                        cur[1] = seg
+                    elif b.attribute == 3:
+                        cur[2] = seg
+                    ov[p] = cur
+                k += cnt
+            frames.append(frame_verts(ov))
+        anims[cname] = frames
+    tris = h.get_triangles()[0] if hasattr(h, "get_triangles") else []
+    uv = [list(u[:2]) for u in h.m_UV0]
+    flat = [list(t) for t in tris] if tris and not isinstance(tris[0], int) else [tris[i:i + 3] for i in range(0, len(tris), 3)]
+    json.dump({"bone": "spin", "space": "model", "uv": uv, "f": flat, "v": anims.get("tailwait", [frame_verts({})])[0], "anims": anims},
+              open(os.path.join(out, "tail.json"), "w"))
+    print("cola animada:", {k: len(v) for k, v in anims.items()})
+
+
+# --- Traje de tanuki de MMIM: su código cambia la malla del cuerpo por `mario_model` (tanookiMesh) con el
+# material `mat_mario_tanooki` (textura `tanooki`). Misma piel y huesos que el Mario normal del mod. ---
+tan = None
+body_smr = None
+for o in env.objects:
+    if o.type.name == "Mesh" and o.peek_name() == "mario_model" and tan is None:
+        m_ = o.read()
+        if len(m_.m_BindPose) == 16:  # la de Mario (16 huesos); hay otra homónima de otro personaje
+            tan = m_
+    elif o.type.name == "SkinnedMeshRenderer" and body_smr is None:
+        try:
+            r = o.read()
+            go = r.m_GameObject.read()
+            ch = chain_of(go)
+            if go.m_Name == "mario_model_mg.001" and "PlayerMario" in [t.m_GameObject.read().m_Name for t in ch]:
+                body_smr = (r, ch)
+        except Exception:
+            pass
+if tan is not None and body_smr is not None:
+    r, ch = body_smr
+    h = MeshHandler(tan)
+    h.process()
+    Wm = model_mat(ch)[0]
+    C2 = C * 100.0
+    bones = [{"head": "face_1"}.get(b.read().m_GameObject.read().m_Name, b.read().m_GameObject.read().m_Name) for b in r.m_Bones]
+    json.dump({"v": [[round(float(x), 4) for x in C2 @ (Wm @ np.array(list(p[:3]) + [1.0]))[:3]] for p in h.m_Vertices],
+               "uv": [list(u[:2]) for u in h.m_UV0], "w": [list(x) for x in h.m_BoneWeights], "i": [list(x) for x in h.m_BoneIndices],
+               "bones": bones, "subs": [[list(t) for t in sm] for sm in h.get_triangles()]},
+              open(os.path.join(out, "tanooki.json"), "w"))
+    print("traje de tanuki:", len(h.m_Vertices), "vértices,", [len(x) for x in h.get_triangles()], "triángulos")
+
+
+# --- Mario de Mario vs Luigi como modelo base: mallas (grande y pequeño, cabezas con y sin gorra),
+# texturas y animaciones. Las animaciones se guardan como cambio respecto a la pose de enlace en el
+# espacio del modelo de la DS; el juego las pasa a su esqueleto (las que no trae MvL salen de la ROM). ---
+import math
+mvl_env = UnityPy.load(glob.glob(os.path.join(mvl, "*_Data", "data.unity3d"))[0])
+
+
+def tr_of(go):
+    for c in go.m_Components:
+        try:
+            x = c.read()
+        except Exception:
+            continue
+        if x.object_reader.type.name == "Transform":
+            return x
+
+
+def chain_t(t):
+    out = []
+    while t is not None:
+        out.append(t)
+        t = t.m_Father.read() if t.m_Father and t.m_Father.path_id else None
+    return out
+
+
+MODEL_NODES = ("LargeMario", "SmallMario")
+
+
+def model_rel(chain):
+    """Matriz del nodo respecto al nodo del modelo (LargeMario / SmallMario)."""
+    names = [t.m_GameObject.read().m_Name for t in chain]
+    end = [k for k, n in enumerate(names) if n in MODEL_NODES][0]
+    M = np.eye(4)
+    for t in chain[:end]:
+        M = mat4(t) @ M
+    return M
+
+
+K = np.eye(4)
+K[:3, :3] = C  # (−x, z, −y) × 100: unidades del modelo de la DS
+Kinv = np.linalg.inv(K)
+BONE = {"head": "face_1"}
+TEX = {"mario_tx_all_albedo": "mvl_all.png", "mario_tx_all_fireflower_albedo": "mvl_all_fireflower.png",
+       "mario_tx_all_iceflower_albedo": "mvl_all_iceflower.png", "mario_eyes": "mvl_eyes.png",
+       "mario_eyes_nocap": "mvl_eyes_nocap.png", "mario_tx_head_albedo": "mvl_head.png",
+       "mario_tx_cap_albedo": "mvl_cap.png", "mario_tx_cap_fireflower_albedo": "mvl_cap_fireflower.png",
+       "mario_tx_cap_iceflower_albedo": "mvl_cap_iceflower.png", "blue_shell_tx_albedo": "blue_shell.png"}
+for o in mvl_env.objects:
+    if o.type.name == "Texture2D" and o.peek_name() in TEX and not os.path.exists(os.path.join(out, TEX[o.peek_name()])):
+        save(o.read().image, TEX[o.peek_name()])
+
+models = {"large": {}, "small": {}}
+root_go = {}
+for o in mvl_env.objects:
+    if o.type.name == "SkinnedMeshRenderer":
+        try:
+            r = o.read()
+            go = r.m_GameObject.read()
+            ch = chain_t(tr_of(go))
+            names = [t.m_GameObject.read().m_Name for t in ch]
+        except Exception:
+            continue
+        if "PlayerMario" not in names or go.m_Name not in ("body", "head_cap", "head_nocap"):
+            continue
+        size = "large" if "LargeMario" in names else ("small" if "SmallMario" in names else None)
+        if size is None or go.m_Name in models[size]:
+            continue
+        mesh = r.m_Mesh.read()
+        h = MeshHandler(mesh)
+        h.process()
+        # El nodo `body` (escala ×100, girado) hace de `mario_model_mg`: todo se mide en su espacio.
+        body_t = [t for t in tr_of([c for c in ch if c.m_GameObject.read().m_Name in MODEL_NODES][0].m_GameObject.read()).m_Children]
+        Tb = None
+        for kk in body_t:
+            kt = kk.read()
+            if kt.m_GameObject.read().m_Name == "body":
+                Tb = mat4(kt)
+        Fi = np.linalg.inv(Tb)
+        Wn = Fi @ model_rel(ch)
+        bones = [b.read() for b in r.m_Bones]
+        bnames = [BONE.get(b.m_GameObject.read().m_Name, b.m_GameObject.read().m_Name) for b in bones]
+        bind = {}
+        for b, bn, bp in zip(bones, bnames, mesh.m_BindPose):
+            B = np.array([[bp.e00, bp.e01, bp.e02, bp.e03], [bp.e10, bp.e11, bp.e12, bp.e13], [bp.e20, bp.e21, bp.e22, bp.e23], [0, 0, 0, 1]])
+            bind[bn] = (Wn @ np.linalg.inv(B), b, Fi)
+        v = [[round(float(x), 4) for x in (K @ (Wn @ np.array(list(p[:3]) + [1.0])))[:3]] for p in h.m_Vertices]
+        texs = []
+        for m in r.m_Materials:
+            mt = m.read()
+            tn = [vv.m_Texture.read().m_Name for k, vv in mt.m_SavedProperties.m_TexEnvs if vv.m_Texture]
+            texs.append([mt.m_Name, tn[0] if tn else ""])
+        models[size][go.m_Name] = {"v": v, "uv": [list(u[:2]) for u in h.m_UV0], "w": [list(x) for x in h.m_BoneWeights],
+                                   "i": [list(x) for x in h.m_BoneIndices], "bones": bnames,
+                                   "subs": [[list(t) for t in sm] for sm in h.get_triangles()], "mats": texs, "_bind": bind}
+        if size not in root_go:
+            root_go[size] = [t for t in ch if t.m_GameObject.read().m_Name in MODEL_NODES][0]
+
+# Piezas rígidas de MvL sobre un hueso: gorra en la mano (meta) y caparazón azul (hueso `spin`).
+for go_name, bone_name, out_name in (("cap_in_hand", "wrist_r1", "mvl_cap_in_hand"), ("blue_shell", "spin", "mvl_blue_shell")):
+    if "body" not in models["large"]:
+        break
+    for o in mvl_env.objects:
+        if o.type.name != "MeshRenderer":
+            continue
+        try:
+            r = o.read()
+            go = r.m_GameObject.read()
+            if go.m_Name != go_name:
+                continue
+            ch = chain_t(tr_of(go))
+            nm = [t.m_GameObject.read().m_Name for t in ch]
+            if "LargeMario" not in nm:
+                continue
+        except Exception:
+            continue
+        Ubw, bw_t, Fi = models["large"]["body"]["_bind"][bone_name]
+        wi = nm.index(bone_name)
+        Wp_w = Fi @ model_rel(ch[wi:])
+        G = Ubw @ np.linalg.inv(Wp_w)
+        Mc = Fi @ model_rel(ch)
+        mf = [c.read() for c in go.m_Components if c.read().object_reader.type.name == "MeshFilter"][0]
+        h = MeshHandler(mf.m_Mesh.read())
+        h.process()
+        json.dump({"v": [[round(float(x), 4) for x in (K @ (G @ Mc @ np.array(list(p_[:3]) + [1.0])))[:3]] for p_ in h.m_Vertices],
+                   "uv": [list(u[:2]) for u in h.m_UV0], "f": [list(t) for sm in h.get_triangles() for t in sm],
+                   "bone": bone_name, "space": "model"}, open(os.path.join(out, out_name + ".json"), "w"))
+        print(out_name, len(h.m_Vertices), "vértices")
+        break
+
+# Árbol de transforms bajo LargeMario / SmallMario (raíz del Animator: rutas de las curvas).
+tree = {}
+
+
+def walk2(t, pre, parent):
+    for k in t.m_Children:
+        kt = k.read()
+        p = pre + kt.m_GameObject.read().m_Name
+        tree[p] = (kt, parent)
+        walk2(kt, p + "/", p)
+def make_tree(size):
+    global tree, hash2path
+    tree = {}
+    walk2(root_go[size], "", None)
+    hash2path = {zlib.crc32(p.encode()): p for p in tree}
+
+
+def _qmul(a, b):
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return [aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+            aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz]
+
+
+EULER_ORDER = os.environ.get("EULER_ORDER", "XYZ")  # medido: con ZXY la pose de reposo de MvL sale con las piernas dobladas
+
+
+def euler_q(x, y, z, order=None):
+    """Curvas de Euler de Unity (grados). Orden de aplicación de los ejes (primero → último): los clips
+    importados del FBX (nombre con «|») van en XYZ; los hechos en el editor de Unity, en ZXY."""
+    q = {"X": [math.sin(math.radians(x) / 2), 0, 0, math.cos(math.radians(x) / 2)],
+         "Y": [0, math.sin(math.radians(y) / 2), 0, math.cos(math.radians(y) / 2)],
+         "Z": [0, 0, math.sin(math.radians(z) / 2), math.cos(math.radians(z) / 2)]}
+    r = [0, 0, 0, 1]
+    for ax in (order or EULER_ORDER):  # el primero se aplica primero: queda a la derecha
+        r = _qmul(q[ax], r)
+    return r
+
+
+ctrl = None
+for o in mvl_env.objects:
+    if o.type.name == "AnimatorController" and o.peek_name() == "LargeMario":
+        ctrl = o.read()
+clips = {"large": {}, "small": {}}
+for p in ctrl.m_AnimationClips:
+    c = p.read()
+    n = c.m_Name
+    if n.startswith("mario_model_mg|"):
+        n = n.split("|", 1)[1].replace("_mario_model_mg", "").replace(".001", "")
+        if n not in clips["large"]:
+            clips["large"][n] = c
+# Mario pequeño: sus clips propios del FBX (small_model|…), los del controlador SmallMario de MvL.
+for o in mvl_env.objects:
+    if o.type.name == "AnimationClip" and o.peek_name().startswith("small_model|"):
+        n = o.peek_name().split("|", 1)[1].replace("_small_model", "").replace(".001", "")
+        clips["small"].setdefault(n, o.read())
+
+anims = {"large": {}, "small": {}}
+for size, mdl in models.items():
+    if "body" not in mdl or size not in root_go:
+        continue
+    make_tree(size)
+    bind = dict(mdl["body"]["_bind"])
+    for part in ("head_cap", "head_nocap"):
+        if part in mdl:
+            for k2, v2 in mdl[part]["_bind"].items():
+                bind.setdefault(k2, v2)
+    pre = ""
+    bone_path = {}
+    for bn, (Ub, bt, Fi) in bind.items():
+        bone_path[bn] = [p for p, (t, _) in tree.items() if t.object_reader.path_id == bt.object_reader.path_id][0]
+    for cname, clip in clips[size].items():
+        at = clip_curves(clip)
+        nfr = max(1, int(round(clip.m_MuscleClip.m_StopTime * 60)) + 1)
+        frames = []
+        for fi in range(nfr):
+            vals = at(min(fi / 60.0, clip.m_MuscleClip.m_StopTime))
+            ov = {}
+            k = 0
+            for b in clip.m_ClipBindingConstant.genericBindings:
+                cnt = {1: 3, 2: 4, 3: 3, 4: 3}.get(b.attribute, 1)
+                p = hash2path.get(b.path)
+                if p is not None and b.typeID == 4 and p.startswith(pre):
+                    t0 = tree[p][0]
+                    cur = ov.get(p) or [[t0.m_LocalPosition.x, t0.m_LocalPosition.y, t0.m_LocalPosition.z],
+                                        [t0.m_LocalRotation.x, t0.m_LocalRotation.y, t0.m_LocalRotation.z, t0.m_LocalRotation.w],
+                                        [t0.m_LocalScale.x, t0.m_LocalScale.y, t0.m_LocalScale.z]]
+                    seg = vals[k:k + cnt]
+                    if b.attribute == 1:
+                        cur[0] = seg
+                    elif b.attribute == 2:
+                        cur[1] = seg
+                    elif b.attribute == 3:
+                        cur[2] = seg
+                    elif b.attribute == 4:
+                        cur[1] = euler_q(*seg, order=("XYZ" if "|" in clip.m_Name else "ZXY"))
+                    ov[p] = cur
+                k += cnt
+            cache = {}
+
+            def world(p):
+                if p in cache:
+                    return cache[p]
+                t, parent = tree[p]
+                if t.m_GameObject.read().m_Name in MODEL_NODES:
+                    cache[p] = Fi
+                    return cache[p]
+                pos, q, sc = ov.get(p) or [[t.m_LocalPosition.x, t.m_LocalPosition.y, t.m_LocalPosition.z],
+                                          [t.m_LocalRotation.x, t.m_LocalRotation.y, t.m_LocalRotation.z, t.m_LocalRotation.w],
+                                          [t.m_LocalScale.x, t.m_LocalScale.y, t.m_LocalScale.z]]
+                M = trs(pos, q, sc)
+                cache[p] = (world(parent) if parent else Fi) @ M
+                return cache[p]
+            fr = {}
+            for bn, (Ub, bt, _f) in bind.items():
+                D = K @ (world(bone_path[bn]) @ np.linalg.inv(Ub)) @ Kinv
+                fr[bn] = [round(float(x), 5) for x in D[:3, :].flatten()]
+            frames.append(fr)
+        anims[size][cname] = frames
+
+# --- Animaciones de Mario de MMIM para el traje de tanuki (coletazo, vuelo/planeo, giro), con el mismo
+# método: cambio respecto a la pose de enlace, en el espacio del modelo de la DS. ---
+def mmim_anims(env_, wanted):
+    smr = None
+    for o in env_.objects:
+        if o.type.name == "SkinnedMeshRenderer":
+            try:
+                r = o.read()
+                go = r.m_GameObject.read()
+                ch = chain_t(tr_of(go))
+                nm = [t.m_GameObject.read().m_Name for t in ch]
+                if go.m_Name == "mario_model_mg.001" and "PlayerMario" in nm and len(r.m_Bones) == 16:
+                    smr = (r, ch, nm)
+                    break
+            except Exception:
+                continue
+    r, ch, nm = smr
+    mmg = ch[nm.index("mario_model_mg")]
+    Fi_ = np.linalg.inv(mat4(mmg))  # dentro de mario_model_mg (con su escala), como el nodo `body` de MvL
+    bind_ = {}
+    for b, bp in zip(r.m_Bones, r.m_Mesh.read().m_BindPose):
+        B = np.array([[bp.e00, bp.e01, bp.e02, bp.e03], [bp.e10, bp.e11, bp.e12, bp.e13], [bp.e20, bp.e21, bp.e22, bp.e23], [0, 0, 0, 1]])
+        Ub = mat4(ch[0]) @ np.linalg.inv(B)
+        Ub[:3, :3] /= np.linalg.norm(Ub[:3, :3], axis=0)  # el nodo de la malla lleva escala ×0,01:
+        Ub[:3, 3] *= 100.0                                  # se quita para estar en las unidades de los huesos
+        bind_[BONE.get(b.read().m_GameObject.read().m_Name, b.read().m_GameObject.read().m_Name)] = (Ub, b.read())
+    clips_ = {}
+    for o in env_.objects:
+        if o.type.name == "AnimationClip" and o.peek_name() in wanted and o.peek_name() not in clips_:
+            clips_[o.peek_name()] = o.read()
+    # Raíz del Animator: el antepasado desde el que las rutas de las curvas cuadran.
+    hashes = set()
+    for c in clips_.values():
+        hashes |= {b.path for b in c.m_ClipBindingConstant.genericBindings}
+    root = None
+    for anc in ch[1:]:
+        tr_ = {}
+        walk_into(anc, "", None, tr_)
+        if sum(1 for p in tr_ if zlib.crc32(p.encode()) in hashes) > 8:
+            root, tree_ = anc, tr_
+            break
+    h2p = {zlib.crc32(p.encode()): p for p in tree_}
+    bpath = {bn: [p for p, (t, _) in tree_.items() if t.object_reader.path_id == bt.object_reader.path_id][0] for bn, (Ub, bt) in bind_.items()}
+    res = {}
+    for cname, clip in clips_.items():
+        at = clip_curves(clip)
+        nfr = max(1, int(round(clip.m_MuscleClip.m_StopTime * 60)) + 1)
+        frames = []
+        for fi in range(nfr):
+            vals = at(min(fi / 60.0, clip.m_MuscleClip.m_StopTime))
+            ov, k = {}, 0
+            for b in clip.m_ClipBindingConstant.genericBindings:
+                cnt = {1: 3, 2: 4, 3: 3, 4: 3}.get(b.attribute, 1)
+                p = h2p.get(b.path)
+                if p is not None and b.typeID == 4:
+                    t0 = tree_[p][0]
+                    cur = ov.get(p) or [[t0.m_LocalPosition.x, t0.m_LocalPosition.y, t0.m_LocalPosition.z],
+                                        [t0.m_LocalRotation.x, t0.m_LocalRotation.y, t0.m_LocalRotation.z, t0.m_LocalRotation.w],
+                                        [t0.m_LocalScale.x, t0.m_LocalScale.y, t0.m_LocalScale.z]]
+                    seg = vals[k:k + cnt]
+                    if b.attribute == 1:
+                        cur[0] = seg
+                    elif b.attribute == 2:
+                        cur[1] = seg
+                    elif b.attribute == 3:
+                        cur[2] = seg
+                    elif b.attribute == 4:
+                        cur[1] = euler_q(*seg, order=("XYZ" if "|" in clip.m_Name else "ZXY"))
+                    ov[p] = cur
+                k += cnt
+            cache = {}
+
+            def world(p):
+                if p in cache:
+                    return cache[p]
+                t, parent = tree_[p]
+                if t.object_reader.path_id == mmg.object_reader.path_id:
+                    # Si el clip mueve el propio mario_model_mg (giro del coletazo), se aplica ese cambio.
+                    cache[p] = np.linalg.inv(mat4(mmg)) @ trs(*ov[p]) if p in ov else np.eye(4)
+                    return cache[p]
+                pos, q, sc = ov.get(p) or [[t.m_LocalPosition.x, t.m_LocalPosition.y, t.m_LocalPosition.z],
+                                          [t.m_LocalRotation.x, t.m_LocalRotation.y, t.m_LocalRotation.z, t.m_LocalRotation.w],
+                                          [t.m_LocalScale.x, t.m_LocalScale.y, t.m_LocalScale.z]]
+                cache[p] = (world(parent) if parent else np.eye(4)) @ trs(pos, q, sc)
+                return cache[p]
+            fr = {}
+            for bn, (Ub, bt) in bind_.items():
+                D = K @ (world(bpath[bn]) @ np.linalg.inv(Ub)) @ Kinv
+                fr[bn] = [round(float(x), 5) for x in D[:3, :].flatten()]
+            frames.append(fr)
+        res[cname.split("|")[-1]] = frames
+    return res
+
+
+def walk_into(t, pre, parent, acc):
+    for k in t.m_Children:
+        kt = k.read()
+        p = pre + kt.m_GameObject.read().m_Name
+        acc[p] = (kt, parent)
+        walk_into(kt, p + "/", p, acc)
+
+
+try:
+    # Los que usa su Animator: coletazo = `3dLand-tail_attack` (×1,5), planeo = `tanookifly` (×1,3).
+    extra = mmim_anims(env, {"3dLand-tail_attack", "mario_model_mg|tanookifly", "mario_model_mg|spin_attack"})
+    # `3dLand-tail_attack` solo gira mario_model_mg (vuelta completa); el resto del cuerpo sigue con su
+    # animación. Se guarda ese giro (grados por fotograma a 60 por segundo).
+    spin = extra.pop("3dLand-tail_attack", None)
+    if spin:
+        yaw = []
+        for fr in spin:
+            M = np.array(fr["skl_root"]).reshape(3, 4)[:, :3]
+            fwd = M @ np.array([0.0, 0.0, 1.0])
+            yaw.append(math.degrees(math.atan2(fwd[0], fwd[2])))
+        for k in range(1, len(yaw)):  # sin saltos de ±360
+            while yaw[k] - yaw[k - 1] > 180:
+                yaw[k] -= 360
+            while yaw[k] - yaw[k - 1] < -180:
+                yaw[k] += 360
+        anims["tail_spin_yaw"] = [round(y, 2) for y in yaw]
+    anims["large"].update(extra)
+    print("animaciones de MMIM:", {k: len(v) for k, v in extra.items()})
+except Exception as e:
+    print("sin animaciones de MMIM:", e)
+
+for size in models:
+    for part in models[size].values():
+        part.pop("_bind", None)
+json.dump({"models": models, "anims": anims}, open(os.path.join(out, "mvl_mario.json"), "w"))
+
+# Caparazón azul en el nivel: sprite `Shell` de la hoja de objetos de MvL.
+for o in mvl_env.objects:
+    if o.type.name == "Sprite" and o.peek_name() == "Shell":
+        try:
+            sp = o.read()
+            if sp.m_RD.texture.read().m_Name == "powerups":
+                save(sp.image, "blue_shell_item.png")
+                break
+        except Exception:
+            pass
+
+# Sonidos (FSB5 Vorbis): necesita libvorbis/libvorbisenc del sistema; ver fsbvorbis.py.
+try:
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import fsbvorbis
+    from UnityPy.helpers.ResourceReader import get_resource_data
+    WANT = {mvl: ["iceball_shoot", "iceball_break", "freeze", "freeze_shatter", "freeze_melt", "blueshell_enter",
+                  "shell_kick", "ice_skidding"],
+            mmim: ["tanookiswipe", "tanookifloat"]}
+    os.makedirs(os.path.join(out, "sfx"), exist_ok=True)
+    got = []
+    for game, names in WANT.items():
+        senv = UnityPy.load(glob.glob(os.path.join(game, "*_Data"))[0])
+        for o in senv.objects:
+            if o.type.name != "AudioClip":
+                continue
+            a = o.read()
+            if a.m_Name not in names or a.m_Name in got:
+                continue
+            r = a.m_Resource
+            raw = get_resource_data(r.m_Source, a.object_reader.assets_file, r.m_Offset, r.m_Size)
+            try:
+                rate, ch, pcm = fsbvorbis.fsb_to_wavs(bytes(raw))[0]
+            except Exception as e:
+                print("sonido", a.m_Name, "no:", e)
+                continue
+            fsbvorbis.save(os.path.join(out, "sfx", a.m_Name + ".wav"), rate, ch, pcm)
+            got.append(a.m_Name)
+    print("sonidos:", got)
+except Exception as e:
+    print("sin sonidos:", e)
+print("Mario de MvL:", {s: list(m) for s, m in models.items()}, {k: len(v) for k, v in anims.items()}, "animaciones")

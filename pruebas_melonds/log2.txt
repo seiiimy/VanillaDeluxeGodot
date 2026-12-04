@@ -1,0 +1,162 @@
+Godot Engine v4.7.2.stable.official.ed1daf0bf - https://godotengine.org
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+OpenGL API 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 20.1.2, 256 bits)
+
+ready=true warn=
+build ms=123 size=(267, 32) rects=45 slopes=2 coins=48 q=8 bricks=36 hidden=5 sprites=29 view=[P: (48.0, 176.0), S: (4224.0, 320.0)] time=400
+t=1.0 pos=(181.0, 480.0) vel=(150.0, 0.0) floor=true state=0 size=0 lives=5 coins=0
+t=2.0 pos=(331.0, 429.0) vel=(150.0, 173.0) floor=false state=0 size=0 lives=5 coins=0
+t=3.0 pos=(474.0, 480.0) vel=(5.0, 0.0) floor=true state=0 size=0 lives=5 coins=1
+t=4.0 pos=(511.0, 447.0) vel=(119.0, 255.0) floor=false state=0 size=0 lives=5 coins=4
+t=5.0 pos=(572.0, 409.0) vel=(83.0, 122.0) floor=false state=0 size=0 lives=5 coins=6
+t=6.0 pos=(713.0, 356.0) vel=(150.0, -38.0) floor=false state=0 size=0 lives=5 coins=7
+t=7.0 pos=(772.0, 410.0) vel=(131.0, 259.0) floor=false state=0 size=0 lives=5 coins=8
+t=8.0 pos=(859.0, 432.0) vel=(43.0, -101.0) floor=false state=0 size=0 lives=5 coins=8
+t=9.0 pos=(938.0, 431.0) vel=(0.0, -33.0) floor=false state=4 size=0 lives=5 coins=9
+t=10.0 pos=(938.0, 645.0) vel=(0.0, 270.0) floor=false state=4 size=0 lives=5 coins=9
+ready=true warn=
+build ms=115 size=(267, 32) rects=45 slopes=2 coins=48 q=8 bricks=36 hidden=5 sprites=29 view=[P: (48.0, 176.0), S: (4224.0, 320.0)] time=400
+t=1.0 pos=(181.0, 480.0) vel=(150.0, 0.0) floor=true state=0 size=0 lives=4 coins=9
+t=2.0 pos=(331.0, 429.0) vel=(150.0, 173.0) floor=false state=0 size=0 lives=4 coins=9
+t=3.0 pos=(474.0, 480.0) vel=(5.0, 0.0) floor=true state=0 size=0 lives=4 coins=9
+t=4.0 pos=(511.0, 447.0) vel=(119.0, 255.0) floor=false state=0 size=0 lives=4 coins=12
+t=5.0 pos=(572.0, 410.0) vel=(83.0, 124.0) floor=false state=0 size=0 lives=4 coins=14
+t=6.0 pos=(713.0, 356.0) vel=(150.0, -38.0) floor=false state=0 size=0 lives=4 coins=15
+t=7.0 pos=(772.0, 410.0) vel=(131.0, 259.0) floor=false state=0 size=0 lives=4 coins=15
+t=8.0 pos=(859.0, 432.0) vel=(43.0, -101.0) floor=false state=0 size=0 lives=4 coins=15
+t=9.0 pos=(938.0, 431.0) vel=(0.0, -33.0) floor=false state=4 size=0 lives=4 coins=16
+t=10.0 pos=(938.0, 645.0) vel=(0.0, 270.0) floor=false state=4 size=0 lives=4 coins=16
+ready=true warn=
+build ms=103 size=(267, 32) rects=45 slopes=2 coins=48 q=8 bricks=36 hidden=5 sprites=29 view=[P: (48.0, 176.0), S: (4224.0, 320.0)] time=400
+t=1.0 pos=(181.0, 480.0) vel=(150.0, 0.0) floor=true state=0 size=0 lives=3 coins=16
+t=2.0 pos=(331.0, 429.0) vel=(150.0, 173.0) floor=false state=0 size=0 lives=3 coins=16
+t=3.0 pos=(474.0, 480.0) vel=(5.0, 0.0) floor=true state=0 size=0 lives=3 coins=17
+t=4.0 pos=(511.0, 447.0) vel=(119.0, 255.0) floor=false state=0 size=0 lives=3 coins=20
+t=5.0 pos=(572.0, 410.0) vel=(83.0, 124.0) floor=false state=0 size=0 lives=3 coins=22
+t=6.0 pos=(713.0, 356.0) vel=(150.0, -38.0) floor=false state=0 size=0 lives=3 coins=23
+t=7.0 pos=(772.0, 410.0) vel=(131.0, 259.0) floor=false state=0 size=0 lives=3 coins=24
+t=8.0 pos=(859.0, 432.0) vel=(43.0, -101.0) floor=false state=0 size=0 lives=3 coins=24
+t=9.0 pos=(938.0, 431.0) vel=(0.0, -33.0) floor=false state=4 size=0 lives=3 coins=25
+t=10.0 pos=(938.0, 645.0) vel=(0.0, 270.0) floor=false state=4 size=0 lives=3 coins=25
+ready=true warn=
+build ms=111 size=(267, 32) rects=45 slopes=2 coins=48 q=8 bricks=36 hidden=5 sprites=29 view=[P: (48.0, 176.0), S: (4224.0, 320.0)] time=400
+t=1.0 pos=(181.0, 480.0) vel=(150.0, 0.0) floor=true state=0 size=0 lives=2 coins=25
+t=2.0 pos=(331.0, 429.0) vel=(150.0, 173.0) floor=false state=0 size=0 lives=2 coins=25
+t=3.0 pos=(474.0, 480.0) vel=(5.0, 0.0) floor=true state=0 size=0 lives=2 coins=25
+t=4.0 pos=(511.0, 447.0) vel=(119.0, 255.0) floor=false state=0 size=0 lives=2 coins=28
+t=5.0 pos=(572.0, 410.0) vel=(83.0, 124.0) floor=false state=0 size=0 lives=2 coins=30
+t=6.0 pos=(713.0, 356.0) vel=(150.0, -38.0) floor=false state=0 size=0 lives=2 coins=31
+t=7.0 pos=(772.0, 410.0) vel=(131.0, 259.0) floor=false state=0 size=0 lives=2 coins=31
+t=8.0 pos=(859.0, 432.0) vel=(43.0, -101.0) floor=false state=0 size=0 lives=2 coins=31
+t=9.0 pos=(938.0, 431.0) vel=(0.0, -33.0) floor=false state=4 size=0 lives=2 coins=32
+t=10.0 pos=(938.0, 645.0) vel=(0.0, 270.0) floor=false state=4 size=0 lives=2 coins=32
+ready=true warn=
+build ms=112 size=(267, 32) rects=45 slopes=2 coins=48 q=8 bricks=36 hidden=5 sprites=29 view=[P: (48.0, 176.0), S: (4224.0, 320.0)] time=400
+t=1.0 pos=(181.0, 480.0) vel=(150.0, 0.0) floor=true state=0 size=0 lives=1 coins=32
+t=2.0 pos=(331.0, 429.0) vel=(150.0, 173.0) floor=false state=0 size=0 lives=1 coins=32
+t=3.0 pos=(474.0, 480.0) vel=(5.0, 0.0) floor=true state=0 size=0 lives=1 coins=32
+t=4.0 pos=(511.0, 447.0) vel=(119.0, 255.0) floor=false state=0 size=0 lives=1 coins=35
+t=5.0 pos=(572.0, 410.0) vel=(83.0, 124.0) floor=false state=0 size=0 lives=1 coins=37
+t=6.0 pos=(713.0, 356.0) vel=(150.0, -38.0) floor=false state=0 size=0 lives=1 coins=38
+t=7.0 pos=(772.0, 410.0) vel=(131.0, 259.0) floor=false state=0 size=0 lives=1 coins=38
+t=8.0 pos=(859.0, 432.0) vel=(43.0, -101.0) floor=false state=0 size=0 lives=1 coins=38
+t=9.0 pos=(938.0, 431.0) vel=(0.0, -33.0) floor=false state=4 size=0 lives=1 coins=39
+t=10.0 pos=(938.0, 645.0) vel=(0.0, 270.0) floor=false state=4 size=0 lives=1 coins=39
+t=11.0 pos=(938.0, 902.0) vel=(0.0, 270.0) floor=false state=4 size=0 lives=5 coins=0
+t=12.0 pos=(938.0, 902.0) vel=(0.0, 270.0) floor=false state=4 size=0 lives=5 coins=0
+ready=true warn=
+build ms=118 size=(267, 32) rects=45 slopes=2 coins=48 q=8 bricks=36 hidden=5 sprites=29 view=[P: (48.0, 176.0), S: (4224.0, 320.0)] time=400
+t=1.0 pos=(181.0, 480.0) vel=(150.0, 0.0) floor=true state=0 size=0 lives=5 coins=0
+t=2.0 pos=(331.0, 429.0) vel=(150.0, 173.0) floor=false state=0 size=0 lives=5 coins=0
+t=3.0 pos=(474.0, 480.0) vel=(5.0, 0.0) floor=true state=0 size=0 lives=5 coins=1
+t=4.0 pos=(511.0, 447.0) vel=(119.0, 255.0) floor=false state=0 size=0 lives=5 coins=4
+t=5.0 pos=(572.0, 410.0) vel=(83.0, 124.0) floor=false state=0 size=0 lives=5 coins=6
+t=6.0 pos=(713.0, 356.0) vel=(150.0, -38.0) floor=false state=0 size=0 lives=5 coins=7
+t=7.0 pos=(772.0, 410.0) vel=(131.0, 259.0) floor=false state=0 size=0 lives=5 coins=8
+t=8.0 pos=(859.0, 432.0) vel=(43.0, -101.0) floor=false state=0 size=0 lives=5 coins=8
+t=9.0 pos=(938.0, 430.0) vel=(0.0, -20.0) floor=false state=4 size=0 lives=5 coins=9
+t=10.0 pos=(938.0, 649.0) vel=(0.0, 270.0) floor=false state=4 size=0 lives=5 coins=9
+ready=true warn=
+build ms=102 size=(267, 32) rects=45 slopes=2 coins=48 q=8 bricks=36 hidden=5 sprites=29 view=[P: (48.0, 176.0), S: (4224.0, 320.0)] time=400
+t=1.0 pos=(181.0, 480.0) vel=(150.0, 0.0) floor=true state=0 size=0 lives=4 coins=9
+t=2.0 pos=(331.0, 429.0) vel=(150.0, 173.0) floor=false state=0 size=0 lives=4 coins=9
+t=3.0 pos=(474.0, 480.0) vel=(5.0, 0.0) floor=true state=0 size=0 lives=4 coins=9
+t=4.0 pos=(511.0, 447.0) vel=(119.0, 255.0) floor=false state=0 size=0 lives=4 coins=12
+t=5.0 pos=(572.0, 410.0) vel=(83.0, 124.0) floor=false state=0 size=0 lives=4 coins=14
+t=6.0 pos=(713.0, 356.0) vel=(150.0, -38.0) floor=false state=0 size=0 lives=4 coins=15
+t=7.0 pos=(772.0, 410.0) vel=(131.0, 259.0) floor=false state=0 size=0 lives=4 coins=15
+t=8.0 pos=(859.0, 432.0) vel=(43.0, -101.0) floor=false state=0 size=0 lives=4 coins=15
+t=9.0 pos=(938.0, 431.0) vel=(0.0, -33.0) floor=false state=4 size=0 lives=4 coins=16
+t=10.0 pos=(938.0, 645.0) vel=(0.0, 270.0) floor=false state=4 size=0 lives=4 coins=16
+ready=true warn=
+build ms=138 size=(267, 32) rects=45 slopes=2 coins=48 q=8 bricks=36 hidden=5 sprites=29 view=[P: (48.0, 176.0), S: (4224.0, 320.0)] time=400
+t=1.0 pos=(181.0, 480.0) vel=(150.0, 0.0) floor=true state=0 size=0 lives=3 coins=16
+t=2.0 pos=(331.0, 429.0) vel=(150.0, 173.0) floor=false state=0 size=0 lives=3 coins=16
+t=3.0 pos=(474.0, 480.0) vel=(5.0, 0.0) floor=true state=0 size=0 lives=3 coins=16
+t=4.0 pos=(511.0, 447.0) vel=(119.0, 255.0) floor=false state=0 size=0 lives=3 coins=19
+t=5.0 pos=(572.0, 410.0) vel=(83.0, 124.0) floor=false state=0 size=0 lives=3 coins=21
+t=6.0 pos=(713.0, 356.0) vel=(150.0, -38.0) floor=false state=0 size=0 lives=3 coins=22
+t=7.0 pos=(772.0, 410.0) vel=(131.0, 259.0) floor=false state=0 size=0 lives=3 coins=22
+t=8.0 pos=(859.0, 432.0) vel=(43.0, -101.0) floor=false state=0 size=0 lives=3 coins=22
+t=9.0 pos=(938.0, 431.0) vel=(0.0, -33.0) floor=false state=4 size=0 lives=3 coins=23
+t=10.0 pos=(938.0, 645.0) vel=(0.0, 270.0) floor=false state=4 size=0 lives=3 coins=23
+ready=true warn=
+build ms=115 size=(267, 32) rects=45 slopes=2 coins=48 q=8 bricks=36 hidden=5 sprites=29 view=[P: (48.0, 176.0), S: (4224.0, 320.0)] time=400
+t=1.0 pos=(181.0, 480.0) vel=(150.0, 0.0) floor=true state=0 size=0 lives=2 coins=23
+t=2.0 pos=(331.0, 429.0) vel=(150.0, 173.0) floor=false state=0 size=0 lives=2 coins=23
+t=3.0 pos=(474.0, 480.0) vel=(5.0, 0.0) floor=true state=0 size=0 lives=2 coins=23
+t=4.0 pos=(511.0, 447.0) vel=(119.0, 255.0) floor=false state=0 size=0 lives=2 coins=26
+t=5.0 pos=(572.0, 410.0) vel=(83.0, 124.0) floor=false state=0 size=0 lives=2 coins=28
+t=6.0 pos=(713.0, 356.0) vel=(150.0, -38.0) floor=false state=0 size=0 lives=2 coins=29
+t=7.0 pos=(772.0, 410.0) vel=(131.0, 259.0) floor=false state=0 size=0 lives=2 coins=29
+t=8.0 pos=(859.0, 432.0) vel=(43.0, -101.0) floor=false state=0 size=0 lives=2 coins=29
+t=9.0 pos=(938.0, 431.0) vel=(0.0, -33.0) floor=false state=4 size=0 lives=2 coins=30
+t=10.0 pos=(938.0, 645.0) vel=(0.0, 270.0) floor=false state=4 size=0 lives=2 coins=30
+ready=true warn=
+build ms=107 size=(267, 32) rects=45 slopes=2 coins=48 q=8 bricks=36 hidden=5 sprites=29 view=[P: (48.0, 176.0), S: (4224.0, 320.0)] time=400
+t=1.0 pos=(181.0, 480.0) vel=(150.0, 0.0) floor=true state=0 size=0 lives=1 coins=30
+t=2.0 pos=(331.0, 429.0) vel=(150.0, 173.0) floor=false state=0 size=0 lives=1 coins=30
+t=3.0 pos=(474.0, 480.0) vel=(5.0, 0.0) floor=true state=0 size=0 lives=1 coins=30
+t=4.0 pos=(511.0, 447.0) vel=(119.0, 255.0) floor=false state=0 size=0 lives=1 coins=33
+t=5.0 pos=(572.0, 410.0) vel=(83.0, 124.0) floor=false state=0 size=0 lives=1 coins=35
+t=6.0 pos=(713.0, 356.0) vel=(150.0, -38.0) floor=false state=0 size=0 lives=1 coins=36
+t=7.0 pos=(772.0, 410.0) vel=(131.0, 259.0) floor=false state=0 size=0 lives=1 coins=36
+t=8.0 pos=(859.0, 432.0) vel=(43.0, -101.0) floor=false state=0 size=0 lives=1 coins=36
+t=9.0 pos=(938.0, 431.0) vel=(0.0, -33.0) floor=false state=4 size=0 lives=1 coins=37
+t=10.0 pos=(938.0, 645.0) vel=(0.0, 270.0) floor=false state=4 size=0 lives=1 coins=37
+t=11.0 pos=(938.0, 902.0) vel=(0.0, 270.0) floor=false state=4 size=0 lives=5 coins=0
+t=12.0 pos=(938.0, 902.0) vel=(0.0, 270.0) floor=false state=4 size=0 lives=5 coins=0
+ready=true warn=
+build ms=110 size=(267, 32) rects=45 slopes=2 coins=48 q=8 bricks=36 hidden=5 sprites=29 view=[P: (48.0, 176.0), S: (4224.0, 320.0)] time=400
+t=1.0 pos=(181.0, 480.0) vel=(150.0, 0.0) floor=true state=0 size=0 lives=5 coins=0
+t=2.0 pos=(331.0, 429.0) vel=(150.0, 173.0) floor=false state=0 size=0 lives=5 coins=0
+t=3.0 pos=(474.0, 480.0) vel=(5.0, 0.0) floor=true state=0 size=0 lives=5 coins=0
+t=4.0 pos=(511.0, 447.0) vel=(119.0, 255.0) floor=false state=0 size=0 lives=5 coins=3
+t=5.0 pos=(572.0, 410.0) vel=(83.0, 124.0) floor=false state=0 size=0 lives=5 coins=5
+t=6.0 pos=(713.0, 356.0) vel=(150.0, -38.0) floor=false state=0 size=0 lives=5 coins=6
+t=7.0 pos=(772.0, 410.0) vel=(131.0, 259.0) floor=false state=0 size=0 lives=5 coins=6
+t=8.0 pos=(859.0, 432.0) vel=(43.0, -101.0) floor=false state=0 size=0 lives=5 coins=6
+t=9.0 pos=(938.0, 430.0) vel=(0.0, -20.0) floor=false state=4 size=0 lives=5 coins=7
+t=10.0 pos=(938.0, 649.0) vel=(0.0, 270.0) floor=false state=4 size=0 lives=5 coins=7
+ready=true warn=
+build ms=104 size=(267, 32) rects=45 slopes=2 coins=48 q=8 bricks=36 hidden=5 sprites=29 view=[P: (48.0, 176.0), S: (4224.0, 320.0)] time=400
+t=1.0 pos=(181.0, 480.0) vel=(150.0, 0.0) floor=true state=0 size=0 lives=4 coins=7
+t=2.0 pos=(331.0, 429.0) vel=(150.0, 173.0) floor=false state=0 size=0 lives=4 coins=7
+t=3.0 pos=(474.0, 480.0) vel=(5.0, 0.0) floor=true state=0 size=0 lives=4 coins=8
+t=4.0 pos=(511.0, 447.0) vel=(119.0, 255.0) floor=false state=0 size=0 lives=4 coins=11
+t=5.0 pos=(572.0, 410.0) vel=(83.0, 124.0) floor=false state=0 size=0 lives=4 coins=13
+t=6.0 pos=(713.0, 356.0) vel=(150.0, -38.0) floor=false state=0 size=0 lives=4 coins=14
+t=7.0 pos=(772.0, 410.0) vel=(131.0, 259.0) floor=false state=0 size=0 lives=4 coins=14
+t=8.0 pos=(859.0, 432.0) vel=(43.0, -101.0) floor=false state=0 size=0 lives=4 coins=14
+t=9.0 pos=(938.0, 430.0) vel=(0.0, -20.0) floor=false state=4 size=0 lives=4 coins=15
+t=10.0 pos=(938.0, 649.0) vel=(0.0, 270.0) floor=false state=4 size=0 lives=4 coins=15
+ready=true warn=
+build ms=100 size=(267, 32) rects=45 slopes=2 coins=48 q=8 bricks=36 hidden=5 sprites=29 view=[P: (48.0, 176.0), S: (4224.0, 320.0)] time=400
+t=1.0 pos=(181.0, 480.0) vel=(150.0, 0.0) floor=true state=0 size=0 lives=3 coins=15
+t=2.0 pos=(331.0, 429.0) vel=(150.0, 173.0) floor=false state=0 size=0 lives=3 coins=15
+t=3.0 pos=(474.0, 480.0) vel=(5.0, 0.0) floor=true state=0 size=0 lives=3 coins=15
+t=4.0 pos=(511.0, 447.0) vel=(119.0, 255.0) floor=false state=0 size=0 lives=3 coins=18
+t=5.0 pos=(572.0, 410.0) vel=(83.0, 124.0) floor=false state=0 size=0 lives=3 coins=20
+t=6.0 pos=(713.0, 356.0) vel=(150.0, -38.0) floor=false state=0 size=0 lives=3 coins=21
+t=7.0 pos=(772.0, 410.0) vel=(131.0, 259.0) floor=false state=0 size=0 lives=3 coins=21

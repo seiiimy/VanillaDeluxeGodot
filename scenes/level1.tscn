@@ -1,0 +1,120 @@
+[gd_scene load_steps=13 format=3]
+[ext_resource path="res://scripts/level1.gd" type="Script" id="1"]
+[ext_resource path="res://scripts/player_powerups.gd" type="Script" id="2"]
+[ext_resource path="res://scripts/freezable_enemy.gd" type="Script" id="3"]
+[ext_resource path="res://scripts/actor_visual.gd" type="Script" id="4"]
+[ext_resource path="res://scripts/player_visual.gd" type="Script" id="10"]
+[ext_resource path="res://scripts/coin.gd" type="Script" id="7"]
+[ext_resource path="res://scripts/enemy_patrol.gd" type="Script" id="8"]
+[ext_resource path="res://scripts/checkpoint.gd" type="Script" id="9"]
+[ext_resource path="res://scripts/collectible_visual.gd" type="Script" id="11"]
+[ext_resource path="res://scripts/goal.gd" type="Script" id="12"]
+[ext_resource path="res://scripts/super_leaf_pickup.gd" type="Script" id="5"]
+[ext_resource path="res://scripts/ice_flower_pickup.gd" type="Script" id="6"]
+[sub_resource type="RectangleShape2D" id="p"]
+size=Vector2(32,54)
+[sub_resource type="RectangleShape2D" id="e"]
+size=Vector2(42,48)
+[sub_resource type="RectangleShape2D" id="floor"]
+size=Vector2(1024,20)
+[sub_resource type="CircleShape2D" id="pick"]
+radius=18.0
+[sub_resource type="RectangleShape2D" id="plat"]
+size=Vector2(150,18)
+[node name="Level1" type="Node2D"]
+script=ExtResource("1")
+[node name="Floor" type="StaticBody2D" parent="."]
+position=Vector2(512,450)
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Floor"]
+shape=SubResource("floor")
+[node name="PlatformA" type="StaticBody2D" parent="."]
+position=Vector2(350,360)
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformA"]
+shape=SubResource("plat")
+[node name="PlatformB" type="StaticBody2D" parent="."]
+position=Vector2(650,300)
+[node name="CollisionShape2D" type="CollisionShape2D" parent="PlatformB"]
+shape=SubResource("plat")
+[node name="Player" type="CharacterBody2D" parent="."]
+position=Vector2(100,390)
+script=ExtResource("2")
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Player"]
+shape=SubResource("p")
+[node name="IceMuzzle" type="Marker2D" parent="Player"]
+position=Vector2(24,-8)
+[node name="Visual" type="Node2D" parent="Player"]
+script=ExtResource("10")
+[node name="Enemy" type="CharacterBody2D" parent="."]
+position=Vector2(760,390)
+script=ExtResource("8")
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Enemy"]
+shape=SubResource("e")
+[node name="Visual" type="Node2D" parent="Enemy"]
+script=ExtResource("4")
+tint=Color(0.4,0.8,0.25,1)
+[node name="Leaf" type="Area2D" parent="."]
+position=Vector2(350,330)
+script=ExtResource("5")
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Leaf"]
+shape=SubResource("pick")
+[node name="Flower" type="Area2D" parent="."]
+position=Vector2(650,270)
+script=ExtResource("6")
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Flower"]
+shape=SubResource("pick")
+[node name="Camera2D" type="Camera2D" parent="Player"]
+position=Vector2(0,-100)
+limit_left=0
+limit_top=0
+limit_right=1024
+limit_bottom=576
+position_smoothing_enabled=true
+position_smoothing_speed=5.0
+[node name="Coin1" type="Area2D" parent="."]
+position=Vector2(220,390)
+script=ExtResource("7")
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Coin1"]
+shape=SubResource("pick")
+[node name="Visual" type="Node2D" parent="Coin1"]
+script=ExtResource("11")
+kind="coin"
+[node name="Coin2" type="Area2D" parent="."]
+position=Vector2(500,330)
+script=ExtResource("7")
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Coin2"]
+shape=SubResource("pick")
+[node name="Checkpoint" type="Area2D" parent="."]
+position=Vector2(560,400)
+script=ExtResource("9")
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Checkpoint"]
+shape=SubResource("pick")
+[node name="Pipe" type="StaticBody2D" parent="."]
+position=Vector2(820,410)
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Pipe"]
+shape=SubResource("plat")
+[node name="Visual" type="Node2D" parent="Pipe"]
+script=ExtResource("11")
+kind="pipe"
+[node name="Goal" type="Area2D" parent="."]
+position=Vector2(950,390)
+script=ExtResource("12")
+[node name="CollisionShape2D" type="CollisionShape2D" parent="Goal"]
+shape=SubResource("pick")
+[node name="Visual" type="Node2D" parent="Goal"]
+script=ExtResource("11")
+kind="flag"
+[node name="CanvasLayer" type="CanvasLayer" parent="."]
+[node name="HUD" type="Label" parent="CanvasLayer"]
+offset_left=24.0
+offset_top=75.0
+offset_right=950.0
+offset_bottom=105.0
+theme_override_font_sizes/font_size=18
+text="MARIO   VIDAS: 3   MONEDAS: 00   TIEMPO: 000"
+[node name="Status" type="Label" parent="CanvasLayer"]
+offset_left=24.0
+offset_top=510.0
+offset_right=950.0
+offset_bottom=540.0
+theme_override_font_sizes/font_size=18
+text="Recoge un power-up y llega a la bandera"

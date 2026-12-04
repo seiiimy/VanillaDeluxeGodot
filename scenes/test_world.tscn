@@ -1,0 +1,9 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource path="res://scripts/player_powerups.gd" type="Script" id="1"]
+
+[node name="TestWorld" type="Node2D"]
+
+[node name="Player" type="CharacterBody2D" parent="."]
+position = Vector2(240, 360)
+script = ExtResource("1")

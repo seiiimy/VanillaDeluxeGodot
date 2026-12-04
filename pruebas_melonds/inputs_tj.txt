@@ -1,0 +1,8 @@
+0 press RIGHT
+0 press Y
+90 press A
+98 release A
+117 press A
+125 release A
+142 press A
+150 release A

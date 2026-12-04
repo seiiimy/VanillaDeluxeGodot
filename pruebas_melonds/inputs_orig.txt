@@ -1,0 +1,12 @@
+30 press RIGHT
+120 press Y
+150 press A
+170 release A
+220 press A
+245 release A
+280 press A
+290 release A
+330 press A
+360 release A
+420 release Y
+460 release RIGHT

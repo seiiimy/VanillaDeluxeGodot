@@ -1,0 +1,199 @@
+{
+ "_doc": "Actores del port por número de sprite original. status: pendiente | importado | jugable | verificado. Lo leen tools/inventory.py y el modo desarrollador.",
+ "148": {
+  "name": "Goomba",
+  "family": "enemigo terrestre",
+  "status": "verificado",
+  "kind": "walker",
+  "params": {
+   "species": "goomba"
+  }
+ },
+ "149": {
+  "name": "Koopa Troopa",
+  "family": "enemigo terrestre",
+  "status": "verificado",
+  "kind": "walker",
+  "params": {
+   "species": "koopa",
+   "ledge_byte": 2,
+   "ledge_value": 1
+  }
+ },
+ "32": {
+  "name": "Bandera de meta",
+  "family": "meta",
+  "status": "verificado",
+  "kind": "goal"
+ },
+ "235": {
+  "name": "Moneda estrella",
+  "family": "coleccionable",
+  "status": "verificado",
+  "kind": "star_coin"
+ },
+ "132": {
+  "name": "Punto intermedio",
+  "family": "controlador invisible",
+  "status": "verificado",
+  "kind": "midway"
+ },
+ "_zones_doc": "Estado por zona que no se deduce de los actores (p. ej. comprobada contra melonDS).",
+ "_zones": {
+  "A01_1": "verificado",
+  "A01_3": "verificado",
+  "A01_2": "no usada"
+ },
+ "117": {
+  "name": "Controlador 117",
+  "family": "controlador invisible",
+  "status": "importado",
+  "kind": "controller",
+  "blocking": false,
+  "note": "invisible en el 1-1 del original (captura melonDS); el 1-1 está verificado sin él"
+ },
+ "198": {
+  "name": "Controlador 198",
+  "family": "controlador invisible",
+  "status": "importado",
+  "kind": "controller",
+  "blocking": false,
+  "note": "invisible en el 1-1 del original (captura melonDS); el 1-1 está verificado sin él"
+ },
+ "199": {
+  "name": "Controlador 199",
+  "family": "controlador invisible",
+  "status": "importado",
+  "kind": "controller",
+  "blocking": false,
+  "note": "invisible en el 1-1 del original (captura melonDS); el 1-1 está verificado sin él"
+ },
+ "155": {
+  "name": "Controlador 155",
+  "family": "controlador invisible",
+  "status": "importado",
+  "kind": "controller",
+  "blocking": false,
+  "note": "invisible en el 1-1 del original (captura melonDS); el 1-1 está verificado sin él"
+ },
+ "45": {
+  "name": "Controlador 45",
+  "family": "controlador invisible",
+  "status": "importado",
+  "kind": "controller",
+  "blocking": false,
+  "note": "invisible en el 1-1 del original (captura melonDS); el 1-1 está verificado sin él"
+ },
+ "264": {
+  "name": "Controlador 264",
+  "family": "controlador invisible",
+  "status": "importado",
+  "kind": "controller",
+  "blocking": false,
+  "note": "invisible en el 1-1 del original (captura melonDS); el 1-1 está verificado sin él"
+ },
+ "34": {
+  "name": "Anillo rojo",
+  "family": "coleccionable",
+  "status": "jugable",
+  "note": "Medido en A01_2: +1000, monedas del grupo (byte 0). Pendiente: sonido, premio de las 8.",
+  "kind": "red_ring"
+ },
+ "106": {
+  "name": "Moneda roja",
+  "family": "coleccionable",
+  "status": "jugable",
+  "note": "2D A_block_ncg 84/88/92/96, paleta jyotyu 1; +1 moneda sin puntos.",
+  "kind": "red_coin"
+ },
+ "220": {
+  "name": "Jefe del castillo (Bowser)",
+  "family": "jefe",
+  "status": "pendiente",
+  "cost": 8,
+  "note": "captura A07_2"
+ },
+ "150": {
+  "name": "Koopa Paratroopa",
+  "family": "enemigo aéreo",
+  "status": "jugable",
+  "note": "Medido con actor_trace/oam_anim (A04_1, C02_1, A05_1). Pendiente: byte 3, caja de contacto con alas.",
+  "kind": "paratroopa"
+ },
+ "95": {
+  "name": "Muelle de salto",
+  "family": "objeto interactivo",
+  "status": "jugable",
+  "note": "Antes mal nombrado \"Lakitu\" (archivos: spin_obj.nsbmd). Medido en A03_1. Pendiente: variante byte3=0x18, cogerlo.",
+  "kind": "jump_spring"
+ },
+ "128": {
+  "name": "Cañón de mundo (W5)",
+  "family": "tubería/transición",
+  "status": "pendiente",
+  "note": "identificado con captura del original (generated/actor_crops)"
+ },
+ "68": {
+  "name": "Plataforma (bloque de piedra/madera)",
+  "family": "plataforma",
+  "status": "pendiente",
+  "note": "identificado con captura del original (generated/actor_crops)"
+ },
+ "222": {
+  "name": "Swooper (murciélago)",
+  "family": "enemigo aéreo",
+  "status": "pendiente",
+  "note": "identificado con captura del original (generated/actor_crops)"
+ },
+ "37": {
+  "name": "Spiny (por confirmar)",
+  "family": "enemigo terrestre",
+  "status": "pendiente",
+  "note": "identificado con captura del original (generated/actor_crops)"
+ },
+ "28": {
+  "name": "Bob-omb",
+  "family": "enemigo terrestre",
+  "status": "pendiente",
+  "note": "identificado con captura del original (generated/actor_crops)"
+ },
+ "290": {
+  "name": "Bloque ? con alas",
+  "family": "objeto interactivo",
+  "status": "pendiente",
+  "note": "identificado con captura del original (generated/actor_crops)"
+ },
+ "136": {
+  "name": "Pokey",
+  "family": "enemigo terrestre",
+  "status": "pendiente",
+  "note": "identificado con captura del original (generated/actor_crops)"
+ },
+ "315": {
+  "name": "Planta trepadora (hacia la zona de nubes)",
+  "family": "objeto interactivo",
+  "status": "pendiente",
+  "note": "identificado con captura del original (generated/actor_crops)"
+ },
+ "323": {
+  "name": "Plataforma de nubes",
+  "family": "plataforma",
+  "status": "pendiente",
+  "note": "identificado con captura del original (generated/actor_crops)"
+ },
+ "276": {
+  "name": "Controlador de cámara (por confirmar)",
+  "family": "controlador invisible",
+  "status": "importado",
+  "kind": "controller",
+  "blocking": false,
+  "note": "Sin gráfico propio: en A04_3 quitarlo no cambia la imagen; en A02_1 solo cambia la posición de la cámara. Efecto exacto pendiente de medir."
+ },
+ "310": {
+  "name": "Niebla/neblina (efecto visual)",
+  "family": "efecto visual",
+  "status": "importado",
+  "blocking": false,
+  "note": "Carga polygon_unit/evf_cloud1 y evf_haze1: capa decorativa de niebla. No impide jugar; falta dibujarla."
+ }
+}

@@ -1,0 +1,49 @@
+class_name PortModAssets
+## Recursos de la copia del jugador de Mario vs Luigi y de MiiBumm's Mega Item Mod (flor de hielo y
+## Super Hoja), extraídos con `tools/import_mod_assets.py`. No van en el proyecto: se leen en tiempo
+## de ejecución, igual que la ROM. Carpeta: variable MOD_ASSETS, user://mod_assets o mod_assets/
+## del proyecto (ignorada por git y fuera de las exportaciones).
+
+static var _tex := {}
+static var _json := {}
+
+
+static func root() -> String:
+	var env := OS.get_environment("MOD_ASSETS")
+	for d in [env, OS.get_user_data_dir().path_join("mod_assets"), ProjectSettings.globalize_path("res://mod_assets")]:
+		if d != "" and FileAccess.file_exists(String(d).path_join("ice_flower.png")):
+			return d
+	return ""
+
+
+static func available() -> bool:
+	return root() != ""
+
+
+static func tex(name: String) -> Texture2D:
+	if _tex.has(name):
+		return _tex[name]
+	var t: Texture2D = null
+	var p := root().path_join(name)
+	if root() != "" and FileAccess.file_exists(p):
+		var img := Image.load_from_file(p)
+		if img:
+			t = ImageTexture.create_from_image(img)
+	_tex[name] = t
+	return t
+
+
+## Sonido de los mods (sfx/<nombre>.wav), o null si no está.
+static func sfx(name: String) -> AudioStream:
+	var key := "sfx/" + name
+	if not _tex.has(key):
+		var p := root().path_join(key + ".wav")
+		_tex[key] = AudioStreamWAV.load_from_file(p) if root() != "" and FileAccess.file_exists(p) else null
+	return _tex[key]
+
+
+static func json(name: String) -> Variant:
+	if not _json.has(name):
+		var p := root().path_join(name)
+		_json[name] = JSON.parse_string(FileAccess.get_file_as_string(p)) if root() != "" and FileAccess.file_exists(p) else null
+	return _json[name]
