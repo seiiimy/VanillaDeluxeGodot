@@ -22,7 +22,7 @@ static func btx(path: String) -> Dictionary:
 		return _btx[path]
 	var out := {}
 	var raw := RomStore.get_file(path)
-	var d := NdsRom.lz77(raw) if raw.size() > 0 and raw[0] == 0x10 else raw
+	var d := NdsRom.lz77(raw) if raw.size() > 0 and (raw[0] == 0x10 or raw.slice(0, 4).get_string_from_ascii() == "LZ77") else raw
 	if d.size() > 0x18 and d.slice(0, 4).get_string_from_ascii() == "BMD0" and NdsRom.u16(d, 14) >= 2:
 		var o := NdsRom.u32(d, 0x14)
 		d = d.duplicate()

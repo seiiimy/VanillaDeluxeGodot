@@ -34,11 +34,14 @@ func _ready() -> void:
 	var n := func(i): return PortPlatUtil.nyb(data, i)
 	var r := RectangleShape2D.new()
 	match mode:
-		"updown":
+		"updown", "leftright":
 			var tiles: int = 1 + (n.call(11) % 8)
 			size = Vector2(tiles * 16, 16)
 			_dist = n.call(9) * 16.0
-			_axis = Vector2.UP if n.call(7) == 0 else Vector2.DOWN
+			if mode == "updown":
+				_axis = Vector2.UP if n.call(7) == 0 else Vector2.DOWN
+			else:  # sprite 69: mismos campos que el 68 (aproximado)
+				_axis = Vector2.RIGHT if n.call(7) == 0 else Vector2.LEFT
 			_speed = 0.5 if (n.call(5) & 1) else 1.0
 			_wait_start = 30
 			_wait_end = 30
@@ -221,3 +224,7 @@ func _spike_hits() -> void:
 			if r.grow(1.0).intersects(mr):
 				m.damage()
 				return
+
+
+func debug_state() -> String:
+	return "Lift(%s %s d%.0f t%.0f w%d %s)" % [mode, global_position.round(), _dist, _t, _wait, data.hex_encode()]

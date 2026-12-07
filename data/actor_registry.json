@@ -85,12 +85,12 @@
   "note": "Invisible hasta golpearlo desde abajo; queda como bloque usado. Sin contenido ni reaparición (aproximado)."
  },
  "264": {
-  "name": "Controlador 264",
-  "family": "controlador invisible",
-  "status": "importado",
+  "name": "Mega Ground Pound's sky drops improver",
+  "family": "controlador",
+  "status": "jugable",
   "kind": "controller",
-  "blocking": false,
-  "note": "invisible en el 1-1 del original (captura melonDS); el 1-1 está verificado sin él"
+  "params": {},
+  "note": "Solo afecta a lo que cae del cielo tras el golpe de trasero de Mega Mario; el port aún no tiene esas caídas, así que no hace nada."
  },
  "34": {
   "name": "Anillo rojo",
@@ -182,9 +182,11 @@
  },
  "136": {
   "name": "Pokey",
-  "family": "enemigo terrestre",
-  "status": "pendiente",
-  "note": "identificado con captura del original (generated/actor_crops)"
+  "family": "enemigo",
+  "status": "jugable",
+  "kind": "pokey",
+  "params": {},
+  "note": "PortPokey (hereda de la plantilla generic_enemy): enemy/sanbo_body + sanbo_head, altura nybble 11. Aproximado: velocidad 0,375 px/f, un golpe lo derriba entero, sin balanceo."
  },
  "315": {
   "name": "Planta trepadora (hacia la zona de nubes)",
@@ -197,10 +199,22 @@
   }
  },
  "323": {
-  "name": "Plataforma de nubes",
+  "name": "Squishy cloud platform",
   "family": "plataforma",
-  "status": "pendiente",
-  "note": "identificado con captura del original (generated/actor_crops)"
+  "status": "jugable",
+  "kind": "generic_platform",
+  "params": {
+   "tex": "/enemy/I_kumo.nsbtx",
+   "pieces": [
+    "I_kumo_hidari",
+    "I_kumo",
+    "I_kumo_migi"
+   ],
+   "width_nybble": 11,
+   "width_add": 2,
+   "dist": 0
+  },
+  "note": "Plantilla generic_platform: /enemy/I_kumo.nsbtx (hidari/centro/migi), ancho = nybble 11 + 2 casillas, se pisa solo desde arriba. Aproximado: no se hunde al pisarla (squishy) y el +2 del ancho no está medido."
  },
  "276": {
   "name": "Scroll and Mario stop sideways",
@@ -567,5 +581,90 @@
   "status": "jugable",
   "kind": "bridge_switch",
   "params": {}
+ },
+ "24": {
+  "name": "Planta Piraña de tubería (hacia abajo)",
+  "family": "enemigo",
+  "status": "jugable",
+  "kind": "pipe_piranha",
+  "params": {
+   "dir": "down"
+  },
+  "note": "Misma clase que 23 girada. Aproximado: ciclo y posición de la boca (borde de la casilla del sprite) sin medir."
+ },
+ "25": {
+  "name": "Planta Piraña de tubería (hacia derecha)",
+  "family": "enemigo",
+  "status": "jugable",
+  "kind": "pipe_piranha",
+  "params": {
+   "dir": "right"
+  },
+  "note": "Misma clase que 23 girada. Aproximado: ciclo y posición de la boca (borde de la casilla del sprite) sin medir."
+ },
+ "26": {
+  "name": "Planta Piraña de tubería (hacia izquierda)",
+  "family": "enemigo",
+  "status": "jugable",
+  "kind": "pipe_piranha",
+  "params": {
+   "dir": "left"
+  },
+  "note": "Misma clase que 23 girada. Aproximado: ciclo y posición de la boca (borde de la casilla del sprite) sin medir."
+ },
+ "120": {
+  "name": "Grounded Piranha Plant",
+  "family": "enemigo",
+  "status": "jugable",
+  "kind": "generic_enemy",
+  "params": {
+   "model": "/enemy/pakkun.nsbmd",
+   "anim": "/enemy/pakkun.nsbca",
+   "play": "attack",
+   "motion": "static",
+   "stompable": false,
+   "face": false,
+   "hitbox": [
+    -8,
+    -32,
+    16,
+    32
+   ],
+   "sound": "SE_EMY_PAKKUN_DOWN"
+  },
+  "note": "Plantilla generic_enemy quieta con el modelo pakkun y su clip attack, de frente como la de tubería. Aproximado: caja de golpe 16x32 sin medir."
+ },
+ "122": {
+  "name": "Big Grounded Piranha Plant",
+  "family": "enemigo",
+  "status": "jugable",
+  "kind": "generic_enemy",
+  "params": {
+   "model": "/enemy/pakkun.nsbmd",
+   "anim": "/enemy/pakkun.nsbca",
+   "play": "attack",
+   "motion": "static",
+   "stompable": false,
+   "face": false,
+   "scale": 2.0,
+   "hitbox": [
+    -16,
+    -64,
+    32,
+    64
+   ],
+   "sound": "SE_EMY_PAKKUN_DOWN"
+  },
+  "note": "Como 120 a escala 2. Aproximado: escala y caja sin medir."
+ },
+ "69": {
+  "name": "Plataforma que va a izquierda y derecha",
+  "family": "plataforma",
+  "status": "jugable",
+  "note": "Como 68 en horizontal (enemy/n_lift.nsbtx). Aproximado: se asume el mismo formato de datos que el 68 (ancho n11, recorrido n9, sentido n7, lenta n5).",
+  "kind": "lift",
+  "params": {
+   "mode": "leftright"
+  }
  }
 }

@@ -117,7 +117,16 @@ static func config_for(area: String) -> Dictionary:
 const TS0_COIN := [34]
 const TS0_SOLID := [25, 55, 56]
 const TS0_HIDDEN := [177, 178, 179, 180]
-const TS0_PIPE := [112, 113, 116, 132, 158, 159, 174, 175]
+const TS0_PIPE := [112, 113, 116, 132, 158, 159, 174, 175, 128, 129, 114, 115, 117, 130, 131, 133, 124, 125, 140, 141, 206, 207, 220, 221]
+## Textura de I_dokan.nsbtx para cada tile de tubería del tileset 0 (sacado de los objetos 53-59:
+## 53 vertical boca arriba, 54 boca abajo, 55 horizontal boca izquierda, 56 boca derecha, 59 cruce).
+## Los que no están aquí (158/159/174/175) siguen el cálculo por vecinos.
+const PIPE_TEX := {112: "I_do_lu", 113: "I_do_ru", 116: "I_do_ld", 132: "I_do_rd",
+	128: "I_do_d_ld", 129: "I_do_d_rd",
+	114: "I_do_yoko_lu", 130: "I_do_yoko_ld", 117: "I_do_yoko_u", 133: "I_do_yoko_d",
+	115: "I_do_yoko_ru", 131: "I_do_yoko_rd",
+	206: "I_do_ld", 207: "I_do_rd", 220: "I_do_d_ld", 221: "I_do_d_rd",  # objeto 112: boca abajo
+	124: "I_do_kousa_y_lu", 125: "I_do_kousa_y_ru", 140: "I_do_kousa_y_ld", 141: "I_do_kousa_y_rd"}
 const USED_BLOCK_MAP16 := 24  # bloque vacío (comprobado píxel a píxel con el original)
 const PIPE_TEXTURES := "/polygon_unit/I_dokan.nsbtx"
 const ANIM_TILES := "/BG_ncg/d_2d_TEN_A_J_jyotyu_ncg.bin"
@@ -186,6 +195,8 @@ func build(cfg: Dictionary = LEVEL_1_1) -> Dictionary:
 		var r := _render_object(ts, num, w, h)
 		for c in r.cells:
 			cells[Vector2i(x, y) + c] = r.cells[c]
+		if OS.get_environment("OBJDBG") != "" and ts == 0 and num >= int(OS.get_environment("OBJDBG")) and num < int(OS.get_environment("OBJDBG")) + 20:
+			print("objdbg ts%d obj%d (%d,%d): %s" % [ts, num, x, y, r.cells])
 		for poly in r.slopes:
 			var moved := PackedVector2Array()
 			for p in poly:
@@ -226,6 +237,7 @@ func build(cfg: Dictionary = LEVEL_1_1) -> Dictionary:
 				continue
 			"pipe":
 				result.pipes.append(c)
+				_pipe_ids[c] = id
 				continue
 		# Tiles con comportamiento de pendiente fuera de un objeto pendiente (p. ej. la esquina donde
 		# la cuesta se une al llano): el original los pisa como suelo plano (medido en el 1-1).
@@ -637,6 +649,9 @@ static func _merge_rects(solid: Dictionary) -> Array:
 
 ## Cada tubería (grupo de casillas de tubería conectadas) va aparte del terreno para que Mega Mario
 ## pueda romperla: rectángulo en casillas e imagen propia.
+var _pipe_ids := {}
+
+
 func _pipe_groups(pipes: Array) -> Array:
 	var left := {}
 	for c in pipes:
@@ -659,16 +674,18 @@ func _pipe_groups(pipes: Array) -> Array:
 			r = r.merge(Rect2i(c, Vector2i.ONE))
 		var img := Image.create_empty(r.size.x * TILE, r.size.y * TILE, false, Image.FORMAT_RGBA8)
 		var local := []
+		var ids := {}
 		for c in cells:
 			local.append(c - r.position)
-		_paint_pipes(img, local)
+			ids[c - r.position] = _pipe_ids.get(c, 0)
+		_paint_pipes(img, local, ids)
 		groups.append({"rect": r, "image": img, "cells": cells})
 	return groups
 
 
 ## Las tuberías de NSMB DS no están en los tiles del nivel: el juego las dibuja como polígonos
 ## con las texturas de `polygon_unit/I_dokan.nsbtx` (I_do_lu/ru = boca, I_do_ld/rd = cuerpo).
-func _paint_pipes(img: Image, pipes: Array) -> void:
+func _paint_pipes(img: Image, pipes: Array, ids := {}) -> void:
 	var tex := NitroModel.new().parse_btx(NdsRom.lz77(_get.call(PIPE_TEXTURES)))
 	if tex.is_empty():
 		return
@@ -678,7 +695,7 @@ func _paint_pipes(img: Image, pipes: Array) -> void:
 	for c in pipes:
 		var is_top := not pipe_set.has(c + Vector2i(0, -1))
 		var is_left := not pipe_set.has(c + Vector2i(-1, 0))
-		var name := "I_do_%s%s" % ["l" if is_left else "r", "u" if is_top else "d"]
+		var name: String = PIPE_TEX.get(ids.get(c, 0), "I_do_%s%s" % ["l" if is_left else "r", "u" if is_top else "d"])
 		var t: Image = tex.get(name)
 		if t:
 			img.blend_rect(t, Rect2i(0, 0, TILE, TILE), c * TILE)

@@ -7,6 +7,7 @@
 #   N=2 tools/probar.sh 37                     usa la 3.ª aparición (empieza en 0)
 #   SHOT=1 tools/probar.sh 37                  además una captura /tmp/probar_<tipo>.png (con Xvfb)
 #   MAPA=60,200 tools/probar.sh 37             mapa de texto alrededor de Mario en esos fotogramas
+#   DX=8 tools/probar.sh 323              Mario encima del sprite (por defecto 48 px a la izquierda)
 #   FRAMES=300 (por defecto)
 set -u
 cd "$(dirname "$0")/.."
@@ -21,13 +22,13 @@ import json, sys
 t, n, inv = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
 occ = [(z['level'], z['area'], s['x'], s['y']) for z in json.load(open(inv + '/zones.json')) for s in z['sprites'] if s['type'] == t]
 lv, a, x, y = occ[min(n, len(occ) - 1)]
-print(lv, a, max(24, x * 16 - 48), y * 16)
+print(lv, a, max(24, x * 16 + int(__import__("os").environ.get("DX", "-48"))), y * 16 - 24)
 P
 )"
 echo "sprite $T en ${LV}_$AREA, Mario en ($X,$Y)"
 [ -n "$EXTRA" ] && export PORT_REG_EXTRA="$(readlink -f "$EXTRA")"
 RUN=(--headless)
-if [ "${SHOT:-}" = "1" ]; then RUN=(--rendering-driver opengl3); export SHOTS=120 OUT=/tmp TAG="probar_$T"; fi
+if [ "${SHOT:-}" = "1" ]; then RUN=(--rendering-driver opengl3); export SHOTS=${SHOTF:-120} OUT=/tmp TAG="probar_$T"; fi
 CMD=("$GODOT" "${RUN[@]}" --path . --fixed-fps 60 res://port_tests/plat_check.tscn)
 [ "${SHOT:-}" = "1" ] && CMD=(xvfb-run -a "${CMD[@]}")
 LEVEL=$LV AREA=$AREA X=$X Y=$Y FRAMES="${FRAMES:-300}" ACT="${CLASE:-}" MAPA="${MAPA:-}" timeout 120 "${CMD[@]}" 2>&1 \

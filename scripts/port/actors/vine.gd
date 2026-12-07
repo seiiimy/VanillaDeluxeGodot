@@ -26,7 +26,7 @@ static var _tex: Texture2D
 static func _rom_tex() -> Texture2D:
 	if _tex == null and RomStore.is_ready():
 		var raw := RomStore.get_file("/enemy/W_tuta.nsbtx")
-		var data := NdsRom.lz77(raw) if raw.size() > 0 and raw[0] == 0x10 else raw
+		var data := NdsRom.lz77(raw) if raw.size() > 0 and (raw[0] == 0x10 or raw.slice(0, 4).get_string_from_ascii() == "LZ77") else raw
 		var t: Dictionary = NitroModel.new().parse_btx(data)
 		if t.has("tutaA_04"):
 			_tex = ImageTexture.create_from_image(t["tutaA_04"])

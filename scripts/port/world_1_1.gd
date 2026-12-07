@@ -234,6 +234,12 @@ func _build_world() -> void:
 	var size_px := Vector2(data.size_tiles) * TILE
 	_level_bottom = size_px.y
 	time_left = float(data.time) if carry_time < 0.0 else carry_time
+	# Las salas secundarias (jefes) traen tiempo 0 y heredan el de la zona anterior. Si se cargan
+	# directamente (selector, pruebas), se usa el del área 1 del mismo nivel.
+	if carry_time < 0.0 and int(data.time) <= 0 and area != 1:
+		var c1 := NsmbLevelBuilder.config_for("%s_1" % level)
+		if not c1.is_empty():
+			time_left = float(NsmbLevelBuilder.new(RomStore.get_file).build(c1).time)
 
 	# Fondos (medidos en melonDS: ver PortBackground)
 	var z := -10

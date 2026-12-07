@@ -14,6 +14,10 @@ const HIDE_WAIT := 90
 const OUT_WAIT := 90
 const NEAR_X := 24.0
 var pipe_top := 0.0
+## Hacia dónde sale (sprites 23 arriba, 24 abajo, 25 derecha, 26 izquierda). La boca de la tubería
+## está en `base`; la cabeza llega a base + out_dir * _out.
+var out_dir := Vector2.UP
+var base := Vector2.ZERO
 var height_px := 32.0
 var _phase := 0  # 0 escondida, 1 subiendo, 2 fuera, 3 bajando
 var _pt := 0
@@ -25,9 +29,11 @@ func _setup() -> void:
 	stompable = false
 	z_index = -1  # detrás de la tubería
 	pipe_top = position.y
+	base = position
 	view = add_model("/enemy/pakkun.nsbmd", "/enemy/pakkun.nsbca", "attack")
 	if view:
 		view.yaw = 0.0  # mira de frente, como en el original
+		view.rotation = Vector2.UP.angle_to(out_dir)
 		_model_h = view.target_px
 		height_px = roundf(_model_h - 6.0)  # la base del tallo se queda dentro de la tubería
 	_apply()
@@ -41,15 +47,26 @@ func current_hit_box() -> Rect2:
 	# Solo la parte que asoma de la tubería (cabeza ±8 px).
 	if _out <= 2.0:
 		return Rect2()
-	return Rect2(-8, -_out, 16, _out)
+	if out_dir == Vector2.UP:
+		return Rect2(-8, -_out, 16, _out)
+	var a := base - position
+	var b := a + out_dir * _out
+	var side := Vector2(out_dir.y, out_dir.x).abs() * 8.0
+	return Rect2(a.min(b) - side, (b - a).abs() + side * 2.0)
 
 
 func _apply() -> void:
 	# Origen = borde superior de lo que asoma: así los proyectiles (caja de 16 px bajo el origen)
 	# le dan en la cabeza.
-	position.y = pipe_top - _out + 16.0 if _out > 16.0 else pipe_top
+	if out_dir == Vector2.UP:
+		position.y = pipe_top - _out + 16.0 if _out > 16.0 else pipe_top
+		if view:
+			view.position.y = pipe_top + _model_h - _out - position.y
+	else:
+		position = base + out_dir * maxf(_out - 16.0, 0.0)
+		if view:
+			view.position = base + out_dir * (_out - _model_h) - position
 	if view:
-		view.position.y = pipe_top + _model_h - _out - position.y
 		view.visible = _out > 0.0
 
 
@@ -58,7 +75,7 @@ func _step() -> void:
 	var m := mario()
 	match _phase:
 		0:
-			if _pt >= HIDE_WAIT and m and absf(m.global_position.x - global_position.x) > NEAR_X:
+			if _pt >= HIDE_WAIT and m and (out_dir.y == 0.0 or absf(m.global_position.x - global_position.x) > NEAR_X):
 				_phase = 1
 				_pt = 0
 		1:

@@ -77,8 +77,8 @@ static func spawn(world: Node, s: Dictionary) -> bool:
 		"pipe_piranha", "cheep_cheep", "dry_bones", "podoboo", "sushi", "sushi_spawner", \
 				"pipe_generator", "bowser_jr", "bowser", "castle_boss_controller", "bridge_switch":
 			_enemy(world, s, String(e.kind), p, pos)
-		"generic_enemy":
-			var ge := PortGenericEnemy.new()
+		"generic_enemy", "pokey":
+			var ge: PortGenericEnemy = PortPokey.new() if e.kind == "pokey" else PortGenericEnemy.new()
 			ge.configure(p, PackedByteArray(s.data))
 			ge.position = pos
 			world.add_child(ge)
@@ -298,7 +298,14 @@ static func _enemy(world: Node, s: Dictionary, kind: String, p: Dictionary, pos:
 			var pp := PortPipePiranha.new()
 			# Centrada en la tubería cuya boca está en la fila del sprite.
 			pp.position = Vector2(cell.x * 16.0 + 16.0, cell.y * 16.0)
-			for g in world.data.get("pipe_groups", []):
+			var pd := String(p.get("dir", "up"))
+			if pd != "up":
+				# Aproximado: boca en el borde de la casilla del sprite, centrada en la tubería de 2 casillas.
+				pp.out_dir = {"down": Vector2.DOWN, "right": Vector2.RIGHT, "left": Vector2.LEFT}[pd]
+				pp.position = {"down": Vector2(cell.x * 16.0 + 16.0, cell.y * 16.0 + 32.0),
+					"right": Vector2(cell.x * 16.0 + 32.0, cell.y * 16.0 + 16.0),
+					"left": Vector2(cell.x * 16.0, cell.y * 16.0 + 16.0)}[pd]
+			for g in ([] if pd != "up" else world.data.get("pipe_groups", [])):
 				var r: Rect2i = g.rect
 				if r.position.y == cell.y and cell.x >= r.position.x - 1 and cell.x <= r.end.x:
 					pp.position.x = (r.position.x + r.size.x * 0.5) * 16.0
