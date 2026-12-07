@@ -8,8 +8,14 @@ const BIG_PX := 32.0           # altura de Mario grande medida en el original (p
 const SMALL_PX := 22.0         # Mario pequeño medido en el original (px)
 const MARGIN := 0.04
 const FIRE := 100
+## Brillo de las mallas de los mods: medido contra melonDS en el mismo fotograma (Mario quieto al empezar
+## el 1-1), el rojo y el azul del modelo de MvL salían a 0,87 de los del original con la misma luz; se
+## compensa para que se vean igual de claros que el Mario de la DS.
+const MOD_GAIN := 1.15
 const ICE := 101
 const LEAF := 102
+const HAMMER := 103
+const PROPELLER := 104
 var _last_throw := 0              # clave del modelo de fuego en _models
 
 var mario: PortMario
@@ -96,6 +102,11 @@ func _ready() -> void:
 	if assets.ice_body and assets.ice_head:
 		_models[ICE] = _make(assets.ice_body, assets.ice_head, assets.dead_head, assets.caps[3])
 
+	# Traje de Martillo y Champiñón de Hélice (MvL): mismo Mario con su textura; el casco, el caparazón y la
+	# hélice son piezas rígidas (se añaden en _use_mvl).
+	if PortModAssets.available() and PortModAssets.tex("mvl_all_hammersuit.png") and PortModAssets.tex("mvl_all_propellersuit.png"):
+		_models[HAMMER] = _make(assets.big, assets.head, assets.dead_head, assets.caps[0])
+		_models[PROPELLER] = _make(assets.big, assets.head, assets.dead_head, assets.caps[0])
 	if assets.leaf_body and assets.leaf_head and PortModAssets.available():
 		_models[LEAF] = _make(assets.leaf_body, assets.leaf_head, assets.dead_head, assets.caps[4])
 
@@ -106,11 +117,34 @@ func _ready() -> void:
 	var mvl = PortModAssets.json("mvl_mario.json")
 	if mvl != null:
 		var forms := {PortMario.Size.BIG: "mvl_all.png", PortMario.Size.SMALL: "mvl_all.png", FIRE: "mvl_all_fireflower.png",
-			ICE: "mvl_all_iceflower.png", LEAF: "mmim_tanooki.png"}
+			ICE: "mvl_all_iceflower.png", LEAF: "mmim_tanooki.png", HAMMER: "mvl_all_hammersuit.png",
+			PROPELLER: "mvl_all_propellersuit.png"}
+		# Con el Animator del MMIM, los trajes son los del MMIM (grupo de `mario_big` que elige PowerupState).
+		if PortModAssets.json("mmim_animator.json") != null and PortModAssets.tex("mmim_body_6.png") and PortModAssets.tex("mmim_body_2.png"):
+			forms[HAMMER] = "mmim_body_6.png"
+			forms[PROPELLER] = "mmim_body_2.png"
+		# Mario grande/pequeño/fuego/martillo/hélice con las mallas y texturas propias del MMIM
+		# (`mario_model_mg.001` y `small_model.001`); la flor de hielo usa esa malla con su textura de MvL (sin pingüino).
+		var mmb := mmim_body_available()
+		if mmb:
+			forms[PortMario.Size.BIG] = "mmim_body_0.png"
+			forms[PortMario.Size.SMALL] = "mmim_body_0.png"
+			forms[FIRE] = "mmim_body_1.png"
+			# Texturas de cada forma desde el catálogo unificado (data/catalogo.json).
+			for fname in {"grande": PortMario.Size.BIG, "fuego": FIRE, "hielo": ICE, "martillo": HAMMER, "hélice": PROPELLER}:
+				var fk = {"grande": PortMario.Size.BIG, "fuego": FIRE, "hielo": ICE, "martillo": HAMMER, "hélice": PROPELLER}[fname]
+				if forms.has(fk):
+					var tx := PortCatalog.textura(fname, forms[fk])
+					if PortModAssets.tex(tx) != null:
+						forms[fk] = tx
+		var mm_json := {PortMario.Size.BIG: PortModAssets.json("mmim_large.json"), PortMario.Size.SMALL: PortModAssets.json("mmim_small.json")}
 		for k in forms:
 			if _models.has(k):
 				if k != LEAF:
-					_use_mvl(_models[k], mvl.models["small" if k == PortMario.Size.SMALL else "large"], forms[k], false, k == PortMario.Size.SMALL)
+					var use_mm: bool = mmb  # la flor de hielo también: mismo UV que el MMIM, textura de hielo de MvL
+					var body_d = mm_json[PortMario.Size.SMALL] if k == PortMario.Size.SMALL else mm_json[PortMario.Size.BIG]
+					var pts = {"body": body_d} if use_mm else mvl.models["small" if k == PortMario.Size.SMALL else "large"]
+					_use_mvl(_models[k], pts, forms[k], false, k == PortMario.Size.SMALL, use_mm)
 		# Super Hoja: el traje de tanuki de MMIM es otra malla entera (`mario_model`, con capucha y orejas)
 		# con su textura; así lo hace el propio mod (tanookiMesh + mat_mario_tanooki).
 		var tan = PortModAssets.json("tanooki.json")
@@ -122,8 +156,29 @@ func _ready() -> void:
 		# Mario pequeño con sus propios clips de MvL (small_model|…), en su esqueleto.
 		_mvl_anim_small = PortUnityAnim.new()
 		_mvl_anim_small.setup(mvl.anims.get("small", {}), _models[PortMario.Size.SMALL].skel)
+		# Animator `LargeMario` de MvL (estados y transiciones tal cual) para los poderes de MvL.
+		var ac = PortModAssets.json("mvl_animator.json")
+		if ac != null:
+			_mvl_ctrl = PortUnityAnimator.new()
+			_mvl_ctrl.setup(ac)
+		var mc = PortModAssets.json("mmim_animator.json")
+		if mc != null and mvl.anims.has("mmim"):
+			_mmim_ctrl = PortUnityAnimator.new()
+			_mmim_ctrl.setup(mc)
+			# Sustituciones de clips del catálogo (p. ej. el `jump2` homónimo que cogía el importador antiguo).
+			var mm_src: Dictionary = PortCatalog.sustituir_clips(mvl.anims.mmim, mvl.anims)
+			_mmim_anim = PortUnityAnim.new()
+			_mmim_anim.setup(mm_src, _models[PortMario.Size.BIG].skel)
+			_mmim_anim_small = PortUnityAnim.new()
+			_mmim_anim_small.setup(mvl.anims.get("mmim_small", {}), _models[PortMario.Size.SMALL].skel)
+			_mmim_anim.add_short_names()
+			_mmim_anim_small.add_short_names()
+		if ac == null:
+			push_warning("Falta mvl_animator.json en los recursos de los mods: vuelve a ejecutar GENERAR.bat; sin él los poderes de MvL no usan sus animaciones.")
 		for a in _anims:
-			for ua in [_mvl_anim, _mvl_anim_small]:
+			for ua in [_mvl_anim, _mvl_anim_small, _mmim_anim, _mmim_anim_small]:
+				if ua == null:
+					continue
 				for nm in ua._src:
 					if a.has(nm) and not ua.rom_frames.has(nm):
 						ua.rom_frames[nm] = a.frames(nm)
@@ -164,6 +219,7 @@ var _last_phys := -1
 var _last_speed := 1.0
 var _xf := {}
 var _shell_spin := 0.0
+var _prop_ang := 0.0  # grados
 const SHELL_ANIMS := {"walk": "shell_walk", "run": "shell_run", "b_dash": "shell_b_dush", "b_dash2": "shell_b_dush2"}  # fundido en curso (animación anterior)
 
 
@@ -266,6 +322,20 @@ func _make(body: NitroModel, head_model: NitroModel, dead_model: NitroModel = nu
 
 var _mvl_anim: PortUnityAnim
 var _mvl_anim_small: PortUnityAnim
+var _mvl_ctrl: PortUnityAnimator
+var _mmim_ctrl: PortUnityAnimator   # Animator LargeMario del MMIM (referencia elegida para sus poderes)
+var _mmim_anim: PortUnityAnim
+var _mmim_anim_small: PortUnityAnim
+## Formas cuyas transiciones (fundidos entre animaciones) manda el Animator del MMIM. Mario normal y de fuego
+## también: la selección de animación sigue siendo la de la ROM, pero entre una y otra se funde con las
+## duraciones del Animator (0–0,15 s) en vez de cortar. ROM_EXACT=1 vuelve a los cortes secos del original.
+## Además, las poses de TODAS las formas salen del Animator del MMIM (_mmim_poses), no del selector de la ROM
+## (salvo muerte y meta, que el MMIM no tiene). ROM_EXACT=1 o MMIM_DRIVE=0 devuelve el selector de la ROM.
+static var MMIM_POWERS: Array = ["ice", "shell", "hammer", "propeller", "mini"] + ([] if OS.get_environment("ROM_EXACT") == "1" else ["", "fire"])
+var _pv := -300.0   # propellerVelocity del MMIM (°/s)
+var _mvl_last_throw := 0
+var _prop_speed := 0.0   # grados/s de las aspas (PropellerSpinner)
+const MVL_POWERS := ["ice", "shell", "hammer", "propeller", "mini"]
 var _eye_mats: Array = []
 var _blink_t := 240
 var _spin_yaw: Array = []
@@ -274,6 +344,10 @@ var _cur_small := false
 
 func _find(name: String):
 	if OS.get_environment("ROM_ANIMS") == "":
+		# Las animaciones del MMIM van primero (referencia elegida); lo que no tenga, de MvL y luego la ROM.
+		var mu: PortUnityAnim = _mmim_anim_small if _cur_small else _mmim_anim
+		if mu and mu.has(name):
+			return mu
 		var ua: PortUnityAnim = _mvl_anim_small if _cur_small else _mvl_anim
 		if ua and ua.has(name):
 			return ua
@@ -283,6 +357,7 @@ func _find(name: String):
 	return null
 
 
+var _missing_last := ""
 var _was_floor := true
 var _land_t := 0
 var _land_anim := "jumped"
@@ -336,6 +411,19 @@ func _pick_animation() -> Array:
 		return ["firejmp", 1.0, false] if m.throw_air else ["fire_at", 1.0, false]
 	if m.in_shell and _mvl_anim and _mvl_anim.has("shell_run"):
 		return ["shell_in", 1.0, false]  # metido en el caparazón (animación del DS)
+	# Hélice (estados del Animator del MMIM): taladro = spin_jump2; subiendo o girando = propeller_up;
+	# cayendo = propellerflail a ×2,5.
+	if m.propeller and m.prop_flying and m.state == PortMario.State.NORMAL:
+		if m.prop_drill and _find("spin_jump2") != null:
+			return ["spin_jump2", 1.0, true]
+		if (m.prop_timer > 0.0 or m.prop_spin > 0.0 or m.velocity.y < 0.0) and _find("mmim:propeller_up") != null:
+			return ["mmim:propeller_up", 1.0, true]
+		if _find("mmim:propellerflail") != null:
+			return ["mmim:propellerflail", 2.5, true]
+	# Mini cayendo: estado `mini-falling` (zero_g_jump2).
+	if m.mini and m.state == PortMario.State.NORMAL and not m.is_on_floor() and m.velocity.y >= 0.0 and m.throw_t == 0 \
+			and _find("zero_g_jump2") != null:
+		return ["zero_g_jump2", 1.0, false]
 	# Traje de tanuki: animaciones de Mario de MMIM (coletazo y vuelo/planeo).
 	if m.leaf and m.state == PortMario.State.NORMAL and _mvl_anim:
 		# Como su Animator: planeo `tanookifly` a ×1,3 (el coletazo solo gira el modelo: ver _process).
@@ -415,7 +503,13 @@ func _process(delta: float) -> void:
 		key = ICE
 	elif size == PortMario.Size.BIG and pw == "leaf" and _models.has(LEAF):
 		key = LEAF
+	elif size == PortMario.Size.BIG and pw == "hammer" and _models.has(HAMMER):
+		key = HAMMER
+	elif size == PortMario.Size.BIG and pw == "propeller" and _models.has(PROPELLER):
+		key = PROPELLER
 	_blink()
+	if OS.get_environment("VPSHOTS") != "" and Engine.get_physics_frames() % int(OS.get_environment("VPSTEP") if OS.get_environment("VPSTEP") != "" else "6") == 0:
+		_viewport.get_texture().get_image().save_png("%s/vp_%05d.png" % [OS.get_environment("VPSHOTS"), Engine.get_physics_frames()])
 	if _tail:
 		_tail.visible = size == PortMario.Size.BIG and pw == "leaf"
 		# Guantes: los de puño (A), como las manos del Mario de MvL en estas animaciones; los B son
@@ -452,10 +546,19 @@ func _process(delta: float) -> void:
 		_pending = ""
 	var anim = _find(pick[0])
 	if anim == null:
+		if OS.get_environment("MISSLOG") != "" and pick[0] != _missing_last:
+			print("MISSING_ANIM ", pick[0], " power=", pw, " small=", _cur_small)
+			_missing_last = pick[0]
 		anim = _find("wait")
 	if pick[0] != _anim_name:
 		# Traje de tanuki: fundido entre animaciones con los tiempos del Animator de MMIM.
 		var xd := _xfade_time(_anim_name, pick[0]) if key == LEAF and _anim_name != "" else 0.0
+		if key != LEAF and _anim_name != "" and _mmim_ctrl and pw in MMIM_POWERS:
+			xd = _mmim_ctrl.xfade(_anim_name, pick[0])  # fundidos del Animator del MMIM
+		elif key == LEAF and xd == 0.0 and _anim_name != "" and _mmim_ctrl:
+			xd = _mmim_ctrl.xfade(_anim_name, pick[0])  # el tanuki también usa los fundidos del MMIM
+		if OS.get_environment("MISSLOG") != "" and _anim_name != "":
+			print("XFADE ", pw, " ", _anim_name, " -> ", pick[0], " ", snappedf(xd, 0.001))
 		_xf = {"anim": _find(_anim_name), "name": _anim_name, "frame": _frame, "speed": _last_speed,
 			"loop": _last_loop, "t": 0.0, "dur": xd} if xd > 0.0 else {}
 		_anim_name = pick[0]
@@ -476,7 +579,7 @@ func _process(delta: float) -> void:
 	var ff := fmod(fr, float(total)) if pick[2] else minf(fr, float(total - 1))
 	if OS.get_environment("ANIMLOG") != "": print("ANIM ", Engine.get_physics_frames() - 9, " ", _anim_name, " ", _frame, " ", pick[1])
 	var poses: Array = anim.sample(an_name, ff, model.rests, model.refs, model.ratio) if anim else model.rests
-	if not _xf.is_empty() and key != LEAF:
+	if not _xf.is_empty() and key != LEAF and not (_mmim_ctrl and pw in MMIM_POWERS):
 		_xf = {}
 	if not _xf.is_empty() and _xf.anim != null:
 		_xf.frame += _xf.speed * ticks
@@ -494,11 +597,30 @@ func _process(delta: float) -> void:
 		poses = mixed
 		if w >= 1.0:
 			_xf = {}
+	if OS.get_environment("MMIM_CMP") != "" and _mmim_ctrl and ticks > 0 and key != LEAF and not mario.state in [PortMario.State.DEAD, PortMario.State.GOAL]:
+		var mp: Array = _mmim_poses(model, ticks, _cur_small)
+		var err := 0.0
+		var n := mini(mp.size(), poses.size())
+		for i in n:
+			err += rad_to_deg((mp[i] as Transform3D).basis.get_rotation_quaternion().angle_to((poses[i] as Transform3D).basis.get_rotation_quaternion()))
+		print("CMP ", pw, " ", _anim_name, " | ", _mmim_ctrl.state_name(), " ", snappedf(err / maxf(n, 1), 0.1))
+	# Muerte: HandleDeathAnimation del MMIM hace Animator.Play("deadstart") (dead_pose → a 1,55 → deadtwist).
+	var mm_dead: bool = mario.state == PortMario.State.DEAD and _mmim_ctrl != null and OS.get_environment("MMIM_DEATH") != "0"
+	if mm_dead and not _mm_dead_was:
+		_mmim_ctrl.play("deadstart")
+	_mm_dead_was = mm_dead
+	_mm_shear = []
+	if OS.get_environment("ROM_EXACT") != "1" and OS.get_environment("MMIM_DRIVE") != "0" and _mmim_ctrl and (mm_dead or not mario.state in [PortMario.State.DEAD, PortMario.State.GOAL]):
+		poses = _mmim_poses(model, ticks, _cur_small)
+	# Las poses salen del mismo selector que el resto de poderes (como la flor de hielo y la Super Hoja);
+	# los poderes del MMIM solo añaden sus animaciones propias y los fundidos de su Animator.
+	poses = _smooth_switch(poses, key, ticks)
 	for i in poses.size():
 		var t: Transform3D = poses[i]
 		skel.set_bone_pose_position(i, t.origin)
 		skel.set_bone_pose_rotation(i, t.basis.get_rotation_quaternion())
 		skel.set_bone_pose_scale(i, t.basis.get_scale())
+	_apply_shear(model)
 	var dead := mario.state == PortMario.State.DEAD
 	# Gorra en la mano solo mientras la animación de la gorra la mueve: antes (transformación nula)
 	# y al quedar quieta otra vez sobre la cabeza (fotograma 108) se ve la cabeza con gorra.
@@ -513,6 +635,10 @@ func _process(delta: float) -> void:
 		var mvl_head: bool = model.has("mvl_head")
 		model.dead_head.visible = dead and not mvl_head
 		model.head.visible = (not dead or mvl_head) and not cap_off
+	if _mmim_ctrl:
+		_mmim_props(model, pw, ticks)
+	else:
+		_mvl_props(model, pw, ticks)
 	if model.has("mvl_shell"):
 		model.mvl_shell.visible = pw == "shell" and size == PortMario.Size.BIG
 	if model.has("mvl_cap"):
@@ -557,7 +683,14 @@ func _process(delta: float) -> void:
 	else:
 		_goal_yaw = 0x3000
 		var yaw := _ds_angle(0x3000) * mario.facing
-		_pivot.rotation.y = lerp_angle(_pivot.rotation.y, yaw, clampf(delta * 18.0, 0.0, 1.0))
+		var mm_face := _mmim_drive_on()
+		if mm_face:
+			# HandleAnimations del MMIM (orientación del modelo en todos los estados que lleva el Animator).
+			_mmim_facing(pw, ticks / 60.0)
+			yaw = _pivot.rotation.y
+		else:
+			_mm_was = false
+			_pivot.rotation.y = lerp_angle(_pivot.rotation.y, yaw, clampf(delta * 18.0, 0.0, 1.0))
 		if not (mario.leaf and mario.tail_t > 0) and _slash:
 			_slash.visible = false
 		if mario.leaf and mario.tail_t > 0:
@@ -570,9 +703,33 @@ func _process(delta: float) -> void:
 				turn = deg_to_rad(lerpf(float(_spin_yaw[i]), float(_spin_yaw[j]), k - float(i)))
 			_pivot.rotation.y = yaw + turn * mario.facing
 			_slash_update(turn)
-		if mario.in_shell:
-			_shell_spin += 0.5  # el caparazón gira mientras se desliza (velocidad a ojo)
+		if mario.in_shell and not mm_face:
+			# HandleAnimations del MMIM: 2010,9 °/s × |vx| / velocidad máxima de carrera.
+			_shell_spin += deg_to_rad(2010.9 * absf(mario.velocity.x) / 32.0 / 5.625 * ticks / 60.0)
 			_pivot.rotation.y = yaw + _shell_spin * mario.facing
+	_smooth_flush(model)
+	if OS.get_environment("POPLOG") != "" and ticks > 0:
+		# Salto entre fotogramas de la pose MOSTRADA (tras el suavizado): mayor giro de un hueso, en grados,
+		# con el giro del modelo incluido.
+		var skp: Skeleton3D = model.skel
+		var gl := []
+		for i in skp.get_bone_count():
+			gl.append(_pivot.global_transform * skp.get_bone_global_pose(i))
+		if _pop_prev.size() == gl.size() and _pop_key == key:
+			var mx := 0.0
+			var mb := 0
+			for i in gl.size():
+				var a := rad_to_deg((_pop_prev[i] as Transform3D).basis.get_rotation_quaternion().angle_to((gl[i] as Transform3D).basis.get_rotation_quaternion()))
+				if a > mx:
+					mx = a
+					mb = i
+			print("POP ", Engine.get_physics_frames(), " ", snappedf(mx, 0.1), " ", skp.get_bone_name(mb), " ", _mmim_ctrl.state_name() if _mmim_ctrl else _anim_name, " ", mario.state)
+		_pop_prev = gl
+		_pop_key = key
+	if OS.get_environment("YAWLOG") != "":
+		var si := skel.find_bone("spin")
+		var fwd := (_pivot.global_transform.basis * skel.get_bone_global_pose(si).basis * Vector3(0, 0, 1))
+		print("YAW ", Engine.get_physics_frames(), " ", snappedf(rad_to_deg(atan2(fwd.x, fwd.z)), 1.0), " pivot ", snappedf(rad_to_deg(_pivot.rotation.y), 1.0), " ", _mmim_ctrl.state_name() if _mmim_ctrl else "")
 	# Encuadre: pies cerca del borde inferior.
 	var h: float = model.height
 	# Encuadre centrado en el modelo y con margen de sobra: en el triple salto (gira entero) o con
@@ -604,8 +761,25 @@ func _process(delta: float) -> void:
 		_viewport.size = Vector2i(px, px)
 	_sprite.scale = Vector2.ONE * (scale_f * V / px)
 	_sprite.position = Vector2(0, -(cy - model.min_y) * px_per_unit * scale_f)  # pies en el origen
-	var blink := mario.invulnerable > 0.0 and int(mario.invulnerable * 20.0) % 2 == 0
+	# Medido en la ROM (b2, golpe a 635): 125 fotogramas tras la pausa; oculto 3, luego alterna de 4 en 4
+	# (visible primero) durante 92 fotogramas y por último de 2 en 2 (oculto primero) hasta el fotograma 125.
+	var blink := false
+	if mario.invulnerable > 0.0:
+		var e := int(round(PortMario.INVULN_FRAMES - mario.invulnerable * 60.0)) - 3
+		if e < 0:
+			blink = false
+		elif e < 3:
+			blink = true
+		elif e < 95:
+			blink = ((e - 3) / 4) % 2 == 1
+		else:
+			blink = ((e - 95) / 2) % 2 == 0
 	visible = not blink
+	# Estrella: arcoíris (`RainbowEnabled` del MMIM); en los últimos 2 s parpadea entre arcoíris y normal.
+	if mario.star_t > 0.0 and (mario.star_t > 2.0 or int(mario.star_t * 8.0) % 2 == 0):
+		_sprite.self_modulate = Color.from_hsv(fposmod(Time.get_ticks_msec() / 400.0, 1.0), 0.6, 1.0) * 1.35
+	else:
+		_sprite.self_modulate = Color(1, 1, 1)
 
 
 ## Super Hoja: traje de tanuki de MiiBumm's Mega Item Mod (capucha en la cabeza y cola en `spin`, con
@@ -638,6 +812,7 @@ func _mod_mesh(name: String, skel: Skeleton3D, tex_name := "") -> Node3D:
 		return null
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = PortModAssets.tex(tex_name if tex_name != "" else name + ".png")
+	mat.albedo_color = Color(MOD_GAIN, MOD_GAIN, MOD_GAIN)
 	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
@@ -723,7 +898,30 @@ func _tail_pose() -> void:
 ## Mario de Mario vs Luigi: cuerpo, cabeza con gorra y cabeza sin gorra, con los pesos de sus huesos
 ## sobre el esqueleto de la DS (sus poses de enlace son el reposo de la DS). `atlas` es la textura de la
 ## forma (normal, fuego, hielo o el traje de tanuki de MMIM, que usa el mismo mapa de texturas).
-func _use_mvl(m: Dictionary, parts: Dictionary, atlas: String, hood := false, small := false) -> void:
+## Ojos del MMIM (`mario_eyes`, 5 capas de 16×32): se apilan las 4 primeras (abiertos, entornados,
+## cerrados, boca abierta/muerto) en el mismo formato que los ojos de MvL.
+static var _mm_eyes: Texture2D
+
+
+static func _mm_eyes_tex() -> Texture2D:
+	if _mm_eyes == null:
+		var st := Image.create(16, 128, false, Image.FORMAT_RGBA8)
+		for k in 4:
+			var t: Texture2D = PortModAssets.tex("mmim_large_mat_mario_eyes_%d.png" % k)
+			if t:
+				st.blit_rect(t.get_image(), Rect2i(0, 0, 16, 32), Vector2i(0, 32 * k))
+		_mm_eyes = ImageTexture.create_from_image(st)
+	return _mm_eyes
+
+
+## True si están los recursos del Mario grande y pequeño propios del MMIM (mmim_large/small.json y texturas).
+static func mmim_body_available() -> bool:
+	return OS.get_environment("ROM_EXACT") != "1" and OS.get_environment("MMIM_BODY") != "0" \
+		and PortModAssets.json("mmim_large.json") != null and PortModAssets.json("mmim_small.json") != null \
+		and PortModAssets.tex("mmim_large_mat_mario_eyes_0.png") != null and PortModAssets.tex("mmim_small_mat_mario_small_body_0.png") != null
+
+
+func _use_mvl(m: Dictionary, parts: Dictionary, atlas: String, hood := false, small := false, mm := false) -> void:
 	var skel: Skeleton3D = m.skel
 	var made := {}
 	for part in ["body", "head_cap", "head_nocap"]:
@@ -751,7 +949,14 @@ func _use_mvl(m: Dictionary, parts: Dictionary, atlas: String, hood := false, sm
 			st.commit(mesh)
 			var mname := String(d.mats[si][0]) if d.has("mats") else ("mat_mario_eyes" if si == 0 and d.subs.size() > 1 else "body")
 			var tex: Texture2D = PortModAssets.tex(atlas)
-			if mname == "mat_mario_eyes":
+			if mm:
+				if mname == "mat_mario_small_body":
+					tex = PortModAssets.tex("mmim_small_mat_mario_small_body_0.png")
+				elif mname == "mat_mario_small_head":
+					tex = PortModAssets.tex("mmim_small_mat_mario_small_head_0.png")
+				elif mname == "mat_mario_eyes":
+					tex = _mm_eyes_tex()
+			elif mname == "mat_mario_eyes":
 				tex = PortModAssets.tex("mvl_eyes.png")
 			elif mname == "mat_mario_eyes_nocap":
 				tex = PortModAssets.tex("mvl_eyes_nocap.png")
@@ -763,6 +968,7 @@ func _use_mvl(m: Dictionary, parts: Dictionary, atlas: String, hood := false, sm
 				var sm := ShaderMaterial.new()
 				sm.shader = _eyes_shader()
 				sm.set_shader_parameter("tex", tex)
+				sm.set_shader_parameter("gain", MOD_GAIN)
 				mesh.surface_set_material(si, sm)
 				_eye_mats.append(sm)
 				continue
@@ -771,12 +977,14 @@ func _use_mvl(m: Dictionary, parts: Dictionary, atlas: String, hood := false, sm
 				var hm := ShaderMaterial.new()
 				hm.shader = _mirror_shader()
 				hm.set_shader_parameter("tex", tex)
+				hm.set_shader_parameter("gain", MOD_GAIN)
 				mesh.surface_set_material(si, hm)
 				continue
 			var mat := StandardMaterial3D.new()
 			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 			mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+			mat.albedo_color = Color(MOD_GAIN, MOD_GAIN, MOD_GAIN)
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 			mat.albedo_texture = tex
 			mesh.surface_set_material(si, mat)
@@ -786,6 +994,14 @@ func _use_mvl(m: Dictionary, parts: Dictionary, atlas: String, hood := false, sm
 		skel.add_child(mi)
 		mi.skeleton = NodePath("..")
 		made[part] = mi
+		if not m.has("skins"):
+			m["skins"] = []
+		var orig := []
+		var idx := []
+		for j in skin.get_bind_count():
+			orig.append(skin.get_bind_pose(j))
+			idx.append(skel.find_bone(String(skin.get_bind_name(j))))
+		m.skins.append({"skin": skin, "orig": orig, "idx": idx})
 	if not made.has("body"):
 		return
 	m["mvl_head"] = true
@@ -793,8 +1009,8 @@ func _use_mvl(m: Dictionary, parts: Dictionary, atlas: String, hood := false, sm
 	(skel.get_child(0) as MeshInstance3D).visible = false
 	if m.head:
 		m.head.visible = false
-	if hood:
-		# Malla entera con cabeza (traje de tanuki): sin cabezas aparte; la de morir sigue siendo la de la ROM.
+	if hood or mm:
+		# Malla entera con cabeza (traje de tanuki y cuerpo propio del MMIM): sin cabezas aparte; la de morir sigue siendo la de la ROM.
 		var dummy := Node3D.new()
 		skel.add_child(dummy)
 		m.head = dummy
@@ -802,17 +1018,58 @@ func _use_mvl(m: Dictionary, parts: Dictionary, atlas: String, hood := false, sm
 			m.nocap.visible = false
 			m.nocap = Node3D.new()
 			skel.add_child(m.nocap)
-		return
+		if hood:
+			return
 	# Gorra en la mano de MvL para la meta (con la textura de gorra de cada forma).
-	var capn := _mod_mesh("mvl_cap_in_hand", skel, atlas.replace("_all", "_cap")) if not small else null
+	var capn := _mod_mesh("mvl_cap_in_hand", skel, atlas.replace("_all", "_cap")) if not small and not mm else null
 	if capn:
 		capn.visible = false
 		m["mvl_cap"] = capn
 	# Caparazón azul de MvL (hueso `spin`): solo con el Mario grande normal.
-	var shn := _mod_mesh("mvl_blue_shell", skel, "blue_shell.png") if not small and not hood and atlas == "mvl_all.png" else null
+	var shn := _mod_mesh("mvl_blue_shell", skel, "blue_shell.png") if not small and not hood and (atlas == "mvl_all.png" or (mm and atlas == "mmim_body_0.png")) else null
 	if shn:
 		shn.visible = false
 		m["mvl_shell"] = shn
+	# Traje de Martillo: casco (cabeza) y caparazón (espalda); hélice: sombrero con hélice (cabeza).
+	if not small and atlas == "mmim_body_6.png":
+		# Traje de martillo del MMIM: hammerHelmet = hammer_helmet, hammerChestplate = hammer_shell.
+		var mh := _mod_mesh("mmim_hammer_helmet", skel)
+		var ms := _mod_mesh("mmim_hammer_shell", skel)
+		if mh:
+			m["mvl_helmet"] = mh
+		if ms:
+			m["mvl_hshell"] = ms
+	if not small and atlas == "mmim_body_2.png":
+		# Hélice del MMIM: propellerHelmet = PropellerHat (polygon0.001), propeller = polygon3.001.
+		var mph := _mod_mesh("mmim_polygon0_001", skel)
+		if mph:
+			m["mvl_prop_hat"] = mph
+		var mpr := _mod_mesh("mmim_polygon3_001", skel)
+		if mpr:
+			m["mvl_prop"] = mpr
+			var d2 = PortModAssets.json("mmim_polygon3_001.json")
+			mpr.set_meta("pivot", Vector3(d2.pivot[0], d2.pivot[1], d2.pivot[2]))
+			mpr.set_meta("axis", Vector3(d2.axis[0], d2.axis[1], d2.axis[2]).normalized())
+	if not small and atlas == "mvl_all_hammersuit.png":
+		var hh := _mod_mesh("mvl_hammer_helmet", skel, "hammer_helmet.png")
+		var hs := _mod_mesh("mvl_hammer_shell", skel, "hammer_shell.png")
+		var ht := _mod_mesh("mvl_hammer_tuck", skel, "hammer_shell.png")
+		if ht:
+			m["mvl_htuck"] = ht
+		if hh:
+			m["mvl_helmet"] = hh
+		if hs:
+			m["mvl_hshell"] = hs
+	if not small and atlas == "mvl_all_propellersuit.png":
+		var ph := _mod_mesh("mvl_propeller_hat", skel, "propeller_hat.png")  # PropellerHat/polygon0 (sobre head_cap, como en MvL)
+		if ph:
+			m["mvl_prop_hat"] = ph
+		var pr := _mod_mesh("mvl_propeller", skel, "propeller_hat.png")
+		if pr:
+			m["mvl_prop"] = pr
+			var d = PortModAssets.json("mvl_propeller.json")
+			pr.set_meta("pivot", Vector3(d.pivot[0], d.pivot[1], d.pivot[2]))
+			pr.set_meta("axis", Vector3(d.axis[0], d.axis[1], d.axis[2]).normalized())
 	if made.has("head_cap"):
 		m.head = made.head_cap
 	if m.nocap and made.has("head_nocap"):
@@ -830,6 +1087,7 @@ static func _eyes_shader() -> Shader:
 		_eyes_sh.code = """shader_type spatial;
 render_mode cull_disabled, vertex_lighting;
 uniform sampler2D tex : filter_nearest, repeat_disable;
+uniform float gain = 1.0;
 uniform float state = 0.0;
 void fragment() {
 	float u = UV.x;
@@ -837,7 +1095,7 @@ void fragment() {
 	if (u > 1.0) { u = 2.0 - u; }
 	vec4 c = texture(tex, vec2(u, (clamp(UV.y, 0.0, 1.0) + state) * 0.25));
 	if (c.a < 0.5) { discard; }
-	ALBEDO = c.rgb;
+	ALBEDO = c.rgb * gain;
 }
 """
 	return _eyes_sh
@@ -875,6 +1133,7 @@ static func _mirror_shader() -> Shader:
 		_mirror_sh.code = """shader_type spatial;
 render_mode cull_disabled, vertex_lighting;
 uniform sampler2D tex : filter_nearest, repeat_disable;
+uniform float gain = 1.0;
 vec2 mirror(vec2 uv) {
 	vec2 m = mod(uv, 2.0);
 	return vec2(m.x > 1.0 ? 2.0 - m.x : m.x, m.y > 1.0 ? 2.0 - m.y : m.y);
@@ -882,7 +1141,7 @@ vec2 mirror(vec2 uv) {
 void fragment() {
 	vec4 c = texture(tex, mirror(UV));
 	if (c.a < 0.5) { discard; }
-	ALBEDO = c.rgb;
+	ALBEDO = c.rgb * gain;
 }
 """
 	return _mirror_sh
@@ -918,3 +1177,565 @@ func _slash_update(turn: float) -> void:
 	var a := atan2(sin(turn), -cos(turn) * mario.facing)
 	_slash_spr.rotation = a + PI / 2.0
 	_slash.modulate.a = clampf(float(mario.tail_t) / 6.0, 0.0, 1.0)
+
+
+## Parámetros del Animator como los pone MarioPlayerAnimator.UpdateAnimatorVariables (MvL), a partir
+## del estado del port. Velocidades en unidades de MvL por segundo (1 u = 32 px).
+func _mvl_params(m: PortMario) -> void:
+	var c := _mvl_ctrl
+	var on_floor := m.is_on_floor() or m._coyote > 0.0
+	var right := Input.is_action_pressed("move_right") and m.input_enabled
+	var left := Input.is_action_pressed("move_left") and m.input_enabled
+	var flying: bool = m.propeller and m._prop_used and not m.is_on_floor()
+	c.params["dead"] = m.state == PortMario.State.DEAD
+	c.params["onLeft"] = m.state == PortMario.State.WALL_SLIDE and m._wall_dir < 0
+	c.params["onRight"] = m.state == PortMario.State.WALL_SLIDE and m._wall_dir > 0
+	c.params["onGround"] = on_floor
+	c.params["invincible"] = m.star_t > 0.0
+	c.params["skidding"] = m.skid_state == 1
+	c.params["propeller"] = flying
+	c.params["propellerSpin"] = flying and m.prop_spin > 0.0
+	c.params["propellerStart"] = flying and m.prop_timer > 0.0
+	c.params["crouching"] = m.crouching
+	c.params["groundpound"] = m.state == PortMario.State.POUND_SPIN or m.state == PortMario.State.POUND_FALL
+	c.params["sliding"] = false
+	c.params["knockback"] = m.knockback
+	c.params["facingRight"] = _mm_facing_right(m)
+	c.params["flying"] = false
+	c.params["drill"] = m.prop_drill
+	c.params["doublejump"] = m.double_jump
+	c.params["triplejump"] = m.triple_jump
+	c.params["holding"] = false
+	c.params["pipe"] = m.state == PortMario.State.PIPE
+	c.params["blueshell"] = m.blue
+	c.params["mini"] = m.mini
+	c.params["mega"] = m.mega_frames > 0
+	# inShell || (BlueShell && (crouching || groundpound || sliding) && groundpoundCounter <= 0,15). El
+	# agachado del MMIM se evalúa en el mismo fotograma en que aterriza (aquí, un fotograma después).
+	var crouch_now := m.crouching or (on_floor and m.input_enabled and Input.is_action_pressed("move_down") and m.state == PortMario.State.NORMAL)
+	c.params["inShell"] = m.in_shell or (m.blue and (crouch_now or c.params["groundpound"]))
+	c.params["turnaround"] = c_turn(m)
+	c.params["swimming"] = false
+	c.params["a_held"] = m._jump_held
+	c.params["pushing"] = false
+	c.params["frozen"] = false
+	c.params["taunt"] = false
+	var vx := absf(m.velocity.x) / 32.0
+	if flying:
+		vx = 2.0
+	elif m.mega_frames > 0 and (left or right):
+		vx = 4.5
+	elif left != right and not m.is_on_wall():
+		vx = maxf(vx, 2.0)
+	if vx < 0.03:
+		vx = 0.0
+	c.params["velocityX"] = vx
+	c.params["velocityY"] = -m.velocity.y / 32.0
+	c.params["velocityMagnitude"] = m.velocity.length() / 32.0
+	if m.throw_t > _mvl_last_throw:
+		c.set_trigger("fireball")
+	_mvl_last_throw = m.throw_t
+
+
+var _mvl_pose: Array = []
+
+func _mvl_poses(model: Dictionary, ticks: int, small: bool) -> Array:
+	var ua: PortUnityAnim = _mvl_anim_small if small else _mvl_anim
+	_mvl_ctrl.use_size(small)
+	if ticks > 0:
+		_mvl_params(mario)
+		for _i in ticks:
+			_mvl_ctrl.update(1.0 / 60.0, func(): return _mvl_pose)
+	var d := _mvl_ctrl.layers_to_draw()
+	var cur: Array = _mvl_sample(ua, d.cur, model)
+	if d.has("src"):
+		var src: Array = d.src if d.src is Array else _mvl_sample(ua, d.src, model)
+		var w: float = d.w
+		var mixed := []
+		for i in cur.size():
+			var a: Transform3D = src[i] if i < src.size() else cur[i]
+			var b: Transform3D = cur[i]
+			var q := a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), w)
+			mixed.append(Transform3D(Basis(q).scaled(a.basis.get_scale().lerp(b.basis.get_scale(), w)), a.origin.lerp(b.origin, w)))
+		cur = mixed
+	_mvl_pose = cur
+	if OS.get_environment("ANIMLOG") != "":
+		print("MVL ", Engine.get_physics_frames(), " ", _mvl_ctrl.state_name(), " ", d.cur.get("key", ""), " ", snappedf(d.cur.get("frame", 0.0), 0.01), " w=", snappedf(d.w, 0.01))
+	return cur
+
+
+func _mvl_sample(ua: PortUnityAnim, info: Dictionary, model: Dictionary) -> Array:
+	if info.is_empty() or ua == null or not ua.has(info.key):
+		return model.rests
+	var p := ua.sample_native(info.key, info.frame)
+	return p if not p.is_empty() else model.rests
+
+
+## Objetos de cada poder (AdditionalGameObjects de PowerupVisuals en MvL) y la capa "Additional Object
+## Toggles" del Animator; las aspas giran como PropellerSpinner (−300 °/s, −2500 °/s al usar la hélice,
+## aceleración 1200 °/s²) sobre su eje Z local.
+func _mvl_props(model: Dictionary, pw: String, ticks: int) -> void:
+	var tg := {}
+	if _mvl_ctrl and pw in MVL_POWERS:
+		tg = _mvl_ctrl.toggles()
+	var hammer := pw == "hammer"
+	if model.has("mvl_helmet"):
+		model.mvl_helmet.visible = hammer and tg.get("HammerHelmet", true)
+	if model.has("mvl_hshell"):
+		model.mvl_hshell.visible = hammer and tg.get("HammerShell", true)
+	if model.has("mvl_htuck"):
+		model.mvl_htuck.visible = hammer and tg.get("HammerTuckShell", false)
+	if model.has("mvl_prop"):
+		var dt := ticks / 60.0
+		if mario._prop_used:
+			_prop_speed = -2500.0
+		else:
+			_prop_speed = move_toward(_prop_speed, -300.0, 1200.0 * dt)
+		_prop_ang += _prop_speed * dt
+		var piv: Vector3 = model.mvl_prop.get_meta("pivot")
+		var ax: Vector3 = model.mvl_prop.get_meta("axis")
+		var r := Basis(ax, -deg_to_rad(_prop_ang))  # Unity es de mano izquierda: el giro cambia de signo al pasar al espacio de la DS
+		model.mvl_prop.get_child(0).transform = Transform3D(r, piv - r * piv)
+
+
+## Orientación del modelo como MarioPlayerAnimator.SetFacingDirection + InterpolateFacingDirection de MvL.
+## En MvL 180° es de frente y el ángulo crece al revés que aquí: giro del port = 180° − ángulo de MvL.
+var _mvl_yaw := 0.0  # grados de MvL
+
+var _mvl_was := false
+
+func _mvl_facing(pw: String, dt: float) -> void:
+	var m := mario
+	if not _mvl_was:
+		_mvl_yaw = 180.0 - rad_to_deg(_pivot.rotation.y)
+		_mvl_was = true
+	var ang := 90.0 if pw == "shell" else (78.75 if m.mega_frames > 0 else 67.5)
+	var ar := 180.0 - ang
+	var al := 180.0 + ang
+	var target := _mvl_yaw
+	var instant := false
+	var st := _mvl_ctrl.state_name()
+	if m.state == PortMario.State.PIPE:
+		target = ar if m.facing > 0 else al
+		instant = true
+	elif m.in_shell:
+		var pct := absf(m.velocity.x) / 32.0 / 5.625 * dt  # WalkMaxVelocity[RunSpeedStage]
+		target = _mvl_yaw + pct * 2010.9 * (-1.0 if m.facing > 0 else 1.0)
+		instant = true
+	elif m.skid_state == 1 or m.skid_state == 3 or st == "turnaround":
+		var flip := (m.facing > 0) != (st == "turnaround" or m.skid_state == 1)
+		target = al if flip else ar
+		instant = true
+	elif m.prop_flying:
+		var r := -1200.0 - m.prop_timer * 1400.0 - (900.0 if m.prop_drill else 0.0) \
+			+ (700.0 if m.prop_spin == 0 and m.velocity.y > 0.0 else 0.0)
+		target = _mvl_yaw + r * dt
+		instant = true
+	elif m.state == PortMario.State.WALL_SLIDE:
+		target = ar if m._wall_dir > 0 else al
+	else:
+		target = ar if m.facing > 0 else al
+	if instant:
+		_mvl_yaw = target
+	else:
+		var d := wrapf(target - _mvl_yaw, -180.0, 180.0)
+		_mvl_yaw += clampf(d, -2000.0 * dt, 2000.0 * dt)  # Quaternion.RotateTowards a 2000 °/s
+	_mvl_yaw = wrapf(_mvl_yaw, 0.0, 360.0)
+	_pivot.rotation.y = deg_to_rad(180.0 - _mvl_yaw)
+
+
+# ---------------------------------------------------------------------------------------------
+# MMIM (MiiBumm's Mega Item Mod, base MvL 1.7): Animator `LargeMario` del MMIM y
+# PlayerAnimationController (UpdateAnimatorStates / HandleAnimations) leídos de su Assembly-CSharp.
+# Velocidades en unidades de Unity por segundo (1 u = 32 px).
+
+var _mmim_last_throw := 0
+var _mmim_last_carry_throw := 0
+var _mmim_last_prop := 0.0
+var _mmim_last_paddle := 0
+var _mmim_last_tail := 0
+var _mm_dead_was := false
+var _mmim_last_walljump := 0
+var _gp_latch := false
+var _pop_prev: Array = []
+# Fundido de seguridad (SMOOTH_SEC): el Animator del MMIM cambia casi siempre de estado sin fundido
+# (duración 0). Al cambiar de estado se congela la última pose mostrada y se mezcla hacia la nueva.
+const SMOOTH_SEC := 0.18
+const SMOOTH_FAST_SEC := 0.08  # acciones que deben responder al instante
+const SMOOTH_FAST := ["jump", "doublejump-rising", "triplejump", "walljump", "fireball", "tail", "throw", "Paddle",
+	"groundpound-start", "knockback-start", "propeller_up", "drill", "jump-invincible", "spinattack", "carry-throw", "mega-jump"]
+var _sm_dur := SMOOTH_SEC
+const TRIPLE_ROLL_MUL := (34.0 / 60.0 / 0.6) / (44.0 * 0.85 / 60.0)
+var _sm_last: Array = []
+var _sm_from: Array = []
+var _sm_t := 1.0
+var _sm_sig := ""
+var _sm_key = null
+var _pop_key = null
+var _mmim_pose: Array = []
+
+func _mmim_params(m: PortMario) -> void:
+	var c := _mmim_ctrl
+	var right := m.input_enabled and Input.get_axis("move_left", "move_right") > 0.35
+	var left := m.input_enabled and Input.get_axis("move_left", "move_right") < -0.35
+	# En el MMIM el salto pone onGround = false en el mismo fotograma; aquí is_on_floor() sigue verdadero
+	# hasta el siguiente move_and_slide: subiendo no se cuenta como suelo (sin fogonazo idle/running).
+	var on_floor := m.is_on_floor() and m.velocity.y >= 0.0
+	c.params["onLeft"] = m.state == PortMario.State.WALL_SLIDE and m._wall_dir < 0
+	c.params["onRight"] = m.state == PortMario.State.WALL_SLIDE and m._wall_dir > 0
+	c.params["onGround"] = on_floor
+	c.params["invincible"] = m.star_t > 0.0
+	c.params["skidding"] = m.skid_state == 1
+	c.params["propeller"] = m.prop_flying
+	c.params["propellerSpin"] = m.prop_spin > 0.0
+	c.params["crouching"] = m.crouching and not m.belly_slide  # el MMIM no agacha al deslizarse de barriga
+	# MMIM: `groundpound` no se apaga al tocar suelo llano; el Animator pasa groundpound → sliding (al
+	# acabar la vuelta de `hipat`, 4 f) → groundpound-getup. Aquí el machaque acaba al aterrizar, así que se
+	# mantiene hasta que el Animator entra en `sliding` (o Mario salta).
+	var pounding := m.state == PortMario.State.POUND_SPIN or m.state == PortMario.State.POUND_FALL
+	if pounding:
+		_gp_latch = true
+	elif _gp_latch and (c.state_name() != "groundpound" or m.velocity.y < 0.0 or not on_floor):
+		_gp_latch = false
+	c.params["groundpound"] = pounding or _gp_latch
+	c.params["sliding"] = false
+	c.params["knockback"] = m.knockback
+	c.params["facingRight"] = _mm_facing_right(m)
+	c.params["flying"] = false
+	c.params["drill"] = m.prop_drill
+	# `hovering` del MMIM: tanuki, en el aire, A pulsada, cayendo (vy < −0,3 u/s), sin volar ni machacar.
+	# UpdateAnimatorStates: state == Tanooki && !onGround && jumpHeld && !flying && !sliding && !dead &&
+	# !UnderWater && !inQuicksand && !groundpound && !knockback && !Climbing (sin condición de velocidad:
+	# la caída la piden las transiciones del Animator, velocityY < 0,3).
+	c.params["hovering"] = m.leaf and not on_floor and m._jump_held and m.state == PortMario.State.NORMAL \
+		and not m.prop_flying and not m.knockback and not m.in_water
+	c.params["bellySlide"] = m.belly_slide
+	c.params["Underwater"] = m.in_water
+	c.params["HoldPaddle"] = m.paddle_hold
+	if m.paddle_count > _mmim_last_paddle:
+		c.set_trigger("Paddle")
+	_mmim_last_paddle = m.paddle_count
+	c.params["climbing"] = m.state == PortMario.State.CLIMB
+	c.params["climb-moving"] = m.state == PortMario.State.CLIMB and m.climb_moving
+	# `head carry` = holding != null && holding es un bloque de hielo (FrozenCube). En el port solo se
+	# cargan caparazones: siempre en las manos, como en el MMIM.
+	c.params["head carry"] = false
+	c.params["turnaround"] = c_turn(m)
+	var vx := absf(m.velocity.x) / 32.0
+	if m.prop_flying:
+		vx = 2.5
+	elif m.mega_frames > 0 and (left or right):
+		vx = 4.5
+	elif left != right and not m.is_on_wall():
+		vx = maxf(3.5, vx)
+	c.params["velocityX"] = vx
+	c.params["velocityY"] = -m.velocity.y / 32.0
+	c.params["doublejump"] = m.double_jump
+	c.params["triplejump"] = m.triple_jump
+	# Voltereta del triple salto: `roll_jump` (34 f a 60) a la velocidad del estado (0,6) dura 0,94 s y en
+	# el MMIM termina en el aire (salida a `falling` con tiempo de salida 1). Con la física de la DS el
+	# triple salto a carrera máxima dura 44 f: se acelera para que la voltereta acabe al 85 % del vuelo.
+	c.speed_mul["triplejump"] = TRIPLE_ROLL_MUL
+	c.params["holding"] = m.holding
+	c.params["pipe"] = m.state == PortMario.State.PIPE
+	c.params["blueshell"] = m.blue
+	c.params["tanooki"] = m.leaf
+	# Coletazo: el MMIM lanza el trigger `tail` al empezarlo (PlayerController: animator.SetTrigger("tail")).
+	if m.leaf and m.tail_t > 0 and _mmim_last_tail == 0:
+		c.set_trigger("tail")
+	_mmim_last_tail = m.tail_t
+	c.params["mini"] = m.mini
+	c.params["mega"] = m.mega_frames > 0
+	# inShell || (BlueShell && (crouching || groundpound || sliding) && groundpoundCounter <= 0,15). El
+	# agachado del MMIM se evalúa en el mismo fotograma en que aterriza (aquí, un fotograma después).
+	var crouch_now := m.crouching or (on_floor and m.input_enabled and Input.is_action_pressed("move_down") and m.state == PortMario.State.NORMAL)
+	c.params["inShell"] = m.in_shell or (m.blue and (crouch_now or c.params["groundpound"]))
+	c.params["jumpheld"] = m._jump_held
+	if m.throw_t > _mmim_last_throw:
+		c.set_trigger("fireball")
+	_mmim_last_throw = m.throw_t
+	if m.throw_n != _mmim_last_carry_throw:
+		c.set_trigger("throw")
+		_mmim_last_carry_throw = m.throw_n
+	if m.walljump_n != _mmim_last_walljump:
+		c.set_trigger("walljump")  # HandleWallslide: animator.SetTrigger("walljump")
+		_mmim_last_walljump = m.walljump_n
+	if m.prop_timer > _mmim_last_prop:
+		c.set_trigger("propeller_start")  # StartPropeller
+	_mmim_last_prop = m.prop_timer
+
+
+func _mmim_poses(model: Dictionary, ticks: int, small: bool) -> Array:
+	_mmim_ctrl.use_size(small)
+	if ticks > 0:
+		_mmim_params(mario)
+		for _i in ticks:
+			_mmim_ctrl.update(1.0 / 60.0, func(): return _mmim_pose)
+	var d := _mmim_ctrl.layers_to_draw()
+	var cur: Array = _mmim_sample(d.cur, model, small)
+	var kcur := _mmim_shear(d.cur, small)
+	_mm_shear = kcur
+	if d.has("src") and not (d.src is Array):
+		_mm_shear = PortUnityAnim.lerp_k(_mmim_shear(d.src, small), kcur, d.w)
+	if d.has("src"):
+		var src: Array = d.src if d.src is Array else _mmim_sample(d.src, model, small)
+		var w: float = d.w
+		var mixed := []
+		for i in cur.size():
+			var a: Transform3D = src[i] if i < src.size() else cur[i]
+			var b: Transform3D = cur[i]
+			var q := a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), w)
+			mixed.append(Transform3D(Basis(q).scaled(a.basis.get_scale().lerp(b.basis.get_scale(), w)), a.origin.lerp(b.origin, w)))
+		cur = mixed
+	_mmim_pose = cur
+	if OS.get_environment("ANIMLOG") != "":
+		print("MMIM ", Engine.get_physics_frames(), " ", _mmim_ctrl.state_name(), " ", d.cur.get("key", ""), " ", snappedf(d.cur.get("frame", 0.0), 0.01), " w=", snappedf(d.w, 0.01))
+	return cur
+
+
+var _mm_shear: Array = []
+var _shear_on := false
+
+
+func _mmim_shear(info: Dictionary, small: bool) -> Array:
+	if info.is_empty() or OS.get_environment("NOSHEAR") != "":
+		return []
+	var ua: PortUnityAnim = _mmim_anim_small if small else _mmim_anim
+	if ua == null or not ua.has(info.key):
+		return []
+	return ua.shear_native(info.key, info.frame)
+
+
+## Aplica la cizalla de la pose (K por hueso) en las pieles del modelo: piel = K · global · rest⁻¹, que es
+## exactamente la deformación de Unity aunque los huesos de Godot no puedan representarla.
+func _apply_shear(model: Dictionary) -> void:
+	if not model.has("skins"):
+		return
+	var skel: Skeleton3D = model.skel
+	var on := not _mm_shear.is_empty()
+	if not on and not _shear_on:
+		return
+	for e in model.skins:
+		var sk: Skin = e.skin
+		for j in sk.get_bind_count():
+			var i: int = e.idx[j]
+			if on and i >= 0 and i < _mm_shear.size():
+				var gs := skel.get_bone_global_pose(i)
+				sk.set_bind_pose(j, gs.affine_inverse() * (_mm_shear[i] as Transform3D) * gs * (e.orig[j] as Transform3D))
+			else:
+				sk.set_bind_pose(j, e.orig[j])
+	_shear_on = on
+
+
+func _mmim_sample(info: Dictionary, model: Dictionary, small: bool) -> Array:
+	if info.is_empty():
+		return model.rests
+	var ua: PortUnityAnim = _mmim_anim_small if small else _mmim_anim
+	if ua == null or not ua.has(info.key):
+		return model.rests
+	var p := ua.sample_native(info.key, info.frame)
+	return p if not p.is_empty() else model.rests
+
+
+## HandleAnimations del MMIM: ángulos 113°/247°, giro con la hélice
+## −1200 − 2000·propellerTimer − 1100 (taladro) + 800 (cae sin girar) °/s, caparazón 2010,9·|vx|/RunningMaxSpeed,
+## giro máximo 2000 °/s por eje en el resto.
+var _mm_yaw := 0.0
+const YAW_SMOOTH_SEC := 0.12
+var _vis_deg := 0.0
+var _vis_init := false
+var _yaw_off := 0.0
+var _yaw_off_t := 0.0
+var _want_prev := 0.0
+var _mm_was := false
+var _mm_was_turn := false
+
+func _mmim_facing(pw: String, dt: float) -> void:
+	# Traducción de PlayerAnimationController.HandleAnimations del MMIM (ángulos Y del modelo en grados;
+	# Unity: 180 = de frente a la cámara). `instant` = sin el límite de 2000 °/s.
+	var m := mario
+	if not _mm_was:
+		_mm_yaw = wrapf(180.0 - rad_to_deg(_pivot.rotation.y), 0.0, 360.0)
+		_mm_was = true
+		_mm_was_turn = false
+	var fr := _mm_facing_right(m)
+	var target := _mm_yaw
+	var instant := false
+	var st := _mmim_ctrl.state_name()
+	var in_shell_anim: bool = _mmim_ctrl.params.get("inShell", false)
+	if m.knockback:
+		target = 110.0 if fr else 250.0
+		instant = true
+	elif m.state == PortMario.State.PIPE:
+		target = 180.0  # de frente a la cámara
+		instant = true
+	elif m.blue and not m.in_shell and not m.crouching and not m.prop_flying and m.state != PortMario.State.CLIMB:
+		target = 90.0 if fr else 270.0  # HandleAnimations: state 10 && !inShell && !crouching → de perfil exacto
+		instant = true
+	elif m.mega_frames > 0 and not m.prop_flying and m.state != PortMario.State.CLIMB:
+		target = 88.5 if fr else 271.5
+		instant = true
+	elif m.state == PortMario.State.CLIMB:
+		target = 0.0  # `Climbing`: (0, 0, 0), de espaldas, agarrado a la planta
+		instant = true
+	elif in_shell_anim:  # inShell && (!onSpinner || |vx| > 0,3); el port no tiene giradores
+		target = _mm_yaw + absf(m.velocity.x) / 32.0 / 5.625 * dt * 2010.9 * (-1.0 if fr else 1.0)
+		instant = true
+	elif _mm_was_turn or c_skid(m) or c_turn(m) or st == "turnaround":
+		var flip := fr != (st == "turnaround" or c_skid(m))
+		if OS.get_environment("TURNFLIP") != "":
+			flip = not flip
+		target = 247.0 if flip else 113.0
+		instant = true
+	elif m.twirl_t > 0.0:
+		# Giro en el aire al estilo NSMB Wii: una vuelta completa (360°) en lo que dura el giro, rápida al
+		# principio y frenando al final. (El MMIM solo gira 216° mientras twirlbuffer ≥ 0,25.)
+		var k := clampf(1.0 - m.twirl_t / PortMario.TWIRL_TIME, 0.0, 1.0)
+		k = 1.0 - (1.0 - k) * (1.0 - k)
+		target = (113.0 if fr else 247.0) + (360.0 * k if fr else -360.0 * k)
+		instant = true
+	elif m.prop_flying:
+		var r := -1200.0 - m.prop_timer * 2000.0 - (1100.0 if m.prop_drill else 0.0) \
+			+ (800.0 if m.prop_spin <= 0 and m.velocity.y > 0.0 else 0.0)
+		target = _mm_yaw + r * dt
+		instant = true
+	else:
+		target = 113.0 if fr else 247.0
+	if instant or _mm_was_turn:
+		_mm_yaw = target
+	else:
+		_mm_yaw += clampf(target - _mm_yaw, -2000.0 * dt, 2000.0 * dt)
+	_mm_yaw = wrapf(_mm_yaw, 0.0, 360.0)
+	_mm_was_turn = st == "turnaround"
+	_pivot.rotation.y = deg_to_rad(180.0 - _mm_yaw)
+
+
+## `skidding` / `turnaround` del PlayerController del MMIM sobre el derrape del port (física de la DS):
+## 1 = derrapando; 2 (parado) y 3 (arrancando hacia el otro lado) = `turnaround` (el MMIM pasa del
+## derrape directamente al giro, sin la pausa de la DS).
+static func c_skid(m: PortMario) -> bool:
+	return m.skid_state == 1
+
+
+static func c_turn(m: PortMario) -> bool:
+	return m.skid_state == 2 or m.skid_state == 3
+
+
+## `facingRight` del MMIM. Al derrapar y durante el giro sigue mirando hacia el sentido antiguo: el clip
+## `trned` gira el cuerpo (raíz de +71,5° a +145°) desde ahí hacia el nuevo, y al acabar el estado
+## `turnaround` (wasTurnaround) el modelo salta a 247°/113° del sentido nuevo sin corte. El port gira
+## `facing` al acabar su arranque (antes de que acabe el clip): se conserva el sentido antiguo mientras
+## dure el estado `turnaround` del Animator.
+var _mm_turn_fr := true
+var _mm_turn_latched := false
+
+
+func _mm_facing_right(m: PortMario) -> bool:
+	var in_turn: bool = c_skid(m) or c_turn(m) or (_mmim_ctrl != null and _mmim_ctrl.state_name() == "turnaround")
+	if in_turn:
+		if not _mm_turn_latched:
+			_mm_turn_fr = m.facing > 0
+			_mm_turn_latched = true
+		return _mm_turn_fr
+	if _mm_was_turn and _mm_turn_latched:
+		return _mm_turn_fr
+	_mm_turn_latched = false
+	if m.state == PortMario.State.WALL_SLIDE:
+		return m._wall_dir < 0  # HandleWallslide: facingRight = wallSlideLeft (de espaldas a la pared)
+	return m.facing > 0
+
+
+func _mmim_drive_on() -> bool:
+	return OS.get_environment("ROM_EXACT") != "1" and OS.get_environment("MMIM_DRIVE") != "0" and _mmim_ctrl != null \
+		and not mario.state in [PortMario.State.DEAD, PortMario.State.GOAL]
+
+
+## Objetos por estado (UpdateAnimatorStates del MMIM) y aspas: propellerVelocity =
+## clamp(v ± 1800·dt, −2500, −300), negativo mientras vuela o ya la usó en este salto.
+func _mmim_props(model: Dictionary, pw: String, ticks: int) -> void:
+	var hammer := pw == "hammer"
+	for k in ["mvl_helmet", "mvl_hshell"]:
+		if model.has(k):
+			model[k].visible = hammer
+	if model.has("mvl_htuck"):
+		model.mvl_htuck.visible = false
+	if model.has("mvl_prop"):
+		var dt := ticks / 60.0
+		var neg: bool = mario.prop_flying or mario._prop_used
+		_pv = clampf(_pv + 1800.0 * (-1.0 if neg else 1.0) * dt, -2500.0, -300.0)
+		_prop_ang += _pv * dt
+		var piv: Vector3 = model.mvl_prop.get_meta("pivot")
+		var ax: Vector3 = model.mvl_prop.get_meta("axis")
+		var r := Basis(ax, -deg_to_rad(_prop_ang))
+		model.mvl_prop.get_child(0).transform = Transform3D(r, piv - r * piv)
+
+
+## Suaviza los cambios bruscos de animación y de orientación: al cambiar el estado (Animator del MMIM,
+## animación elegida o estado de Mario) se guarda la última pose mostrada en el espacio del mundo (con el giro
+## del modelo incluido) y se mezcla hacia la nueva en SMOOTH_SEC, hueso a hueso y por el camino corto.
+## La mezcla se aplica en _smooth_flush, después de calcular la orientación del modelo de ese fotograma.
+var _sm_from_w: Array = []
+var _sm_cur: Array = []
+var _sm_model = null
+
+
+static func _compose(skel: Skeleton3D, locals: Array) -> Array:
+	var g := []
+	for i in locals.size():
+		var p := skel.get_bone_parent(i)
+		g.append((g[p] as Transform3D) * (locals[i] as Transform3D) if p >= 0 else locals[i])
+	return g
+
+
+func _smooth_switch(poses: Array, key, ticks: int) -> Array:
+	_sm_cur = poses
+	if OS.get_environment("NOSMOOTH") != "" or mario == null:
+		_sm_t = 1.0
+		return poses
+	var sig := "%s|%s|%s" % [_mmim_ctrl.state_name() if _mmim_ctrl else "", _anim_name, mario.state]
+	var skel: Skeleton3D = _models[key].skel if _models.has(key) else null
+	if ticks > 0 and sig != _sm_sig and _sm_last.size() == poses.size() and _sm_key == key and skel:
+		var gw := skel.global_transform
+		_sm_from_w = []
+		for g in _compose(skel, _sm_last):
+			_sm_from_w.append(gw * (g as Transform3D))
+		_sm_t = 0.0
+		var stn: String = _mmim_ctrl.state_name() if _mmim_ctrl else ""
+		_sm_dur = SMOOTH_FAST_SEC if stn in SMOOTH_FAST else SMOOTH_SEC
+	_sm_sig = sig
+	_sm_key = key
+	if _sm_t >= 1.0:
+		_sm_last = poses
+	_sm_ticks = ticks
+	return poses
+
+
+var _sm_ticks := 0
+
+
+func _smooth_flush(model: Dictionary) -> void:
+	if _sm_t >= 1.0 or _sm_from_w.size() != _sm_cur.size():
+		return
+	var skel: Skeleton3D = model.skel
+	_sm_t = minf(1.0, _sm_t + _sm_ticks / 60.0 / _sm_dur)
+	var w := _sm_t * _sm_t * _sm_t * (_sm_t * (_sm_t * 6.0 - 15.0) + 10.0)  # curva suave (smootherstep)
+	var gw := skel.global_transform
+	var gwi := gw.affine_inverse()
+	var tg := _compose(skel, _sm_cur)
+	var gl := []
+	for i in tg.size():
+		var a: Transform3D = _sm_from_w[i]
+		var b: Transform3D = gw * (tg[i] as Transform3D)
+		var q := a.basis.get_rotation_quaternion().slerp(b.basis.get_rotation_quaternion(), w)
+		var bw := Transform3D(Basis(q).scaled(a.basis.get_scale().lerp(b.basis.get_scale(), w)), a.origin.lerp(b.origin, w))
+		gl.append(gwi * bw)
+	var out := []
+	for i in gl.size():
+		var p := skel.get_bone_parent(i)
+		var l: Transform3D = (gl[p] as Transform3D).affine_inverse() * (gl[i] as Transform3D) if p >= 0 else gl[i]
+		out.append(l)
+		skel.set_bone_pose_position(i, l.origin)
+		skel.set_bone_pose_rotation(i, l.basis.get_rotation_quaternion())
+		skel.set_bone_pose_scale(i, l.basis.get_scale())
+	_sm_last = out if _sm_t < 1.0 else _sm_cur
+	_apply_shear(model)

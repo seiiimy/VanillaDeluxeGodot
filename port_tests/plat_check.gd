@@ -1,0 +1,104 @@
+extends Node
+## Prueba de plataformas y objetos (sprites del trabajo PLATAFORMAS): pone a Mario en X,Y del
+## nivel LEVEL (área AREA) y guarda capturas en OUT a los fotogramas SHOTS. HOLD=acción[,acción]
+## se mantiene pulsada desde HOLDF; JUMPF=fotograma de un salto.
+var world: Node
+var f := 0
+func _ready() -> void:
+	if not RomStore.is_ready():
+		RomStore.load_rom_bytes(FileAccess.get_file_as_bytes(OS.get_environment("FIXTURE")))
+	var W = load("res://scripts/port/world_1_1.gd")
+	W.level = OS.get_environment("LEVEL")
+	W.area = int(OS.get_environment("AREA")) if OS.get_environment("AREA") != "" else 1
+	world = load("res://scenes/port/world_1_1.tscn").instantiate()
+	add_child(world)
+func _physics_process(_d: float) -> void:
+	f += 1
+	var m = world.get("mario")
+	if m == null:
+		return
+	if f == 30 and OS.get_environment("X") != "":
+		m.global_position = Vector2(float(OS.get_environment("X")), float(OS.get_environment("Y")))
+		m.velocity = Vector2.ZERO
+		world.camera.snap_to_target()
+	if OS.get_environment("X2") != "" and f == int(OS.get_environment("F2")):
+		m.global_position = Vector2(float(OS.get_environment("X2")), float(OS.get_environment("Y2")))
+		m.velocity = Vector2.ZERO
+	if OS.get_environment("HOLD") != "" and f == int(OS.get_environment("HOLDF")):
+		for a in OS.get_environment("HOLD").split(","):
+			Input.action_press(a)
+	if OS.get_environment("JUMPF") != "":
+		for jf in OS.get_environment("JUMPF").split(","):
+			if f == int(jf): Input.action_press("jump")
+			if f == int(jf) + 20: Input.action_release("jump")
+	if OS.get_environment("EVERY") != "" and f >= 30:
+		print("f ", f, " pos ", m.global_position, " v ", m.velocity / 60.0)
+	elif f % 10 == 0 and f >= 30:
+		print("f ", f, " pos ", m.global_position.round(), " v ", (m.velocity / 60.0).snapped(Vector2(0.01, 0.01)), " floor ", m.is_on_floor(), " st ", m.state)
+	# ACT=NombreDeClase: estado de esos actores cada 30 fotogramas (sin capturas: barato de leer).
+	if OS.get_environment("ACT") != "" and f % 30 == 0:
+		for c in world.get_children():
+			var sc = c.get_script()
+			if sc and sc.get_global_name() == OS.get_environment("ACT"):
+				print("act ", f, " ", c.debug_state() if c.has_method("debug_state") else str(c.global_position.round()))
+	# MAPA=f1,f2: mapa de texto de 40×15 casillas alrededor de Mario (# sólido, - solo desde arriba,
+	# M Mario, letras = actores con su leyenda). Mucho más barato de leer que una captura.
+	for mf in OS.get_environment("MAPA").split(","):
+		if mf != "" and f == int(mf):
+			_mapa(m)
+	for s in OS.get_environment("SHOTS").split(","):
+		if s != "" and f == int(s):
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("%s/%s_%d.png" % [OS.get_environment("OUT"), OS.get_environment("TAG"), f])
+	if OS.get_environment("FRAMES") != "" and f >= int(OS.get_environment("FRAMES")):
+		get_tree().quit()
+
+
+func _mapa(m: Node2D) -> void:
+	var c0 := Vector2i(floori(m.global_position.x / 16.0) - 20, floori(m.global_position.y / 16.0) - 10)
+	var grid := []
+	var space: PhysicsDirectSpaceState2D = world.get_world_2d().direct_space_state
+	for y in 15:
+		var row := ""
+		for x in 40:
+			var q := PhysicsPointQueryParameters2D.new()
+			q.position = Vector2(c0.x + x, c0.y + y) * 16.0 + Vector2(8, 8)
+			q.collision_mask = 1
+			q.collide_with_areas = false
+			var hit: Array = space.intersect_point(q, 4)
+			var ch := "."
+			for h in hit:
+				var o = h.collider
+				if o is CollisionObject2D:
+					var so = o.shape_owner_get_owner(o.shape_find_owner(h.shape))
+					ch = "-" if so is CollisionShape2D and so.one_way_collision else "#"
+					if ch == "#":
+						break
+			row += ch
+		grid.append(row)
+	var legend := {}
+	for n in world.get_children():
+		if not (n is Node2D) or n == m:
+			continue
+		var sc = n.get_script()
+		var nm: String = sc.get_global_name() if sc else ""
+		if nm == "" or nm in ["PortFollowCamera", "PortCamZones", "PortCamera"]:
+			continue
+		var cell := Vector2i((n.global_position / 16.0).floor()) - c0
+		if n is CharacterBody2D or n is AnimatableBody2D or n.is_in_group("enemies"):
+			cell.y -= 1 if n.is_in_group("enemies") else 0
+		if cell.x < 0 or cell.x >= 40 or cell.y < 0 or cell.y >= 15:
+			continue
+		if not legend.has(nm):
+			legend[nm] = String.chr(97 + legend.size() % 26)
+		var r: String = grid[cell.y]
+		grid[cell.y] = r.substr(0, cell.x) + legend[nm] + r.substr(cell.x + 1)
+	var mc := Vector2i((m.global_position / 16.0 - Vector2(0, 0.5)).floor()) - c0
+	if mc.y >= 0 and mc.y < 15:
+		var r2: String = grid[mc.y]
+		grid[mc.y] = r2.substr(0, mc.x) + "M" + r2.substr(mc.x + 1)
+	print("mapa f%d casilla %s" % [f, c0])
+	for r in grid:
+		print("| " + r)
+	for k in legend:
+		print("  %s %s" % [legend[k], k.trim_prefix("Port")])

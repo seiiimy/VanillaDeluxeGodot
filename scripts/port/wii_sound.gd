@@ -84,7 +84,14 @@ static func available() -> bool:
 	return true
 
 
+## Sustitución puntual (catálogo: sonido que solo existe en el Wii, tocado con la prioridad/reproductor
+## de un efecto de DS "portador"). La pone PortSound.wii_se() solo durante esa llamada.
+static var override := {}
+
+
 static func wants(ds_name: String) -> bool:
+	if override.has(ds_name) and available() and _snd_index.has(override[ds_name]):
+		return true
 	return enabled and USE.has(ds_name) and available() and _snd_index.has(MAP.get(ds_name, ds_name))
 
 
@@ -107,7 +114,7 @@ static func _file(fid: int) -> Array:
 
 ## Secuencia traducida a SSEQ (little-endian) para el motor de DS.
 static func seq(ds_name: String) -> Dictionary:
-	var name: String = MAP.get(ds_name, ds_name)
+	var name: String = override.get(ds_name, MAP.get(ds_name, ds_name))
 	if _seq_cache.has(name):
 		return _seq_cache[name]
 	var res := {}

@@ -28,6 +28,7 @@ const SHELL_FALL_START := 0.625
 const KNOCK_VY := -3.0
 const KNOCK_VX := 1.0
 var _shell_vx := 0.0
+var carried_by: PortMario = null   # Mario lo lleva en las manos (correr pulsado)
 var _decay_delay := 0
 var _skip_move := 0
 var _knocked := false
@@ -139,6 +140,9 @@ func _physics_process(delta: float) -> void:
 	if wm and is_instance_valid(wm) and wm.state == PortMario.State.PIPE:
 		return
 	_moved_frame = Engine.get_physics_frames()
+	if carried_by != null:
+		_carried_step()
+		return
 	if mode != Mode.DEAD and cam and cam.has_method("ds_left"):
 		# Medido (partida 3): a más de 96 px fuera de la pantalla de la DS se queda congelado;
 		# 18 fotogramas después desaparece y su punto de aparición vuelve a estar disponible.
@@ -309,15 +313,25 @@ func _on_body(body: Node) -> void:
 	var m: PortMario = body
 	if m.state == PortMario.State.DEAD or m.state == PortMario.State.GOAL:
 		return
-	if m.is_mega():
+	if m.is_mega() or m.is_star():
 		# Medido: Mega Mario aplasta al enemigo que toca (+200).
+		await get_tree().physics_frame  # medido: el original suma 1 fotograma después
 		_award(200)
-		m.mega_meter += 2
+		m.add_meter(1)
+		knock_out(1 if global_position.x > m.global_position.x else -1)
+		return
+	if m.belly_slide:
+		# Deslizarse de barriga (traje de pingüino del MMIM): se lleva por delante al enemigo.
+		_award(100)
 		knock_out(1 if global_position.x > m.global_position.x else -1)
 		return
 	var stomp := m.velocity.y > 0.0 and m.global_position.y < global_position.y - 6
 	if m.is_pounding():
 		knock_out()
+		return
+	if mode == Mode.SHELL and not stomp and _shell_vx == 0.0 and m.input_enabled and Input.is_action_pressed("run") and m.pick_up(self):
+		carried_by = m  # se coge: Mario lo lleva hasta soltar correr
+		velocity = Vector2.ZERO
 		return
 	if mode == Mode.SHELL:
 		dir = 1 if m.global_position.x < global_position.x else -1
@@ -358,6 +372,16 @@ func _on_body(body: Node) -> void:
 
 func _award(points: int) -> void:
 	var w := get_parent()
+	if points < 0:
+		# Cadena de pisotones completa: 1-UP.
+		if w and "lives" in w:
+			w.lives += 1
+			PortSound.se("SE_SYS_ONE_UP")
+			var pp := PortScorePopup.new()
+			pp.texture = PortScorePopup.glyph(-1)
+			pp.position = (global_position + Vector2(-8, -36)).round()
+			w.add_child(pp)
+		return
 	if w and w.has_method("add_score"):
 		w.add_score(points, global_position + Vector2(-8, -36))
 
@@ -414,3 +438,28 @@ func _respawn_reset() -> void:
 	floor_snap_length = 3.5
 	_anim = 0
 	_update_views(0.0)
+
+
+## Llevado por Mario: sigue sus manos (o su cabeza con `head_carry`).
+func _carried_step() -> void:
+	var m := carried_by
+	if m == null or not is_instance_valid(m):
+		carried_by = null
+		return
+	var hh := m.height()
+	var off := Vector2(0, -hh - 2.0) if m.head_carry else Vector2(m.facing * 10.0, -hh * 0.45)
+	global_position = m.global_position + off
+	velocity = Vector2.ZERO
+	_update_views(0.0)
+
+
+## Mario lo suelta: lanzado sale como una patada, si no se queda parado.
+func released(face: int, thrown: bool) -> void:
+	carried_by = null
+	_kick_grace = 0.25
+	if thrown:
+		dir = face
+		mode = Mode.SHELL_MOVING
+		_shell_combo = 0
+		_skip_move = 1
+		PortSound.se("SE_EMY_KAME_KERU")

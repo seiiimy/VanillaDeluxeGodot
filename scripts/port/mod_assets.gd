@@ -10,7 +10,11 @@ static var _json := {}
 
 static func root() -> String:
 	var env := OS.get_environment("MOD_ASSETS")
-	for d in [env, OS.get_user_data_dir().path_join("mod_assets"), ProjectSettings.globalize_path("res://mod_assets")]:
+	# Predeterminado: junto al proyecto (mod_assets/), en user://, o donde GENERAR.bat los deja
+	# (generar_mod_assets/mod_assets, hermana o madre del proyecto).
+	var proj := ProjectSettings.globalize_path("res://")
+	for d in [env, OS.get_user_data_dir().path_join("mod_assets"), proj.path_join("mod_assets"),
+			proj.path_join("../generar_mod_assets/mod_assets"), proj.path_join("../../generar_mod_assets/mod_assets")]:
 		if d != "" and FileAccess.file_exists(String(d).path_join("ice_flower.png")):
 			return d
 	return ""

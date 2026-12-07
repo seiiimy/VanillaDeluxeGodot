@@ -55,6 +55,14 @@ static func mod_se(name: String, fallback := "") -> void:
 const MOD_DB := -8.0  # a oído, para que no tapen a los del DS
 
 
+## Efecto que solo existe en NSMB Wii (`wii_name`), tocado con la prioridad y el reproductor del efecto
+## de DS `carrier`; si no están los archivos del Wii suena el de DS.
+static func wii_se(wii_name: String, carrier: String) -> void:
+	PortWiiSound.override[carrier] = wii_name
+	se(carrier)
+	PortWiiSound.override.erase(carrier)
+
+
 static func bgm(name: String) -> void:
 	if instance and is_instance_valid(instance):
 		instance.play_bgm(name)

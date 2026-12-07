@@ -17,7 +17,6 @@ run/max_fps=60
 
 [autoload]
 
-GameState="*res://scripts/game_state.gd"
 RomStore="*res://scripts/port/rom_store.gd"
 
 [display]
@@ -75,3 +74,7 @@ renderer/rendering_method.mobile="gl_compatibility"
 
 common/physics_ticks_per_second=60
 common/physics_interpolation=false
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/vd_herramientas/plugin.cfg")

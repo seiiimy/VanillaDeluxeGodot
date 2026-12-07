@@ -1,5 +1,5 @@
 #!/bin/bash
-cd /home/claude/test
+cd "$(dirname "$(readlink -f "$0")")"
 START_TIME=396.2265625 ./run_full.sh 2300 >/dev/null; echo -n "run1 "; python3 cmp2.py 0.3 2>/dev/null | head -1; python3 -c "
 S=[int(l.split()[1],16) for l in open('full_score.txt')]
 P=[l.split() for l in open('port_xy.txt')]
