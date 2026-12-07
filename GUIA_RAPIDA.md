@@ -45,3 +45,14 @@ Nybbles con la numeración de la Sprite DB de NSMBHD: bytes 1,0,5,4,3,2 → `Por
 - Un solo hilo de trabajo; nada de agentes en paralelo (cada uno relee el proyecto entero).
 - Salida de herramientas corta (una línea por cosa); capturas solo si algo falla.
 - Primero los sprites que bloquean más niveles (orden de tools/mundo.py).
+
+## Comparar con el original (melonDS)
+- Arnés: `tools/emu/harness/harness.cpp` (comando `objs` = todos los objetos del juego). Compilar con el
+  núcleo de melonDS (ver README del arnés); estado del mapa en /home/claude/tools_dl/harness/map.state.
+- `python3 tools/emu/trazar.py ZONA` recorre la zona con Mario forzado en el aire en el original y en
+  el port (~20-60 s). `python3 tools/emu/comparar.py ZONA` da una línea por sprite que no coincide
+  (recorrido, velocidad, periodo). Un actor del port puede definir `trace_pos()` si su posición no
+  equivale a la del original.
+- Mundo 1 (2026-12-07): coinciden caminantes (velocidad), piraña de tubería, Paratroopa, setas,
+  báscula, muros (quietos hasta su evento), monedas, bloques. Pendiente: Bowser (el original espera),
+  Dry Bones de A07_1, caídas de Goomba/Koopa en A02_1 (146-151,22-27), A08_1 cuelga el recorrido del port.

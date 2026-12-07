@@ -67,6 +67,9 @@ func _ready() -> void:
 			r.size = size
 			_shape.position = size / 2.0
 			_build_wall()
+			# MEDIDO (melonDS, A07_1, 11 apariciones): en el original no se mueven solos; los pone en
+			# marcha un evento que el port aún no tiene. Hasta entonces se quedan quietos.
+			_dist = 0.0
 		"generic":
 			_generic(n, r)
 	_shape.shape = r
@@ -193,7 +196,9 @@ func _build_wall() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	if _dist > 0.0:
+	if _dist > 0.0 and mode in ["updown", "leftright"]:
+		_ease_step()
+	elif _dist > 0.0:
 		if _wait > 0:
 			_wait -= 1
 		else:
@@ -209,6 +214,29 @@ func _physics_process(_delta: float) -> void:
 		position = _start + _axis * _t
 	if _spikes != 0:
 		_spike_hits()
+
+
+## Sprites 68/69, MEDIDO en melonDS (A08_3): sin espera en los extremos; va a `_speed` y en los
+## últimos `_speed`·16 px frena ×15/16 por fotograma hasta llegar; al girar arranca a `_speed`/4 y
+## acelera ×17/16 por fotograma hasta `_speed`.
+var _v := 0.0
+
+
+func _ease_step() -> void:
+	var left := (_dist - _t) if _dir > 0.0 else _t
+	if _v <= 0.0:
+		_v = _speed / 4.0
+	elif left <= _v * 16.0:
+		_v *= 15.0 / 16.0
+	else:
+		_v = minf(_v * 17.0 / 16.0, _speed)
+	if left <= _v or _v < 0.05:
+		_t = _dist if _dir > 0.0 else 0.0
+		_dir = -_dir
+		_v = 0.0
+	else:
+		_t += _v * _dir
+	position = _start + _axis * _t
 
 
 func _spike_hits() -> void:

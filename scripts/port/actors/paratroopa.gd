@@ -91,9 +91,10 @@ func _physics_process(delta: float) -> void:
 			return
 	match fly_mode:
 		0:
-			_hvy = minf(_hvy + HOP_G, 4.0)
+			# Medido (traza de melonDS, A04_1): se mueve con la vy actual y después suma la gravedad.
 			velocity = Vector2(dir * HOP_VX, _hvy) * F
 			move_and_slide()
+			_hvy = minf(_hvy + HOP_G, 4.0)
 			if is_on_floor():
 				_hvy = HOP_VY
 			if is_on_wall():

@@ -17,6 +17,22 @@ func _physics_process(_d: float) -> void:
 	var m = world.get("mario")
 	if m == null:
 		return
+	# SWEEP="x0,y0,vx": desde el fotograma 30 Mario se desplaza solo (posición forzada) y cada 2 f se
+	# imprime "P f tipo cx cy x y" de cada actor creado por un sprite (comparación con melonDS).
+	var sw := OS.get_environment("SWEEP")
+	if sw != "" and f >= 30:
+		var a := sw.split(",")
+		m.global_position = Vector2(float(a[0]) + float(a[2]) * (f - 30), float(a[1]))
+		m.velocity = Vector2.ZERO
+		world.camera.set("_locked", true)  # la cámara sigue a Mario sin el alcance gradual (como el original aquí)
+		if f % 60 == 0:
+			print("C %d %.1f %.1f" % [f - 30, world.camera.ds_left(), m.global_position.x])
+		if f % 2 == 0:
+			for c in world.get_children():
+				if c.has_meta("sprite") and c is Node2D:
+					var sp: Array = c.get_meta("sprite")
+					var tp: Vector2 = c.trace_pos() if c.has_method("trace_pos") else c.global_position
+					print("P %d %d %d %d %.3f %.3f" % [f - 30, sp[0], sp[1].x, sp[1].y, tp.x, tp.y])
 	if f == 30 and OS.get_environment("X") != "":
 		m.global_position = Vector2(float(OS.get_environment("X")), float(OS.get_environment("Y")))
 		m.velocity = Vector2.ZERO

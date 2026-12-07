@@ -319,7 +319,11 @@ func _build_world() -> void:
 		_add_block(PortBlock.Kind.HIDDEN, h, "coin", tex)
 
 	for s in data.sprites:
+		var before := get_child_count()
 		PortActors.spawn(self, s)
+		# Marca lo creado con su sprite de origen (para comparar con el original: tools/emu/comparar.py).
+		for k in range(before, get_child_count()):
+			get_child(k).set_meta("sprite", [int(s.type), Vector2i(s.cell)])
 
 	# Mario
 	mario = PortMario.new()

@@ -118,7 +118,7 @@
   "name": "Koopa Paratroopa",
   "family": "enemigo aéreo",
   "status": "jugable",
-  "note": "Medido con actor_trace/oam_anim (A04_1, C02_1, A05_1). Pendiente: byte 3, caja de contacto con alas.",
+  "note": "Medido con actor_trace/oam_anim (A04_1, C02_1, A05_1). Pendiente: byte 3, caja de contacto con alas. Salto verificado con traza de melonDS (A04_1).",
   "kind": "paratroopa"
  },
  "95": {
@@ -140,7 +140,7 @@
   "name": "Plataforma que sube y baja",
   "family": "plataforma",
   "status": "jugable",
-  "note": "enemy/n_lift.nsbtx. Aproximado: velocidad 1 (0,5 lenta) px/f, espera 30 f; sin activación por evento. Formato: nsmbhd.net/spritedb (nybbles en orden NSMBe: bytes 1,0,5,4,3,2)",
+  "note": "enemy/n_lift.nsbtx. MEDIDO en melonDS (A08_3): 0,5 px/f, sin espera, frena ×15/16 y arranca a 1/4 acelerando ×17/16. Sin medir: activación por evento.",
   "kind": "lift",
   "params": {
    "mode": "updown"
@@ -490,7 +490,7 @@
   "params": {
    "mode": "wall"
   },
-  "note": "enemy/puyo_lift.nsbtx (textura supuesta) + pinchos I_TEST_toge*. Aproximado: velocidades y esperas. Formato: nsmbhd.net/spritedb (nybbles en orden NSMBe: bytes 1,0,5,4,3,2)"
+  "note": "enemy/puyo_lift.nsbtx (textura supuesta) + pinchos I_TEST_toge*. Aproximado: velocidades y esperas. Formato: nsmbhd.net/spritedb (nybbles en orden NSMBe: bytes 1,0,5,4,3,2) MEDIDO: en A07_1 no se mueve sin su evento; en el port queda quieto hasta implementar eventos."
  },
  "23": {
   "name": "Planta Piraña de tubería (hacia arriba)",
@@ -498,7 +498,7 @@
   "status": "jugable",
   "kind": "pipe_piranha",
   "params": {},
-  "note": "ciclo aproximado"
+  "note": "MEDIDO (melonDS, A02_1): escondida 60 f, sube 32 px a 1 px/f, fuera 60 f, baja igual."
  },
  "31": {
   "name": "Cheep Cheep",
@@ -506,7 +506,7 @@
   "status": "jugable",
   "kind": "cheep_cheep",
   "params": {},
-  "note": "movimiento aproximado"
+  "note": "Tipo 0 MEDIDO (A06_2): recto a 0,5 px/f. Tipo 1 y «lento» sin medir."
  },
  "53": {
   "name": "Dry Bones",

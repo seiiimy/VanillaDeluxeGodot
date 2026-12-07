@@ -131,6 +131,15 @@ int main(int argc, char** argv) {
       for (u32 i = 0; i < len; i += 4) { u32 v = nds->ARM9Read32(ad + i); fwrite(&v, 4, 1, o); } fclose(o); }
     else if (c == "until") { std::string a, v; int mx = 5000; ss >> a >> v >> mx; u32 ad = strtoul(a.c_str(), 0, 16), val = strtoul(v.c_str(), 0, 16);
       int n = 0; while (nds->ARM9Read32(ad) != val && n++ < mx) step(1); fprintf(stderr, "until %d\n", n); }
+    else if (c == "objs") { // objs : objetos del juego (base con autorreferencias en +0x24 y +0x30)
+      // una línea "O frame uid clase ajustes x y" (x, y en píxeles, y hacia abajo) por objeto
+      for (u32 a = 0x2100000; a < 0x2300000; a += 4) {
+        if (nds->ARM9Read32(a + 0x24) != a || nds->ARM9Read32(a + 0x30) != a) continue;
+        s32 x = (s32)nds->ARM9Read32(a + 0x60), y = (s32)nds->ARM9Read32(a + 0x64);
+        fprintf(stderr, "O %ld %u %u %08x %.3f %.3f\n", frame, nds->ARM9Read32(a + 4), nds->ARM9Read32(a + 0xc) & 0xffff,
+                nds->ARM9Read32(a + 8), x / 4096.0, -y / 4096.0);
+      }
+    }
     else if (c == "frame") { fprintf(stderr, "%ld\n", frame); }
     else if (c == "shot") { std::string f; ss >> f; void* t; void* b; if (nds->GPU.GetFramebuffers(&t, &b) && t) {
         FILE* o = fopen(f.c_str(), "wb"); fprintf(o, "P6\n256 384\n255\n");

@@ -3,15 +3,15 @@ extends PortEnemy
 ## Planta Piraña de tubería hacia arriba (sprite 23). Modelo `enemy/pakkun.nsbmd` con su animación
 ## `attack` (pakkun.nsbca). Se centra en la tubería sobre la que está colocada el sprite y se dibuja
 ## detrás de ella.
-## Ciclo (APROXIMADO, no medido en el original): escondida 90 f → sube 1 px/f hasta asomar entera →
-## fuera 90 f mordiendo → baja 1 px/f. No sale si Mario está a menos de 24 px del centro de la tubería
+## Ciclo MEDIDO en melonDS (A02_1, hacia arriba): escondida 60 f → sube 32 px a 1 px/f → fuera 60 f →
+## baja 32 px a 1 px/f. No sale si Mario está a menos de 24 px del centro de la tubería
 ## (horizontal), como en los Mario clásicos. No se puede pisar; la derriban la bola de fuego, el
 ## martillo, la estrella, Mega Mario, el caparazón y el coletazo (+200).
 ## Byte 2 (bolas de fuego que escupe): sin uso en NSMB DS; se ignora.
 
 const RISE := 1.0
-const HIDE_WAIT := 90
-const OUT_WAIT := 90
+const HIDE_WAIT := 60
+const OUT_WAIT := 60
 const NEAR_X := 24.0
 var pipe_top := 0.0
 ## Hacia dónde sale (sprites 23 arriba, 24 abajo, 25 derecha, 26 izquierda). La boca de la tubería
@@ -35,7 +35,7 @@ func _setup() -> void:
 		view.yaw = 0.0  # mira de frente, como en el original
 		view.rotation = Vector2.UP.angle_to(out_dir)
 		_model_h = view.target_px
-		height_px = roundf(_model_h - 6.0)  # la base del tallo se queda dentro de la tubería
+		height_px = 32.0  # MEDIDO (melonDS, A02_1): sube y baja 32 px a 1 px/f
 	_apply()
 
 
@@ -104,6 +104,12 @@ func _on_defeat() -> void:
 func _hurt_mario(m: PortMario) -> void:
 	if _out > 2.0:
 		m.damage()
+
+
+## Punto comparable con el original (tools/emu/comparar.py): la base de la planta, que va de 32 px
+## dentro de la tubería hasta la boca.
+func trace_pos() -> Vector2:
+	return base + out_dir * (_out - 32.0) if out_dir != Vector2.UP else Vector2(global_position.x, pipe_top + 32.0 - _out)
 
 
 func debug_state() -> String:

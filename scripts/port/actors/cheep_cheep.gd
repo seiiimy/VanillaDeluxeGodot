@@ -3,8 +3,8 @@ extends PortEnemy
 ## Cheep Cheep (sprite 31). Modelo `enemy/pukupuku.nsbmd`, animación `swim` (pukupuku.nsbca).
 ## Datos (spritedb de NSMBHD): nibble 11 (byte 2, bajo) = tipo: 0 nada, 1 verde que persigue a
 ## Mario; nibble 8 (byte 3, alto) = más lento.
-## Movimiento (APROXIMADO, no medido): tipo 0 nada en horizontal hacia donde estaba Mario al aparecer
-## a 0,5 px/f (0,375 si es "lento") con una ondulación vertical de ±6 px cada 128 f y se da la vuelta
+## Movimiento: tipo 0 nada recto en horizontal a 0,5 px/f (MEDIDO en melonDS, A06_2); 0,375 si es "lento"
+## (sin medir); la ondulación de ±6 px cada 128 f solo queda en el tipo 1 (sin medir) y se da la vuelta
 ## contra una pared; tipo 1 además se acerca a la altura de Mario a 0,25 px/f.
 ## No se puede pisar (bajo el agua tocarlo hace daño); lo derriban los proyectiles, la estrella y
 ## Mega Mario (+200).
@@ -52,7 +52,8 @@ func _step() -> void:
 		var m := mario()
 		if m:
 			_base_y = move_toward(_base_y, m.global_position.y - 6.0, 0.25)
-	position.y = _base_y + sin(_ph * TAU / 128.0) * 6.0
+	# Medido en melonDS (A06_2, tipo 0): recto a 0,5 px/f, sin ondulación.
+	position.y = _base_y + (sin(_ph * TAU / 128.0) * 6.0 if kind == 1 else 0.0)
 	if not on_screen(160.0):
 		# Lejos de la cámara vuelve a su sitio y espera (como los caminantes).
 		position = _spawn_pos

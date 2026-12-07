@@ -62,8 +62,8 @@ def main():
     lines, my, mx = approach(px, py, dist)
     lines[0] = lines[0] % map_state
     dump = os.path.join(tmp, 'd')
-    run(harness, rom, lines + ['dump %s' % dump], cwd)
-    ram = open(dump + '_ram.bin', 'rb').read()
+    run(harness, rom, lines + ['dump %s 2000000 4194304' % dump], cwd)
+    ram = open(dump, 'rb').read()
     cand = []
     for a in range(0x100000, 0x3F0000, 4):
         x, y = struct.unpack_from('<ii', ram, a)
@@ -74,8 +74,10 @@ def main():
     body = []
     for f in range(frames):
         body += ['poke %x %x' % (MARIO, mx), 'poke %x %x' % (MARIO + 4, my), 'run 1']
-        body += ['peek %x 8' % (0x2000000 + a) for a in cand]
-    out = [l.strip() for l in run(harness, rom, lines + body, cwd) if len(l.strip()) == 16]
+        for a in cand:
+            body += ['peek %x 4' % (0x2000000 + a), 'peek %x 4' % (0x2000004 + a)]
+    w = [int(l.strip(), 16) for l in run(harness, rom, lines + body, cwd) if len(l.strip()) == 8]
+    out = [struct.pack('<II', w[j], w[j + 1]).hex() for j in range(0, len(w) - 1, 2)]  # peek da palabras de 32 bits
     n = len(cand)
     for k, a in enumerate(cand):
         print('## %x' % (0x2000000 + a))
