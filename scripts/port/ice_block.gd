@@ -29,7 +29,7 @@ static func freeze(e: PortWalker) -> void:
 	e.process_mode = Node.PROCESS_MODE_DISABLED
 	e.modulate = Color(0.75, 0.9, 1.0)
 	e.remove_from_group("enemies")
-	PortSound.mod_se("freeze", "SE_PLY_ICE_SLIP")
+	PortCatalog.sfx("congelar")
 
 
 func _ready() -> void:
@@ -76,24 +76,17 @@ func hit_from_above(_player: PortMario) -> void:  # golpe de trasero
 
 func shatter() -> void:
 	var w := get_parent()
-	PortSound.mod_se("freeze_shatter", "SE_OBJ_BLOCK_BREAK")
+	PortCatalog.sfx("hielo_romper")
 	if w and w.has_method("add_score"):
 		w.add_score(200, global_position + Vector2(-8, -36))
-	var t := PortModAssets.tex("ice_break.png")
-	for k in 4:
-		var b := PortIceball.Bit.new()
-		b.texture = t
-		b.position = global_position + Vector2((k % 2) * 10 - 5, -_size.y + (k / 2) * 10)
-		b.v = Vector2(((k % 2) * 2 - 1) * 1.2, -2.5 + (k / 2) * 1.0)
-		if w:
-			w.add_child(b)
+	# (Partículas de rotura de MvL pendientes de portar desde su ParticleSystem; no se dibujan trozos inventados.)
 	if enemy:
 		enemy.queue_free()
 	queue_free()
 
 
 func release() -> void:
-	PortSound.mod_se("freeze_melt")
+	PortCatalog.sfx("hielo_derretir")
 	var w := get_parent()
 	if enemy and w:
 		enemy.reparent(w)

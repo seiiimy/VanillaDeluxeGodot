@@ -25,6 +25,8 @@ var _score := []
 var _lives := []
 var _marker: Node2D
 var _stars := []
+var _world_digits := []
+var _level_digits := []
 
 
 func _ready() -> void:
@@ -52,9 +54,9 @@ func _ready() -> void:
 	# "W1-1" (cada letra se dibuja dos veces, como en el original)
 	for o in [Vector2(1, 1), Vector2.ZERO]:
 		_put(98, Vector2i(16, 16), 1, Vector2(20, 12) + o)
-		_put(26, Vector2i(16, 16), 6, Vector2(37, 12) + o)
+		_world_digits.append(_put(26, Vector2i(16, 16), 6, Vector2(37, 12) + o))
 		_put(94, Vector2i(16, 16), 1, Vector2(52, 12) + o)
-		_put(26, Vector2i(16, 16), 6, Vector2(68, 12) + o)
+		_level_digits.append(_put(26, Vector2i(16, 16), 6, Vector2(68, 12) + o))
 	# Vidas: cabeza de Mario, "×" y número
 	_head(Vector2(175, 8))
 	for o in [Vector2(1, 1), Vector2.ZERO]:
@@ -136,6 +138,22 @@ func _put(tile: int, sz: Vector2i, pal: int, pos: Vector2, hf := false, vf := fa
 	s.flip_v = vf
 	add_child(s)
 	return s
+
+
+## Rótulo "W<mundo>-<nivel>" del original: los dígitos amarillos 1-8 están en la hoja de objetos a partir del
+## tile 26, de 4 en 4 (1 = 26, 2 = 30 ... 8 = 54, paleta 6). El código de zona es letra de mundo (A = 1) + número.
+## Solo se cambian los niveles numerados 1-8; el resto (torres, castillos, barcos) conserva el rótulo anterior.
+func set_level_label(level_code: String) -> void:
+	if _g.is_empty() or level_code.length() < 3:
+		return
+	var w := level_code.unicode_at(0) - 64
+	var n := int(level_code.substr(1))
+	if w < 1 or w > 8 or n < 1 or n > 8:
+		return
+	for sp in _world_digits:
+		sp.texture = _obj(26 + 4 * (w - 1), Vector2i(16, 16), 6)
+	for sp in _level_digits:
+		sp.texture = _obj(26 + 4 * (n - 1), Vector2i(16, 16), 6)
 
 
 func _head(pos: Vector2) -> Node2D:

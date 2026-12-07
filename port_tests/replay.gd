@@ -116,7 +116,7 @@ func _physics_process(_d: float) -> void:
 	if OS.get_environment("SMALL_AT") != "" and f == int(OS.get_environment("SMALL_AT")):
 		m.size = PortMario.Size.SMALL
 		m._apply_hitbox()
-	xy_log.append("%d %.4f %.4f %.4f %d %.3f %d %.2f %.2f %d" % [f, m.global_position.x, m.global_position.y, gx, world.score, world.time_left, m.state, world.camera.ds_left(), world.camera.global_position.y, m.size])
+	xy_log.append("%d %.4f %.4f %.4f %d %.3f %d %.2f %.2f %d %d %d" % [f, m.global_position.x, m.global_position.y, gx, world.score, world.time_left, m.state, world.camera.ds_left(), world.camera.global_position.y, m.size, m.mega_meter, _mv_visible(world)])
 	if f % 10 == 0:
 		FileAccess.open("/home/claude/test/port_xy.txt", FileAccess.WRITE).store_string("\n".join(xy_log))
 		print("f ", f, " t ", Time.get_ticks_msec())
@@ -127,3 +127,12 @@ func _physics_process(_d: float) -> void:
 	if f >= int(OS.get_environment("END") if OS.get_environment("END") != "" else "300"):
 		FileAccess.open("/home/claude/test/port_xy.txt", FileAccess.WRITE).store_string("\n".join(xy_log))
 		get_tree().quit()
+
+
+func _mv_visible(world: Node) -> int:
+	var v = world.mario.view
+	if v:
+		if OS.get_environment("INVLOG") != "" and world.mario.invulnerable > 0.0 and true:
+			print("INV ", Engine.get_physics_frames(), " ", world.mario.invulnerable * 60.0, " ", v.visible)
+		return 1 if v.visible else 0
+	return -1

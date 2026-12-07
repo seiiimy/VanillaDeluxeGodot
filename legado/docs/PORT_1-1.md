@@ -61,8 +61,7 @@ Las constantes están arriba de `mario.gd` para afinarlas.
 
 ## Pendiente / provisional
 - Goombas: modelo y animación originales (`kuribo`). Caparazones verde y rojo: modelos originales.
-- **Koopa caminando**: usa su modelo original (`nokonoko`), pero la geometría de las extremidades aún
-  se decodifica mal (sale flotando y con las patas deformadas). Pendiente de corregir.
+- Koopa y caparazones son sprites 2D (OAM comprobada); el modelo 3D `nokonoko` ya no se usa.
 - Superchampiñón: sprite original `obj/I_item_ncg.bin` (tiles 0-15) con la paleta 0 de
   `d_2d_A_J_jyotyu_ncl`, verificado contra la VRAM del juego en melonDS.
 - Trozos de ladrillo: sprite original `obj/A_block_hahen_ncg.bin` con la misma paleta.
@@ -105,7 +104,10 @@ viejas que los usan. Un PCK de prueba pesa ~170 KB y no contiene gráficos ni ni
   vy inicial 3,9375 px/f (misma gravedad que el salto normal); animaciones `2jump1`/`2jump2` a 0,5.
 - Pulsar 12+ fotogramas después da un salto normal.
 - Durante los 30 fotogramas de pausa al morir, todo el nivel queda congelado (enemigos, objetos, monedas).
-- Pendiente: triple salto (`roll_jump`), aún sin reproducir en el emulador.
+- Triple salto: ventana de 7 fotogramas tras el aterrizaje (medido); ventanas de 8 y 9 fotogramas coinciden con el
+  original en 330 fotogramas (arnés `tools/emu/harness`, `tj.py`). Con 7 fotogramas bajo el borde de un bloque ?
+  (x ≈ 304, y ≈ 448) el original no golpea el techo y el port sí: pendiente (el sensor de la cabeza en reposo
+  mide x−2..x+1, pero comprobarlo con la x nueva rompe las partidas 1 y 2).
 
 ## Tuberías y sala secundaria (medido en melonDS)
 - Entradas del curso: +8 número, +9 zona destino, +12 entrada destino, +14 tipo, +15 ajustes (0x80 = solo salida).
@@ -253,3 +255,80 @@ Comprobado contra el original en melonDS (registros del SPU, mezcla antes de la 
 - Medidor de Mega Mario con los objetos originales de `UI_O_1P_game_in_u_ncg` (32×16, paleta 1): fondo
   tiles 88/96, casillas tile 104 + 8·estado (21 estados) en x = 70 + 23·i, y = 3. Faltan los extremos
   redondeados con borde gris (no se han encajado). Ritmo de llenado sin medir (1 por cosa rota).
+
+## Comprobado con el arnés melonDS (diciembre)
+- Banderín de mitad: en el original no hay banderín en el nivel; el icono del mapa (bandera con champiñón rojo) aparece
+  al pasar el punto y coincide con el del port. Bandera y castillo de la meta: coinciden visualmente (fotogramas 2150/2200).
+- Rótulo de la pantalla inferior: ahora "W<mundo>-<nivel>" según la zona (dígitos 1-8: tile 26 + 4·(n-1), paleta 6).
+  Torres, castillos y barcos conservan el rótulo anterior (sin comprobar en el original).
+- Sala A01_2: no la referencia ninguna entrada del 1-1 (inventario: "no usada").
+- Sin medir: escalera final del Megachampiñón, medidor, cadena de pisotones 800-8000 (el contador de 0x21b7194 no es
+  el de la cadena), puntuaciones 4000 y 8000.
+
+## Megachampiñón: partida grabada 4 (`pruebas_melonds/cmp_m4.py`)
+Ahora coincide con la ROM en X/Y de Mario dentro de 3 px hasta el fotograma 1195 y de 8 px en los 1500 (antes se separaba en el 520). Medido:
+- Frenado en el suelo contra el movimiento: 0,035 → 0,078 → 0,078 → 0,1875 px/f; al cambiar de lado 0,078 → 0,035 → 0,035. El salto usa la velocidad previa.
+- El champiñón se registra 2 fotogramas después de tocarlo.
+- Monedas: Mega las recoge con caja ±20 × 105; dan +100. Bloques rotos (ladrillo, ?, con contenido): +10, 2 fotogramas después; el bloque del propio Mega y los ocultos, 0. Enemigo tocado: +200, 1 fotograma después.
+- Romper un bloque que está a la altura del cuerpo deja la velocidad en 2,75 px/f como máximo (3 fotogramas después).
+- Caer sobre una tubería: se apoya 3,25 px dentro, luego +2,34375 ×2 y +0,34375 ×4 px/f.
+- Medidor (leído de la ROM fotograma a fotograma): cada bloque o enemigo +1 paso, tubería de lado +10; se muestra 4 fotogramas después y sube 1 paso cada 2. Casilla llena = verde (paleta 3), en curso = naranja (paleta 1).
+- Fin del Mega: el medidor se cambia por tantos 1-UP como casillas (redondeando hacia arriba, máx. 5) durante unos 150 fotogramas y Mario gana UNA vida (con 3 iconos, la ROM sube de ×5 a ×6).
+- Mega pasa de largo la bandera de meta y se queda contra el muro del final (4271): no hay escalera en el 1-1.
+Sin resolver: caída sobre bloques (en 1128 la ROM se apoya 4,7 px dentro y el port 3), subida del medidor en los últimos 60 fotogramas, las puntuaciones 4000/8000 y la cadena de pisotones.
+Dirección útil: temporizador del Mega en 0x208b334 (baja 1 por fotograma desde 840).
+
+## Parpadeo de Mario tras un golpe (partida b2, golpe en 635; mide la ROM con replay_orig.py y SHOTS fotograma a fotograma)
+Tras la pausa del golpe: 3 fotogramas de espera, oculto 3, luego alterna 4 visible / 4 oculto durante 92 fotogramas y por último
+2 / 2 hasta el fotograma 125 (en total 125 de parpadeo). El port coincide en los fotogramas 680–802 y se desvía unos 4 al final.
+## Cadena de pisotones
+La ROM guarda la tabla 100, 200, 400, 800, 1000, 2000, 4000, 8000 en 0x20c2078 (32 bits). El primer pisotón medido da 200, así que
+el contador empieza en 1; el port ya usaba 200…8000 y ahora el siguiente pisotón de la cadena da un 1-UP (no medido, es el comportamiento
+habitual de la serie). No encontré la dirección del contador (probé 174 candidatos).
+
+## Poderes de Mario vs Luigi añadidos (Mini, Hélice, Martillo)
+Valores leídos de los assets Quantum de MvL 2.2.0.1 (`datos_mods/MVL_VALORES.md`, ildump de `Projectile.InitializeHammer`
+y `HandlePowerups`). Martillo: v0 (3,8822; 14,4888) u/s, g 37,512, volea de 2, 6 f de retardo, 75 f de pausa, máx. 6.
+Hélice: lanzamiento 6 u/s (60 f; pleno hasta t=0,4 y luego lineal a 0), caída lenta 3,0762 u/s, taladro con ↓.
+Mini: hitbox 9 px, escala 0,5, gravedad ×0,75, caída máx. ×0,6, muere de un golpe. Prueba: `port_tests/powers.tscn` (POWER=...).
+Los sprites (mini_mushroom, hammer_suit, propeller_N, reserve_*) los importa `import_mod_assets.py` (requiere repetir GENERAR.bat);
+sin ellos el objeto se ve sin gráfico. Reserva (tecla E) incluye los tres. Regresión melonDS idéntica.
+
+### Modelos de Hélice, Martillo y Mini (extraídos de MvL)
+`import_mod_assets.py` ahora saca de MvL: texturas `mvl_all_hammersuit/propellersuit`, piezas rígidas (casco y caparazón del Martillo en
+`head`/`spin`, gorro y hélice en `head`), clips `propeller_up`/`propeller_flail`, la malla 3D del martillo lanzado y los sprites de
+ítem/reserva. La vista (`mario_model_view.gd`) usa un modelo por poder; la hélice gira según el estado. Mini usa el Mario pequeño a escala 0,5.
+Para leer los assets sin stripping se usó UnityPy moderno + `tpk_ar` (necesita `lzma.tpk` real, no el puntero LFS).
+
+### Animaciones y sonidos de los poderes de MvL (Animator `LargeMario`)
+Hélice: `drill`→`spin_jump2` (↓ en el aire), `propeller_up` (sube/gira), `propeller_flail` ×2,5 (cae). Mini: `mini-falling`→`zero_g_jump2`.
+Martillo: agachado usa `crouch_hammersuit_timings` (HammerTuckShell visible; casco y caparazón de la espalda ocultos).
+Sonidos extraídos: powerup, powerup_reserve_store/use, hammer_throw, hammersuit_bounce, propellermushroom_start/spin/drill/kick,
+minimushroom_collect/jump/groundpound/waterwalk, drill, block_powerup. (`propellermushroom_spin` solo se decodifica con fmod en Windows.)
+
+### Animator de MvL portado tal cual (sustituye la lógica propia)
+`unity_animator.gd` interpreta `mvl_animator.json` (controlador LargeMario + override SmallMario): estados, Any State,
+selectores de submáquina, condiciones, exit time, duración fija/normalizada, offset, interrupciones, velocidad por parámetro
+y la capa "Additional Object Toggles". Parámetros como MarioPlayerAnimator.UpdateAnimatorVariables. Se usa con hielo,
+caparazón, martillo, hélice y mini. Clips a su tiempo nativo (sin estirar a la DS).
+Datos exactos de MvL (IL + assets): física de la hélice (HandlePowerups/HandleGravity/HandleTerminalVelocity/taladro),
+gravedad, salto y caja del Mini, volea de proyectiles, bola de hielo (Projectile.Initialize/ProjectileSystem),
+giro del martillo (Animator Hammer, HammerSwing ×2), aspas (PropellerSpinner −300/−2500 °/s, 1200 °/s²),
+objetos por poder (PowerupVisuals.AdditionalGameObjects), escala del Mini 0,5. Constantes en datos_mods/mvl_physics.json.
+Quitados por inventados: trozos de hielo, sonido de giro cada 20 f, gravedad/caja del Mini a ojo, gorro sin gorra.
+
+### Orientación del modelo con los poderes de MvL (fuente pública de MvL, MarioPlayerAnimator.cs)
+SetFacingDirection/InterpolateFacingDirection portados: ángulo 67,5° (90° caparazón, 78,75° Mega), giro continuo con la hélice
+(−1200 − 1400·lanzamiento − 900 taladro + 700 al caer sin giro °/s), giro del caparazón (2010,9 × |vx|/5,625), media vuelta
+instantánea al derrapar, y RotateTowards a 2000 °/s en el resto. Parámetros facingRight/inShell/velocityX revisados contra la fuente.
+El importador avisa si no puede leer el Animator (antes fallaba en silencio y los poderes quedaban sin animación).
+
+### MMIM como referencia (elegido por el usuario)
+El importador saca del MMIM: su Animator `LargeMario` (68 estados) con todos sus clips horneados (grandes sobre
+`mario_model_mg.001`, pequeños de su override SmallMario sobre `small_model.001`) → `mmim_animator.json` y anims
+`mmim`/`mmim_small`; los objetos de cada poder (hammer_helmet, hammer_shell, PropellerHat polygon0.001 + aspas
+polygon3.001, blue_shell, cloudhat, builderhat, superhammer, boomerang, beewings…) y los trajes `mmim_body_N.png`
+(grupo de `mario_big` según PowerupState). La vista usa ese Animator para hielo, caparazón, martillo, hélice y mini,
+con UpdateAnimatorStates / HandleAnimations del Assembly-CSharp del MMIM (ángulos 113/247, giro de hélice
+−1200−2000·t−1100+800, aspas ±1800 °/s² entre −2500 y −300). Pendiente: física de esos poderes según el MMIM.
+El repositorio de MMIM solo tiene README; el fork de MvL de MiiBumm es MvL normal (la rama 1.7.1.1 sirvió de guía).

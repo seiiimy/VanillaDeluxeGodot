@@ -5,8 +5,10 @@ builds/
 wii_files/
 mod_assets/
 __pycache__/
-*.nds
-*.pck
+.godot/
 *.avi
-*.mp4
-override.cfg
+
+# Material del juego o de mods: no va al repositorio público
+pruebas_melonds/rep_*.png
+pruebas_melonds/*.txt.gz
+legado/datos_mods/

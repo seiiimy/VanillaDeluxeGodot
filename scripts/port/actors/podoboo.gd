@@ -1,0 +1,94 @@
+class_name PortPodoboo
+extends PortEnemy
+## Podoboo (sprite 54). Gráfico 2D del ROM `obj/I_bubble256_ncg.bin` (paleta 0 de
+## `obj/I_enemy_ncl.bin`): bola de 16×16 (teselas 0-3) y estela con las bolas menores (4-7, 8-11,
+## 12-15). Sonidos SE_EMY_BUBBLE (salta) y SE_EMY_BUBBLE_IN (vuelve a la lava).
+## Movimiento (APROXIMADO, no medido): espera 120 f escondido, salta hasta ~5 casillas sobre su
+## punto (gravedad 0,1875 px/f², vy inicial −5,5), cae dado la vuelta y vuelve a esperar.
+## No se puede pisar ni derribar con proyectiles; la estrella y Mega Mario sí lo eliminan.
+
+const NCG := "/obj/I_bubble256_ncg.bin"
+const NCL := "/obj/I_enemy_ncl.bin"
+const WAIT := 120
+const JUMP_VY := -5.5
+const GRAV := 0.1875
+const TRAIL := 3
+var _rest := 0.0
+var _bvy := 0.0
+var _pt := 0
+var _up := false
+var _ball := Sprite2D.new()
+var _trail: Array[Sprite2D] = []
+var _hist: Array[Vector2] = []
+
+
+func _setup() -> void:
+	stompable = false
+	projectile_immune = true
+	uses_spawn_window = true
+	z_index = 0
+	hit_box = Rect2(-6, -14, 12, 12)
+	_rest = position.y + 16.0
+	position.y = _rest
+	_ball.texture = RomStore.get_obj_sprite(NCG, 0, 2, 2, NCL, 0)
+	_ball.position = Vector2(0, -8)
+	for i in TRAIL:
+		var s := Sprite2D.new()
+		s.texture = RomStore.get_obj_sprite(NCG, 4 * (i + 1), 2, 2, NCL, 0)
+		s.visible = false
+		s.top_level = true
+		s.z_index = -1
+		_trail.append(s)
+		add_child(s)
+	add_child(_ball)
+	_ball.visible = false
+
+
+func current_hit_box() -> Rect2:
+	return hit_box if _up else Rect2()
+
+
+func _step() -> void:
+	_pt += 1
+	if not _up:
+		if _pt >= WAIT:
+			_up = true
+			_bvy = JUMP_VY
+			_hist.clear()
+			if on_screen(32.0):
+				PortSound.se("SE_EMY_BUBBLE")
+	else:
+		_bvy += GRAV
+		position.y += _bvy
+		if position.y >= _rest and _bvy > 0.0:
+			position.y = _rest
+			_up = false
+			_pt = 0
+			if on_screen(32.0):
+				PortSound.se("SE_EMY_BUBBLE_IN")
+	_hist.push_front(global_position)
+	if _hist.size() > 16:
+		_hist.pop_back()
+	_ball.visible = _up
+	_ball.flip_v = _bvy > 0.0
+	for i in TRAIL:
+		var k := (i + 1) * 4
+		var s := _trail[i]
+		s.visible = _up and _hist.size() > k
+		if s.visible:
+			s.global_position = _hist[k] + Vector2(0, -8)
+
+
+func _star_kill(m: PortMario) -> bool:
+	if not _up:
+		return false
+	return super._star_kill(m)
+
+
+func _on_defeat() -> void:
+	for s in _trail:
+		s.visible = false
+
+
+func debug_state() -> String:
+	return "Podoboo(%s up%s)" % [global_position.round(), _up]

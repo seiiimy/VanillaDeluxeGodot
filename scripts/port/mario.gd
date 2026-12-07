@@ -41,7 +41,7 @@ const COYOTE := 5.0 / F
 const JUMP_BUFFER := 6.0 / F
 
 enum Size { SMALL, BIG }
-enum State { NORMAL, POUND_SPIN, POUND_FALL, WALL_SLIDE, DEAD, GOAL, GROWING, PIPE, MEGA_GROW, MEGA_SHRINK }
+enum State { NORMAL, POUND_SPIN, POUND_FALL, WALL_SLIDE, DEAD, GOAL, GROWING, PIPE, MEGA_GROW, MEGA_SHRINK, CLIMB }
 var _state_frames := 0
 
 var size := Size.SMALL
@@ -49,6 +49,15 @@ var state := State.NORMAL
 var facing := 1
 var crouching := false
 var invulnerable := 0.0
+# Estrella (`invincible` del MMIM: 10 s; Powerup 'Star' hace `invincible = 10`) y retroceso (`knockback`).
+var star_t := 0.0
+var knockback := false
+var knock_t := 0.0                 # knockbackTimer (0,5 s al recibir el golpe)
+var _knock_input := true
+const STAR_RUN_MULT := 1.2         # aproximación de STAR_STAGE frente a RUN_STAGE (no medida)
+const KNOCK_VX := 1.5 * 60.0
+const KNOCK_VY := -3.0 * 60.0
+const INVULN_FRAMES := 128.0  # medido: 3 fotogramas de espera + 125 de parpadeo tras la pausa del golpe
 var input_enabled := true
 var _coyote := 0.0
 var _buffer := 0.0
@@ -67,6 +76,7 @@ const FOOT_H := 4.0
 const SIDE_LOW := 4.0
 const SIDE_HIGH := 12.0
 var _wall_dir := 0
+var walljump_n := 0  # saltos de pared hechos (para el trigger `walljump` del Animator del MMIM)
 var view: Node2D
 var double_jump := false          # el salto actual es un doble salto (para la animación)
 var triple_jump := false
@@ -105,14 +115,51 @@ const MEGA_JUMP_FAST := 7.28125
 const MEGA_MAX_FALL := 8.0
 const MEGA_H := 105.0
 const MEGA_HALF_W := 24.0
+const MEGA_TURN := [0.03515625, 0.078125, 0.078125, 0.1875]
+const MEGA_TAIL := [0.078125, 0.03515625, 0.03515625]
+const SMASH_PAD := 2.0
+const SMASH_LEAD := 0.5
+var _mega_turn := 0
+var _turn_speed := 0.0
+var _turn_frame := -1
+var _mega_tail := 0
 var mega_frames := 0
-var mega_meter := 0  # cosas destruidas siendo Mega (para el medidor)
+var mega_meter := 0  # lo que muestra el medidor (pasos de llenado)
+var _meter_target := 0
+var _meter_events: Array = []
+const METER_LATENCY := 4
+const METER_EVERY := 2
+
+
+## Medido (partida 4, leyendo el medidor de la ROM fotograma a fotograma): cada cosa rota o enemigo suma 1 paso
+## (una tubería de lado, 10); el medidor lo muestra 4 fotogramas después y sube 1 paso cada 2 fotogramas.
+func add_meter(n: int) -> void:
+	_meter_events.append([Engine.get_physics_frames() + METER_LATENCY, n])
+
+
+func _meter_tick() -> void:
+	var now := Engine.get_physics_frames()
+	var keep: Array = []
+	for e in _meter_events:
+		if now >= int(e[0]):
+			_meter_target += int(e[1])
+		else:
+			keep.append(e)
+	_meter_events = keep
+	if mega_meter < _meter_target and (METER_EVERY <= 1 or now % METER_EVERY == 0):
+		mega_meter += 1
 var _mega_land_y := NAN
 var _mega_sink := 0
+var _mega_seq: Array = []
+var _smash_cap := false
+var _cap_wait := 0
+const CAP_DELAY := 3
+var _mega_pipe_land := false
 var _mega_broken := []
 var model_scale := 1.0     # escala del modelo como en la RAM del original (pequeño 1, grande 2, mega 7)
 signal mega_freeze(frames: int)
 signal mega_done
+signal mega_award(n: int)
 signal mega_done_music
 
 
@@ -135,14 +182,16 @@ func _ready() -> void:
 
 ## Multiplicador de tamaño del modelo respecto a su tamaño normal (1 fuera de Mega).
 func mega_scale() -> float:
+	if mini:
+		return 0.5
 	if state != State.MEGA_GROW and state != State.MEGA_SHRINK and mega_frames <= 0:
 		return 1.0
 	return model_scale / 2.0
 
 
 func _apply_hitbox() -> void:
-	var h := 16.0 if size == Size.SMALL or crouching or in_shell else 26.0  # pequeño: medido 16 px (choca con el techo a 16 px de los pies)
-	var k := 1.0
+	var h := 16.0 if size == Size.SMALL or crouching or in_shell else 26.0
+	var k := 0.5 if mini else 1.0  # MvL (HandleHitbox): la caja del Mini es la del pequeño dividida entre 2
 	if mega_frames > 0:
 		# Caja de Mega Mario medida en la RAM: 105 px de alto, ±24 px.
 		_rect.size = Vector2(MEGA_HALF_W * 2.0, MEGA_H - FOOT_H * 2.0)
@@ -174,6 +223,9 @@ var frame_start_pos := Vector2.ZERO
 
 func _physics_process(delta: float) -> void:
 	frame_start_pos = global_position
+	# Sonido del taladro: suena mientras taladra con la hélice y se corta en cuanto deja de hacerlo
+	# (aterrizar, perder el poder, morir, entrar en una tubería…).
+	_drill_sound(propeller and prop_drill and prop_flying and state == State.NORMAL)
 	_anim_t += delta
 	if mega_frames > 0 and state != State.DEAD:
 		mega_frames -= 1
@@ -181,6 +233,15 @@ func _physics_process(delta: float) -> void:
 			_start_mega_shrink()
 	if invulnerable > 0.0:
 		invulnerable -= delta
+	if star_t > 0.0:
+		star_t = maxf(0.0, star_t - delta)
+		if star_t == 0.0 and mega_frames == 0 and state != State.DEAD:
+			mega_done_music.emit()  # vuelve la música del nivel
+	if knockback:
+		knock_t -= delta
+		if knock_t <= 0.0 and is_on_floor():
+			knockback = false
+			input_enabled = _knock_input
 	match state:
 		State.DEAD:
 			# Medido en el original: 30 fotogramas quieto y después salto de 3,25 px/f con
@@ -252,6 +313,9 @@ func _physics_process(delta: float) -> void:
 		State.PIPE:
 			_pipe_step()
 			return
+		State.CLIMB:
+			_climb_step(delta)
+			return
 
 	var axis := 0.0
 	var down := false
@@ -272,10 +336,17 @@ func _physics_process(delta: float) -> void:
 		_throw_cool -= 1
 	if _fb_delay > 0:
 		_fb_delay -= 1
-		if _fb_delay == 0 and (fire or ice) and state == State.NORMAL:
+		if _fb_delay == 0 and fire and state == State.NORMAL:
 			_spawn_fireball()
+	_carry_step(run)
+	_try_climb()
+	if state == State.CLIMB:
+		return
 	_leaf_input()
-	if (fire or ice) and input_enabled and Input.is_action_just_pressed("run") and state == State.NORMAL and not crouching \
+	_hammer_input()
+	_propeller_input(down, jump_pressed)
+	_twirl_input()
+	if fire and input_enabled and Input.is_action_just_pressed("run") and state == State.NORMAL and not crouching \
 			and _throw_cool == 0 and get_tree().get_nodes_in_group("iceballs" if ice else "fireballs").size() < MAX_FIREBALLS:
 		# Medido: la bola aparece 4 fotogramas después de pulsar; otro lanzamiento hace falta
 		# esperar 6 fotogramas; animación `fire_at` (20 f) en el suelo y `firejmp` (12 f) en el aire.
@@ -311,11 +382,26 @@ func _physics_process(delta: float) -> void:
 		_:
 			# Medido: el fotograma en que salta ya no frena como en el suelo.
 			var jumping_now := on_floor and jump_pressed
-			_move_horizontal(axis, run, on_floor and not jumping_now, delta)
-			_gravity_and_jumps(axis, down, on_floor, delta)
+			_update_water()
+			var bs := _belly_step(down, on_floor)
+			if not bs:
+				_move_horizontal(axis, run, on_floor and not jumping_now, delta)
+			if in_water and not on_floor:
+				_swim_step(jump_pressed)
+			else:
+				paddle_hold = false
+				_gravity_and_jumps(0.0 if bs else axis, down and not bs, on_floor, delta)
 
 	if mega_frames > 0:
+		_meter_tick()
 		_mega_smash()
+		if _smash_cap:
+			_smash_cap = false
+			_cap_wait = CAP_DELAY
+		if _cap_wait > 0:
+			_cap_wait -= 1
+			if _cap_wait == 0 and absf(velocity.x) > 2.75 * F:
+				velocity.x = signf(velocity.x) * 2.75 * F
 	var pre_velocity := velocity
 	var pre_y := position.y
 	var was_floor := (is_on_floor() or _virtual_floor) and _ledge_hold == 0
@@ -424,6 +510,11 @@ func _physics_process(delta: float) -> void:
 			position.y = _mega_land_y
 		velocity.y = 0.0
 		_mega_sink = 4
+		if _mega_pipe_land:
+			# Medido (partida 4, tubería): tras apoyarse, +2,34375 ×2 y luego +0,34375 ×4 px/f.
+			_mega_seq = [2.34375, 2.34375, 0.34375, 0.34375, 0.34375, 0.34375]
+			_mega_sink = 0
+			_mega_pipe_land = false
 		_mega_land_y = NAN
 	# Medido (partida 3): empujando una pared la velocidad horizontal vuelve a 0 cada fotograma.
 	# (Solo si la pared sigue ahí en la posición final: el original no mira el roce del movimiento.)
@@ -478,8 +569,30 @@ func _move_horizontal(axis: float, run: bool, on_floor: bool, _delta: float) -> 
 			_skid_t = 8
 		velocity.x = v * F
 		return
+	if axis != 0.0 and v != 0.0 and signf(axis) != signf(v):
+		_turn_speed = speed
+		_turn_frame = Engine.get_physics_frames()
 	if axis != 0.0:
 		var dir := signf(axis)
+		if on_floor and v != 0.0 and (speed < 1.6 or _mega_turn > 0 or _mega_tail > 0):
+			# Medido (partida 4): al empujar contra su movimiento en el suelo el freno sube
+			# 0,0352 → 0,0781 → 0,0781 → 0,1875 px/f; al cambiar al otro lado sigue 0,0781 → 0,0352 → 0,0352.
+			if signf(v) != dir:
+				v = move_toward(v, 0.0, MEGA_TURN[mini(_mega_turn, 3)])
+				_mega_turn += 1
+				_mega_tail = 0
+				velocity.x = v * F
+				return
+			if _mega_turn > 0 and _mega_tail < 3:
+				v = move_toward(v, 0.0, MEGA_TAIL[_mega_tail])
+				_mega_tail += 1
+				if _mega_tail >= 3:
+					_mega_turn = 0
+				velocity.x = v * F
+				return
+			_mega_turn = 0
+		elif _mega_turn != 0:
+			_mega_turn = 0
 		if on_floor and v != 0.0 and signf(v) != dir and speed > 1.5:
 			skid_state = 1
 			_skid_dir = dir
@@ -487,6 +600,8 @@ func _move_horizontal(axis: float, run: bool, on_floor: bool, _delta: float) -> 
 			return
 		facing = 1 if axis > 0 else -1
 		var limit := (RUN_MAX if run else WALK_MAX) / F
+		if star_t > 0.0 and run:
+			limit *= STAR_RUN_MULT
 		if v != 0.0 and signf(v) != dir:
 			# Medido (partida 4): en el aire, al empujar hacia el otro lado frena 0,0703 px/f.
 			v = move_toward(v, 0.0, SKID if on_floor else ACCEL_LOW)
@@ -523,13 +638,101 @@ func _move_horizontal(axis: float, run: bool, on_floor: bool, _delta: float) -> 
 	velocity.x = v * F
 
 
+## Medido (triple salto, rozando el lado de un ?): la pared solo frena la caída si toca la parte baja del
+## sensor lateral (4 px sobre los pies) al EMPEZAR; si solo toca la parte alta (bajo un bloque) no empieza.
+## Una vez deslizando (o en los 8 fotogramas de resto) sigue como antes (partida 1, fotogramas 817-831).
+func _wall_at_low_sensor(dir: int) -> bool:
+	var pq := PhysicsPointQueryParameters2D.new()
+	pq.position = global_position + Vector2(dir * 7.5, -SIDE_LOW)
+	pq.collision_mask = 1
+	pq.exclude = [get_rid()]
+	return not get_world_2d().direct_space_state.intersect_point(pq, 1).is_empty()
+
+
+# --- Agua y deslizamiento de barriga (MMIM: UnderWater/swim/PaddleHold y bellySlide de PlayerController) ---
+var water_zone := Rect2()       # zona de agua manual (pruebas); tamaño 0 = sin agua
+var water_zones: Array = []     # zonas de agua del nivel (sprite 316 + vista que lo contiene), en px globales
+var in_water := false           # UnderWater
+var paddle_count := 0           # contador de brazadas (la vista lanza el trigger `Paddle` cuando sube)
+var paddle_hold := false        # PaddleHold: A pulsada tras la brazada → clip `swim`
+var _paddle_frames := 999
+var belly_slide := false        # bellySlide: solo con el traje de pingüino (aún no está en el juego)
+var penguin := false            # traje de pingüino (pendiente); la flor de hielo NO se desliza
+const SWIM_STROKE := 5.0 * 32.0      # brazada: velocidad vertical (5 u/s, Clamp(−5, 5) del MMIM)
+const SWIM_SINK := 1.25 * 32.0       # terminalVelocity bajo el agua (−1,25 u/s)
+const SWIM_G := 0.09 * F             # gravedad bajo el agua (px/s por fotograma)
+const SWIM_VX := 2.0 * F             # velocidad horizontal máxima nadando
+const BELLY_MIN := 1.0 * F
+const BELLY_DECEL := 0.02 * F
+
+
+func _update_water() -> void:
+	var was := in_water
+	var probe := global_position + Vector2(0, -height() * 0.5)
+	in_water = water_zone.size != Vector2.ZERO and water_zone.has_point(probe)
+	for z: Rect2 in water_zones:
+		if z.has_point(probe):
+			in_water = true
+	if in_water != was and state != State.DEAD:
+		# Chapoteo al entrar y al salir del agua (sonidos del ROM; el de Mario mini es `_M`).
+		PortCatalog.sfx("agua_entrar_salir_mini" if mini else "agua_entrar_salir")
+	if in_water and not was:
+		velocity.y *= 0.5
+	elif was and not in_water and velocity.y < 0.0:
+		# OnTriggerExit2D (agua) del MMIM: al salir nadando hacia arriba, salto de 7 u/s (11 en Mega);
+		# si no, la velocidad vertical se anula.
+		velocity.y = -(11.0 if mega_frames > 0 else 7.0) * 32.0 if _jump_held else 0.0
+		paddle_hold = false
+	if in_water:
+		belly_slide = false
+
+
+func _swim_step(jump_pressed: bool) -> void:
+	state = State.NORMAL
+	_wall_dir = 0
+	_air_frames += 1
+	_paddle_frames += 1
+	if jump_pressed:
+		velocity.y = -SWIM_STROKE
+		paddle_count += 1
+		PortCatalog.sfx("nadar_brazada")  # brazada (ROM)
+		_paddle_frames = 0
+	# PaddleHold (PlayerController del MMIM): se activa con la brazada y dura mientras A sigue
+	# pulsada; mientras tanto la velocidad terminal baja de −3 a −1 (un tercio).
+	if jump_pressed:
+		paddle_hold = true
+	elif not _jump_held:
+		paddle_hold = false
+	velocity.y = minf(velocity.y + SWIM_G, SWIM_SINK / 3.0 if paddle_hold else SWIM_SINK)
+	velocity.x = clampf(velocity.x, -SWIM_VX, SWIM_VX)
+
+
+## Deslizarse de barriga: agachado con velocidad en el suelo; sigue en el aire hasta aterrizar.
+func _belly_step(down: bool, on_floor: bool) -> bool:
+	if not penguin or state != State.NORMAL or in_water or mega_frames > 0:
+		belly_slide = false
+		return false
+	if not belly_slide:
+		if on_floor and down and absf(velocity.x) > BELLY_MIN:
+			belly_slide = true
+			facing = 1 if velocity.x > 0.0 else -1
+		else:
+			return false
+	if on_floor:
+		velocity.x = move_toward(velocity.x, 0.0, BELLY_DECEL)
+		if not down or absf(velocity.x) < 0.3 * F:
+			belly_slide = false
+			return false
+	return true
+
+
 func _gravity_and_jumps(axis: float, down: bool, on_floor: bool, _delta: float) -> void:
 	# Deslizamiento por pared
 	_wall_dir = 0
 	if not on_floor and (is_on_wall() or _air_wall_prev != 0) and axis != 0.0 and velocity.y > 0.0:
 		var n := get_wall_normal() if is_on_wall() else Vector2(-_air_wall_prev, 0)
 		# Medido: no se desliza con el suelo a menos de 16 px por debajo de los pies.
-		if signf(n.x) == -signf(axis) and not test_move(global_transform, Vector2(0, 16.0)):
+		if signf(n.x) == -signf(axis) and not test_move(global_transform, Vector2(0, 16.0)) and (_slide_linger > 0 or _wall_at_low_sensor(int(signf(axis)))):
 			_wall_dir = int(signf(axis))
 	# Medido: al acabarse la pared, el deslizamiento (2,5 px/f) sigue 8 fotogramas más.
 	if _wall_dir != 0:
@@ -558,6 +761,8 @@ func _gravity_and_jumps(axis: float, down: bool, on_floor: bool, _delta: float) 
 	if _buffer > 0.0:
 		if _coyote > 0.0:
 			var spd := absf(velocity.x) / F
+			if Engine.get_physics_frames() - _turn_frame <= 1:
+				spd = maxf(spd, _turn_speed)  # medido: el salto usa la velocidad previa al frenado
 			if mega_frames > 0:
 				velocity.y = -(MEGA_JUMP_FAST if spd >= 2.999 else MEGA_JUMP) * F
 				double_jump = false
@@ -584,7 +789,13 @@ func _gravity_and_jumps(axis: float, down: bool, on_floor: bool, _delta: float) 
 			# Medido en melonDS: el doble y el triple salto usan el mismo sonido de salto (onda de
 			# SE_PLY_JUMP_2) más la voz de Mario: "SE_VOC_MA_THROW_1" en el doble y
 			# "SE_VOC_MA_JUMP_03" (¡yahoo!) en el triple. SE_PLY_JUMP_3 no suena en el juego base.
-			PortSound.se("SE_PLY_JUMP_2" if (triple_jump or double_jump) else "SE_PLY_JUMP")
+			if mini:
+				# Salto del MMIM: jumpVelocity 6,738 + |vx| / RunningMaxSpeed (5,625) × 1,15 (+0,5 en el triple).
+				var jv := 6.738 + absf(velocity.x) / F / MVL_U / 5.625 * 1.15 + (0.5 if triple_jump else 0.0)
+				velocity.y = -jv * MVL_U * F
+				PortCatalog.sfx("mini_salto")  # sonido 55
+			else:
+				PortSound.se("SE_PLY_JUMP_2" if (triple_jump or double_jump) else "SE_PLY_JUMP")
 			if triple_jump:
 				PortSound.se("SE_VOC_MA_JUMP_03")
 			elif double_jump:
@@ -592,10 +803,11 @@ func _gravity_and_jumps(axis: float, down: bool, on_floor: bool, _delta: float) 
 		elif state == State.WALL_SLIDE:
 			velocity = Vector2(-_wall_dir * WALL_JUMP_X, -WALL_JUMP_Y)
 			facing = -_wall_dir
+			walljump_n += 1  # MMIM: animator.SetTrigger("walljump")
 			_buffer = 0.0
 			state = State.NORMAL
 
-	if not on_floor and down and Input.is_action_just_pressed("move_down") and state != State.WALL_SLIDE:
+	if not on_floor and down and Input.is_action_just_pressed("move_down") and state != State.WALL_SLIDE and not prop_flying:
 		state = State.POUND_SPIN
 		_state_t = 0.0
 		velocity = Vector2.ZERO
@@ -620,6 +832,9 @@ func _gravity_and_jumps(axis: float, down: bool, on_floor: bool, _delta: float) 
 		if _mega_sink > 0 and not on_floor:
 			_mega_sink -= 1
 			vy = 0.0
+		if not _mega_seq.is_empty():
+			vy = -float(_mega_seq.pop_front())
+			g = 0.0
 	if _bonk:
 		g = G_HIGH
 		_bonk = false
@@ -635,11 +850,16 @@ func _gravity_and_jumps(axis: float, down: bool, on_floor: bool, _delta: float) 
 			max_fall = 0.75
 	var prev_vy := vy
 	vy = maxf(vy - g, -max_fall)
+	if mini and not on_floor and state == State.NORMAL:
+		vy = _mini_gravity(prev_vy)
+	var _was_drill := prop_drill
+	if propeller and state == State.NORMAL and mega_frames == 0:
+		vy = _propeller_step(on_floor, vy, prev_vy)
 	if leaf and not on_floor and state == State.NORMAL and mega_frames == 0:
 		if _jump_held and vy < -LEAF_GLIDE:
 			vy = -LEAF_GLIDE  # planeo: cae despacio moviendo la cola
 			if _float_snd <= 0:
-				PortSound.mod_se("tanookifloat")
+				PortCatalog.sfx("hoja_planeo")
 				_float_snd = 22  # en MMIM suena con cada vuelta de la animación tanookifly (29 fot. a ×1,3)
 	if _float_snd > 0:
 		_float_snd -= 1
@@ -686,7 +906,7 @@ func _after_move(pre: Vector2) -> void:
 				if c and c.has_method("hit_from_below"):
 					c.hit_from_below(self)  # rompe o golpea el bloque de lado, como en el DS
 				facing = -facing  # rebota en la pared
-				PortSound.mod_se("shell_kick", "SE_EMY_KAME_HIT_1")
+				PortCatalog.sfx("caparazon_patada")
 				break
 	if hit_head:
 		velocity.y = 0.0
@@ -717,7 +937,10 @@ var _no_hold := false
 
 func stomp_points() -> int:
 	stomp_chain += 1
-	return [200, 400, 800, 1000, 2000, 4000, 8000][mini(stomp_chain - 1, 6)]
+	# Tabla del original (0x20c2078: 100…8000); al pasar de 8000 la cadena da un 1-UP.
+	if stomp_chain > 7:
+		return -1
+	return [200, 400, 800, 1000, 2000, 4000, 8000][stomp_chain - 1]
 
 
 ## Muelle de salto (sprite 95), medido en A03_1: al pulsar salto encima, el muelle se estira y
@@ -748,13 +971,101 @@ func get_flower() -> void:
 var ice := false
 var leaf := false
 var blue := false  # caparazón azul (modelo y valores de Mario vs Luigi)
+var hammer := false      # Traje de Martillo (MvL)
+var propeller := false   # Champiñón de Hélice (MvL)
+var mini := false        # Mini Champiñón (MvL)
+## Champiñón de Hélice del MMIM (PlayerController serializado de PlayerMario), en u/s y s
+## (1 u = 32 px, paso fijo 1/60). Gravedad de Rigidbody2D: 9,81 × gravityScale.
+const MVL_U := 32.0 / 60.0                      # u/s → px/f
+const DT := 1.0 / 60.0
+const PROP_LAUNCH_V := 6.0                      # propellerLaunchVelocity
+const PROP_FALL := 2.0                          # propellerFallSpeed
+const PROP_SPIN_FALL := 1.5                     # propellerSpinFallSpeed
+const PROP_SPIN_TIME := 0.5                     # propellerSpinTime
+const G_FLYING := 9.81 * 0.8                    # flyingGravity 0,8
+const DRILL_V := 9.0                            # drillVelocity al taladrar con la hélice
+const WALK_MAX_1 := 2.8125                      # WalkingMaxSpeed = SPEED_STAGE_MAX[1]
+var prop_flying := false   # propeller
+var prop_timer := 0.0      # propellerTimer
+var prop_spin := 0.0       # propellerSpinTimer
+var _prop_buffer := 0.0    # propellerBuffer
+var _prop_used := false    # usedPropellerThisJump
+var prop_drill := false    # drill
+var _drill_buffer := 0.0   # propellerDrillBuffer
+var _gp_start := 0.0       # groundpoundStartTimer
+## Martillo/hielo (HandlePowerups de MvL): ProjectileVolleySize 2, ProjectileVolleyFrames 75,
+## ProjectileDelayFrames 6, MaxProjecitles 6.
+var _fireball_timer := 0.0
+var _can_shoot := false
+
+
+## QuantumUtils.Decrement: resta 1 si es mayor que 0; devuelve si ha quedado en 0.
+static func _dec(v: int) -> Array:
+	if v > 0:
+		v -= 1
+	return [v, v == 0]
+
+
+## Física de la hélice como PlayerController.HandleMovement del MMIM. `vy` en px/f (positivo hacia
+## arriba) tras la gravedad del DS; mientras vuela con la hélice se sustituye por la del MMIM.
+func _propeller_step(on_floor: bool, vy: float, prev_vy: float) -> float:
+	var down := input_enabled and Input.is_action_pressed("move_down")
+	_prop_buffer = maxf(0.0, _prop_buffer - DT)
+	var v := prev_vy / MVL_U   # u/s
+	if on_floor:
+		_prop_used = false
+		if prop_flying and prop_timer < 0.5:
+			prop_flying = false
+			prop_timer = 0.0
+		prop_drill = false
+	# HandleGroundpoundStart: abajo mantenido 0,065 s en el aire.
+	if down and not on_floor and not prop_drill:
+		if _gp_start == 0.0:
+			_gp_start = 0.065
+		_gp_start = maxf(0.0, _gp_start - DT)
+		if _gp_start == 0.0 and prop_flying and prop_timer < 0.2 and v < 4.5:
+			prop_drill = true
+			prop_timer = 0.0
+	elif not down:
+		_gp_start = 0.0
+	if not prop_flying:
+		return vy
+	# Búfer del taladro: sin abajo se agota en 0,3 s y el taladro acaba.
+	if not down:
+		_drill_buffer = maxf(0.0, _drill_buffer - DT)
+		if _drill_buffer <= 0.0:
+			prop_drill = false
+	else:
+		_drill_buffer = 0.3
+	if prop_timer > 0.0:
+		v = PROP_LAUNCH_V - ((1.0 - prop_timer / 0.4) * PROP_LAUNCH_V if prop_timer < 0.4 else 0.0)
+	if input_enabled and Input.is_action_pressed("run") and v < -0.1 and not prop_drill \
+			and state != State.WALL_SLIDE and prop_spin < PROP_SPIN_TIME / 4.0:
+		prop_spin = PROP_SPIN_TIME
+		PortCatalog.sfx("helice_giro")  # sonido 58
+	# Velocidades límite.
+	if prop_drill:
+		velocity.x = 0.0
+		v = -DRILL_V
+	else:
+		var htv := WALK_MAX_1 * 1.18 + prop_timer * 2.0
+		velocity.x = clampf(velocity.x / F / MVL_U, -htv, htv) * MVL_U * F
+		v = maxf(v, -(PROP_SPIN_FALL if prop_spin > 0.0 else PROP_FALL))
+	prop_timer = maxf(0.0, prop_timer - DT)
+	prop_spin = maxf(0.0, prop_spin - DT)
+	# Paso de Rigidbody2D: gravedad flyingGravity.
+	v -= G_FLYING * DT
+	return v * MVL_U
+
+
+
 var in_shell := false
 ## MvL: WalkMaxVelocity[3] 5,625 u/s × WalkBlueShellMultiplier[0] 0,9 = 5,0625 u/s (1 u = 32 px).
 const SHELL_SPEED := 5.0625 * 32.0 / 60.0
 var _old_power := ""
 
 func power() -> String:
-	return "fire" if fire else ("ice" if ice else ("leaf" if leaf else ("shell" if blue else "")))
+	return "fire" if fire else ("ice" if ice else ("leaf" if leaf else ("shell" if blue else ("hammer" if hammer else ("propeller" if propeller else ("mini" if mini else ""))))))
 
 
 func get_power(kind: String) -> void:
@@ -765,10 +1076,25 @@ func get_power(kind: String) -> void:
 	ice = kind == "ice"
 	leaf = kind == "leaf"
 	blue = kind == "shell"
-	if size == Size.SMALL:
+	hammer = kind == "hammer"
+	propeller = kind == "propeller"
+	mini = kind == "mini"
+	prop_timer = 0.0
+	prop_spin = 0.0
+	_prop_used = false
+	prop_drill = false
+	prop_flying = false
+	if mini:
+		size = Size.SMALL
+		model_scale = 0.5
+		_apply_hitbox()
+	elif size == Size.SMALL:
 		size = Size.BIG
 		_apply_hitbox()
-	PortSound.se("SE_PLY_CHANGE_BIG")
+	if not mini and model_scale < 1.0:
+		model_scale = 2.0 if size == Size.BIG else 1.0
+	# Mismo sonido de poder para todos (el que ya tenía la flor de hielo).
+	PortCatalog.sfx("coger_poder")
 	fire_flash = 0
 	shrunk.emit()  # misma congelación del mundo
 	grew.emit()
@@ -781,13 +1107,6 @@ var _fb_delay := 0
 var fire_flash := -1
 
 func _spawn_fireball() -> void:
-	if ice:
-		var ib := PortIceball.new()
-		ib.dir = facing
-		ib.position = global_position + Vector2(facing * 14.167, -9.121)
-		get_parent().add_child(ib)
-		PortSound.mod_se("iceball_shoot", "SE_PLY_THROW_FIRE")
-		return
 	var fb := PortFireball.new()
 	fb.dir = facing
 	fb.position = global_position + Vector2(facing * 14.167, -9.121)
@@ -831,7 +1150,7 @@ func grow() -> void:
 	state = State.GROWING
 	_state_t = 0.0
 	_apply_hitbox()
-	PortSound.se("SE_PLY_CHANGE_BIG")
+	PortCatalog.sfx("coger_poder")  # mismo sonido de poder que los demás
 	grew.emit()
 
 
@@ -844,6 +1163,8 @@ func mega() -> void:
 	crouching = false
 	state = State.MEGA_GROW
 	mega_meter = 0
+	_meter_target = 0
+	_meter_events.clear()
 	PortSound.se("SE_PLY_CHANGE_BIGGEST")
 	PortSound.bgm("BGM_HUGE")
 	_state_frames = 0
@@ -852,6 +1173,10 @@ func mega() -> void:
 
 
 func _start_mega_shrink() -> void:
+	# Medido (partida 4): al acabar, el medidor se cambia por tantos champiñones 1-UP como casillas (redondeando hacia arriba).
+	var n := mini(int(ceil(float(_meter_target) / 20.0)), 5)
+	if n > 0:
+		mega_award.emit(n)
 	mega_done_music.emit()
 	PortSound.se("SE_PLY_CHANGE_SMALL")
 	state = State.MEGA_SHRINK
@@ -865,6 +1190,14 @@ func is_mega() -> bool:
 	return mega_frames > 0
 
 
+## Medido (partida 4): el original suma los 10 puntos del bloque roto 2 fotogramas después de romperlo.
+func _late_score(w: Node, pts: int) -> void:
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	if is_instance_valid(w):
+		w.add_score(pts)
+
+
 func _mega_smash() -> void:
 	# Mega Mario rompe los bloques que va a tocar este fotograma (no lo frenan: medido, la
 	# velocidad sigue igual). Ladrillo: +10 puntos (medido); los bloques con contenido lo sueltan.
@@ -874,9 +1207,9 @@ func _mega_smash() -> void:
 	var mv := velocity / F
 	var zt := global_position.y - MEGA_H - 1.0 + minf(mv.y, 0.0)
 	var zb := global_position.y - 0.5 + maxf(mv.y, 0.0)
-	r.size = Vector2(MEGA_HALF_W * 2.0 + 2.0 + absf(mv.x), zb - zt)
+	r.size = Vector2(MEGA_HALF_W * 2.0 + SMASH_PAD + absf(mv.x) * SMASH_LEAD * 2.0, zb - zt)
 	params.shape = r
-	params.transform = Transform2D(0.0, Vector2(global_position.x + mv.x / 2.0, (zt + zb) / 2.0))
+	params.transform = Transform2D(0.0, Vector2(global_position.x + mv.x * SMASH_LEAD, (zt + zb) / 2.0))
 	params.collision_mask = 1
 	params.exclude = [get_rid()]
 	var w := get_parent()
@@ -884,16 +1217,26 @@ func _mega_smash() -> void:
 		var c = hit.collider
 		if c is PortBlock and not c.is_queued_for_deletion() and not c.get_meta("smashed", false):
 			c.set_meta("smashed", true)
+			if OS.get_environment("MLOG") != "": print("SMASH ", Engine.get_physics_frames() - 9, " block ", c.global_position, " ", c.contents, " kind ", c.kind)
 			# Medido: cayendo sobre bloques, se apoya 3 px dentro de ellos (vy = 0) y se hunde
 			# 0,34375 px/f durante 4 fotogramas más mientras se rompen.
-			_mega_broken.append([c.global_position.y, c.global_position.x, Engine.get_physics_frames()])
-			mega_meter += 1
-			if c.kind == PortBlock.Kind.BRICK and c.contents == "" and w and w.has_method("add_score"):
-				w.add_score(10)
+			_mega_broken.append([c.global_position.y, c.global_position.x + 8.0, Engine.get_physics_frames(), 8.0])
+			if c.contents != "mega" and c.kind != PortBlock.Kind.HIDDEN:
+				add_meter(1)
+			# Medido (partida 4): romper un bloque a más de 2,75 px/f deja la velocidad en 2,75.
+			if c.kind != PortBlock.Kind.HIDDEN and c.global_position.y < global_position.y - 8.0:
+				_smash_cap = true
+			if c.kind != PortBlock.Kind.HIDDEN and c.contents != "mega" and w and w.has_method("add_score"):
+				_late_score(w, 10)
 			c.smash()
 		elif c is PortPipe and not c.get_meta("smashed", false):
 			c.set_meta("smashed", true)
-			mega_meter += 4
+			if OS.get_environment("MLOG") != "": print("SMASH ", Engine.get_physics_frames() - 9, " pipe ", c.global_position)
+			# Medido (partida 4): una tubería rota de lado llena 10 casillas del medidor; aterrizando encima, ninguna.
+			if global_position.y > c.global_position.y + 8.0:
+				add_meter(10)
+			# Igual que los bloques: la tubería rota bajo los pies sirve de apoyo (medido en la partida 4).
+			_mega_broken.append([c.global_position.y, c.global_position.x + 16.0, Engine.get_physics_frames(), 16.0, true])
 			c.smash()
 	# Bloques rotos hace poco bajo los pies: sirven de apoyo un momento (3 px dentro).
 	var now := Engine.get_physics_frames()
@@ -903,26 +1246,63 @@ func _mega_smash() -> void:
 			keep.append(b)
 			var top: float = b[0]
 			var feet := global_position.y
-			if velocity.y > 0.0 and absf(float(b[1]) + 8.0 - global_position.x) < MEGA_HALF_W + 8.0 \
+			if velocity.y > 0.0 and absf(float(b[1]) - global_position.x) < MEGA_HALF_W + float(b[3]) \
 					and top + 3.0 > feet and top + 3.0 <= feet + velocity.y / F:
-				_mega_land_y = top + 3.0 if is_nan(_mega_land_y) else minf(_mega_land_y, top + 3.0)
+				var ly := top + (3.25 if b.size() > 4 else 3.0)
+				_mega_land_y = ly if is_nan(_mega_land_y) else minf(_mega_land_y, ly)
+				if b.size() > 4:
+					_mega_pipe_land = true
 	_mega_broken = keep
 
 
+## Estrella: invencible 10 s (por defecto). Los enemigos que toca mueren (ver walker.gd).
+func star(seconds := 10.0) -> void:
+	star_t = seconds
+	PortCatalog.sfx("estrella_musica")  # música de estrella del ROM
+
+
+func is_star() -> bool:
+	return star_t > 0.0
+
+
+## Retroceso (`Knockback` del MMIM: knockback = true, knockbackTimer = 0,5 s): salto corto hacia atrás
+## sin control hasta tocar el suelo. `from_x` = posición X de quien golpea.
+func knock(from_x: float) -> void:
+	if state == State.DEAD or state == State.GOAL or knockback or star_t > 0.0 or mega_frames > 0:
+		return
+	var dir := 1 if global_position.x >= from_x else -1
+	knockback = true
+	knock_t = 0.5
+	_knock_input = input_enabled
+	input_enabled = false
+	crouching = false
+	prop_flying = false
+	prop_drill = false
+	velocity = Vector2(dir * KNOCK_VX, KNOCK_VY)
+	facing = dir  # HandleFacingDirection del MMIM: en retroceso facingRight = velocidad x > 0
+
+
 func damage() -> void:
-	if mega_frames > 0:
+	if holding:
+		drop_held(false)
+	if mega_frames > 0 or star_t > 0.0:
 		return
 	if invulnerable > 0.0 or state == State.DEAD or state == State.GOAL:
 		return
 	if in_shell:
 		return  # dentro del caparazón no le hacen daño (lo arrolla todo)
-	if fire or ice or leaf or blue:
+	if mini:
+		kill()
+		return
+	if fire or ice or leaf or blue or hammer or propeller:
 		_old_power = power()
+		hammer = false
+		propeller = false
 		fire = false
 		ice = false
 		leaf = false
 		blue = false
-		invulnerable = 2.0
+		invulnerable = INVULN_FRAMES / 60.0
 		PortSound.se("SE_PLY_CHANGE_SMALL")
 		fire_flash = 0
 		shrunk.emit()
@@ -932,7 +1312,7 @@ func damage() -> void:
 		_apply_hitbox()
 		# Medido: el juego entero se para 44 fotogramas mientras Mario encoge y después sigue
 		# con la misma velocidad que llevaba.
-		invulnerable = 2.0
+		invulnerable = INVULN_FRAMES / 60.0
 		PortSound.se("SE_PLY_CHANGE_SMALL")
 		shrunk.emit()
 	else:
@@ -1230,7 +1610,7 @@ func _shell_step(run: bool, jump_pressed: bool, on_floor: bool, axis: float) -> 
 		if OS.get_environment("SHLOG") != "": print("SH ", on_floor, run, axis, facing, velocity.x / F)
 		if on_floor and run and axis != 0.0 and signf(axis) == facing and absf(velocity.x / F) >= RUN_MAX / F - 0.01:
 			in_shell = true
-			PortSound.mod_se("blueshell_enter", "SE_PLY_CHANGE_SMALL")
+			PortCatalog.sfx("caparazon_azul_entrar")
 	elif (not run or jump_pressed) and not _blocked_above():
 		in_shell = false
 	if in_shell != was:
@@ -1259,7 +1639,7 @@ func _leaf_input() -> void:
 	elif input_enabled and Input.is_action_just_pressed("run") and state == State.NORMAL and not crouching and _tail_cool == 0:
 		tail_t = TAIL_TIME
 		_tail_cool = TAIL_TIME + 4
-		PortSound.mod_se("tanookiswipe", "SE_PLY_SPIN_JUMP_M")
+		PortCatalog.sfx("hoja_coletazo")
 		_tail_hits()
 
 
@@ -1287,3 +1667,263 @@ func _tail_hits() -> void:
 				break
 
 
+
+
+## Martillo: pulsar correr lanza un martillo (volea de 2, 6 fotogramas de retardo, 75 de pausa).
+## Sonido del taladro (`propellermushroom_drill`, largo): suena mientras dura el taladro y se corta al acabar.
+var _drill_player: AudioStreamPlayer
+
+func _drill_sound(on: bool) -> void:
+	if OS.get_environment("DRILLLOG") != "" and on != (_drill_player != null and _drill_player.playing):
+		print("DRILL ", Engine.get_physics_frames(), " ", on, " floor=", is_on_floor())
+	if on:
+		if _drill_player == null:
+			var st := PortModAssets.sfx("propellermushroom_drill")
+			if st == null:
+				PortSound.se("SE_PLY_SPIN_JUMP_M")
+				return
+			_drill_player = AudioStreamPlayer.new()
+			if st is AudioStreamWAV:
+				st = st.duplicate()
+				(st as AudioStreamWAV).loop_mode = AudioStreamWAV.LOOP_FORWARD
+				(st as AudioStreamWAV).loop_end = (st as AudioStreamWAV).data.size() / (4 if (st as AudioStreamWAV).stereo else 2)
+			_drill_player.stream = st
+			add_child(_drill_player)
+		if not _drill_player.playing:
+			_drill_player.play()
+	elif _drill_player and _drill_player.playing:
+		_drill_player.stop()
+
+
+func _hammer_input() -> void:
+	# ActivatePowerupAction del MMIM (martillo, estado 16; flor de hielo, estado 5).
+	_fireball_timer = maxf(0.0, _fireball_timer - 1.0 / 60.0)
+	if not (hammer or ice) or not input_enabled or state != State.NORMAL or mega_frames > 0:
+		return
+	if not Input.is_action_just_pressed("run"):
+		return
+	# No dispara en pared, aplastamiento, triple salto, taladro, agachado o deslizándose.
+	if state == State.WALL_SLIDE or triple_jump or prop_drill or crouching or in_shell:
+		return
+	# Cuenta los proyectiles propios (FireballMover): con 4 no dispara.
+	var cur := get_tree().get_nodes_in_group("hammers").size() + get_tree().get_nodes_in_group("iceballs").size()
+	if cur >= 4:
+		return
+	if cur <= 1:
+		_fireball_timer = 1.25
+		_can_shoot = cur == 0
+	elif _fireball_timer <= 0.0:
+		_fireball_timer = 1.25
+		_can_shoot = true
+	elif _can_shoot:
+		_can_shoot = false
+	else:
+		return
+	# Sale de body.position + (±0,5; 0,3) u; el sentido es facingRight xor "turnaround".
+	var d := facing * (-1 if skid_state != 0 else 1)
+	var at := global_position + Vector2(d * 0.5 * 32.0, -0.3 * 32.0)
+	if hammer:
+		var h := PortHammer.new()
+		h.dir = d
+		h.up = Input.is_action_pressed("move_up")  # joystick.y > 0,5 → prefab HammerUp
+		h.position = at
+		get_parent().add_child(h)
+		PortCatalog.sfx("lanzar_fuego")  # sonido 44 del MMIM (Powerup_Fireball_Shoot)
+	else:
+		# Si la casilla del punto de salida es sólida solo sale la partícula de pared.
+		var q := PhysicsPointQueryParameters2D.new()
+		q.position = at
+		q.collision_mask = 1
+		if get_world_2d().direct_space_state.intersect_point(q, 1).is_empty():
+			var ib := PortIceball.new()
+			ib.dir = d
+			ib.position = at
+			ib.speed += absf(velocity.x) / F / MVL_U / 3.0  # data[1] = velocity.x de Mario
+			get_parent().add_child(ib)
+		PortCatalog.sfx("lanzar_hielo")  # sonido 47 del MMIM
+	throw_air = not is_on_floor()
+	throw_t = 12 if throw_air else 20
+
+
+## Giro en el aire (Twirl del MMIM, ActivatePowerupAction cuando el poder no tiene acción propia: pequeño,
+## grande, mini y caparazón azul). No en el suelo, nadando, en la pared, trepando, machacando, cargando ni
+## con otro giro en curso. Twirl(): sonido 107, twirlbuffer = 0,4 s y, si cae, vy /= 12.
+var twirl_t := 0.0
+const TWIRL_TIME := 0.4  # twirlbuffer del MMIM (la vuelta completa se da en este tiempo)
+
+
+func _twirl_input() -> void:
+	twirl_t = maxf(0.0, twirl_t - 1.0 / 60.0)
+	if fire or ice or hammer or leaf or propeller or mega_frames > 0 or not input_enabled:
+		return
+	if not Input.is_action_just_pressed("run") or state != State.NORMAL or is_on_floor() or in_water \
+			or twirl_t > 0.0 or holding or knockback or prop_drill or belly_slide:
+		return
+	twirl_t = TWIRL_TIME
+	PortCatalog.sfx("giro_aire")
+	if velocity.y > 0.0:  # cayendo (en Unity vy < 0)
+		velocity.y /= 12.0
+
+
+## Hélice (StartPropeller del MMIM): pulsar la acción la lanza si no se ha usado en este salto y el
+## búfer de 1,5 s se ha agotado; vy = 6 u/s, propellerTimer = 1 s; desde el suelo sube 0,15 u.
+func _propeller_input(_down: bool, _jump_pressed: bool) -> void:
+	if not propeller or not input_enabled or state != State.NORMAL or mega_frames > 0:
+		return
+	if Input.is_action_just_pressed("run") and not _prop_used and _prop_buffer <= 0.0:
+		prop_timer = 1.0
+		_prop_buffer = 1.5
+		_prop_used = true
+		prop_flying = true
+		prop_drill = false
+		crouching = false
+		double_jump = false
+		triple_jump = false
+		_coyote = 0.0
+		velocity.y = -PROP_LAUNCH_V * MVL_U * F
+		if is_on_floor():
+			global_position.y -= 0.15 * 32.0
+		PortCatalog.sfx("helice_inicio")  # sonido 59
+
+
+
+
+## Gravedad del Mini Champiñón (HandleMovement del MMIM): gravityModifier 0,27.
+## Subiendo a más de 2,5 u/s: con salto mantenido slowriseGravity 1,05; si no normalGravity 3,25 × 1,5 × 0,27.
+## Si no: 3,25 × 0,27 / 1,2. Aceleración 9,81 × escala; velocidad límite −7,5 × 0,625.
+const TV_MINI := -7.5 * 0.625
+
+func _mini_gravity(prev_vy: float) -> float:
+	var v := prev_vy / MVL_U
+	var gm := 0.27
+	var scale_: float
+	if v > 2.5:
+		scale_ = 1.05 if _jump_held else 3.25 * 1.5 * gm
+	else:
+		scale_ = 3.25 * (gm / 1.2)
+	v = maxf(v, TV_MINI)
+	v -= 9.81 * scale_ * DT
+	return v * MVL_U
+
+
+# ---------------------------------------------------------------------------------------------
+# Trepar (planta trepadora, sprite 315) y cargar objetos (MMIM: `climbing`/`climb-moving`,
+# `holding`/`head carry`/`throw` del Animator).
+const CLIMB_UP := 1.25      # px/f
+const CLIMB_DOWN := 1.5
+const CLIMB_X_SPEED := 0.6
+var vine: Node2D = null
+var climb_moving := false
+var _vine_cool := 0
+var holding := false
+var held: Node = null
+var head_carry := false
+var throw_n := 0            # sube con cada lanzamiento (el visor lo convierte en el disparador `throw`)
+
+
+func _vine_at() -> Node2D:
+	var pt := global_position + Vector2(0, -height() * 0.5)
+	for v in get_tree().get_nodes_in_group("vines"):
+		if v.has_method("grab_rect") and (v.grab_rect() as Rect2).has_point(pt):
+			return v
+	return null
+
+
+func _try_climb() -> void:
+	if _vine_cool > 0:
+		_vine_cool -= 1
+		return
+	if state != State.NORMAL and state != State.WALL_SLIDE:
+		return
+	if not input_enabled or holding or not Input.is_action_pressed("move_up") or in_shell or mega_frames > 0:
+		return
+	var v := _vine_at()
+	if v == null:
+		return
+	vine = v
+	state = State.CLIMB
+	velocity = Vector2.ZERO
+	climb_moving = false
+	crouching = false
+	global_position.x = v.global_position.x
+	_apply_hitbox()
+
+
+func _climb_step(_delta: float) -> void:
+	if vine == null or not is_instance_valid(vine):
+		_end_climb()
+		return
+	var up := input_enabled and Input.is_action_pressed("move_up")
+	var down := input_enabled and Input.is_action_pressed("move_down")
+	var axis := Input.get_axis("move_left", "move_right") if input_enabled else 0.0
+	if input_enabled and Input.is_action_just_pressed("jump"):
+		# Salto desde la planta (hacia donde apunta el mando) y unos fotogramas sin volver a agarrarla.
+		_jump_held = true
+		velocity = Vector2(axis * 1.5 * F, -JUMP_CLIMB * F)
+		_vine_cool = 18
+		if axis != 0.0:
+			facing = 1 if axis > 0.0 else -1
+		_end_climb()
+		return
+	var dy := 0.0
+	if up and not down:
+		dy = -CLIMB_UP
+	elif down and not up:
+		dy = CLIMB_DOWN
+	climb_moving = dy != 0.0
+	var rect: Rect2 = vine.grab_rect()
+	if dy < 0.0 and global_position.y - height() * 0.9 + dy < rect.position.y:
+		dy = 0.0
+		climb_moving = false
+	if dy != 0.0:
+		var c := move_and_collide(Vector2(0, dy))
+		if c and dy > 0.0:
+			_vine_cool = 6
+			_end_climb()  # llega al suelo
+			return
+	if axis != 0.0:
+		facing = 1 if axis > 0.0 else -1
+	global_position.x = move_toward(global_position.x, vine.global_position.x, CLIMB_X_SPEED)
+	velocity = Vector2.ZERO
+	queue_redraw()
+
+
+const JUMP_CLIMB := 4.0
+
+
+func _end_climb() -> void:
+	state = State.NORMAL
+	vine = null
+	climb_moving = false
+	_apply_hitbox()
+
+
+## Un objeto agarrable (caparazón parado) se coge pulsando correr; al soltar se lanza.
+func pick_up(obj: Node) -> bool:
+	if holding or state != State.NORMAL or not input_enabled:
+		return false
+	holding = true
+	held = obj
+	return true
+
+
+func drop_held(thrown := true) -> void:
+	if held != null and is_instance_valid(held) and held.has_method("released"):
+		held.released(facing, thrown)
+	if holding and thrown:
+		throw_n += 1
+	holding = false
+	held = null
+	head_carry = false
+
+
+func _carry_step(run: bool) -> void:
+	if not holding:
+		return
+	if held == null or not is_instance_valid(held) or state == State.DEAD:
+		holding = false
+		held = null
+		return
+	head_carry = input_enabled and Input.is_action_pressed("move_up")
+	if not run or state != State.NORMAL:
+		drop_held(state == State.NORMAL)

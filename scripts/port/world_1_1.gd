@@ -76,6 +76,11 @@ func _ready() -> void:
 	dev.world = self
 	add_child(dev)
 	_build_ui()
+	mario.mega_award.connect(func(n: int): mega_meter.show_award(n))
+	mega_meter.award_done.connect(func():
+		lives += 1
+		PortSound.se("SE_SYS_ONE_UP")
+		mega_meter.visible = false)
 
 
 ## Música de la zona. 1-1 y su sala están medidas; el resto se elige por tileset (provisional).
@@ -136,9 +141,14 @@ func _use_reserve() -> void:
 	item.dropped = true
 	var top := (cam.get_screen_center_position().y - PortCamera.GAME_SIZE.y / 2.0) if cam else mario.global_position.y - 200.0
 	item.position = Vector2(mario.global_position.x, top + 8.0)
+	item.follow = mario
+	item._follow_t = 1.0
 	add_child(item)
 	reserve = ""
-	sound.play_se("SE_SYS_STOCK_ITEM_USE")
+	if item.kind == "mini" or item.kind == "hammer" or item.kind == "propeller":
+		PortCatalog.sfx("reserva_usar")
+	else:
+		sound.play_se("SE_SYS_STOCK_ITEM_USE")
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -160,7 +170,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _cycle_reserve() -> void:
 	var opts := ["mushroom", "flower"]
 	if PortModAssets.available():
-		opts += ["ice", "leaf", "shell"]
+		opts += ["ice", "leaf", "shell", "mini", "hammer", "propeller"]
 	opts.append("")
 	reserve = opts[(opts.find(reserve) + 1) % opts.size()]
 	sound.play_se("SE_SYS_CURSOR")
@@ -199,6 +209,7 @@ func _build_ui() -> void:
 	if wall:
 		bottom_layer.add_child(wall)
 	bottom_layer.add_child(bottom)
+	bottom.set_level_label(level)
 	_place_bottom()
 	if entry >= 0:
 		wipe.closing = false
@@ -286,12 +297,9 @@ func _build_world() -> void:
 	if anim_tex.has(80):
 		tex["brick_anim"] = anim_tex[80]
 
+	_coin_gfx = [tex.coin, anim_tex[34].frames if anim_tex.has(34) else [], anim_tex[34].durations if anim_tex.has(34) else []]
 	for c in data.coins:
-		var coin := PortCoin.new()
-		coin.setup(tex.coin, anim_tex[34].frames if anim_tex.has(34) else [], anim_tex[34].durations if anim_tex.has(34) else [])
-		coin.position = Vector2(c) * TILE
-		coin.collected.connect(_add_coin)
-		add_child(coin)
+		spawn_coin_at(Vector2i(c))
 	if OS.get_environment("BLKLOG") != "":
 		for q in data.qblocks: print("QB ", q.cell, " ", q.contents)
 		for b in data.bricks: print("BR ", b.cell, " ", b.contents, " ", b.get("id", -1))
@@ -314,6 +322,13 @@ func _build_world() -> void:
 	var arrive = _entrance(entry) if entry >= 0 else null
 	if arrive != null:
 		mario.position = arrive.pos + (Vector2(16, 14) if arrive.type == 4 else Vector2(16, 34))
+		if not arrive.type in [3, 4, 5, 6]:
+			# Entradas que no son tuberías (destino de una salida especial, sprite 155): Mario aparece
+			# de pie en la entrada, sin animación de tubería (aproximado).
+			mario.position = arrive.pos + Vector2(8, 16)
+	# Agua del nivel (sprites 316 y 231): solo física. Las zonas submarinas ya la dibujan con su fondo del
+	# ROM (`*_suichu_mizu`); el agua del 231 la dibuja PortLiquid.
+	mario.water_zones = data.get("water", [])
 	mario.died.connect(_on_died)
 	mario.dying.connect(_on_dying)
 	mario.shrunk.connect(_on_shrunk)
@@ -337,7 +352,9 @@ func _build_world() -> void:
 	camera.target = mario
 	add_child(camera)
 	camera.make_current()
-	if arrive != null:
+	if arrive != null and arrive.type == 21:
+		_arrive_on_vine(arrive)
+	if arrive != null and arrive.type in [3, 4, 5, 6]:
 		_in_pipe = true
 		# Medido: tubería del techo (tipo 4) baja 22 px; tubería del suelo (tipo 3) sube 34 px.
 		if arrive.type == 4:
@@ -438,6 +455,20 @@ func _on_star_coin(i: int) -> void:
 	sound.play_se("SE_OBJ_GET_DRAGON_COIN")
 	star_coins[i] = true
 	score += 1000
+
+
+var _coin_gfx := []
+
+
+## Moneda en una celda (las del tileset y el sprite 57 "Coin"): mismo gráfico animado del ROM.
+func spawn_coin_at(cell: Vector2i) -> void:
+	if _coin_gfx.is_empty():
+		return
+	var coin := PortCoin.new()
+	coin.setup(_coin_gfx[0], _coin_gfx[1], _coin_gfx[2])
+	coin.position = Vector2(cell) * TILE
+	coin.collected.connect(_add_coin)
+	add_child(coin)
 
 
 func _add_coin() -> void:
@@ -655,8 +686,10 @@ func _update_hud() -> void:
 	if wide_hud and wide_hud.visible:
 		wide_hud.set_values(lives, coins, score, int(ceil(time_left)), star_coins, reserve)
 	if mega_meter and mario:
-		mega_meter.visible = mario.is_mega() or mario.state == PortMario.State.MEGA_GROW
-		mega_meter.set_value(mario.mega_meter)
+		mega_meter.tick()
+		mega_meter.visible = mario.is_mega() or mario.state == PortMario.State.MEGA_GROW or mega_meter.award_left > 0
+		if mega_meter.award_left <= 0:
+			mega_meter.set_value(mario.mega_meter)
 	if mario and bottom_layer and bottom_layer.visible:
 		bottom.set_values(score, lives, mario.global_position.x if area == 1 else 0.0, star_coins)
 
@@ -752,3 +785,39 @@ func _reload() -> void:
 		get_tree().reload_current_scene()
 	else:
 		reload_requested.emit()
+
+
+## Salida especial (sprite 155): misma transición que una tubería, sin animación de tubería.
+## dest_area 0 = la zona actual.
+func warp_to(dest_area: int, dest_id: int) -> void:
+	if _in_pipe or finished:
+		return
+	_in_pipe = true
+	wipe.visible = true
+	await wipe.run(true)
+	for i in PIPE_BLACK:
+		await get_tree().physics_frame
+	if dest_area > 0:
+		area = dest_area
+	entry = dest_id
+	carry_time = time_left
+	carry_big = mario.size == PortMario.Size.BIG
+	reload_reason = "pipe"
+	_reload()
+
+
+## Llegada trepando (entrada tipo 21, destino de la planta del 1-1): Mario aparece agarrado a la planta
+## de la zona más cercana a la entrada, en su base (aproximado: sin la subida automática).
+func _arrive_on_vine(e: Dictionary) -> void:
+	var best: Node2D = null
+	for v in get_tree().get_nodes_in_group("vines"):
+		if best == null or absf(v.global_position.x - e.pos.x) < absf(best.global_position.x - e.pos.x):
+			best = v
+	if best == null:
+		return
+	mario.global_position = best.global_position
+	mario.vine = best
+	mario.state = PortMario.State.CLIMB
+	mario.velocity = Vector2.ZERO
+	mario._apply_hitbox()
+	camera.snap_to_target()

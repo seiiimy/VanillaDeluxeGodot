@@ -1,0 +1,47 @@
+# Guía rápida (leer esto en vez del código)
+
+Reglas del usuario: solo recursos de la ROM / MMIM / Wii / MvL que él dio (nada dibujado a mano);
+MMIM manda en animaciones; mantener los power-ups actuales; vídeo solo si lo pide.
+
+## Añadir un sprite (lo normal: sin código)
+1. `python3 tools/mundo.py N` → qué falta en el mundo N, con nombre, nivel, ejemplo y nybbles que varían.
+2. `python3 tools/rom.py ls <texto>` y `python3 tools/rom.py names <archivo>` → modelo, clips, texturas.
+3. Escribir la entrada en un JSON de prueba y probarla sin tocar `data/`:
+   `CLASE=PortGenericEnemy tools/probar.sh <tipo> /tmp/x.json` (salida de texto; `SHOT=1` = una captura).
+4. Pasarla a `data/actor_registry.json` con `"status": "jugable"` y un `note` con lo aproximado.
+5. `tools/niveles.sh N` (una línea por nivel) y `tools/regresion.sh` (debe dar 14/14).
+
+Plantillas por datos (kind):
+- `generic_enemy` (scripts/port/actors/generic_enemy.gd): model/anim/play, motion
+  walk|patrol|vpatrol|float|chase|hop|static, speed, range, ledge, stompable, immune, hitbox, sound…
+- `generic_platform` (PortLift mode "generic"): tex + pieces [L,M,R] o tile, width/width_nybble,
+  axis x|y, dist/dist_nybble, dir_nybble, speed, wait, solid.
+- `model_decor`: modelo del ROM quieto/animado.
+Solo si un sprite tiene reglas propias (jefes, fases, eventos) se escribe una clase que herede de
+PortEnemy (enemigos) o AnimatableBody2D (plataformas).
+
+## Leer y comprobar gastando poco
+- `python3 tools/indice.py <texto>` → archivo:línea de cada función que coincide (INDICE.md = todo).
+  Leer solo ese tramo, no el archivo entero (mario.gd y mario_model_view.gd pasan de 1700 líneas).
+- `MAPA=60,200 tools/probar.sh <tipo>` → mapa de texto alrededor de Mario (# sólido, - plataforma,
+  M Mario, letras = actores). Usarlo antes que una captura.
+- `python3 tools/validar_registro.py` (también va en regresion.sh) → kinds sin atender, rutas del ROM
+  o clips que no existen. Encontró el alga (96) con un clip inexistente: no se animaba.
+- Rendimiento medido (bench.tscn, 6 zonas): 0,5–1,1 ms de CPU por fotograma, carga 0,2–0,7 s,
+  ~155 MB. Arrancar una prueba cuesta ~1,4 s: el motor no es el cuello de botella.
+
+## Datos de sprite
+Nybbles con la numeración de la Sprite DB de NSMBHD: bytes 1,0,5,4,3,2 → `PortActors.nybble(data, i)`
+(Godot) y `nyb()` en tools/mundo.py. Nombres de los 326 sprites: `data/spritedb_cache.json`
+(guardar ahí la descripción de los nybbles cuando se consulte un sprite, para no volver a buscarla).
+
+## Pruebas
+- `tools/regresion.sh` animaciones y mecánicas de Mario (14 casos, ~15 s). No lanzarla mientras
+  otro Godot regenera la caché: da falsos 0/14.
+- Tras añadir un `class_name` nuevo: `godot --headless --editor --quit --path .` (caché de clases).
+- Pruebas antiguas de una sola vez: `port_tests/archivo/` (Godot las ignora).
+
+## Ahorro
+- Un solo hilo de trabajo; nada de agentes en paralelo (cada uno relee el proyecto entero).
+- Salida de herramientas corta (una línea por cosa); capturas solo si algo falla.
+- Primero los sprites que bloquean más niveles (orden de tools/mundo.py).

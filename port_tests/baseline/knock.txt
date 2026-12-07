@@ -1,0 +1,7 @@
+falling
+idle
+knockback-start
+knockback-getup
+idle
+walking
+idle

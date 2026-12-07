@@ -1,0 +1,9 @@
+falling
+idle
+carry-idle
+carry-walk
+running
+walking
+idle
+deadstart
+deadtwist

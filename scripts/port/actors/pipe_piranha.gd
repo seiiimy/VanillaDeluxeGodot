@@ -1,0 +1,93 @@
+class_name PortPipePiranha
+extends PortEnemy
+## Planta Piraña de tubería hacia arriba (sprite 23). Modelo `enemy/pakkun.nsbmd` con su animación
+## `attack` (pakkun.nsbca). Se centra en la tubería sobre la que está colocada el sprite y se dibuja
+## detrás de ella.
+## Ciclo (APROXIMADO, no medido en el original): escondida 90 f → sube 1 px/f hasta asomar entera →
+## fuera 90 f mordiendo → baja 1 px/f. No sale si Mario está a menos de 24 px del centro de la tubería
+## (horizontal), como en los Mario clásicos. No se puede pisar; la derriban la bola de fuego, el
+## martillo, la estrella, Mega Mario, el caparazón y el coletazo (+200).
+## Byte 2 (bolas de fuego que escupe): sin uso en NSMB DS; se ignora.
+
+const RISE := 1.0
+const HIDE_WAIT := 90
+const OUT_WAIT := 90
+const NEAR_X := 24.0
+var pipe_top := 0.0
+var height_px := 32.0
+var _phase := 0  # 0 escondida, 1 subiendo, 2 fuera, 3 bajando
+var _pt := 0
+var _out := 0.0
+var _model_h := 40.0
+
+
+func _setup() -> void:
+	stompable = false
+	z_index = -1  # detrás de la tubería
+	pipe_top = position.y
+	view = add_model("/enemy/pakkun.nsbmd", "/enemy/pakkun.nsbca", "attack")
+	if view:
+		view.yaw = 0.0  # mira de frente, como en el original
+		_model_h = view.target_px
+		height_px = roundf(_model_h - 6.0)  # la base del tallo se queda dentro de la tubería
+	_apply()
+
+
+func _vulnerable() -> bool:
+	return _out > 8.0
+
+
+func current_hit_box() -> Rect2:
+	# Solo la parte que asoma de la tubería (cabeza ±8 px).
+	if _out <= 2.0:
+		return Rect2()
+	return Rect2(-8, -_out, 16, _out)
+
+
+func _apply() -> void:
+	# Origen = borde superior de lo que asoma: así los proyectiles (caja de 16 px bajo el origen)
+	# le dan en la cabeza.
+	position.y = pipe_top - _out + 16.0 if _out > 16.0 else pipe_top
+	if view:
+		view.position.y = pipe_top + _model_h - _out - position.y
+		view.visible = _out > 0.0
+
+
+func _step() -> void:
+	_pt += 1
+	var m := mario()
+	match _phase:
+		0:
+			if _pt >= HIDE_WAIT and m and absf(m.global_position.x - global_position.x) > NEAR_X:
+				_phase = 1
+				_pt = 0
+		1:
+			_out = minf(_out + RISE, height_px)
+			if _out >= height_px:
+				_phase = 2
+				_pt = 0
+				PortSound.se("SE_EMY_PAKKUN_MOUTH")
+		2:
+			if _pt >= OUT_WAIT:
+				_phase = 3
+				_pt = 0
+		3:
+			_out = maxf(_out - RISE, 0.0)
+			if _out <= 0.0:
+				_phase = 0
+				_pt = 0
+	_apply()
+
+
+func _on_defeat() -> void:
+	PortSound.se("SE_EMY_PAKKUN_DOWN")
+	z_index = 1
+
+
+func _hurt_mario(m: PortMario) -> void:
+	if _out > 2.0:
+		m.damage()
+
+
+func debug_state() -> String:
+	return "Piranha(ph%d out%.0f)" % [_phase, _out]

@@ -131,8 +131,8 @@ const TILE_ANIMS := {
 # Contenido de bloques según el map16, comprobado golpeándolos en el juego original (melonDS):
 # 64 = Superchampiñón, 71 = moneda, 77 = Megachampiñón; ladrillos 84/85/86 = una moneda.
 # 81 = ladrillo con champiñón/flor (comprobado en melonDS, ladrillo (118,24) del 1-1). 83 = champiñón 1UP (ladrillo (105,13), comprobado).
-const QBLOCK_CONTENTS := {64: "mushroom", 71: "coin", 77: "mega"}
-const BRICK_CONTENTS := {80: "", 81: "mushroom", 83: "1up", 84: "coin", 85: "coin", 86: "coin"}
+const QBLOCK_CONTENTS := {64: "mushroom", 65: "star", 71: "coin", 77: "mega"}  # 65/82 = estrella (orden de contenidos de los objetos 30–43 y 44–52 del tileset común)
+const BRICK_CONTENTS := {80: "", 81: "mushroom", 82: "star", 83: "1up", 84: "coin", 85: "coin", 86: "coin"}
 
 var _get: Callable
 var _tiles := PackedByteArray()
@@ -203,7 +203,7 @@ func build(cfg: Dictionary = LEVEL_1_1) -> Dictionary:
 		"size_tiles": size, "terrain": null, "solid_rects": [], "cap_rects": [], "slopes": slopes,
 		"coins": [], "qblocks": [], "bricks": [], "hidden": [], "pipes": [], "pipe_groups": [],
 		"sprites": [], "entrances": [], "view": Rect2(), "time": 400,
-		"backgrounds": [], "textures": {},
+		"backgrounds": [], "textures": {}, "views": [], "water": [],
 	}
 
 	var img := Image.create_empty(size.x * TILE, size.y * TILE, false, Image.FORMAT_RGBA8)
@@ -281,6 +281,42 @@ func build(cfg: Dictionary = LEVEL_1_1) -> Dictionary:
 	var vw: PackedByteArray = blocks[7]
 	if vw.size() >= 8:
 		result.view = Rect2(_u16(vw, 0), _u16(vw, 2), _u16(vw, 4), _u16(vw, 6))
+	# Vistas (bloque 7, 16 bytes cada una: x, y, ancho, alto en px) y agua: el sprite 316 marca la
+	# altura de la superficie (su Y) y el agua llena la vista que lo contiene desde ahí hasta abajo.
+	# Está en las 7 zonas submarinas (tileset W_M_suichu) y en 2 más; en las totalmente submarinas
+	# su Y coincide con el borde superior de la vista.
+	result.views = []
+	for k in range(0, vw.size() - 15, 16):
+		result.views.append(Rect2(_u16(vw, k), _u16(vw, k + 2), _u16(vw, k + 4), _u16(vw, k + 6)))
+	result.water = []
+	for s in result.sprites:
+		# 316 ("Water FG effect", zonas submarinas enteras) y 231 ("Water", agua real con superficie):
+		# los dos marcan la altura del agua con su Y y llenan la vista que los contiene hacia abajo.
+		if s.type != 316 and s.type != 231:
+			continue
+		var p := Vector2(s.cell) * TILE
+		var zone := Rect2()
+		for v: Rect2 in result.views:
+			if p.x >= v.position.x and p.x < v.end.x and p.y >= v.position.y and p.y < v.end.y:
+				zone = Rect2(v.position.x, p.y, v.size.x, v.end.y - p.y)
+				break
+		if zone.size == Vector2.ZERO:
+			zone = Rect2(0, p.y, size.x * TILE, size.y * TILE - p.y)
+		result.water.append(zone)
+
+	# Caminos (bloque 10: id, nodo inicial, nº de nodos; bloque 12: nodos de 16 bytes con x, y y
+	# velocidad en 1/4096 px/f). Los usa el autoscroll (sprite 218).
+	result.paths = {}
+	var ph: PackedByteArray = blocks[10]
+	var pn: PackedByteArray = blocks[12]
+	for k in range(0, ph.size() - 7, 8):
+		var nodes := []
+		for n in _u16(ph, k + 4):
+			var o := (_u16(ph, k + 2) + n) * 16
+			if o + 16 > pn.size():
+				break
+			nodes.append({"pos": Vector2(_u16(pn, o), _u16(pn, o + 2)), "speed": NdsRom.u32(pn, o + 4), "accel": _u16(pn, o + 8)})
+		result.paths[ph[k]] = nodes
 
 	for b in cfg.backgrounds:
 		result.backgrounds.append({"image": _render_background(b), "kx": b.kx, "c": b.c, "bands": b.get("bands", []), "first_once": b.get("first_once", false)})

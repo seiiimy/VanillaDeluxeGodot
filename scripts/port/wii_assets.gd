@@ -1,7 +1,7 @@
 class_name PortWiiAssets
 ## Lee recursos de la copia del jugador de New Super Mario Bros. Wii (carpeta extraída con Dolphin:
 ## .../DATA/files). Nada de esto va en el proyecto: se carga en tiempo de ejecución, igual que la ROM.
-## Ruta: variable de entorno WII_DIR, o el archivo user://wii_dir.txt (una línea con la ruta).
+## Ruta: variable de entorno WII_DIR, el archivo user://wii_dir.txt (una línea con la ruta), o la carpeta wii_files/ junto al proyecto.
 ## Formatos: U8 (.arc), TPL (I4, I8, IA4, IA8, RGB565, RGB5A3, RGBA8, CMPR) y BRFNT (hojas IA4).
 
 static var _arcs := {}
@@ -13,6 +13,13 @@ static func root() -> String:
 	var d := OS.get_environment("WII_DIR")
 	if d == "" and FileAccess.file_exists("user://wii_dir.txt"):
 		d = FileAccess.get_file_as_string("user://wii_dir.txt").strip_edges()
+	if d == "":
+		# Carpeta local del proyecto: copia aquí Layout/ y US/ (o todo DATA/files) y se usa sola.
+		for c in ["res://wii_files", "res://../wii_files", "res://../Archivos nsmbwii/DATA/files",
+				"res://../../New Super Mario Bros. Wii (USA) (En,Fr,Es) (Rev 2)/Archivos nsmbwii/DATA/files"]:
+			var a := ProjectSettings.globalize_path(c)
+			if FileAccess.file_exists(a.path_join("Layout/gameScene/gameScene.arc")):
+				return a
 	return d
 
 

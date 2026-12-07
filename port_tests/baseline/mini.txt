@@ -1,0 +1,22 @@
+falling
+idle
+walking
+running
+idle
+jump
+falling
+mini-falling
+idle
+running
+walking
+idle
+jump
+groundpound-start
+groundpound
+sliding
+groundpound-getup
+idle
+crouch start
+crouch
+crouch start
+idle
