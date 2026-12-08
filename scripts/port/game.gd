@@ -19,7 +19,7 @@ const OPTS := {
 	"Controls": [["device", "Device", ["Gamepad", "Keyboard"]], ["remap", "Remap Buttons", []],
 		["prompts", "Button Prompts", ["Nintendo", "Xbox", "PlayStation"]], ["runtoggle", "Run Toggle", ["Off", "On"]],
 		["rumble", "Rumble", ["On", "Off"]], ["touch", "Touch Screen", ["Mouse", "Off"]]],
-	"Game": [["lang", "Language", ["English"]], ["hud", "HUD Style", ["DS", "Wii"]],
+	"Game": [["lang", "Language", ["English"]], ["hud", "HUD Style", ["Wii", "DS"]],
 		["bottom", "DS Bottom Screen", ["Side Panel", "Hidden"]], ["schud", "Star Coin HUD", ["On", "Off"]],
 		["physics", "Original Physics", ["On"]], ["timer", "Show Timer", ["On", "Off"]]],
 	"Save Data": [["autosave", "Auto Save", ["On", "Off"]], ["importds", "Import DS Save (.sav)", []],

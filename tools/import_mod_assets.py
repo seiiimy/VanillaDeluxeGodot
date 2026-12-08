@@ -1158,3 +1158,174 @@ try:
 except Exception as e:
     print("sin sonidos:", e)
 print("Mario de MvL:", {s: list(m) for s, m in models.items()}, {k: len(v) for k, v in anims.items()}, "animaciones")
+
+
+# --- Luigi del MMIM y de MvL: las mismas piezas que Mario, en mod_assets/luigi/ y con los nombres de
+# Mario (materiales y archivos), para que el juego use el mismo código. Además, luigi_explorar.txt con
+# todo lo que tenga "Luigi" en los dos juegos, para revisar qué se ha encontrado. ---
+lout = os.path.join(out, "luigi")
+os.makedirs(lout, exist_ok=True)
+
+
+def to_mario(s):
+    return s.replace("Luigi", "Mario").replace("luigi", "mario")
+
+
+def has_luigi(names):
+    return any("uigi" in n and "aluigi" not in n.lower() for n in names)   # sin Waluigi
+
+
+report = []
+for label, e_ in (("MMIM", env), ("MvL", mvl_env)):
+    for o in e_.objects:
+        tn = o.type.name
+        try:
+            if tn in ("SkinnedMeshRenderer", "MeshRenderer"):
+                r = o.read()
+                go = r.m_GameObject.read()
+                nm = [t.m_GameObject.read().m_Name for t in chain_of(go)]
+                if not has_luigi(nm):
+                    continue
+                mats = []
+                for m in r.m_Materials:
+                    mt = m.read()
+                    mats.append((mt.m_Name, {k: v.m_Texture.read().m_Name for k, v in mt.m_SavedProperties.m_TexEnvs if v.m_Texture}))
+                mesh = None
+                if tn == "SkinnedMeshRenderer":
+                    mesh = (r.m_Mesh.read().m_Name, len(r.m_Bones))
+                report.append("%s %s %s mesh=%s mats=%s" % (label, tn, "/".join(reversed(nm)), mesh, mats))
+            elif tn in ("Texture2D", "Texture2DArray", "Mesh", "AnimatorOverrideController", "AnimatorController", "GameObject") \
+                    and "uigi" in o.peek_name() and "aluigi" not in o.peek_name().lower():
+                report.append("%s %s %s" % (label, tn, o.peek_name()))
+        except Exception as ex:
+            report.append("%s %s error %s" % (label, tn, ex))
+open(os.path.join(out, "luigi_explorar.txt"), "w", encoding="utf-8").write("\n".join(report))
+print("Luigi: %d entradas en luigi_explorar.txt" % len(report))
+
+
+# Cuerpos del MMIM (grande y pequeño): como export_mmim_body, pero buscando los de Luigi.
+def export_luigi_body(go_names, key, sc=1.0):
+    for o_ in env.objects:
+        if o_.type.name != "SkinnedMeshRenderer":
+            continue
+        try:
+            r_ = o_.read()
+            go_ = r_.m_GameObject.read()
+            ch_ = chain_of(go_)
+            nm_ = [t.m_GameObject.read().m_Name for t in ch_]
+            mesh_ = r_.m_Mesh.read()
+            if len(r_.m_Bones) != 16:
+                continue
+            luigi_mesh = "luigi" in mesh_.m_Name.lower() or "luigi" in go_.m_Name.lower()
+            if not (luigi_mesh or (has_luigi(nm_) and go_.m_Name in go_names)):
+                continue
+            if key == "small" and "small" not in (go_.m_Name + mesh_.m_Name).lower() and not any("Small" in n for n in nm_):
+                continue
+            if key == "large" and ("small" in (go_.m_Name + mesh_.m_Name).lower() or any("Small" in n for n in nm_) or "enguin" in go_.m_Name):
+                continue
+        except Exception:
+            continue
+        h_ = MeshHandler(mesh_)
+        h_.process()
+        node = next((n for n in nm_ if n in ("mario_model_mg", "luigi_model_mg", "small_model", "luigi_model")), None)
+        M_ = np.eye(4)
+        if node:
+            for t in ch_[:nm_.index(node)]:
+                M_ = mat4(t) @ M_
+        bn_ = [{"head": "face_1"}.get(b.read().m_GameObject.read().m_Name, b.read().m_GameObject.read().m_Name) for b in r_.m_Bones]
+        mats_ = []
+        for m_ in r_.m_Materials:
+            mt_ = m_.read()
+            envs_ = {k_: v_.m_Texture for k_, v_ in mt_.m_SavedProperties.m_TexEnvs if v_.m_Texture}
+            tk_ = next((k_ for k_ in ("_Textures", "EyeTextures", "_MainTex") if k_ in envs_), None)
+            tx_ = envs_[tk_].read() if tk_ else None
+            mname = to_mario(mt_.m_Name)
+            mats_.append([mname, to_mario(tx_.m_Name) if tx_ else ""])
+            if tx_ is not None:
+                ims2_ = tx_.images if hasattr(tx_, "images") else [tx_.image]
+                for li_, im_ in enumerate(ims2_[:8]):
+                    im_.convert("RGBA").save(os.path.join(lout, "mmim_%s_%s_%d.png" % (key, mname, li_)))
+                if key == "large" and hasattr(tx_, "images") and len(ims2_) >= 8 and "eye" not in mname:
+                    for g_ in range(len(ims2_) // 4):   # formas (fuego, hélice…): una por grupo de 4 capas
+                        ims2_[g_ * 4].convert("RGBA").save(os.path.join(lout, "mmim_body_%d.png" % g_))
+        json.dump({"v": [[round(float(x), 4) for x in (C * 100.0 * sc) @ (M_ @ np.array(list(p[:3]) + [1.0]))[:3]] for p in h_.m_Vertices],
+                   "uv": [list(u[:2]) for u in h_.m_UV0], "w": [list(x) for x in h_.m_BoneWeights], "i": [list(x) for x in h_.m_BoneIndices],
+                   "bones": bn_, "subs": [[list(t) for t in sm] for sm in h_.get_triangles()], "mats": mats_,
+                   "source": "/".join(reversed(nm_))},
+                  open(os.path.join(lout, "mmim_%s.json" % key), "w"))
+        print("Luigi del MMIM", key, go_.m_Name, mesh_.m_Name, len(h_.m_Vertices), "vértices", mats_)
+        return True
+    print("Luigi del MMIM", key, ": no encontrado")
+    return False
+
+
+try:
+    export_luigi_body(("luigi_model", "mario_model_mg.001"), "large")
+    export_luigi_body(("small_model.001", "luigi_small_model"), "small", 0.01)
+except Exception as ex:
+    print("Luigi del MMIM: error", ex)
+# Textura de Luigi en capas (luigi_big) por si su material no la trae.
+for o in env.objects:
+    if o.type.name == "Texture2DArray" and o.peek_name() == "luigi_big" and not os.path.exists(os.path.join(lout, "mmim_body_0.png")):
+        ims_ = o.read().images
+        for g_ in range(len(ims_) // 4):
+            ims_[g_ * 4].convert("RGBA").save(os.path.join(lout, "mmim_body_%d.png" % g_))
+        break
+
+# Luigi de MvL: mallas (cuerpo y cabezas, grande y pequeño) y texturas, con los nombres de Mario.
+try:
+    lmodels = {"large": {}, "small": {}}
+    for o in mvl_env.objects:
+        if o.type.name != "SkinnedMeshRenderer":
+            continue
+        try:
+            r = o.read()
+            go = r.m_GameObject.read()
+            ch = chain_t(tr_of(go))
+            names = [t.m_GameObject.read().m_Name for t in ch]
+        except Exception:
+            continue
+        if not has_luigi(names) or go.m_Name not in ("body", "head_cap", "head_nocap"):
+            continue
+        size = "large" if any(n.startswith("Large") for n in names) else ("small" if any(n.startswith("Small") for n in names) else None)
+        if size is None or go.m_Name in lmodels[size]:
+            continue
+        model_node = [c for c in ch if c.m_GameObject.read().m_Name.startswith(("Large", "Small"))][0]
+        body_t = [t for t in tr_of(model_node.m_GameObject.read()).m_Children]
+        Tb = None
+        for kk in body_t:
+            kt = kk.read()
+            if kt.m_GameObject.read().m_Name == "body":
+                Tb = mat4(kt)
+        if Tb is None:
+            continue
+        end = [k for k, n in enumerate(names) if n.startswith(("Large", "Small"))][0]
+        Mr = np.eye(4)
+        for t in ch[:end]:
+            Mr = mat4(t) @ Mr
+        Wn = np.linalg.inv(Tb) @ Mr
+        mesh = r.m_Mesh.read()
+        h = MeshHandler(mesh)
+        h.process()
+        texs = []
+        for m in r.m_Materials:
+            mt = m.read()
+            tn_ = [vv.m_Texture.read().m_Name for k, vv in mt.m_SavedProperties.m_TexEnvs if vv.m_Texture]
+            texs.append([to_mario(mt.m_Name), to_mario(tn_[0]) if tn_ else ""])
+        lmodels[size][go.m_Name] = {"v": [[round(float(x), 4) for x in (K @ (Wn @ np.array(list(p[:3]) + [1.0])))[:3]] for p in h.m_Vertices],
+                                    "uv": [list(u[:2]) for u in h.m_UV0], "w": [list(x) for x in h.m_BoneWeights],
+                                    "i": [list(x) for x in h.m_BoneIndices],
+                                    "bones": [BONE.get(b.read().m_GameObject.read().m_Name, b.read().m_GameObject.read().m_Name) for b in r.m_Bones],
+                                    "subs": [[list(t) for t in sm] for sm in h.get_triangles()], "mats": texs}
+    json.dump({"models": lmodels}, open(os.path.join(lout, "mvl_models.json"), "w"))
+    print("Luigi de MvL:", {s: list(m) for s, m in lmodels.items()})
+    for o in mvl_env.objects:
+        if o.type.name == "Texture2D" and "luigi" in o.peek_name().lower() and "aluigi" not in o.peek_name().lower():
+            mn = to_mario(o.peek_name())
+            if mn in TEX:
+                save_to = os.path.join(lout, TEX[mn])
+                if not os.path.exists(save_to):
+                    o.read().image.convert("RGBA").save(save_to)
+    print("texturas de Luigi de MvL:", sorted(f for f in os.listdir(lout) if f.startswith("mvl_")))
+except Exception as ex:
+    print("Luigi de MvL: error", ex)

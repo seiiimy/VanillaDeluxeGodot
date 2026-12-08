@@ -139,6 +139,16 @@ func _ready() -> void:
 	# Modelo base: el Mario de Mario vs Luigi (mallas, texturas y animaciones de la copia del jugador)
 	# sobre los esqueletos de la DS. Sin esos recursos se queda el de la ROM.
 	var mvl = PortModAssets.json("mvl_mario.json")
+	# Luigi del MMIM/MvL (mod_assets/luigi/, sacado por import_mod_assets.py): mismas piezas que Mario.
+	PortModAssets.character_dir = ""
+	_mm_eyes = null
+	var char_mesh := character == "mario"
+	var mvl_models: Dictionary = mvl.models if mvl != null else {}
+	if character == "luigi" and PortModAssets.json("luigi/mmim_large.json") != null:
+		PortModAssets.character_dir = "luigi/"
+		char_mesh = true
+		var lm = PortModAssets.json("luigi/mvl_models.json")
+		mvl_models = lm.models if lm != null else {}
 	if mvl != null:
 		var forms := {PortMario.Size.BIG: "mvl_all.png", PortMario.Size.SMALL: "mvl_all.png", FIRE: "mvl_all_fireflower.png",
 			ICE: "mvl_all_iceflower.png", LEAF: "mmim_tanooki.png", HAMMER: "mvl_all_hammersuit.png",
@@ -167,8 +177,8 @@ func _ready() -> void:
 				if k != LEAF:
 					var use_mm: bool = mmb  # la flor de hielo también: mismo UV que el MMIM, textura de hielo de MvL
 					var body_d = mm_json[PortMario.Size.SMALL] if k == PortMario.Size.SMALL else mm_json[PortMario.Size.BIG]
-					var pts = {"body": body_d} if use_mm else mvl.models["small" if k == PortMario.Size.SMALL else "large"]
-					if character == "mario":   # las mallas y texturas de MvL/MMIM son de Mario
+					var pts = {"body": body_d} if use_mm else mvl_models.get("small" if k == PortMario.Size.SMALL else "large", {})
+					if char_mesh and not pts.is_empty() and (body_d != null or not use_mm):   # Luigi sin sus recursos: el de la ROM
 						_use_mvl(_models[k], pts, forms[k], false, k == PortMario.Size.SMALL, use_mm)
 		# Super Hoja: el traje de tanuki de MMIM es otra malla entera (`mario_model`, con capucha y orejas)
 		# con su textura; así lo hace el propio mod (tanookiMesh + mat_mario_tanooki).
