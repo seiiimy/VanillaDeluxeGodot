@@ -7,6 +7,7 @@ func _ready() -> void:
 	for s in OS.get_environment("AT").split(","):
 		at.append(int(s))
 	it = load("res://scripts/port/menu/intro.gd").new()
+	if OS.get_environment("RS") != "": it.set("render_scale", int(OS.get_environment("RS")))
 	add_child(it)
 func _physics_process(_d: float) -> void:
 	if it == null: return

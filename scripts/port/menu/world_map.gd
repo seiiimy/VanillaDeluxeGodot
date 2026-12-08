@@ -52,6 +52,8 @@ var show_bottom := false
 ## Vista ancha (384×216, como los niveles con el HUD del Wii): misma escala de píxeles que la DS,
 ## se ve más mapa a los lados y arriba/abajo.
 var wide := false
+## Resolución interna del 3D (×N): se dibuja a la escala de la ventana para que no se vea pixelado.
+var render_scale := 1
 const WIDE := Vector2i(384, 216)
 var hud := PortMapHud.new()
 var _sv := SubViewport.new()
@@ -71,7 +73,7 @@ var _out := TextureRect.new()
 
 
 func _ready() -> void:
-	_sv.size = WIDE if wide else Vector2i(256, 192)
+	_sv.size = (WIDE if wide else Vector2i(256, 192)) * render_scale
 	_sv.own_world_3d = true
 	_sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_sv)
@@ -103,6 +105,8 @@ func _ready() -> void:
 	_cam.fov = 36.0 if not wide else rad_to_deg(2.0 * atan(tan(deg_to_rad(18.0)) * WIDE.y / 192.0))
 	_sv.add_child(_cam)
 	_out.texture = _sv.get_texture()
+	_out.scale = Vector2.ONE / render_scale
+	_out.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(_out)
 	hud.wii = wide   # DS (dos pantallas): todo del original; vista ancha: recursos del Wii
 	hud.screen = Vector2(WIDE) if wide else Vector2(256, 192)

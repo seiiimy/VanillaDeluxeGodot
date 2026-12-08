@@ -1537,6 +1537,7 @@ func _play_intro() -> void:
 	it.set("who", PortMarioView.character)
 	var vs := get_viewport().get_visible_rect().size
 	var k := floorf(minf(vs.x / 256.0, vs.y / 192.0))
+	it.set("render_scale", clampi(int(k), 1, 4))   # 3D a la resolución de la ventana
 	it.scale = Vector2.ONE * maxf(1.0, k)
 	it.position = ((vs - Vector2(256, 192) * it.scale) / 2.0).floor()
 	layer.add_child(it)

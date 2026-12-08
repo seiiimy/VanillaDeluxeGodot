@@ -13,6 +13,7 @@ func _ready() -> void:
 	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 	map = PortWorldMap.new()
+	map.render_scale = _scale_for(get_viewport().get_visible_rect().size)
 	map.who = PortMarioView.character
 	map.cleared = sv.get("cleared", {})
 	map.star_coins = int(sv.get("star_coins", 0))
@@ -28,6 +29,11 @@ func _ready() -> void:
 	var snd := PortSound.new()
 	add_child(snd)
 	snd.play_bgm("BGM_WORLD1")
+
+
+## Escala de dibujo del 3D: la de la ventana (máximo 4 por el equipo de gama baja).
+func _scale_for(vs: Vector2) -> int:
+	return clampi(int(minf(vs.x / 256.0, vs.y / 192.0)), 1, 4)
 
 
 func _fit() -> void:

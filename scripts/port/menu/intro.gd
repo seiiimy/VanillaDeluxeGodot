@@ -52,6 +52,8 @@ const GROUND_Y := 160
 var _out := TextureRect.new()
 var _done := false
 var who := "mario"
+## Resolución interna (×N): el 3D y los planos se dibujan a la escala de la ventana.
+var render_scale := 1
 
 
 static func load_track() -> Dictionary:
@@ -65,7 +67,8 @@ static func load_track() -> Dictionary:
 func _ready() -> void:
 	T = load_track()
 	LENGTH = int(T.get("length", LENGTH))
-	_sv.size = Vector2i(256, 192)
+	_sv.size = Vector2i(256, 192) * render_scale
+	_sv.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	_sv.own_world_3d = true
 	_sv.transparent_bg = true
 	_sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -97,9 +100,12 @@ func _ready() -> void:
 	_build_flowers()
 	_build_cloud()
 	_out.texture = _sv.get_texture()
+	_out.scale = Vector2.ONE / render_scale
+	_out.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(_out)
 	var front := CanvasLayer.new()   # dentro del SubViewport, por encima de los modelos 3D
 	front.layer = 1
+	front.scale = Vector2.ONE * render_scale
 	_sv.add_child(front)
 	front.add_child(_ground)
 	_flash.color = Color(1, 1, 1, 0)
@@ -122,6 +128,7 @@ func _build_bg() -> void:
 	var Ls: Dictionary = K._layers()
 	var layer := CanvasLayer.new()
 	layer.layer = -1
+	layer.scale = Vector2.ONE * render_scale
 	_sv.add_child(layer)
 	var maxpan := _pan_max()
 	if Ls.get("back") != null:
@@ -188,6 +195,7 @@ func _build_cloud() -> void:
 		_smoke.append(RomStore.get_obj_sprite("/obj/I_kemuri_l_ncg.bin", fr * 16, 4, 4, "/obj/I_enemy_ncl.bin", 1))
 	var layer := CanvasLayer.new()
 	layer.layer = -1
+	layer.scale = Vector2.ONE * render_scale
 	_sv.add_child(layer)
 	layer.add_child(_cloud)
 	for o in [[-12, -2, 1.0], [0, -6, 1.0], [12, -3, 1.0], [4, 4, 0.9], [-28, 2, 0.45], [-36, 3, 0.35]]:

@@ -16,6 +16,7 @@ func _ready() -> void:
 	m.set("cleared", c)
 	m.set("wide", wide)
 	m.set("show_bottom", not wide)
+	m.set("render_scale", K)
 	m.scale = Vector2(K, K)
 	m.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	sv.size = (Vector2i(384, 216) if wide else Vector2i(256, 384)) * K
