@@ -19,6 +19,7 @@ const BG_NCL := "/uiStudio/d_2d_UI_O_1P_course_select_b_d_ncl.bin"
 const BG_LAYERS := ["/uiStudio/d_2d_UI_O_course_select_kabe01_d_nsc.bin", "/uiStudio/d_2d_UI_O_course_select_waku_d_nsc.bin",
 	"/uiStudio/d_2d_UI_O_1P_course_select_w1map_nsc.bin", "/uiStudio/d_2d_UI_O_1P_course_select_w1map_mask_nsc.bin"]
 const GS := "Layout/gameScene/gameScene.arc"
+const BG_SHIFT_Y := 4
 
 ## Arriba, fijos: [x, y, ancho, alto, desplazamiento, paleta]
 const TOP_FIXED := [[1, 5, 32, 16, 4480, 3], [33, 5, 32, 16, 4736, 3], [65, 5, 32, 16, 4992, 3],
@@ -272,7 +273,11 @@ func _build_bottom() -> void:
 	var img := Image.create_empty(256, 192, false, Image.FORMAT_RGBA8)
 	var bs := PortBottomScreen.new()
 	for i in BG_LAYERS.size():
-		bs._draw_bg(img, NdsRom.lz77(RomStore.get_file(BG_LAYERS[i])), g, p, i > 0)
+		var li := Image.create_empty(256, 192 + 8, false, Image.FORMAT_RGBA8)
+		bs._draw_bg(li, NdsRom.lz77(RomStore.get_file(BG_LAYERS[i])), g, p, i > 0)
+		# MEDIDO (capturas): los marcos y el mapa pequeño van 4 px más arriba (desplazamiento del fondo)
+		var dy: int = 0 if i == 0 else BG_SHIFT_Y
+		img.blend_rect(li, Rect2i(0, dy, 256, 192), Vector2i.ZERO) if i > 0 else img.blit_rect(li, Rect2i(0, 0, 256, 192), Vector2i.ZERO)
 	bs.free()
 	var bg := Sprite2D.new()
 	bg.centered = false

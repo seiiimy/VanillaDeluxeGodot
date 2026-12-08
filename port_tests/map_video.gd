@@ -25,9 +25,7 @@ func _ready() -> void:
 	sv.add_child(m)
 func _key(a: String) -> void:
 	var e := InputEventAction.new(); e.action = a; e.pressed = true
-	Input.parse_input_event(e)
-	var u := InputEventAction.new(); u.action = a; u.pressed = false
-	Input.parse_input_event(u)
+	m._unhandled_input(e)   # el mapa está dentro de un SubViewport: la entrada se le pasa directamente
 func _physics_process(_d: float) -> void:
 	f += 1
 	if f == 60 or f == 200: _key("ui_right")
