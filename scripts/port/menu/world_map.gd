@@ -5,6 +5,10 @@ extends Node2D
 ## MEDIDO (RAM del original en el mapa, tabla de mundos en 0x20E79C4): casillas, sus conexiones
 ## [destino, camino, banderas] (bits 0-1 = dirección 0 arriba 1 derecha 2 abajo 3 izquierda;
 ## 0x40 = el camino se recorre al revés) y los caminos con cartel de Monedas Estrella (5).
+## Caminos (nodos moveNN del terreno) ocultos hasta abrirse, como en el original (con una partida
+## nueva sólo el de la salida): se ve el que toca un nivel terminado y los que siguen por cruces.
+## Puntos de nivel (map_point.nsbtp): salida point_start, terminado point_clear, alcanzable rojo,
+## sin alcanzar point_ng. Árboles y setas: w1_tree con su animación.
 ## APROXIMADO: el seguimiento de la cámara (suavizado) y los desbloqueos
 ## (un camino hacia delante se abre al terminar el nivel de la casilla).
 
@@ -44,6 +48,7 @@ var who := "mario"
 var _sv := SubViewport.new()
 var _cam := Camera3D.new()
 var _mario := Node3D.new()
+var _body := Node3D.new()   # giro de Mario (el padre lo inclina hacia la cámara)
 var _skel: Skeleton3D
 var _rests := []
 var _anim: NitroAnim
@@ -73,10 +78,16 @@ func _ready() -> void:
 	sun.rotation_degrees = Vector3(-50, -20, 0)
 	sun.light_energy = 0.5
 	_sv.add_child(sun)
-	var terrain := RomStore.get_model("/map/w1.nsbmd")
+	_moves = RomStore.get_anim("/map/w1_move.nsbca")
+	var hide := []
+	var shown := revealed_paths()
+	for i in 23:
+		if not shown.has(i):
+			hide.append("move%02d" % i)
+	var terrain := RomStore.get_model("/map/w1.nsbmd", 0, {"~hide_bones": hide, "@alpha": 1})
 	if terrain:
 		_sv.add_child(terrain.build())
-	_moves = RomStore.get_anim("/map/w1_move.nsbca")
+	_build_trees()
 	_compute_nodes()
 	_build_props()
 	_build_mario()
@@ -125,12 +136,76 @@ func _compute_nodes() -> void:
 		_pos[0] = p0[0]
 
 
+func _is_level(i: int) -> bool:
+	return LEVELS.has(i)
+
+
+func _cleared(i: int) -> bool:
+	return cleared.has(LEVELS.get(i, ""))
+
+
+## Caminos que se ven: los que tocan un nivel terminado y, desde ahí, los que siguen por cruces
+## (casillas que no son nivel ni salida). Los secretos y los de monedas estrella, sólo si se abren.
+func revealed_paths() -> Dictionary:
+	var out := {0: true}   # el camino de la salida al 1-1 se ve siempre (partida nueva)
+	var cross := {}
+	var changed := true
+	while changed:
+		changed = false
+		for a in NODES.size():
+			for c in NODES[a][1]:
+				var b: int = c[0]
+				if out.has(c[1]) or c[0] == 17 or a == 17:
+					continue
+				if c[1] in SIGN_PATHS and star_coins < 5:
+					continue
+				var ok := (_is_level(a) and _cleared(a)) or (_is_level(b) and _cleared(b)) or cross.has(a) or cross.has(b)
+				if ok:
+					out[c[1]] = true
+					changed = true
+					for n in [a, b]:
+						if not _is_level(n) and n != 0:
+							cross[n] = true
+	return out
+
+
+## Casillas a las que se puede llegar andando por caminos abiertos desde la salida.
+func _reachable() -> Dictionary:
+	var seen := {0: true}
+	var todo := [0]
+	while not todo.is_empty():
+		var a: int = todo.pop_front()
+		for c in NODES[a][1]:
+			if _open(a, c) and not seen.has(c[0]):
+				seen[c[0]] = true
+				todo.append(c[0])
+	return seen
+
+
+## Árboles y setas del mapa (w1_tree, en coordenadas del mundo) meciéndose.
+var _trees: Skeleton3D
+var _tree_rests := []
+var _tree_anim: NitroAnim
+
+
+func _build_trees() -> void:
+	var m := RomStore.get_model("/map/w1_tree.nsbmd", 0, {"@alpha": 1})
+	if m == null:
+		return
+	_trees = m.build()
+	_sv.add_child(_trees)
+	for b in m.bones:
+		_tree_rests.append(b.rest)
+	_tree_anim = RomStore.get_anim("/map/w1_tree.nsbca")
+
+
 ## Objetos de cada casilla (modelos del ROM): punto de nivel, agujero del 1-2, torre, castillo y
 ## casas Toad (kinoko r/g/b/p según el tipo de casilla 16-19).
 func _build_props() -> void:
 	# la casa roja junto al 1-2 es la de tipo 17 (captura del original); el resto de colores, a ojo
 	var by_type := {13: "/map/w1_tower.nsbmd", 14: "/map/w1_castle.nsbmd", 16: "/map/w1_kinoko_g.nsbmd",
 		17: "/map/w1_kinoko_r.nsbmd", 18: "/map/w1_kinoko_b.nsbmd", 19: "/map/w1_kinoko_p.nsbmd"}
+	var reach := _reachable()
 	for i in NODES.size():
 		if not _pos.has(i):
 			continue
@@ -138,14 +213,18 @@ func _build_props() -> void:
 		var path := ""
 		if by_type.has(t):
 			path = by_type[t]
-		elif LEVELS.has(i):   # la salida (casilla 0) no lleva punto (captura del original)
+		elif LEVELS.has(i) or i == 0:   # la salida lleva su punto (point_start)
 			path = "/map/map_point.nsbmd"
 		if path == "":
 			continue
-		# punto de nivel: texturas del .nsbtp (inicio, sin terminar en rojo, terminado)
+		# punto de nivel: texturas de map_point.nsbtp (point_start c5.4, point_clear c5.1, point_ng c5.3;
+		# el rojo c5.2 es el de un nivel al que se puede llegar y aún no se ha terminado)
 		var ov := {}
 		if path == "/map/map_point.nsbmd":
-			ov = {} if i == 0 or cleared.has(LEVELS.get(i, "")) else {"point_c5.1": "point_c5.3" if i == 2 else "point_c5.2"}   # rojo: sin terminar (el 1-2, agujero)
+			if i == 0:
+				ov = {"point_c5.1": "point_c5.4", "pal:point_c5.1": "point_c5.4.tga"}
+			elif not _cleared(i):
+				ov = {"point_c5.1": "point_c5.2" if reach.has(i) else "point_c5.3"}
 		var m := RomStore.get_model(path, 0, ov)
 		if m == null:
 			continue
@@ -162,8 +241,10 @@ func _build_mario() -> void:
 	if body == null:
 		return
 	_sv.add_child(_mario)
+	_mario.add_child(_body)
+	_mario.rotation.x = -atan2(CAM_OFF.y, CAM_OFF.z) * MARIO_TILT
 	_skel = body.build()
-	_mario.add_child(_skel)
+	_body.add_child(_skel)
 	if head:
 		var att := BoneAttachment3D.new()
 		_skel.add_child(att)
@@ -174,8 +255,10 @@ func _build_mario() -> void:
 	_mario.scale = Vector3.ONE * MARIO_K
 
 
-## MEDIDO (RAM): en el mapa Mario es el modelo grande con escala 1 (en la intro, 2).
-const MARIO_K := 1.0
+## MEDIDO (capturas): en el mapa Mario es el modelo grande; escala ajustada a su alto (17 px).
+const MARIO_K := 1.2
+## Mario se inclina hacia la cámara (en el original se le ve de frente, no desde arriba).
+const MARIO_TILT := 0.5
 ## MEDIDO (cámara del mapa, actor 322 en la RAM): mira a (x acotada, 9, z) desde 336 unidades,
 ## 49,2° por encima (posición = objetivo + (0; 254,46; 219,43)); x acotada a [-285, 544] en el mundo 1.
 const CAM_OFF := Vector3(0, 254.46, 219.43)
@@ -211,7 +294,9 @@ func _physics_process(_d: float) -> void:
 	if not _walk.is_empty():
 		name = "walk"
 		var target: Vector3 = _walk[_wi]
-		_mario.look_at(Vector3(target.x, _mario.position.y, target.z), Vector3.UP, true) if target.distance_to(_mario.position) > 0.01 else null
+		var dv := target - _mario.position
+		if Vector2(dv.x, dv.z).length() > 0.01:
+			_body.rotation.y = atan2(dv.x, dv.z)
 		_mario.position = target
 		_wi += 1
 		if _wi >= _walk.size():
@@ -222,6 +307,10 @@ func _physics_process(_d: float) -> void:
 		for i in poses.size():
 			_skel.set_bone_pose(i, poses[i])
 	_update_cam()
+	if _trees and _tree_anim and _tree_anim.anims.has("tree"):
+		var tp: Array = _tree_anim.sample("tree", _f % maxi(1, int(_tree_anim.anims.tree.frames)), _tree_rests)
+		for i in tp.size():
+			_trees.set_bone_pose(i, tp[i])
 
 
 func _unhandled_input(e: InputEvent) -> void:

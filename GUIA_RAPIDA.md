@@ -86,6 +86,7 @@ Nybbles con la numeración de la Sprite DB de NSMBHD: bytes 1,0,5,4,3,2 → `Por
   map/w1_move.nsbca (move00-22), casillas y conexiones de la tabla de mundos en RAM 0x20E79C4.
   Prueba: CLEARED=A01,A02 … port_tests/map_shot.tscn. NOMAP=1 entra directo en los niveles.
   Cámara MEDIDA (actor 322): mira a (x acotada, 9, z) desde (0; 254,46; 219,43), 36°. Mario: modelo
-  grande, escala 1. Pendiente: caminos/puentes ocultos hasta abrirse (mallas moveNN/bridgeA-B de
-  w1.nsbmd), árboles y setas (w1_tree; en su sitio salen sus sombras grises), marcador y monedas
-  de arriba, mapa de abajo y colores de las casas Toad.
+  grande inclinado hacia la cámara. Caminos: nodos moveNN de w1.nsbmd ocultos hasta abrirse
+  (`~hide_bones`); puntos con map_point.nsbtp (salida, terminado, rojo alcanzable, negro); árboles
+  w1_tree animados; alfa de polígonos y texturas A3I5/A5I3 con `@alpha`.
+  Pendiente: marcador y monedas de arriba, mapa de abajo y colores de las casas Toad.

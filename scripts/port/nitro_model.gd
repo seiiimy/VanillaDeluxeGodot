@@ -132,7 +132,9 @@ func parse(d: PackedByteArray, model_index := 0) -> bool:
 	for m in mats:  # variantes fijas de textura/paleta (p. ej. el color del anillo rojo, de su .nsbtp)
 		if name_override.get(m.tex) is String:
 			m.tex = name_override[m.tex]
-		if name_override.get(m.pal) is String:
+		if name_override.get("pal:" + m.pal) is String:   # paleta con nombre distinto al de la textura
+			m.pal = name_override["pal:" + m.pal]
+		elif name_override.get(m.pal) is String:
 			m.pal = name_override[m.pal]
 	if OS.get_environment("NITRO_TEXDBG") != "":
 		print("TEXDBG ", mats.map(func(m): return [m.tex, m.pal]))
@@ -219,7 +221,12 @@ func parse(d: PackedByteArray, model_index := 0) -> bool:
 				break
 
 	var world := _rest_world()
+	var hide: Array = name_override.get("~hide_bones", [])   # nodos que no se dibujan (p. ej. caminos del mapa sin abrir)
 	for dr in draws:
+		if not hide.is_empty() and dr[2] < bones.size() and bones[dr[2]].name in hide:
+			continue
+		if name_override.has("@alpha") and dr[1] >= 0 and dr[1] < mats.size() and ((int(mats[dr[1]].polyattr) >> 4) & 3) == 3:
+			continue   # polígonos de sombra (volumen de sombra de la DS): no se dibujan como superficie
 		var m = mats[dr[1]] if dr[1] >= 0 and dr[1] < mats.size() else null
 		var info := {"image": null, "w": 1, "h": 1, "mirror_s": false, "mirror_t": false, "texgen": 0, "faces": 3, "repeat": true, "tsc": Vector2.ONE, "ttr": Vector2.ZERO}
 		if m and name_override.has("@texmtx"):  # matriz de textura y clamp: solo donde se ha comprobado (bandera)
@@ -227,6 +234,9 @@ func parse(d: PackedByteArray, model_index := 0) -> bool:
 			info.ttr = m.ttr
 		if m:
 			info.faces = (m.polyattr >> 6) & 3  # bit 0: caras traseras, bit 1: delanteras (POLYGON_ATTR)
+			if name_override.has("@alpha"):   # alfa del polígono (bits 16-20; 0 = alambre, se deja opaco)
+				var al: int = (int(m.polyattr) >> 16) & 31
+				info["alpha"] = 1.0 if al == 0 else al / 31.0
 		if m and tex.texs.has(m.tex):
 			var t: Dictionary = tex.texs[m.tex]
 			info.image = _decode_texture(t, tex.pals.get(m.pal, -1))
@@ -234,6 +244,8 @@ func parse(d: PackedByteArray, model_index := 0) -> bool:
 				info.image = ice_skin(info.image, name_override["~recolor"])
 			info.w = t.w
 			info.h = t.h
+			if name_override.has("@alpha") and int(t.fmt) in [1, 6]:   # A3I5 / A5I3: alfa por píxel (sombras)
+				info["alpha"] = minf(float(info.get("alpha", 1.0)), 0.999)
 			info.mirror_s = (m.teximg >> 18) & 1 == 1
 			info.mirror_t = (m.teximg >> 19) & 1 == 1
 			info.texgen = (m.teximg >> 30) & 3
@@ -298,7 +310,7 @@ const ARGC := {0x00: 0, 0x10: 1, 0x11: 0, 0x12: 1, 0x13: 1, 0x14: 1, 0x15: 0, 0x
 
 func _run_dl(dl: PackedByteArray, start_bone: int, start_scale: float, stack_bone: Dictionary, world: Array, info: Dictionary, env_slots: Dictionary = {}, start_env := false) -> Dictionary:
 	var out := {"verts": PackedVector3Array(), "normals": PackedVector3Array(), "uvs": PackedVector2Array(),
-		"colors": PackedColorArray(), "bones": PackedInt32Array(), "image": info.image, "texgen": info.texgen, "faces": info.faces, "repeat": info.repeat}
+		"colors": PackedColorArray(), "bones": PackedInt32Array(), "image": info.image, "texgen": info.texgen, "faces": info.faces, "repeat": info.repeat, "alpha": info.get("alpha", 1.0)}
 	var bone := start_bone
 	var env := start_env
 	var vscale := start_scale
@@ -635,6 +647,9 @@ func build(lit := true) -> Skeleton3D:
 			mat.albedo_texture = ImageTexture.create_from_image(s.image)
 			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
 			mat.texture_repeat = s.get("repeat", true)
+		if s.get("alpha", 1.0) < 1.0:
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.albedo_color.a = s.alpha
 		mesh.surface_set_material(mesh.get_surface_count() - 1, mat)
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
