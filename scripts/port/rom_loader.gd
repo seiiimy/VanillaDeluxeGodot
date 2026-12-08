@@ -65,7 +65,11 @@ func _refresh(extra: String) -> void:
 
 
 func _play() -> void:
-	get_tree().change_scene_to_file("res://scenes/port/world_1_1.tscn")
+	# Menú principal (estilo Wii); NOMENU=1 entra directo al juego como antes.
+	if OS.get_environment("NOMENU") != "":
+		get_tree().change_scene_to_file("res://scenes/port/world_1_1.tscn")
+	else:
+		get_tree().change_scene_to_file("res://scenes/port/main_menu.tscn")
 
 
 func _unhandled_input(event: InputEvent) -> void:

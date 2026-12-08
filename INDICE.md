@@ -916,3 +916,11 @@ Escena del 1-1 construida en tiempo de ejecución a partir del ROM del jugador.
 - 792 `warp_to` Salida especial (sprite 155): misma transición que una tubería, sin animación de tubería.
 - 811 `_arrive_on_vine` Llegada trepando (entrada tipo 21, destino de la planta del 1-1): Mario aparece agarrado a
 
+
+## scripts/port/menu/  (menú principal estilo NSMB Wii)
+- `main_menu.gd` (escena `scenes/port/main_menu.tscn`): Título (el del DS en panorámico) → Select a Game →
+  Archivos → Choose a Player → juego; Mario Vs. Luigi, Minigames (pendiente) y Options. Diseño 1280×720.
+  Guarda `user://vd_saves.json` y `user://vd_settings.json`. `NOMENU=1` salta el menú.
+- `menu_kit.gd`: letra y barras del Wii, fondo del título (capas demo_castle de la ROM) y logo (piezas OBJ
+  de UI_O_menu_title_logo con posiciones medidas en melonDS).
+- Prueba con capturas: `port_tests/menu_shot.tscn` (xvfb; FIXTURE, WII_DIR, OUT).
