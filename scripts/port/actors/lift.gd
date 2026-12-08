@@ -59,7 +59,8 @@ func _ready() -> void:
 			else:
 				_axis = Vector2.DOWN if v < 0 else Vector2.UP
 			_dist = mag * 16.0
-			_speed = [0.5, 1.0, 2.0, 4.0][n.call(9) & 3]
+			# MEDIDO (A08_1): los Dry Bones que van encima bajan a 0,5 px/f con N9 = 1.
+			_speed = [0.25, 0.5, 1.0, 2.0][n.call(9) & 3]
 			_wait_start = n.call(6) * 16
 			_wait_end = n.call(7) * 16
 			_wait = _wait_start
@@ -67,9 +68,8 @@ func _ready() -> void:
 			r.size = size
 			_shape.position = size / 2.0
 			_build_wall()
-			# MEDIDO (melonDS, A07_1, 11 apariciones): en el original no se mueven solos; los pone en
-			# marcha un evento que el port aún no tiene. Hasta entonces se quedan quietos.
-			_dist = 0.0
+			# Se mueven solos. (La traza del original da su posición fija porque guarda la de aparición:
+			# los Dry Bones de A08_1 encima de ellos sí suben y bajan 64-96 px, lo que mide su recorrido.)
 		"generic":
 			_generic(n, r)
 	_shape.shape = r

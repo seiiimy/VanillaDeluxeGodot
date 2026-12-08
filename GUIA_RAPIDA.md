@@ -73,6 +73,6 @@ Nybbles con la numeración de la Sprite DB de NSMBHD: bytes 1,0,5,4,3,2 → `Por
   (VP_SHOT=1 recortes en /tmp/vp) → una línea por caso con la altura del esqueleto y ok/ROTO.
 - Mundo 1 encadenado en el orden del mapa (VDGame.WORLD1): 1-1, 1-2, 1-3, Torre A07, 1-4, 1-5, 1-A A06,
   Castillo A08. Las diferencias de Bowser (A08_3) y Bowser Jr. (A07_2) en mundo.sh son de la traza: la
-  del original acaba antes de que Mario llegue (líneas C: 570 f frente a 1112 f). Los Dry Bones de A08_1
-  van sobre muros de piedra móviles (298) que en el original se mueven por un evento: falta el sistema
-  de eventos para que se muevan (y los lleven).
+  del original acaba antes de que Mario llegue (líneas C: 570 f frente a 1112 f). Los muros de piedra (298)
+  sí se mueven solos: comparar.py los da quietos en el original porque la traza guarda su posición de
+  aparición (los Dry Bones de encima coinciden: 64 px a 0,5 px/f).

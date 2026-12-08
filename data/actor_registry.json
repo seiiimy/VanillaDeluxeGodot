@@ -490,7 +490,7 @@
   "params": {
    "mode": "wall"
   },
-  "note": "enemy/puyo_lift.nsbtx (textura supuesta) + pinchos I_TEST_toge*. Aproximado: velocidades y esperas. Formato: nsmbhd.net/spritedb (nybbles en orden NSMBe: bytes 1,0,5,4,3,2) MEDIDO: en A07_1 no se mueve sin su evento; en el port queda quieto hasta implementar eventos."
+  "note": "enemy/puyo_lift.nsbtx + pinchos I_TEST_toge*. Se mueven solos (2026-12-08): la traza del original guarda su posición de aparición, pero los Dry Bones de A08_1 encima suben/bajan 64-96 px a 0,5 px/f (N9=1) → tabla de velocidades 0,25/0,5/1/2. Esperas aproximadas. Formato: nsmbhd.net/spritedb"
  },
  "23": {
   "name": "Planta Piraña de tubería (hacia arriba)",
