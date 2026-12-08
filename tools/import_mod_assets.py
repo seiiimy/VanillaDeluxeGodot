@@ -1164,15 +1164,24 @@ print("Mario de MvL:", {s: list(m) for s, m in models.items()}, {k: len(v) for k
 # Mario (materiales y archivos), para que el juego use el mismo código. Además, luigi_explorar.txt con
 # todo lo que tenga "Luigi" en los dos juegos, para revisar qué se ha encontrado. ---
 lout = os.path.join(out, "luigi")
+import shutil
+shutil.rmtree(lout, ignore_errors=True)
 os.makedirs(lout, exist_ok=True)
 
 
 def to_mario(s):
+    if s == "mat_eye":
+        return "mat_mario_eyes"
     return s.replace("Luigi", "Mario").replace("luigi", "mario")
 
 
+def is_luigi(n):
+    n = n.lower()
+    return "luigi" in n and "waluigi" not in n
+
+
 def has_luigi(names):
-    return any("uigi" in n and "aluigi" not in n.lower() for n in names)   # sin Waluigi
+    return any(is_luigi(n) for n in names)   # sin Waluigi
 
 
 report = []
@@ -1195,44 +1204,65 @@ for label, e_ in (("MMIM", env), ("MvL", mvl_env)):
                     mesh = (r.m_Mesh.read().m_Name, len(r.m_Bones))
                 report.append("%s %s %s mesh=%s mats=%s" % (label, tn, "/".join(reversed(nm)), mesh, mats))
             elif tn in ("Texture2D", "Texture2DArray", "Mesh", "AnimatorOverrideController", "AnimatorController", "GameObject") \
-                    and "uigi" in o.peek_name() and "aluigi" not in o.peek_name().lower():
+                    and is_luigi(o.peek_name()):
                 report.append("%s %s %s" % (label, tn, o.peek_name()))
         except Exception as ex:
             report.append("%s %s error %s" % (label, tn, ex))
 open(os.path.join(out, "luigi_explorar.txt"), "w", encoding="utf-8").write("\n".join(report))
+import builtins
+_print0 = builtins.print
+_log = open(os.path.join(out, "luigi_log.txt"), "w", encoding="utf-8")
+
+
+def print(*a, **k):   # lo de Luigi también queda en luigi_log.txt
+    _print0(*a, **k)
+    _log.write(" ".join(str(x) for x in a) + "\n")
+    _log.flush()
 print("Luigi: %d entradas en luigi_explorar.txt" % len(report))
 
 
-# Cuerpos del MMIM (grande y pequeño): como export_mmim_body, pero buscando los de Luigi.
-def export_luigi_body(go_names, key, sc=1.0):
+# Cuerpos del MMIM (grande y pequeño): como export_mmim_body, pero los de PlayerLuigi
+# (Models/LargeLuigi/mario_model_mg.001 y Models/SmallLuigi/small_model.001).
+def export_luigi_body(go_name, model_node, key, sc=1.0):
     for o_ in env.objects:
         if o_.type.name != "SkinnedMeshRenderer":
             continue
         try:
             r_ = o_.read()
             go_ = r_.m_GameObject.read()
+            if go_.m_Name != go_name:
+                continue
             ch_ = chain_of(go_)
             nm_ = [t.m_GameObject.read().m_Name for t in ch_]
+            if model_node not in nm_ or "PlayerLuigi" not in nm_:
+                continue
             mesh_ = r_.m_Mesh.read()
-            if len(r_.m_Bones) != 16:
-                continue
-            luigi_mesh = "luigi" in mesh_.m_Name.lower() or "luigi" in go_.m_Name.lower()
-            if not (luigi_mesh or (has_luigi(nm_) and go_.m_Name in go_names)):
-                continue
-            if key == "small" and "small" not in (go_.m_Name + mesh_.m_Name).lower() and not any("Small" in n for n in nm_):
-                continue
-            if key == "large" and ("small" in (go_.m_Name + mesh_.m_Name).lower() or any("Small" in n for n in nm_) or "enguin" in go_.m_Name):
-                continue
         except Exception:
             continue
         h_ = MeshHandler(mesh_)
         h_.process()
-        node = next((n for n in nm_ if n in ("mario_model_mg", "luigi_model_mg", "small_model", "luigi_model")), None)
-        M_ = np.eye(4)
-        if node:
-            for t in ch_[:nm_.index(node)]:
-                M_ = mat4(t) @ M_
-        bn_ = [{"head": "face_1"}.get(b.read().m_GameObject.read().m_Name, b.read().m_GameObject.read().m_Name) for b in r_.m_Bones]
+        # Vértices en la pose de enlace a partir de los huesos (la malla de Luigi no cuelga de
+        # mario_model_mg como la de Mario): hueso con más peso × su bindpose × vértice, en el espacio
+        # del nodo mario_model_mg / small_model del esqueleto (como Mario).
+        bones_t = [b.read() for b in r_.m_Bones]
+        bmats = []
+        for bt, bp in zip(bones_t, mesh_.m_BindPose):
+            bch = chain_t(bt)
+            bnm = [t.m_GameObject.read().m_Name for t in bch]
+            anchor = next((n for n in bnm if n in ("mario_model_mg", "small_model")), None)
+            Mb = np.eye(4)
+            if anchor:
+                for t in bch[:bnm.index(anchor)]:
+                    Mb = mat4(t) @ Mb
+            Bm = np.array([[bp.e00, bp.e01, bp.e02, bp.e03], [bp.e10, bp.e11, bp.e12, bp.e13], [bp.e20, bp.e21, bp.e22, bp.e23], [0, 0, 0, 1]])
+            bmats.append(Mb @ Bm)
+        M_ = None
+        # huesos extra de su esqueleto (…_end, …_end_end): al hueso de la DS del que salen
+        def _bname(n):
+            while n.endswith("_end"):
+                n = n[:-4]
+            return {"head": "face_1"}.get(n, n)
+        bn_ = [_bname(b.read().m_GameObject.read().m_Name) for b in r_.m_Bones]
         mats_ = []
         for m_ in r_.m_Materials:
             mt_ = m_.read()
@@ -1245,24 +1275,32 @@ def export_luigi_body(go_names, key, sc=1.0):
                 ims2_ = tx_.images if hasattr(tx_, "images") else [tx_.image]
                 for li_, im_ in enumerate(ims2_[:8]):
                     im_.convert("RGBA").save(os.path.join(lout, "mmim_%s_%s_%d.png" % (key, mname, li_)))
-                if key == "large" and hasattr(tx_, "images") and len(ims2_) >= 8 and "eye" not in mname:
-                    for g_ in range(len(ims2_) // 4):   # formas (fuego, hélice…): una por grupo de 4 capas
-                        ims2_[g_ * 4].convert("RGBA").save(os.path.join(lout, "mmim_body_%d.png" % g_))
-        json.dump({"v": [[round(float(x), 4) for x in (C * 100.0 * sc) @ (M_ @ np.array(list(p[:3]) + [1.0]))[:3]] for p in h_.m_Vertices],
+        allv = []
+        for p, wi, ii in zip(h_.m_Vertices, h_.m_BoneWeights, h_.m_BoneIndices):
+            P = np.zeros(3)
+            for w_, j_ in zip(wi, ii):
+                if w_ > 0:
+                    P += w_ * (bmats[int(j_)] @ np.array(list(p[:3]) + [1.0]))[:3]
+            allv.append((C * 100.0 * sc) @ P)
+        json.dump({"v": [[round(float(x), 4) for x in v] for v in allv],
                    "uv": [list(u[:2]) for u in h_.m_UV0], "w": [list(x) for x in h_.m_BoneWeights], "i": [list(x) for x in h_.m_BoneIndices],
                    "bones": bn_, "subs": [[list(t) for t in sm] for sm in h_.get_triangles()], "mats": mats_,
                    "source": "/".join(reversed(nm_))},
                   open(os.path.join(lout, "mmim_%s.json" % key), "w"))
-        print("Luigi del MMIM", key, go_.m_Name, mesh_.m_Name, len(h_.m_Vertices), "vértices", mats_)
+        V = np.array(allv)
+        print("Luigi del MMIM", key, "/".join(reversed(nm_)), mesh_.m_Name, len(V), "vértices, huesos", len(bn_),
+              "caja", V.min(0).round(2).tolist(), V.max(0).round(2).tolist(), mats_)
         return True
     print("Luigi del MMIM", key, ": no encontrado")
     return False
 
 
 try:
-    export_luigi_body(("luigi_model", "mario_model_mg.001"), "large")
-    export_luigi_body(("small_model.001", "luigi_small_model"), "small", 0.01)
+    export_luigi_body("mario_model_mg.001", "LargeLuigi", "large", 0.01)   # sus huesos traen la escala ×100
+    export_luigi_body("small_model.001", "SmallLuigi", "small", 0.01)
 except Exception as ex:
+    import traceback
+    traceback.print_exc()
     print("Luigi del MMIM: error", ex)
 # Textura de Luigi en capas (luigi_big) por si su material no la trae.
 for o in env.objects:

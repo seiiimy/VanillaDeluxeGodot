@@ -147,8 +147,10 @@ func _ready() -> void:
 	if character == "luigi" and PortModAssets.json("luigi/mmim_large.json") != null:
 		PortModAssets.character_dir = "luigi/"
 		char_mesh = true
+		# En MvL, Luigi usa las mallas de Mario con sus texturas (mvl_all… de luigi/)
 		var lm = PortModAssets.json("luigi/mvl_models.json")
-		mvl_models = lm.models if lm != null else {}
+		if lm != null and not (lm.models.get("large", {}) as Dictionary).is_empty():
+			mvl_models = lm.models
 	if mvl != null:
 		var forms := {PortMario.Size.BIG: "mvl_all.png", PortMario.Size.SMALL: "mvl_all.png", FIRE: "mvl_all_fireflower.png",
 			ICE: "mvl_all_iceflower.png", LEAF: "mmim_tanooki.png", HAMMER: "mvl_all_hammersuit.png",
@@ -951,6 +953,9 @@ static func _mm_eyes_tex() -> Texture2D:
 
 ## True si están los recursos del Mario grande y pequeño propios del MMIM (mmim_large/small.json y texturas).
 static func mmim_body_available() -> bool:
+	if PortModAssets.character_dir != "":   # Luigi: su pequeño usa la textura del grande
+		return OS.get_environment("ROM_EXACT") != "1" and PortModAssets.json("mmim_large.json") != null \
+			and PortModAssets.json("mmim_small.json") != null and PortModAssets.tex("mmim_large_mat_mario_eyes_0.png") != null
 	return OS.get_environment("ROM_EXACT") != "1" and OS.get_environment("MMIM_BODY") != "0" \
 		and PortModAssets.json("mmim_large.json") != null and PortModAssets.json("mmim_small.json") != null \
 		and PortModAssets.tex("mmim_large_mat_mario_eyes_0.png") != null and PortModAssets.tex("mmim_small_mat_mario_small_body_0.png") != null
