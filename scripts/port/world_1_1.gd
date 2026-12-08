@@ -858,6 +858,9 @@ func _end_level() -> void:
 		next = game.NEXT_LEVEL.get(level, "")
 	checkpoint = Vector2.ZERO
 	star_coins = [false, false, false]
+	if game and game.slot >= 0 and allow_reload and OS.get_environment("NOMAP") == "" and ResourceLoader.exists("res://scenes/port/world_map.tscn"):
+		get_tree().change_scene_to_file("res://scenes/port/world_map.tscn")   # vuelve al mapa del mundo
+		return
 	if game and game.slot >= 0 and allow_reload:
 		if next != "":
 			level = next

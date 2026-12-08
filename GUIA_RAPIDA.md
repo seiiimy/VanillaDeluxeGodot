@@ -76,3 +76,8 @@ Nybbles con la numeración de la Sprite DB de NSMBHD: bytes 1,0,5,4,3,2 → `Por
   del original acaba antes de que Mario llegue (líneas C: 570 f frente a 1112 f). Los muros de piedra (298)
   sí se mueven solos: comparar.py los da quietos en el original porque la traza guarda su posición de
   aparición (los Dry Bones de encima coinciden: 64 px a 0,5 px/f).
+- Intro (scripts/port/menu/intro.gd): posiciones medidas en melonDS (actores de la escena 305-313,
+  bases en la RAM tras A,A,A desde el arranque). Comparar: AT=200,420 tools… port_tests/intro_shot.tscn.
+- Mapa del mundo 1 (scripts/port/menu/world_map.gd + map_scene.gd): terreno map/w1.nsbmd, caminos
+  map/w1_move.nsbca (move00-22), casillas y conexiones de la tabla de mundos en RAM 0x20E79C4.
+  Prueba: CLEARED=A01,A02 … port_tests/map_shot.tscn. NOMAP=1 entra directo en los niveles.

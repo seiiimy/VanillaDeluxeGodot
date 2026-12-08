@@ -134,6 +134,8 @@ func parse(d: PackedByteArray, model_index := 0) -> bool:
 			m.tex = name_override[m.tex]
 		if name_override.get(m.pal) is String:
 			m.pal = name_override[m.pal]
+	if OS.get_environment("NITRO_TEXDBG") != "":
+		print("TEXDBG ", mats.map(func(m): return [m.tex, m.pal]))
 	var tex := _parse_tex(secs.get("TEX0", -1))
 	for k in name_override:  # "@paleta": desplazamiento en bytes (p. ej. la paleta de fuego de Mario)
 		if String(k).begins_with("@") and tex.pals.has(String(k).substr(1)):

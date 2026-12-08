@@ -1,0 +1,49 @@
+extends Node
+## Escena del mapa: el mapa del mundo (256×192, escalado entero y centrado sobre negro) con el
+## progreso de la partida. A entra en el nivel de la casilla; B vuelve al menú.
+const WorldScript := preload("res://scripts/port/world_1_1.gd")
+var map: PortWorldMap
+
+
+func _ready() -> void:
+	var game := get_node_or_null("/root/PortGame")
+	var sv: Dictionary = game.current() if game else {}
+	var bg := ColorRect.new()
+	bg.color = Color.BLACK
+	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(bg)
+	map = PortWorldMap.new()
+	map.who = PortMarioView.character
+	map.cleared = sv.get("cleared", {})
+	map.star_coins = int(sv.get("star_coins", 0))
+	map.node = int(sv.get("map_node", 0))
+	add_child(map)
+	_fit()
+	get_viewport().size_changed.connect(_fit)
+	map.play_level.connect(_play)
+	map.back.connect(func(): get_tree().change_scene_to_file("res://scenes/port/main_menu.tscn"))
+	var snd := PortSound.new()
+	add_child(snd)
+	snd.play_bgm("BGM_WORLD1")
+
+
+func _fit() -> void:
+	var vs := get_viewport().get_visible_rect().size
+	var k := maxf(1.0, floorf(minf(vs.x / 256.0, vs.y / 192.0)))
+	map.scale = Vector2.ONE * k
+	map.position = ((vs - Vector2(256, 192) * k) / 2.0).floor()
+
+
+func _play(code: String) -> void:
+	var game := get_node_or_null("/root/PortGame")
+	if game and game.slot >= 0:
+		var sv: Dictionary = game.current()
+		sv["map_node"] = map.node
+		game.saves[game.slot] = sv
+		game.save_all()
+	WorldScript.level = code
+	WorldScript.area = 1
+	WorldScript.entry = -1
+	WorldScript.checkpoint = Vector2.ZERO
+	WorldScript.star_coins = [false, false, false]
+	get_tree().change_scene_to_file("res://scenes/port/world_1_1.tscn")

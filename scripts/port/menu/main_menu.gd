@@ -1571,4 +1571,5 @@ func _start(level: String, area: int) -> void:
 	WorldScript.score = int(sv.get("score", 0))
 	WorldScript.star_coins = [false, false, false]
 	g.back_from_game = true
-	get_tree().change_scene_to_file("res://scenes/port/world_1_1.tscn")
+	# Al mapa del mundo (como el original); NOMAP=1 entra directo en el nivel.
+	get_tree().change_scene_to_file("res://scenes/port/world_1_1.tscn" if OS.get_environment("NOMAP") != "" else "res://scenes/port/world_map.tscn")
