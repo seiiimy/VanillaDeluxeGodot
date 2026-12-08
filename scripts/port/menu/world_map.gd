@@ -12,6 +12,8 @@ extends Node2D
 ## APROXIMADO: el seguimiento de la cámara (suavizado) y los desbloqueos
 ## (un camino hacia delante se abre al terminar el nivel de la casilla).
 
+const WorldScript := preload("res://scripts/port/world_1_1.gd")
+
 signal play_level(code: String)
 signal back
 
@@ -45,6 +47,9 @@ var node := 0
 var cleared := {}
 var star_coins := 0
 var who := "mario"
+var lives := 5
+var show_bottom := false
+var hud := PortMapHud.new()
 var _sv := SubViewport.new()
 var _cam := Camera3D.new()
 var _mario := Node3D.new()
@@ -95,8 +100,35 @@ func _ready() -> void:
 	_sv.add_child(_cam)
 	_out.texture = _sv.get_texture()
 	add_child(_out)
+	hud.wii = WorldScript.wii_hud
+	add_child(hud)
+	hud.bottom.position.y = 192
+	hud.bottom.visible = show_bottom
 	_mario.position = _pos.get(node, Vector3.ZERO)
 	_update_cam(true)
+	_update_hud()
+
+
+## Cartel de arriba: número del nivel, A (1-A), torre, castillo, casa Toad o la salida.
+func node_kind(i: int) -> String:
+	if i == 0:
+		return "start"
+	var code: String = LEVELS.get(i, "")
+	if code in ["A01", "A02", "A03", "A04", "A05"]:
+		return str(int(code.substr(1)))
+	match code:
+		"A06": return "A"
+		"A07": return "tower"
+		"A08": return "castle"
+	if int(NODES[i][0]) in [16, 17, 18, 19]:
+		return "house"
+	return ""
+
+
+func _update_hud() -> void:
+	var code: String = LEVELS.get(node, "")
+	var got: Array = cleared.get(code, [])
+	hud.set_node(node_kind(node), code != "", got, star_coins, lives, _pos.get(node, Vector3.ZERO))
 
 
 ## Puntos de un camino (animación moveNN del original), en el sentido pedido.
@@ -302,6 +334,7 @@ func _physics_process(_d: float) -> void:
 		if _wi >= _walk.size():
 			_walk = []
 			node = _to
+			_update_hud()
 	if _anim and _anim.anims.has(name) and _skel:
 		var poses: Array = _anim.sample(name, _f % maxi(1, int(_anim.anims[name].frames)), _rests)
 		for i in poses.size():

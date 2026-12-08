@@ -1,0 +1,239 @@
+class_name PortMapHud
+extends Node2D
+## Marcadores del mapa del mundo, copiados de la OAM del original (melonDS, mapa del mundo 1):
+## - arriba (`top`): cartel "W1-x" con sus Monedas Estrella, monedas estrella totales y botón redondo.
+##   Gráficos `uiStudio/UI_O_1P_course_select_u_ncg` (desplazamientos en bytes, 1D) y paletas de
+##   `UI_O_1P_course_select_o_ud_ncl`. Con el HUD del Wii (opción por defecto) el texto, las monedas
+##   y los números salen de la copia del Wii (PortWiiAssets), en las mismas posiciones.
+## - abajo (`bottom`): fondos `d_2d_UI_O_course_select_kabe01/waku_d_nsc` y el mapa pequeño
+##   `d_2d_UI_O_1P_course_select_w1map(_mask)_nsc` (tiles/paleta `_b_d_ncg/ncl`) y objetos de
+##   `UI_O_1P_course_select_d.nce.bncd` ("World 1", vidas, islas de los mundos, icono de Mario).
+## APROXIMADO: la posición del icono de Mario en el mapa pequeño (escala medida en 2 casillas) y
+## el mapa pequeño con la máscara entera (la de una partida nueva).
+
+const U_NCG := "/uiStudio/UI_O_1P_course_select_u_ncg.bin"
+const NCL := "/uiStudio/UI_O_1P_course_select_o_ud_ncl.bin"
+const D_OBJ := "/uiStudio/UI_O_1P_course_select_d.nce.bncd"
+const BG_NCG := "/uiStudio/d_2d_UI_O_1P_course_select_b_d_ncg.bin"
+const BG_NCL := "/uiStudio/d_2d_UI_O_1P_course_select_b_d_ncl.bin"
+const BG_LAYERS := ["/uiStudio/d_2d_UI_O_course_select_kabe01_d_nsc.bin", "/uiStudio/d_2d_UI_O_course_select_waku_d_nsc.bin",
+	"/uiStudio/d_2d_UI_O_1P_course_select_w1map_nsc.bin", "/uiStudio/d_2d_UI_O_1P_course_select_w1map_mask_nsc.bin"]
+const GS := "Layout/gameScene/gameScene.arc"
+
+## Arriba, fijos: [x, y, ancho, alto, desplazamiento, paleta]
+const TOP_FIXED := [[1, 5, 32, 16, 4480, 3], [33, 5, 32, 16, 4736, 3], [65, 5, 32, 16, 4992, 3],
+	[3, 161, 32, 32, 5376, 2], [211, 147, 32, 32, 7552, 1], [243, 147, 16, 32, 8064, 1], [211, 179, 32, 16, 8320, 1], [243, 179, 16, 16, 8576, 1]]
+## Letras con sombra (se dibujan dos veces: +1,+1 y encima): "W", "-" y "×".
+const TOP_SHADOWED := [[8, 4, 16, 16, 4352, 1], [40, 4, 16, 16, 4224, 1], [31, 169, 16, 16, 7424, 0]]
+const DIGIT16 := 1152          # "1" en 1280: cifra d en 1152 + d·128 (paleta 1)
+const ICONS := {"A": 2304, "tower": 3328, "castle": 3456, "house": 2816, "start": 10880}
+const SLOT := 11264            # hueco de Moneda Estrella (paleta 2)
+## Abajo (en el orden de la OAM): [x, y, ancho, alto, desplazamiento, paleta, volteo h]
+const BOTTOM_FIXED := [[12, 8, 32, 16, 3176, 1, 0], [44, 8, 32, 16, 3432, 1, 0], [13, 9, 32, 16, 3176, 1, 0], [45, 9, 32, 16, 3432, 1, 0],
+	[202, 8, 16, 16, 3816, 0, 0], [203, 9, 16, 16, 3816, 0, 0],
+	[178, 4, 16, 16, 3944, 9, 0], [194, 4, 8, 16, 4072, 9, 0], [178, 20, 16, 8, 4136, 9, 0], [194, 20, 8, 8, 4200, 9, 0],
+	[170, 8, 32, 16, 4232, 3, 0], [202, 8, 32, 16, 4488, 3, 0], [234, 8, 16, 16, 4744, 3, 0],
+	[23, 137, 16, 16, 12456, 0, 0], [65, 137, 16, 16, 12584, 0, 0], [107, 118, 16, 16, 12712, 0, 0], [107, 158, 16, 16, 12840, 0, 0],
+	[149, 135, 16, 16, 12968, 0, 0], [191, 116, 16, 16, 13096, 0, 0], [191, 156, 16, 16, 13224, 0, 0], [233, 135, 16, 16, 13352, 0, 0],
+	[15, 111, 16, 16, 13480, 0, 0], [7, 121, 32, 32, 6568, 5, 0], [49, 121, 32, 32, 7080, 8, 0], [91, 102, 32, 32, 7592, 8, 0],
+	[91, 142, 32, 32, 8104, 8, 0], [133, 119, 32, 32, 8616, 8, 0], [175, 100, 32, 32, 9128, 8, 0], [175, 140, 32, 32, 9640, 8, 0],
+	[217, 119, 32, 32, 10152, 8, 0], [28, 135, 32, 16, 5544, 2, 0],
+	[69, 122, 32, 16, 5800, 2, 0], [69, 138, 32, 8, 6056, 2, 0], [69, 143, 32, 16, 6184, 2, 0], [69, 159, 32, 8, 6248, 2, 0],
+	[113, 122, 32, 16, 5800, 2, 1], [113, 138, 32, 8, 6056, 2, 1], [113, 143, 32, 16, 6184, 2, 1], [113, 159, 32, 8, 6248, 2, 1],
+	[153, 122, 32, 16, 5800, 2, 0], [153, 138, 32, 8, 6056, 2, 0], [153, 143, 32, 16, 6184, 2, 0], [153, 159, 32, 8, 6248, 2, 0],
+	[197, 122, 32, 16, 5800, 2, 1], [197, 138, 32, 8, 6056, 2, 1], [197, 143, 32, 16, 6184, 2, 1], [197, 159, 32, 8, 6248, 2, 1]]
+const B_DIGIT := 1512           # cifra d (8×16) en 1512 + d·64 (paleta 0)
+const B_WORLD := 2152           # "1" de "World 1" (paleta 1)
+const B_MARIO := 5160           # icono "M" del mapa pequeño (paleta 3)
+## Mapa pequeño: icono en (12, 56) en la salida (x = -352) y en (32, 56) en el 1-1; el castillo
+## queda en x 222 (15,3 px cada 64 unidades salvo el primer tramo); 20 px cada 64 en z.
+const MINI_O := Vector2(12, 56)
+const MINI_K := Vector2(190.0 / 832.0, 20.0 / 64.0)
+
+var wii := false
+var top := Node2D.new()
+var bottom := Node2D.new()
+var _g := PackedByteArray()
+var _p := PackedByteArray()
+var _d := PackedByteArray()
+var _label: Array = []
+var _slots: Array = []
+var _count: Array = []
+var _lives: Array = []
+var _mini_mario: Sprite2D
+
+
+func _ready() -> void:
+	_g = NdsRom.lz77(RomStore.get_file(U_NCG))
+	_p = NdsRom.lz77(RomStore.get_file(NCL))
+	_d = RomStore.get_file(D_OBJ)
+	wii = wii and PortWiiAssets.available()
+	add_child(top)
+	add_child(bottom)
+	# MEDIDO: la pantalla de abajo lleva oscurecimiento de 1/16 en todas las capas (BLDCNT 0x00FF).
+	bottom.modulate = Color(15.0 / 16.0, 15.0 / 16.0, 15.0 / 16.0)
+	if _g.is_empty() or _p.is_empty():
+		return
+	for e in TOP_FIXED:
+		if wii and e[1] == 161:
+			continue   # moneda estrella del DS: en el Wii, la suya
+		_spr(top, _g, e)
+	if wii:
+		_wii_top()
+	else:
+		for e in TOP_SHADOWED:
+			_shadowed(top, _g, e)
+	_build_bottom()
+
+
+func _spr(parent: Node, g: PackedByteArray, e: Array, pos_off := Vector2.ZERO) -> Sprite2D:
+	var s := Sprite2D.new()
+	s.centered = false
+	s.texture = PortHud.obj4(g, _p, int(e[4]), int(e[2]), int(e[3]), int(e[5]))
+	s.position = Vector2(e[0], e[1]) + pos_off
+	if e.size() > 6 and e[6]:
+		s.flip_h = true
+	parent.add_child(s)
+	return s
+
+
+## Como el original: la pieza en (x+1, y+1) y otra vez en (x, y).
+func _shadowed(parent: Node, g: PackedByteArray, e: Array) -> Array:
+	return [_spr(parent, g, e, Vector2(1, 1)), _spr(parent, g, e)]
+
+
+## Arriba con recursos del Wii: "W1-x" con la fuente del Wii, huecos de Moneda Estrella y moneda
+## estrella grande del Wii; mismo sitio que en el DS.
+var _wii_text := Node2D.new()
+var _wii_count := Node2D.new()
+
+
+func _wii_top() -> void:
+	top.add_child(_wii_text)
+	top.add_child(_wii_count)
+	var big := PortWiiAssets.texture(GS, "im_collectionCoin_01.tpl")
+	if big:
+		var s := Sprite2D.new()
+		s.centered = false
+		s.texture = big
+		s.scale = Vector2.ONE * 26.0 / big.get_height()
+		s.position = Vector2(6, 164)
+		top.add_child(s)
+
+
+func _wii_string(parent: Node2D, text: String, pos: Vector2, h: float) -> void:
+	for c in parent.get_children():
+		c.queue_free()
+	var x := pos.x
+	for ch in text:
+		var g := PortWiiAssets.glyph(ch)
+		if g == null:
+			x += h * 0.5
+			continue
+		var k := h / g.get_height()
+		for o in [Vector2(1, 1), Vector2.ZERO]:
+			var s := Sprite2D.new()
+			s.centered = false
+			s.texture = g
+			s.scale = Vector2.ONE * k
+			s.position = Vector2(x, pos.y) + o
+			if o != Vector2.ZERO:
+				s.modulate = Color(0, 0, 0, 0.6)
+			parent.add_child(s)
+		x += g.get_width() * k * (0.62 if ch == "x" else 0.72)
+
+
+## Casilla actual: kind = "1".."8", "A", "tower", "castle", "house", "start" o "" (sin cartel).
+func set_node(kind: String, has_slots: bool, got: Array, total_star_coins: int, lives: int, mini_pos: Vector3) -> void:
+	for n in _label + _slots + _count + _lives:
+		n.queue_free()
+	_label = []
+	_slots = []
+	_count = []
+	_lives = []
+	if wii:
+		var lab := "W1-" + (kind if kind.length() == 1 else "")
+		_wii_string(_wii_text, lab, Vector2(8, 3), 17.0)
+		_wii_string(_wii_count, "x%d" % total_star_coins, Vector2(33, 167), 17.0)
+		if kind.length() > 1 and ICONS.has(kind):
+			_label += _shadowed(top, _g, [56, 4, 16, 16, ICONS[kind], 3 if kind == "start" else 1])
+		if has_slots:
+			for i in 3:
+				var t := PortWiiAssets.texture(GS, "im_collectionCoin_01.tpl" if i < got.size() and got[i] else "im_collectionOff_00.tpl")
+				if t:
+					var s := Sprite2D.new()
+					s.centered = false
+					s.texture = t
+					s.scale = Vector2.ONE * 13.0 / t.get_height()
+					s.position = Vector2(26 + 15 * i, 21)
+					top.add_child(s)
+					_slots.append(s)
+	else:
+		_label += _shadowed(top, _g, [25, 4, 16, 16, DIGIT16 + 128, 1])   # mundo 1
+		if kind.length() == 1 and kind.is_valid_int():
+			_label += _shadowed(top, _g, [56, 4, 16, 16, DIGIT16 + 128 * int(kind), 1])
+		elif ICONS.has(kind):
+			if kind == "start":
+				_label.append(_spr(top, _g, [57, 5, 16, 16, ICONS.start, 3]))
+			else:
+				_label += _shadowed(top, _g, [56, 4, 16, 16, ICONS[kind], 1])
+		if has_slots:
+			for i in 3:
+				var s := _spr(top, _g, [25 + 15 * i, 20, 16, 16, SLOT, 2])
+				if i < got.size() and got[i]:
+					s.modulate = Color(1.0, 0.85, 0.2)   # APROXIMADO: hueco lleno (falta su gráfico)
+				_slots.append(s)
+		var digits := str(clampi(total_star_coins, 0, 999))
+		for i in digits.length():
+			_count += _shadowed(top, _g, [56 + 8 * i, 169, 8, 16, int(digits[i]) * 64, 0])
+	if not _d.is_empty():
+		var lv := str(clampi(lives, 0, 99))
+		for i in lv.length():
+			for o in [Vector2(1, 1), Vector2.ZERO]:
+				var s := Sprite2D.new()
+				s.centered = false
+				s.texture = PortHud.obj4(_d, _p, B_DIGIT + int(lv[i]) * 64, 8, 16, 0)
+				s.position = Vector2(229 + 8 * i, 8) + o
+				bottom.add_child(s)
+				_lives.append(s)
+		if _mini_mario:
+			var mx := mini_pos.x + 352.0
+			var px := mx * 20.0 / 64.0 if mx <= 64.0 else 20.0 + (mx - 64.0) * 190.0 / 832.0
+			_mini_mario.position = MINI_O + Vector2(px, mini_pos.z * MINI_K.y)
+
+
+func _build_bottom() -> void:
+	var g := NdsRom.lz77(RomStore.get_file(BG_NCG))
+	var p := NdsRom.lz77(RomStore.get_file(BG_NCL))
+	if g.is_empty() or p.is_empty():
+		return
+	var img := Image.create_empty(256, 192, false, Image.FORMAT_RGBA8)
+	var bs := PortBottomScreen.new()
+	for i in BG_LAYERS.size():
+		bs._draw_bg(img, NdsRom.lz77(RomStore.get_file(BG_LAYERS[i])), g, p, i > 0)
+	bs.free()
+	var bg := Sprite2D.new()
+	bg.centered = false
+	bg.texture = ImageTexture.create_from_image(img)
+	bottom.add_child(bg)
+	if _d.is_empty():
+		return
+	var order := BOTTOM_FIXED.duplicate()
+	order.reverse()   # en la OAM el primero queda encima: se pintan del último al primero
+	for e in order:
+		var s := Sprite2D.new()
+		s.centered = false
+		s.texture = PortHud.obj4(_d, _p, int(e[4]), int(e[2]), int(e[3]), int(e[5]))
+		s.position = Vector2(e[0], e[1])
+		s.flip_h = e[6] == 1
+		bottom.add_child(s)
+	for o in [Vector2(1, 1), Vector2.ZERO]:
+		var s := Sprite2D.new()
+		s.centered = false
+		s.texture = PortHud.obj4(_d, _p, B_WORLD, 16, 16, 1)
+		s.position = Vector2(77, 8) + o
+		bottom.add_child(s)
+	_mini_mario = Sprite2D.new()
+	_mini_mario.centered = false
+	_mini_mario.texture = PortHud.obj4(_d, _p, B_MARIO, 16, 16, 3)
+	bottom.add_child(_mini_mario)

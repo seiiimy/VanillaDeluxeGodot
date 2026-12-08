@@ -89,4 +89,7 @@ Nybbles con la numeración de la Sprite DB de NSMBHD: bytes 1,0,5,4,3,2 → `Por
   grande inclinado hacia la cámara. Caminos: nodos moveNN de w1.nsbmd ocultos hasta abrirse
   (`~hide_bones`); puntos con map_point.nsbtp (salida, terminado, rojo alcanzable, negro); árboles
   w1_tree animados; alfa de polígonos y texturas A3I5/A5I3 con `@alpha`.
-  Pendiente: marcador y monedas de arriba, mapa de abajo y colores de las casas Toad.
+  Marcadores (scripts/port/menu/map_hud.gd): copiados de la OAM del original (arriba tiles de 128
+  bytes, abajo de 32); con el HUD del Wii, texto y monedas del Wii. Prueba: NODE=1 [WII=1] …
+  port_tests/map_hud_shot.tscn -> /tmp/map_hud.png (256×384).
+  Pendiente: colores de las casas Toad, máscara del mapa pequeño al avanzar, hueco de moneda lleno.
