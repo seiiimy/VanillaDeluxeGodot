@@ -828,7 +828,10 @@ var _tail_mesh: MeshInstance3D
 func _make_tail(m: Dictionary) -> Node3D:
 	var skel: Skeleton3D = m.skel
 	# Cola del traje de tanuki de MMIM, colocada por el importador respecto a su hueso.
-	_mod_mesh("scarf", skel)  # pañuelo de Mario del mod
+	var cd := PortModAssets.character_dir
+	PortModAssets.character_dir = "luigi/" if character == "luigi" else ""
+	_mod_mesh("scarf", skel)  # pañuelo del mod (el de Luigi si está)
+	PortModAssets.character_dir = cd
 	# Guantes del traje (MMIM): puños (A) y manos abiertas (B); el mod cambia entre ellos por script.
 	for h in ["handA_l", "handA_r", "handB_l", "handB_r"]:
 		var n := _mod_mesh(h, skel)
@@ -969,8 +972,16 @@ func _use_mvl(m: Dictionary, parts: Dictionary, atlas: String, hood := false, sm
 			continue
 		var d: Dictionary = parts[part]
 		var skin := Skin.new()
-		for b in d.bones:
-			skin.add_named_bind(String(b), skel.get_bone_global_rest(maxi(skel.find_bone(String(b)), 0)).affine_inverse())
+		var joints: Array = d.get("joints", [])
+		for bi in d.bones.size():
+			var b := String(d.bones[bi])
+			var rest := skel.get_bone_global_rest(maxi(skel.find_bone(b), 0))
+			# Malla con sus propias articulaciones (Luigi del MMIM): cada trozo se lleva a la articulación
+			# del esqueleto del juego (mismo giro de reposo), así dobla donde dobla el esqueleto.
+			if bi < joints.size() and joints[bi] is Array:
+				var j: Array = joints[bi]
+				rest = Transform3D(rest.basis, Vector3(j[0], j[1], j[2]))
+			skin.add_named_bind(b, rest.affine_inverse())
 		var mesh := ArrayMesh.new()
 		for si in d.subs.size():
 			var st := SurfaceTool.new()

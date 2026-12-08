@@ -10,6 +10,8 @@ static var _json := {}
 ## (las mismas que las de Mario y con sus nombres; las saca import_mod_assets.py). Sin fallback a Mario.
 static var character_dir := ""
 const CHAR_FILES := ["mmim_large", "mmim_small", "mmim_body_", "mvl_all", "mvl_eyes", "mvl_head", "mvl_cap"]
+## Piezas propias de cada personaje si las hay (si no, las de Mario): casco de hélice y pañuelo de Luigi.
+const CHAR_OPTIONAL := ["mmim_polygon0_001", "scarf"]
 
 
 static func _char(name: String) -> String:
@@ -17,6 +19,9 @@ static func _char(name: String) -> String:
 		return name
 	for p in CHAR_FILES:
 		if name.begins_with(p):
+			return character_dir + name
+	for p in CHAR_OPTIONAL:
+		if name.begins_with(p) and root() != "" and FileAccess.file_exists(root().path_join(character_dir + name)):
 			return character_dir + name
 	return name
 

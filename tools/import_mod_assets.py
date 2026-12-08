@@ -1241,28 +1241,57 @@ def export_luigi_body(go_name, model_node, key, sc=1.0):
             continue
         h_ = MeshHandler(mesh_)
         h_.process()
-        # Vértices en la pose de enlace a partir de los huesos (la malla de Luigi no cuelga de
-        # mario_model_mg como la de Mario): hueso con más peso × su bindpose × vértice, en el espacio
-        # del nodo mario_model_mg / small_model del esqueleto (como Mario).
-        bones_t = [b.read() for b in r_.m_Bones]
-        bmats = []
-        for bt, bp in zip(bones_t, mesh_.m_BindPose):
-            bch = chain_t(bt)
-            bnm = [t.m_GameObject.read().m_Name for t in bch]
-            anchor = next((n for n in bnm if n in ("mario_model_mg", "small_model")), None)
-            Mb = np.eye(4)
-            if anchor:
-                for t in bch[:bnm.index(anchor)]:
-                    Mb = mat4(t) @ Mb
-            Bm = np.array([[bp.e00, bp.e01, bp.e02, bp.e03], [bp.e10, bp.e11, bp.e12, bp.e13], [bp.e20, bp.e21, bp.e22, bp.e23], [0, 0, 0, 1]])
-            bmats.append(Mb @ Bm)
-        M_ = None
+        # Vértices como los de Mario: en el espacio del nodo del esqueleto (mario_model_mg / small_model).
+        # La malla de Luigi cuelga de LargeLuigi/SmallLuigi junto a ese nodo (no dentro): espacio de la
+        # malla → modelo → inversa del nodo del esqueleto. Si no está ese nodo, por los huesos.
+        mi_ = nm_.index(model_node)
+        M_s = np.eye(4)
+        for t in ch_[:mi_]:
+            M_s = mat4(t) @ M_s
+        sib = None
+        for kk in ch_[mi_].m_Children:
+            kt = kk.read()
+            if kt.m_GameObject.read().m_Name in ("mario_model_mg", "small_model"):
+                sib = kt
+        bmats = None
+        jw = {}   # articulación de cada hueso (pose del prefab, la misma de los vértices)
+        sib = None  # por huesos: el nodo hermano dejaba al pequeño girado 90°
+        if sib is not None:
+            M_ = np.linalg.inv(mat4(sib)) @ M_s
+        else:
+            bmats = []
+            for bt, bp in zip([b.read() for b in r_.m_Bones], mesh_.m_BindPose):
+                bch = chain_t(bt)
+                bnm = [t.m_GameObject.read().m_Name for t in bch]
+                anchor = next((n for n in bnm if n in ("mario_model_mg", "small_model")), None)
+                Mb = np.eye(4)
+                if anchor:
+                    for t in bch[:bnm.index(anchor)]:
+                        Mb = mat4(t) @ Mb
+                Bm = np.array([[bp.e00, bp.e01, bp.e02, bp.e03], [bp.e10, bp.e11, bp.e12, bp.e13], [bp.e20, bp.e21, bp.e22, bp.e23], [0, 0, 0, 1]])
+                bmats.append((bt.m_GameObject.read().m_Name, Mb, Bm))
+            # Pose de enlace (no la del prefab: el grande tiene los brazos bajados): toda la malla con la
+            # matriz de la raíz, y las articulaciones con la inversa de cada bindpose.
+            rn, Mr, Br = next((x for x in bmats if x[0] == "mario_all_root"), bmats[0])
+            M_ = Mr @ Br
+            for nb, _mb, Bm in bmats:
+                jw[nb] = (M_ @ np.linalg.inv(Bm))[:3, 3].copy()
+            bmats = None
+        print("Luigi", key, "nodo del esqueleto:", sib.m_GameObject.read().m_Name if sib is not None else "ninguno (por huesos)")
         # huesos extra de su esqueleto (…_end, …_end_end): al hueso de la DS del que salen
         def _bname(n):
             while n.endswith("_end"):
                 n = n[:-4]
             return {"head": "face_1"}.get(n, n)
-        bn_ = [_bname(b.read().m_GameObject.read().m_Name) for b in r_.m_Bones]
+        raw_ = [b.read().m_GameObject.read().m_Name for b in r_.m_Bones]
+        bn_ = [_bname(n) for n in raw_]
+        # Articulaciones de Luigi (en el espacio de sus vértices): el juego coloca cada trozo en la
+        # articulación de su esqueleto (Luigi es más alto: sin esto doblaba por sitios raros).
+        def _src(n):
+            while n.endswith("_end") and n[:-4] in jw:
+                n = n[:-4]
+            return n
+        joints_ = [[round(float(x), 4) for x in (C * 100.0 * sc) @ jw[_src(n)]] if _src(n) in jw else None for n in raw_]
         mats_ = []
         for m_ in r_.m_Materials:
             mt_ = m_.read()
@@ -1277,17 +1306,21 @@ def export_luigi_body(go_name, model_node, key, sc=1.0):
                     im_.convert("RGBA").save(os.path.join(lout, "mmim_%s_%s_%d.png" % (key, mname, li_)))
         allv = []
         for p, wi, ii in zip(h_.m_Vertices, h_.m_BoneWeights, h_.m_BoneIndices):
-            P = np.zeros(3)
-            for w_, j_ in zip(wi, ii):
-                if w_ > 0:
-                    P += w_ * (bmats[int(j_)] @ np.array(list(p[:3]) + [1.0]))[:3]
+            if bmats is None:
+                P = (M_ @ np.array(list(p[:3]) + [1.0]))[:3]
+            else:
+                P = np.zeros(3)
+                for w_, j_ in zip(wi, ii):
+                    if w_ > 0:
+                        P += w_ * (bmats[int(j_)] @ np.array(list(p[:3]) + [1.0]))[:3]
             allv.append((C * 100.0 * sc) @ P)
         json.dump({"v": [[round(float(x), 4) for x in v] for v in allv],
                    "uv": [list(u[:2]) for u in h_.m_UV0], "w": [list(x) for x in h_.m_BoneWeights], "i": [list(x) for x in h_.m_BoneIndices],
-                   "bones": bn_, "subs": [[list(t) for t in sm] for sm in h_.get_triangles()], "mats": mats_,
+                   "bones": bn_, "joints": joints_, "subs": [[list(t) for t in sm] for sm in h_.get_triangles()], "mats": mats_,
                    "source": "/".join(reversed(nm_))},
                   open(os.path.join(lout, "mmim_%s.json" % key), "w"))
         V = np.array(allv)
+        print("Luigi", key, "articulaciones:", {n: j for n, j in zip(raw_, joints_)})
         print("Luigi del MMIM", key, "/".join(reversed(nm_)), mesh_.m_Name, len(V), "vértices, huesos", len(bn_),
               "caja", V.min(0).round(2).tolist(), V.max(0).round(2).tolist(), mats_)
         return True
@@ -1295,6 +1328,43 @@ def export_luigi_body(go_name, model_node, key, sc=1.0):
     return False
 
 
+# Casco de hélice de Luigi (propellerluigi/luigiprophelmet): como el PropellerHat de Mario
+# (mmim_polygon0_001), rígido sobre la cabeza; las aspas son las mismas que las de Mario.
+def export_luigi_prop(gname="luigiprophelmet", oname="mmim_polygon0_001", bone="head"):
+    for o_ in env.objects:
+        if o_.type.name != "MeshRenderer":
+            continue
+        try:
+            r_ = o_.read()
+            go_ = r_.m_GameObject.read()
+            if go_.m_Name != gname:
+                continue
+            ch_ = chain_of(go_)
+            nm_ = [t.m_GameObject.read().m_Name for t in ch_]
+            if "PlayerLuigi" not in nm_ or "mario_model_mg" not in nm_:
+                continue
+            mt_ = r_.m_Materials[0].read()
+            envs_ = {k_: v_.m_Texture for k_, v_ in mt_.m_SavedProperties.m_TexEnvs if v_.m_Texture}
+            print("Luigi hélice: texturas", {k_: v_.read().m_Name for k_, v_ in envs_.items()})
+            tk_ = next((k_ for k_ in ("_Textures", "_MainTex", "_BaseMap") if k_ in envs_), None)
+            if tk_ is None:
+                tk_ = next(k_ for k_ in envs_ if "eye" not in envs_[k_].read().m_Name.lower())
+            mfs = [c.read() for c in go_.m_Components if c.type.name == "MeshFilter"]
+            bake("_luigi_prop", mfs[0].m_Mesh.read(), ch_, bone, envs_[tk_].read())
+            for ext in (".json", ".png"):
+                shutil.move(os.path.join(out, "_luigi_prop" + ext), os.path.join(lout, oname + ext))
+            print("Luigi hélice:", gname, "/".join(reversed(nm_)), "textura", envs_[tk_].read().m_Name)
+            return
+        except Exception as ex:
+            print("Luigi hélice: error", ex)
+    print("Luigi hélice: no encontrado")
+
+
+try:
+    export_luigi_prop()
+    export_luigi_prop("scarf", "scarf", "spin")   # pañuelo de Luigi (scarfluigi) del traje de tanuki
+except Exception as ex:
+    print("Luigi hélice: error", ex)
 try:
     export_luigi_body("mario_model_mg.001", "LargeLuigi", "large", 0.01)   # sus huesos traen la escala ×100
     export_luigi_body("small_model.001", "SmallLuigi", "small", 0.01)
