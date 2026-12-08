@@ -454,6 +454,11 @@ static func _bounce_out(x: float) -> float:
 
 
 ## Mueve las piezas: entrada, selección que late, moneda que gira, flechas que suben y bajan, etc.
+## Saltito del personaje elegido al llegar a él (el 1P sube con él).
+func _hop() -> float:
+	return 18.0 * sin(PI * _sel_t / 0.4) if _sel_t < 0.4 else 0.0
+
+
 func _animate() -> void:
 	var t := 0.0 if _still else _t
 	for tr in _layer.get_children():
@@ -462,17 +467,17 @@ func _animate() -> void:
 		var sc := Vector2.ONE
 		var a := 1.0
 		if d.g != 0 and _enter_t < 1.5:
-			var e := clampf((_enter_t - 0.05 * d.i) / 0.32, 0.0, 1.0)
-			pos += DIRS[d.g] * 110.0 * (1.0 - _back_out(e))
-			a = clampf(e * 1.6, 0.0, 1.0)
+			var e := clampf((_enter_t - 0.06 * d.i) / 0.38, 0.0, 1.0)
+			pos += DIRS[d.g] * 60.0 * pow(1.0 - e, 3)
+			a = clampf(e * 1.8, 0.0, 1.0)
 		var light := 1.0   # brillo (>1 aclara); ninguna animación cambia el tamaño
 		match d.k:
 			"sel":
 				# como en el Wii: el elegido brilla a pulsos, se eleva un poco al llegar y se hunde al pulsar A
-				light = 1.0 + 0.12 * (0.5 + 0.5 * sin(t * 5.0))
-				if _sel_t < 0.25:
-					pos.y -= 6.0 * sin(PI * _sel_t / 0.25)
-					light += 0.25 * (1.0 - _sel_t / 0.25)
+				light = 1.0 + 0.08 * (0.5 + 0.5 * sin(t * 3.5))
+				if _sel_t < 0.3:
+					pos.y -= 4.0 * sin(PI * _sel_t / 0.3)
+					light += 0.18 * (1.0 - _sel_t / 0.3)
 				if _press_t < 0.16:
 					pos.y += 4.0 * sin(PI * _press_t / 0.16)
 			"spin":
@@ -488,7 +493,7 @@ func _animate() -> void:
 				var age := _t - float(_born.get(d.get("key", ""), _t))
 				if age < 0.3:
 					var e := age / 0.3
-					pos.y -= 14.0 * (1.0 - _bounce_out(e))
+					pos.y -= 10.0 * pow(1.0 - e, 2)
 					a = minf(a, clampf(e * 2.0, 0.0, 1.0))
 					light = 1.0 + 0.35 * (1.0 - e)
 			"scroll":
@@ -504,8 +509,10 @@ func _animate() -> void:
 				var cv: Dictionary = _live.get(d.who, {})
 				if not cv.is_empty():
 					_pose_char(cv, int(t * 60.0))
-				if d.get("hop", false) and _sel_t < 0.4:
-					pos.y -= 30.0 * sin(PI * _sel_t / 0.4)
+				if d.get("hop", false):
+					pos.y -= _hop()
+			"tag":
+				pos.y -= _hop()
 		tr.position = pos
 		tr.scale = sc
 		tr.modulate = Color(light, light, light, a)
@@ -537,10 +544,16 @@ func image() -> Image:
 func _base(label: String, right: Image = null) -> Image:
 	_wait_bg()
 	var C := K.base(_flowers)
-	P.comp(C, K.shadow(K.text(label, 1.0), 6, 120), 44, 42)
+	var tt := K.shadow(K.text(label, 1.0), 6, 120)
+	P.comp(C, tt, 44, 42)
+	_hdr = Vector2(44 + tt.get_width() + 24, K.W - K.M)
 	if right != null:
 		P.comp(C, right, K.W - K.M - right.get_width(), (K.TOP - right.get_height()) / 2)
+		_hdr.y = K.W - K.M - right.get_width() - 24
 	return C
+
+
+var _hdr := Vector2(600, 1232)   # hueco libre de la franja del título (para los avisos)
 
 
 func _back(C: Image) -> void:
@@ -650,12 +663,7 @@ func _info_bar(w: int, txt: String, h := 60) -> Image:
 
 
 func _screen_game() -> Image:
-	var C := _base("Select a Game", _star_counter(_star_total(), false))
-	var full := _star_counter(_star_total())
-	var off := _coin_off
-	var cx := K.W - K.M - full.get_width()
-	var cy := (K.TOP - full.get_height()) / 2
-	_spr(K.wtex("im_collectionCoin_01", 1.2), cx + off.x, cy + off.y, 0, "spin")
+	var C := _base("Select a Game", _star_counter(_star_total()))
 	for i in MODES.size():
 		var b := _button(MODES[i][0], MODES[i][1], i == sel, _mode_icon(i))
 		_spr(K.shadow(b, 5, 90), K.M - 8, K.BAND_T - 8 + i * 86, 1, "sel" if i == sel else "", {"pivot": Vector2(b.get_width() / 2.0, b.get_height() / 2.0)})
@@ -897,6 +905,14 @@ func _place(C: Image, who: String, k: float, cx: int, gy: int, dimmed: bool) -> 
 		{"who": who, "hop": not dimmed, "size": Vector2(px, px), "mod": Color(0.55, 0.55, 0.6, 0.45) if dimmed else Color.WHITE})
 
 
+## Fila más alta del personaje (cabeza) en pantalla, con margen para la animación de espera.
+func _head_top(who: String, k: float, gy: int) -> int:
+	if not _chars.has(who):
+		return 9999
+	var bb: Rect2i = _chars[who][1]
+	return int(gy - (1105 - bb.position.y) * k) - 4
+
+
 func _tri(up: bool) -> Image:
 	var o := P.img(34, 22)
 	var pts := [Vector2(17, 0), Vector2(0, 21), Vector2(33, 21)] if up else [Vector2(17, 21), Vector2(0, 0), Vector2(33, 0)]
@@ -948,7 +964,8 @@ func _screen_player() -> Image:
 			var pm := K.text("1P", 0.5)
 			var b := K.bar(pm.get_width() + 30, 46, Color8(220, 40, 40))
 			P.comp(b, pm, 15, (46 - pm.get_height()) / 2)
-			_spr(b, cx - b.get_width() / 2, K.BAND_T - 22, 4, "bob")
+			var head := _head_top(whos[i], 0.36, gy)
+			_spr(b, cx - b.get_width() / 2, mini(K.BAND_T - 22, head - b.get_height() - 8), 4, "tag")
 		else:
 			_spr(_nameplate(names[i], false), cx - 130, K.MID1 - 70, 3)
 	_hint(C, [["LR", "Character"], ["UD", "Skin"], ["A", "Start"]])
@@ -1009,7 +1026,10 @@ func _screen_mvl() -> Image:
 		P.comp(rw, v, 330 - 14 - v.get_width(), (40 - v.get_height()) / 2)
 		_spr(rw, (K.W - 330) / 2, K.BAND_T + 62 + r * 46, 3, "pop" if r == 1 else "", {"key": "rule%d_%d" % [r, rules[r]]})
 	var both: bool = mvl_ready[0] and mvl_ready[1]
-	if not both:
+	if _mvl_msg != "":
+		var mm := K.textc(_mvl_msg, 0.4, K.GOLD)
+		_spr(K.shadow(mm, 3, 140), (K.W - mm.get_width()) / 2, K.BAND_T + 62 + 4 * 46 + 6, 0, "pop", {"key": "msg"})
+	elif not both:
 		var okw := K.text("Waiting for %dP..." % (2 if mvl_ready[0] else 1), 0.4)
 		P.comp(C, K.shadow(okw, 3, 140), (K.W - okw.get_width()) / 2, K.BAND_T + 62 + 4 * 46 + 6)
 	else:
@@ -1021,6 +1041,8 @@ func _screen_mvl() -> Image:
 
 
 var _countdown := 3
+var _mvl_msg := ""
+var _mvl_msg_t := 0.0
 var _count_t := 0.0
 
 
@@ -1080,11 +1102,13 @@ func _process(delta: float) -> void:
 	_press_t += delta
 	if _layer:
 		_animate()
-	if _toast and _toast_t > 0.0:
-		_toast_t -= delta
-		if _toast_t <= 0.0:
-			_toast.queue_free()
-			_toast = null
+	_toast_step(delta)
+	if _mvl_msg_t > 0.0:
+		_mvl_msg_t -= delta
+		if _mvl_msg_t <= 0.0:
+			_mvl_msg = ""
+			if state == S.MVL:
+				_build()
 	if state == S.MVL and mvl_ready[0] and mvl_ready[1]:
 		_count_t += delta
 		if _count_t >= 1.0:
@@ -1093,24 +1117,47 @@ func _process(delta: float) -> void:
 			if _countdown <= 0:
 				mvl_ready = [false, false]
 				_countdown = 3
+				_mvl_msg = "Mario Vs. Luigi: coming soon!"
+				_mvl_msg_t = 2.2
 				_build()
-				_say("Mario Vs. Luigi: coming soon")
 			else:
 				_build()
 
 
+## Aviso corto arriba (en la franja del título, sin tapar nada): baja, se queda un momento y sube.
 func _say(msg: String) -> void:
 	if _toast:
 		_toast.queue_free()
-	var b := K.bar(640, 70, K.DARK, 235)
-	var t := K.textc(msg, 0.5, K.GOLD)
-	P.comp(b, t, (640 - t.get_width()) / 2, (70 - t.get_height()) / 2)
+	var t := K.textc(msg, 0.4, K.GOLD)
+	var room := int(_hdr.y - _hdr.x)
+	var w := mini(t.get_width() + 60, maxi(room, 200))
+	if t.get_width() > w - 40:
+		t = P.lanczos(t, w - 40, int(t.get_height() * float(w - 40) / t.get_width()))
+	var b := K.bar(w, 50, K.DARK, 230)
+	P.comp(b, t, (w - t.get_width()) / 2, (50 - t.get_height()) / 2)
 	_toast = TextureRect.new()
 	_toast.texture = ImageTexture.create_from_image(b)
-	_toast.position = Vector2((K.W - 640) / 2, K.H / 2 - 35)
+	_toast.position = Vector2(int((_hdr.x + _hdr.y - w) / 2.0), -60)
 	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_toast)
-	_toast_t = 1.6
+	_toast_t = 0.0
+
+
+func _toast_step(delta: float) -> void:
+	if _toast == null:
+		return
+	_toast_t += delta
+	var y0 := (K.TOP - 50) / 2.0
+	var p := 1.0
+	if _toast_t < 0.25:
+		p = 1.0 - pow(1.0 - _toast_t / 0.25, 3)
+	elif _toast_t > 2.0:
+		p = 1.0 - clampf((_toast_t - 2.0) / 0.25, 0.0, 1.0)
+	_toast.position.y = lerpf(-60.0, y0, p)
+	_toast.modulate.a = p
+	if _toast_t > 2.3:
+		_toast.queue_free()
+		_toast = null
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -1214,8 +1261,6 @@ func _unhandled_input(e: InputEvent) -> void:
 				_countdown = 3
 				_count_t = 0.0
 				_build()
-				if p == 0 and not mvl_ready[1]:
-					_say("2P: connect a second controller")
 			elif b:
 				if mvl_ready[p]:
 					mvl_ready[p] = false
