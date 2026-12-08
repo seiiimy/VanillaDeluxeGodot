@@ -151,6 +151,39 @@ func _wii_top() -> void:
 		top.add_child(s)
 
 
+## "W1-x" del Wii en las casillas del cartel del DS: cada letra centrada en su hueco de 16×16
+## (W en x 8, mundo en 25, guion en 40, nivel en 56), con la tinta medida de cada glifo.
+const LABEL_SLOTS := [["W", 8], ["1", 25], ["-", 40]]
+
+
+func _wii_label(kind: String) -> void:
+	for c in _wii_text.get_children():
+		c.queue_free()
+	var slots := LABEL_SLOTS.duplicate()
+	if kind.length() == 1:
+		slots.append([kind, 56])
+	for sl in slots:
+		var g := PortWiiAssets.glyph(sl[0])
+		if g == null:
+			continue
+		var ink := g.get_image().get_used_rect()
+		if ink.size.y <= 0:
+			continue
+		var h := 18.0 if sl[0] != "-" else 5.0   # alto de la tinta, como las letras del DS (y 5-18)
+		var k := h / ink.size.y
+		var pos := Vector2(float(sl[1]) + 8.0 - (ink.position.x + ink.size.x / 2.0) * k, 13.0 - (ink.position.y + ink.size.y / 2.0) * k)
+		for o in [Vector2(1, 1), Vector2.ZERO]:
+			var s := Sprite2D.new()
+			s.centered = false
+			s.texture = g
+			s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			s.scale = Vector2.ONE * k
+			s.position = pos + o
+			if o != Vector2.ZERO:
+				s.modulate = Color(0, 0, 0, 0.6)
+			_wii_text.add_child(s)
+
+
 func _wii_string(parent: Node2D, text: String, pos: Vector2, h: float) -> void:
 	for c in parent.get_children():
 		c.queue_free()
@@ -182,8 +215,7 @@ func set_node(kind: String, has_slots: bool, got: Array, total_star_coins: int, 
 	_count = []
 	_lives = []
 	if wii:
-		var lab := "W1-" + (kind if kind.length() == 1 else "")
-		_wii_string(_wii_text, lab, Vector2(8, 3), 17.0)
+		_wii_label(kind)
 		_wii_string(_wii_count, "x%d" % total_star_coins, _anchor(Vector2(33, 167)), 17.0)
 		if kind.length() > 1 and ICONS.has(kind):
 			_label += _shadowed(top, _g, [56, 4, 16, 16, ICONS[kind], 3 if kind == "start" else 1])
