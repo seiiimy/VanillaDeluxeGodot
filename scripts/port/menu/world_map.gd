@@ -5,7 +5,7 @@ extends Node2D
 ## MEDIDO (RAM del original en el mapa, tabla de mundos en 0x20E79C4): casillas, sus conexiones
 ## [destino, camino, banderas] (bits 0-1 = dirección 0 arriba 1 derecha 2 abajo 3 izquierda;
 ## 0x40 = el camino se recorre al revés) y los caminos con cartel de Monedas Estrella (5).
-## APROXIMADO: la cámara (perspectiva de 36°, inclinada, siguiendo a Mario) y los desbloqueos
+## APROXIMADO: el seguimiento de la cámara (suavizado) y los desbloqueos
 ## (un camino hacia delante se abre al terminar el nivel de la casilla).
 
 signal play_level(code: String)
@@ -138,7 +138,7 @@ func _build_props() -> void:
 		var path := ""
 		if by_type.has(t):
 			path = by_type[t]
-		elif LEVELS.has(i) or i == 0:
+		elif LEVELS.has(i):   # la salida (casilla 0) no lleva punto (captura del original)
 			path = "/map/map_point.nsbmd"
 		if path == "":
 			continue
@@ -156,8 +156,8 @@ func _build_props() -> void:
 
 func _build_mario() -> void:
 	var pl := "luigi" if who == "luigi" else "mario"
-	var body := RomStore.get_model("/player/%s_model_LZ.bin" % pl, 1)
-	var head := RomStore.get_model("/player/%s_head_cap_LZ.bin" % pl, 1, {"@texmtx": 1})
+	var body := RomStore.get_model("/player/%s_model_LZ.bin" % pl, 0)
+	var head := RomStore.get_model("/player/%s_head_cap_LZ.bin" % pl, 0, {"@texmtx": 1})
 	_anim = RomStore.get_anim("/player/pl_%s_LZ.bin" % pl)
 	if body == null:
 		return
@@ -174,17 +174,19 @@ func _build_mario() -> void:
 	_mario.scale = Vector3.ONE * MARIO_K
 
 
-const MARIO_K := 0.7
-const CAM_OFF := Vector3(0, 195, 205)
-
-
-## MEDIDO (cámara del mapa en la RAM): x acotada a [-285, 544] en el mundo 1; campo de visión 36°.
+## MEDIDO (RAM): en el mapa Mario es el modelo grande con escala 1 (en la intro, 2).
+const MARIO_K := 1.0
+## MEDIDO (cámara del mapa, actor 322 en la RAM): mira a (x acotada, 9, z) desde 336 unidades,
+## 49,2° por encima (posición = objetivo + (0; 254,46; 219,43)); x acotada a [-285, 544] en el mundo 1.
+const CAM_OFF := Vector3(0, 254.46, 219.43)
+const CAM_Y := 9.0
 const CAM_X := Vector2(-285, 544)
 
 
 func _update_cam(snap := false) -> void:
 	var c := _mario.position
 	c.x = clampf(c.x, CAM_X.x, CAM_X.y)
+	c.y = CAM_Y
 	var want := c + CAM_OFF
 	_cam.position = want if snap else _cam.position.lerp(want, 0.15)
 	_cam.look_at(_cam.position - CAM_OFF, Vector3.UP)
