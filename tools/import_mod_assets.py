@@ -1449,10 +1449,12 @@ try:
             continue
         if not has_luigi(names) or go.m_Name not in ("body", "head_cap", "head_nocap"):
             continue
-        size = "large" if any(n.startswith("Large") for n in names) else ("small" if any(n.startswith("Small") for n in names) else None)
+        # En MvL los modelos de Luigi son luigi_big_exported / luigi_small (no Large…/Small…).
+        MN = ("Large", "Small", "luigi_big", "luigi_small")
+        size = "large" if any(n.startswith(("Large", "luigi_big")) for n in names) else ("small" if any(n.startswith(("Small", "luigi_small")) for n in names) else None)
         if size is None or go.m_Name in lmodels[size]:
             continue
-        model_node = [c for c in ch if c.m_GameObject.read().m_Name.startswith(("Large", "Small"))][0]
+        model_node = [c for c in ch if c.m_GameObject.read().m_Name.startswith(MN)][0]
         body_t = [t for t in tr_of(model_node.m_GameObject.read()).m_Children]
         Tb = None
         for kk in body_t:
@@ -1461,7 +1463,7 @@ try:
                 Tb = mat4(kt)
         if Tb is None:
             continue
-        end = [k for k, n in enumerate(names) if n.startswith(("Large", "Small"))][0]
+        end = [k for k, n in enumerate(names) if n.startswith(MN)][0]
         Mr = np.eye(4)
         for t in ch[:end]:
             Mr = mat4(t) @ Mr
