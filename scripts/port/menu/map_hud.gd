@@ -45,7 +45,7 @@ const BOTTOM_FIXED := [[12, 8, 32, 16, 3176, 1, 0], [44, 8, 32, 16, 3432, 1, 0],
 	[197, 122, 32, 16, 5800, 2, 1], [197, 138, 32, 8, 6056, 2, 1], [197, 143, 32, 16, 6184, 2, 1], [197, 159, 32, 8, 6248, 2, 1]]
 const B_DIGIT := 1512           # cifra d (8×16) en 1512 + d·64 (paleta 0)
 const B_WORLD := 2152           # "1" de "World 1" (paleta 1)
-const B_MARIO := 5160           # icono "M" del mapa pequeño (paleta 3)
+const B_MARIO := 5160           # icono "M" del mapa pequeño (paleta 3); "L" en 5288
 ## Mapa pequeño: icono en (12, 56) en la salida (x = -352) y en (32, 56) en el 1-1; el castillo
 ## queda en x 222 (15,3 px cada 64 unidades salvo el primer tramo); 20 px cada 64 en z.
 const MINI_O := Vector2(12, 56)
@@ -220,7 +220,7 @@ func set_node(kind: String, has_slots: bool, got: Array, total_star_coins: int, 
 		_wii_string(_wii_count, "x%d" % total_star_coins, _anchor(Vector2(33, 167)), 17.0)
 		if kind.length() > 1 and ICONS.has(kind):
 			_label += _shadowed(top, _g, [56, 4, 16, 16, ICONS[kind], 3 if kind == "start" else 1])
-		if has_slots:
+		if has_slots and PortWideHud.show_stars:   # Options → Star Coin HUD
 			for i in 3:
 				var t := PortWiiAssets.texture(GS, "im_collectionCoin_01.tpl" if i < got.size() and got[i] else "im_collectionOff_00.tpl")
 				if t:
@@ -240,7 +240,7 @@ func set_node(kind: String, has_slots: bool, got: Array, total_star_coins: int, 
 				_label.append(_spr(top, _g, [57, 5, 16, 16, ICONS.start, 3]))
 			else:
 				_label += _shadowed(top, _g, [56, 4, 16, 16, ICONS[kind], 1])
-		if has_slots:
+		if has_slots and PortWideHud.show_stars:
 			for i in 3:
 				var s := _spr(top, _g, [25 + 15 * i, 20, 16, 16, SLOT, 2])
 				if i < got.size() and got[i]:
@@ -287,10 +287,18 @@ func _build_bottom() -> void:
 		return
 	var order := BOTTOM_FIXED.duplicate()
 	order.reverse()   # en la OAM el primero queda encima: se pintan del último al primero
+	var luigi := PortMarioView.character == "luigi"
+	var g2 := NdsRom.lz77(RomStore.get_file(PortBottomScreen.OBJ2_NCG)) if luigi else PackedByteArray()
+	var p2 := NdsRom.lz77(RomStore.get_file(PortBottomScreen.OBJ2_NCL)) if luigi else PackedByteArray()
+	# Cabeza de Luigi: hoja de 2 jugadores, tiles 13-21, paleta 7 (como en la pantalla de los niveles)
+	const HEAD := {3944: 13, 4072: 17, 4136: 19, 4200: 21}
 	for e in order:
 		var s := Sprite2D.new()
 		s.centered = false
-		s.texture = PortHud.obj4(_d, _p, int(e[4]), int(e[2]), int(e[3]), int(e[5]))
+		if luigi and not g2.is_empty() and HEAD.has(int(e[4])):
+			s.texture = PortHud.obj4(g2, p2, HEAD[int(e[4])] * 32, int(e[2]), int(e[3]), 7)
+		else:
+			s.texture = PortHud.obj4(_d, _p, int(e[4]), int(e[2]), int(e[3]), int(e[5]))
 		s.position = Vector2(e[0], e[1])
 		s.flip_h = e[6] == 1
 		bottom.add_child(s)
@@ -302,5 +310,5 @@ func _build_bottom() -> void:
 		bottom.add_child(s)
 	_mini_mario = Sprite2D.new()
 	_mini_mario.centered = false
-	_mini_mario.texture = PortHud.obj4(_d, _p, B_MARIO, 16, 16, 3)
+	_mini_mario.texture = PortHud.obj4(_d, _p, B_MARIO + (128 if luigi else 0), 16, 16, 3)   # "L" de Luigi al lado de la "M"
 	bottom.add_child(_mini_mario)
