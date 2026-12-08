@@ -1437,6 +1437,11 @@ def export_luigi_suit():
                 if tn_ == "Material":
                     envs_ = {k_: v_.m_Texture.read().m_Name for k_, v_ in ob.m_SavedProperties.m_TexEnvs if v_.m_Texture}
                     print("Luigi traje: material", nm, envs_)
+                    if nm == "mat_luigi_kitsune":
+                        # traje kitsune de Luigi: misma malla y UV que su cuerpo (textura `kitsune`, 128×64)
+                        tk = dict(ob.m_SavedProperties.m_TexEnvs)["_Textures"].m_Texture.read()
+                        (tk.images[0] if hasattr(tk, "images") else tk.image).convert("RGBA").save(os.path.join(lout, "kitsune_body.png"))
+                        print("Luigi traje: kitsune_body.png guardado")
                 else:
                     ims_ = ob.images if hasattr(ob, "images") else [ob.image]
                     for li_, im_ in enumerate(ims_[:2]):
@@ -1448,7 +1453,7 @@ def export_luigi_suit():
             try:
                 m_ = o_.read()
                 nb = len(m_.m_BindPose)
-                print("Luigi traje: malla", nm, "huesos", nb, "vértices", m_.m_VertexCount)
+                print("Luigi traje: malla", nm, "huesos", nb)
                 if nb == 16 and low == "mario_model":
                     continue   # la de Mario
                 if lsmr is None or nb != len(lsmr.m_Bones):
