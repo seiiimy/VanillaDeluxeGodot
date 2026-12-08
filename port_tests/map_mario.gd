@@ -6,6 +6,7 @@ func _ready() -> void:
 	RomStore.load_rom_bytes(FileAccess.get_file_as_bytes(OS.get_environment("FIXTURE")))
 	m = load("res://scripts/port/menu/world_map.gd").new()
 	m.set("node", int(OS.get_environment("NODE")))
+	if OS.get_environment("WHO") != "": m.set("who", OS.get_environment("WHO"))
 	add_child(m)
 func _physics_process(_d: float) -> void:
 	f += 1

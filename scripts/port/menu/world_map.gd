@@ -335,9 +335,11 @@ func _open(from: int, c: Array) -> bool:
 
 func _physics_process(_d: float) -> void:
 	_f += 1
-	var name := ("small_wait" if MARIO_MODEL == 1 else "wait") if who != "luigi" else "L_wait"
+	# pequeño: small_wait y walk (los mismos para Luigi); grande: wait/walk o L_wait/L_walk
+	var big_l := MARIO_MODEL == 0 and who == "luigi"
+	var name := "small_wait" if MARIO_MODEL == 1 else ("L_wait" if big_l else "wait")
 	if not _walk.is_empty():
-		name = "walk" if who != "luigi" else "L_walk"
+		name = "L_walk" if big_l else "walk"
 		var target: Vector3 = _walk[_wi]
 		var dv := target - _mario.position
 		if Vector2(dv.x, dv.z).length() > 0.01:
