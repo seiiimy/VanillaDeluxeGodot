@@ -1524,11 +1524,40 @@ func _next_level(sv: Dictionary) -> String:
 	return "A01"
 
 
+## Intro a pantalla completa (escalada entera de 256×192 con bandas negras); A/Start la salta.
+func _play_intro() -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 100
+	add_child(layer)
+	var bg := ColorRect.new()
+	bg.color = Color.BLACK
+	bg.size = get_viewport().get_visible_rect().size
+	layer.add_child(bg)
+	var it: Node2D = load("res://scripts/port/menu/intro.gd").new()
+	it.set("who", PortMarioView.character)
+	var vs := get_viewport().get_visible_rect().size
+	var k := floorf(minf(vs.x / 256.0, vs.y / 192.0))
+	it.scale = Vector2.ONE * maxf(1.0, k)
+	it.position = ((vs - Vector2(256, 192) * it.scale) / 2.0).floor()
+	layer.add_child(it)
+	_fade.color.a = 0.0
+	await it.finished
+	_fade.color.a = 1.0
+	layer.queue_free()
+
+
 func _start(level: String, area: int) -> void:
 	_going = true
 	var tw := create_tween()
 	tw.tween_property(_fade, "color:a", 1.0, 0.3)
 	await tw.finished
+	# Partida nueva: la intro del original (Bowser Jr. se lleva a Peach) antes del 1-1.
+	var sv0: Dictionary = saves[_file] if _file >= 0 and _file < saves.size() else {}
+	if not bool(sv0.get("intro_seen", false)) and (sv0.get("cleared", {}) as Dictionary).is_empty() and OS.get_environment("NO_INTRO") == "":
+		await _play_intro()
+		sv0["intro_seen"] = true
+		saves[_file] = sv0
+		_save()
 	WorldScript.level = level
 	WorldScript.area = area
 	WorldScript.entry = -1
