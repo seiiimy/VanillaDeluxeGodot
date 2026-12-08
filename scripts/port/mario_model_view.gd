@@ -182,6 +182,12 @@ func _ready() -> void:
 					var pts = {"body": body_d} if use_mm else mvl_models.get("small" if k == PortMario.Size.SMALL else "large", {})
 					if char_mesh and not pts.is_empty() and (body_d != null or not use_mm):   # Luigi sin sus recursos: el de la ROM
 						_use_mvl(_models[k], pts, forms[k], false, k == PortMario.Size.SMALL, use_mm)
+		# Luigi con la Super Hoja (kitsune del MMIM): su cuerpo con gorro y orejas de zorro.
+		if character == "luigi" and mmb and _models.has(LEAF) and mm_json[PortMario.Size.BIG] != null \
+				and PortModAssets.json("luigi/kitsune_hat.json") != null:
+			_use_mvl(_models[LEAF], {"body": mm_json[PortMario.Size.BIG]}, "mmim_body_0.png", false, false, true)
+			_mod_mesh("luigi/kitsune_hat", _models[LEAF].skel)
+			_mod_mesh("luigi/kitsune_ears", _models[LEAF].skel)
 		# Super Hoja: el traje de tanuki de MMIM es otra malla entera (`mario_model`, con capucha y orejas)
 		# con su textura; así lo hace el propio mod (tanookiMesh + mat_mario_tanooki).
 		var tan = PortModAssets.json("tanooki.json")
@@ -832,6 +838,13 @@ func _make_tail(m: Dictionary) -> Node3D:
 	PortModAssets.character_dir = "luigi/" if character == "luigi" else ""
 	_mod_mesh("scarf", skel)  # pañuelo del mod (el de Luigi si está)
 	PortModAssets.character_dir = cd
+	# Luigi con la Super Hoja es kitsune en el MMIM: su cola de zorro (su cuerpo ya trae manos).
+	if character == "luigi" and PortModAssets.json("luigi/kitsune_tail.json") != null:
+		var kt := _mod_mesh("luigi/kitsune_tail", skel)
+		if kt:
+			_tail_mesh = kt.get_child(0)
+			_tail_data = PortModAssets.json("luigi/kitsune_tail.json")
+		return kt
 	# Guantes del traje (MMIM): puños (A) y manos abiertas (B); el mod cambia entre ellos por script.
 	for h in ["handA_l", "handA_r", "handB_l", "handB_r"]:
 		var n := _mod_mesh(h, skel)

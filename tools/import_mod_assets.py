@@ -285,7 +285,8 @@ for o in env.objects:
                 tail_r = r
         except Exception:
             pass
-if tail_r is not None:
+def bake_tail(tail_r, out_dir=None, out_name="tail"):
+    out_dir = out_dir or out
     node_chain = chain_of(tail_r.m_GameObject.read())[1:]  # nodo padre con el Animator (raíz de las rutas)
     root_t = node_chain[0]
     Wroot, names = model_mat(node_chain)
@@ -339,7 +340,7 @@ if tail_r is not None:
             out.append([round(float(x), 4) for x in C @ (Gspin @ acc)[:3]])
         return out
     anims = {}
-    for cname, clip in clips.items():
+    for cname, clip in TAIL_CLIPS.items():
         at = clip_curves(clip)
         binds_ = clip.m_ClipBindingConstant.genericBindings
         frames = []
@@ -367,9 +368,28 @@ if tail_r is not None:
     tris = h.get_triangles()[0] if hasattr(h, "get_triangles") else []
     uv = [list(u[:2]) for u in h.m_UV0]
     flat = [list(t) for t in tris] if tris and not isinstance(tris[0], int) else [tris[i:i + 3] for i in range(0, len(tris), 3)]
-    json.dump({"bone": "spin", "space": "model", "uv": uv, "f": flat, "v": anims.get("tailwait", [frame_verts({})])[0], "anims": anims},
-              open(os.path.join(out, "tail.json"), "w"))
-    print("cola animada:", {k: len(v) for k, v in anims.items()})
+    # Malla en otras unidades (la cola de zorro de Luigi viene ×100): se escala alrededor de `spin`.
+    ps = C @ UB["spin"][:3, 3]
+    allp = [p for fr in anims.values() for vv in fr for p in vv] or frame_verts({})
+    ext = float(np.ptp(np.array(allp), axis=0).max())
+    if ext > 60.0:
+        k_ = 0.01
+        anims = {kk: [[[round(float(ps[i] + (v[i] - ps[i]) * k_), 4) for i in range(3)] for v in fr] for fr in frs] for kk, frs in anims.items()}
+        print("cola", out_name, "escalada ×0,01 (tamaño", ext, ")")
+    v0 = anims.get("tailwait", [None])[0]
+    if v0 is None:
+        v0 = frame_verts({})
+        if ext > 60.0:
+            v0 = [[round(float(ps[i] + (v[i] - ps[i]) * 0.01), 4) for i in range(3)] for v in v0]
+    json.dump({"bone": "spin", "space": "model", "uv": uv, "f": flat, "v": v0, "anims": anims},
+              open(os.path.join(out_dir, out_name + ".json"), "w"))
+    print("cola animada:", out_name, {k: len(v) for k, v in anims.items()})
+
+
+TAIL_CLIPS = dict(clips)
+if tail_r is not None:
+    bake_tail(tail_r)
+
 
 
 # --- Traje de tanuki de MMIM: su código cambia la malla del cuerpo por `mario_model` (tanookiMesh) con el
@@ -1360,9 +1380,43 @@ def export_luigi_prop(gname="luigiprophelmet", oname="mmim_polygon0_001", bone="
     print("Luigi hélice: no encontrado")
 
 
+# Luigi con la Super Hoja se vuelve kitsune en el MMIM: gorro, orejas y cola de zorro (y las blancas
+# de la hoja invencible). Se guardan todas las texturas de sus materiales para revisarlas.
+def export_luigi_kitsune():
+    for o_ in env.objects:
+        if o_.type.name not in ("MeshRenderer", "SkinnedMeshRenderer"):
+            continue
+        try:
+            r_ = o_.read()
+            go_ = r_.m_GameObject.read()
+            ch_ = chain_of(go_)
+            nm_ = [t.m_GameObject.read().m_Name for t in ch_]
+            if "PlayerLuigi" not in nm_ or not any(w in "/".join(nm_).lower() for w in ("fox", "kitsune", "whitehat", "tanooki")):
+                continue
+            mt_ = r_.m_Materials[0].read()
+            envs_ = {k_: v_.m_Texture.read() for k_, v_ in mt_.m_SavedProperties.m_TexEnvs if v_.m_Texture}
+            print("Luigi kitsune:", o_.type.name, "/".join(reversed(nm_)), mt_.m_Name, {k_: v_.m_Name for k_, v_ in envs_.items()})
+            for k_, tx_ in envs_.items():
+                ims_ = tx_.images if hasattr(tx_, "images") else [tx_.image]
+                for li_, im_ in enumerate(ims_[:4]):
+                    im_.convert("RGBA").save(os.path.join(lout, "kdbg_%s_%s_%d.png" % (go_.m_Name.replace(" ", "_"), tx_.m_Name.replace(" ", "_"), li_)))
+            if o_.type.name == "SkinnedMeshRenderer" and go_.m_Name == "foxtail":
+                key = "kitsune_tail_w" if "whitetail" in nm_ else "kitsune_tail"
+                bake_tail(r_, lout, key)
+                tx_ = next(iter(envs_.values()))
+                (tx_.images[0] if hasattr(tx_, "images") else tx_.image).convert("RGBA").save(os.path.join(lout, key + ".png"))
+        except Exception as ex:
+            print("Luigi kitsune: error", ex)
+
+
 try:
     export_luigi_prop()
     export_luigi_prop("scarf", "scarf", "spin")   # pañuelo de Luigi (scarfluigi) del traje de tanuki
+    export_luigi_prop("kitsunehat", "kitsune_hat", "head")
+    export_luigi_prop("foxears", "kitsune_ears", "head")
+    export_luigi_prop("whitehat", "kitsune_hat_w", "head")
+    export_luigi_prop("foxears (1)", "kitsune_ears_w", "head")
+    export_luigi_kitsune()
 except Exception as ex:
     print("Luigi hélice: error", ex)
 try:
