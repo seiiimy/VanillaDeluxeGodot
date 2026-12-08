@@ -661,6 +661,11 @@ func _process(delta: float) -> void:
 		poses = _mmim_poses(model, ticks, _cur_small)
 	# Las poses salen del mismo selector que el resto de poderes (como la flor de hielo y la Super Hoja);
 	# los poderes del MMIM solo añaden sus animaciones propias y los fundidos de su Animator.
+	if model.has("joff"):
+		var jo: Array = model.joff
+		for i in mini(poses.size(), jo.size()):
+			var t0: Transform3D = poses[i]
+			poses[i] = Transform3D(t0.basis, t0.origin + (jo[i] as Vector3))
 	poses = _smooth_switch(poses, key, ticks)
 	for i in poses.size():
 		var t: Transform3D = poses[i]
@@ -981,6 +986,43 @@ static func mmim_body_available() -> bool:
 		and PortModAssets.tex("mmim_large_mat_mario_eyes_0.png") != null and PortModAssets.tex("mmim_small_mat_mario_small_body_0.png") != null
 
 
+## Proporciones propias (Luigi del MMIM, más alto que Mario): cuánto hay que mover la posición local de
+## cada hueso para que en reposo quede en la articulación de su malla. Se suma a la pose de la animación,
+## así las animaciones son las mismas pero con sus piernas, cuerpo y cabeza a su altura.
+func _joint_offsets(skel: Skeleton3D, bones: Array, joints: Array) -> Array:
+	var jm := {}
+	for bi in mini(bones.size(), joints.size()):
+		var idx := skel.find_bone(String(bones[bi]))
+		if idx >= 0 and joints[bi] is Array and not jm.has(idx):
+			jm[idx] = Vector3(joints[bi][0], joints[bi][1], joints[bi][2])
+	var n := skel.get_bone_count()
+	var g := []
+	g.resize(n)
+	var off := []
+	off.resize(n)
+	for _pass in n:   # en orden de padres (sin suponer el orden de los índices)
+		var done := true
+		for i in n:
+			if g[i] != null:
+				continue
+			var p := skel.get_bone_parent(i)
+			if p >= 0 and g[p] == null:
+				done = false
+				continue
+			var pr := skel.get_bone_global_rest(p) if p >= 0 else Transform3D()
+			var gp: Vector3 = g[p] if p >= 0 else Vector3.ZERO
+			var rl := skel.get_bone_rest(i).origin
+			g[i] = jm[i] if jm.has(i) else gp + pr.basis * rl
+			var want: Vector3 = pr.basis.inverse() * ((g[i] as Vector3) - gp) if p >= 0 else g[i]
+			off[i] = want - rl
+		if done:
+			break
+	for i in n:
+		if off[i] == null:
+			off[i] = Vector3.ZERO
+	return off
+
+
 func _use_mvl(m: Dictionary, parts: Dictionary, atlas: String, hood := false, small := false, mm := false) -> void:
 	var skel: Skeleton3D = m.skel
 	var made := {}
@@ -999,6 +1041,8 @@ func _use_mvl(m: Dictionary, parts: Dictionary, atlas: String, hood := false, sm
 				var j: Array = joints[bi]
 				rest = Transform3D(rest.basis, Vector3(j[0], j[1], j[2]))
 			skin.add_named_bind(b, rest.affine_inverse())
+		if not joints.is_empty():
+			m["joff"] = _joint_offsets(skel, d.bones, joints)
 		var mesh := ArrayMesh.new()
 		for si in d.subs.size():
 			var st := SurfaceTool.new()
