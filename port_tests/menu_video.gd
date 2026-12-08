@@ -1,51 +1,60 @@
 extends Node
-## Video del menú (xvfb, FIXTURE, WII_DIR, OUT=carpeta): guarda JPG a 30 fps para ffmpeg
-var f := 0
+## Video del menú (xvfb, --fixed-fps 60; FIXTURE, WII_DIR, OUT=carpeta, MENU_TEST=1): pulsa teclas a
+## tiempos fijos y guarda un JPG cada 2 fotogramas (30 por segundo) para montarlo con ffmpeg.
 var menu: Control
+var f := 0
+var start := -1
+var n := 0
+# [fotograma desde que el menú está listo, tecla o "pad"]
 const STEPS := [
-	[90, KEY_SPACE], [150, KEY_DOWN], [200, KEY_DOWN], [250, KEY_DOWN], [320, KEY_SPACE],
-	[400, KEY_E], [460, KEY_E], [520, KEY_DOWN], [570, KEY_RIGHT], [640, KEY_ESCAPE],
-	[680, KEY_UP], [710, KEY_UP], [740, KEY_UP], [790, KEY_SPACE],
-	[870, KEY_RIGHT], [920, KEY_LEFT], [980, KEY_SPACE],
-	[1060, KEY_DOWN], [1110, KEY_DOWN], [1160, KEY_UP], [1210, KEY_UP], [1270, KEY_RIGHT], [1330, KEY_LEFT],
-	[1390, KEY_ESCAPE], [1430, KEY_ESCAPE], [1480, KEY_DOWN], [1530, KEY_SPACE],
-	[1620, KEY_SPACE], [1720, KEY_ESCAPE], [1760, KEY_ESCAPE], [1800, KEY_UP], [1850, KEY_SPACE],
-	[1920, KEY_SPACE], [1990, KEY_SPACE],
+	[200, KEY_SPACE], [300, KEY_DOWN], [360, KEY_DOWN], [420, KEY_DOWN], [500, KEY_UP], [560, KEY_UP], [620, KEY_UP],
+	[700, KEY_SPACE], [790, KEY_RIGHT], [850, KEY_LEFT], [920, KEY_SPACE],
+	[1020, KEY_DOWN], [1080, KEY_DOWN], [1140, KEY_UP], [1200, KEY_UP], [1270, KEY_RIGHT], [1380, KEY_LEFT],
+	[1470, KEY_ESCAPE], [1530, KEY_ESCAPE], [1590, KEY_DOWN], [1650, KEY_SPACE],
+	[1750, KEY_SPACE], [1850, "pad"], [2100, KEY_ESCAPE],
+	[2260, KEY_DOWN], [2300, KEY_DOWN], [2360, KEY_SPACE],
+	[2460, KEY_DOWN], [2510, KEY_DOWN], [2570, KEY_E], [2640, KEY_E], [2710, KEY_DOWN], [2770, KEY_E], [2840, KEY_E],
+	[2930, KEY_ESCAPE], [2990, KEY_UP], [3040, KEY_UP], [3090, KEY_UP], [3150, KEY_ESCAPE],
 ]
+const END := 3330
+
+
 func _ready() -> void:
 	RomStore.load_rom_bytes(FileAccess.get_file_as_bytes(OS.get_environment("FIXTURE")))
 	menu = load("res://scenes/port/main_menu.tscn").instantiate()
-	_put.call_deferred()
+	get_tree().root.add_child.call_deferred(menu)
+	(func(): get_tree().current_scene = menu).call_deferred()
 
 
-func _put() -> void:
-	# el menú es la escena actual (cambia a la del juego); esta prueba sigue viva aparte
-	get_tree().root.add_child(menu)
-	get_tree().current_scene = menu
 func _process(_d: float) -> void:
-	f += 1
-	if f % 100 == 0:
-		print("f ", f)
-	if f % 2 == 0:
-		_grab.call_deferred(f / 2)
+	if start < 0:
+		if is_instance_valid(menu) and menu.is_inside_tree() and not menu._busy:
+			start = 0
+		return
+	start += 1
 	for s in STEPS:
-		if s[0] == f:
-			if true:
+		if s[0] == start:
+			if s[1] is String:
+				var ev := InputEventJoypadButton.new()
+				ev.device = 1
+				ev.button_index = JOY_BUTTON_A
+				ev.pressed = true
+				Input.parse_input_event(ev)
+			else:
 				var ev := InputEventKey.new()
 				ev.physical_keycode = s[1]
-				ev.keycode = s[1]
 				ev.pressed = true
 				Input.parse_input_event(ev)
 				var up := ev.duplicate()
 				up.pressed = false
 				Input.parse_input_event(up)
-	if f > 2400:
+	if start % 2 == 0:
+		_grab.call_deferred(n)
+		n += 1
+	if start >= END:
 		get_tree().quit()
 
 
-func _grab(n: int) -> void:
+func _grab(k: int) -> void:
 	await RenderingServer.frame_post_draw
-	var img := get_viewport().get_texture().get_image()
-	if img.get_size() != Vector2i(1280, 720):
-		img.resize(1280, 720, Image.INTERPOLATE_NEAREST)
-	img.save_jpg("%s/%05d.jpg" % [OS.get_environment("OUT"), n], 0.92)
+	get_viewport().get_texture().get_image().save_jpg("%s/%05d.jpg" % [OS.get_environment("OUT"), k], 0.92)
