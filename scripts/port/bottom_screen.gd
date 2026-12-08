@@ -152,8 +152,12 @@ func set_level_label(level_code: String) -> void:
 		return
 	for sp in _world_digits:
 		sp.texture = _obj(26 + 4 * (w - 1), Vector2i(16, 16), 6)
+	# Número de nivel según el mapa (A07 Torre, A06 1-A, A08 Castillo no tienen cifra: se ocultan).
+	var shown := {6: 0, 7: 0, 8: 0}.get(n, n) as int if w == 1 else n
 	for sp in _level_digits:
-		sp.texture = _obj(26 + 4 * (n - 1), Vector2i(16, 16), 6)
+		sp.visible = shown > 0
+		if shown > 0:
+			sp.texture = _obj(26 + 4 * (shown - 1), Vector2i(16, 16), 6)
 
 
 ## Cabeza de Luigi: la hoja de 1 jugador solo trae la de Mario; la de Luigi está en la de 2 jugadores

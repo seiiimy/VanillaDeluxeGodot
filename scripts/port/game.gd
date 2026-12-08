@@ -30,7 +30,12 @@ const OPTS := {
 const REMAP := [["jump", "Jump"], ["run", "Run / Fire"], ["move_left", "Left"], ["move_right", "Right"],
 	["move_up", "Up"], ["move_down", "Down"], ["pause", "Pause"], ["use_item", "Use Item"]]
 ## Orden de los niveles del mundo 1 que ya se encadenan (1-1 … 1-4); el resto llegará con el mapa.
-const NEXT_LEVEL := {"A01": "A02", "A02": "A03", "A03": "A04"}
+## Mundo 1 en el orden del mapa del original: 1-1, 1-2, 1-3, Torre (A07, Bowser Jr. y tubería cañón),
+## 1-4, 1-5, 1-A (A06) y Castillo (A08, Bowser). El 1-A va seguido (en la DS pide Monedas Estrella).
+const WORLD1 := ["A01", "A02", "A03", "A07", "A04", "A05", "A06", "A08"]
+const LEVEL_NAMES := {"A01": "1-1", "A02": "1-2", "A03": "1-3", "A07": "1-Tower", "A04": "1-4",
+	"A05": "1-5", "A06": "1-A", "A08": "1-Castle"}
+const NEXT_LEVEL := {"A01": "A02", "A02": "A03", "A03": "A07", "A07": "A04", "A04": "A05", "A05": "A06", "A06": "A08"}
 
 var settings := {}
 var saves: Array = [{}, {}, {}]

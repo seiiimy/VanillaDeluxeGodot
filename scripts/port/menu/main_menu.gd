@@ -773,7 +773,9 @@ func _file_card(i: int, s: Dictionary, selected: bool) -> Image:
 	if not s.is_empty():
 		var th := K.frame_img(_file_thumb(int(s.get("world", 1))), CW - 36, int((CW - 36) * 0.58), 8, 4)
 		P.comp(card, th, 14, 54)
-		var w1 := K.text("World %d" % int(s.get("world", 1)), 0.5)
+		# Nivel por el que va la partida (orden del mapa del mundo 1), o el mundo si es otro.
+		var nx := _next_level(s)
+		var w1 := K.text("World %s" % VDGame.LEVEL_NAMES.get(nx, str(int(s.get("world", 1)))), 0.5)
 		P.comp(card, K.shadow(w1, 3, 140), CW - w1.get_width() - 16, 14)
 		var yb := 54 + th.get_height() + 10
 		var ic := K.wtex("im_marioIcon_01", 0.62)
@@ -1513,10 +1515,10 @@ func _ds_dialog() -> void:
 	fd.popup_centered()
 
 
-## Primer nivel sin terminar de los que ya se encadenan (1-1 … 1-4); si están todos, el 1-1.
+## Primer nivel sin terminar del mundo 1 (orden del mapa); si están todos, el 1-1.
 func _next_level(sv: Dictionary) -> String:
 	var cleared: Dictionary = sv.get("cleared", {})
-	for l in ["A01", "A02", "A03", "A04"]:
+	for l in VDGame.WORLD1:
 		if not cleared.has(l):
 			return l
 	return "A01"
