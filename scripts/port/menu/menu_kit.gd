@@ -283,60 +283,113 @@ const TITLE_OBJS := [
 
 ## Logo y "©2006 Nintendo" (OBJ 4 bpp de UI_O_menu_title_logo), en una imagen 256×192.
 static func title_objs() -> Image:
-	if _cache.has("objs"):
-		return _cache.objs
+	if not _cache.has("objs"):
+		_cache.objs = _objs_image(range(TITLE_OBJS.size()))
+	return _cache.objs
+
+
+static func _objs_image(which: Array) -> Image:
 	var img := P.img(256, 192)
 	var g := NdsRom.lz77(RomStore.get_file("/uiStudio/UI_O_menu_title_logo_o_u_ncg.bin"))
 	var p := NdsRom.lz77(RomStore.get_file("/uiStudio/d_2d_UI_O_menu_title_logo_o_u_ncl.bin"))
-	if g.size() > 0 and p.size() > 0:
-		var pal: Array[Color] = []
-		for i in p.size() / 2:
-			var v := p[i * 2] | (p[i * 2 + 1] << 8)
-			pal.append(Color8(((v & 31) << 3) | ((v & 31) >> 2), (((v >> 5) & 31) << 3) | (((v >> 5) & 31) >> 2),
-				(((v >> 10) & 31) << 3) | (((v >> 10) & 31) >> 2)))
-		# prioridad 1 primero; dentro de cada prioridad, el índice más alto primero (el 0 queda encima)
-		var order := []
-		for i in TITLE_OBJS.size():
-			order.append(i)
-		order.sort_custom(func(a, b):
-			var A: Array = TITLE_OBJS[a]
-			var B: Array = TITLE_OBJS[b]
-			return A[6] > B[6] if A[6] != B[6] else a > b)
-		for i in order:
-			var o: Array = TITLE_OBJS[i]
-			var tw: int = o[2] / 8
-			for k in tw * (o[3] / 8):
-				var t: int = o[4] + k
-				var X: int = o[0] + (k % tw) * 8
-				var Y: int = o[1] + (k / tw) * 8
-				for yy in 8:
-					for xx in 8:
-						var b := g[t * 32 + yy * 4 + xx / 2]
-						var c := (b >> 4) if (xx & 1) else (b & 15)
-						if c == 0:
-							continue
-						var px := X + xx
-						var py := Y + yy
-						if px >= 0 and px < 256 and py >= 0 and py < 192:
-							img.set_pixel(px, py, pal[o[5] * 16 + c])
-	_cache.objs = img
+	if g.size() == 0 or p.size() == 0:
+		return img
+	var pal: Array[Color] = []
+	for i in p.size() / 2:
+		var v := p[i * 2] | (p[i * 2 + 1] << 8)
+		pal.append(Color8(((v & 31) << 3) | ((v & 31) >> 2), (((v >> 5) & 31) << 3) | (((v >> 5) & 31) >> 2),
+			(((v >> 10) & 31) << 3) | (((v >> 10) & 31) >> 2)))
+	# prioridad 1 primero; dentro de cada prioridad, el índice más alto primero (el 0 queda encima)
+	var order := []
+	for i in which:
+		order.append(i)
+	order.sort_custom(func(a, b):
+		var A: Array = TITLE_OBJS[a]
+		var B: Array = TITLE_OBJS[b]
+		return A[6] > B[6] if A[6] != B[6] else a > b)
+	for i in order:
+		var o: Array = TITLE_OBJS[i]
+		var tw: int = o[2] / 8
+		for k in tw * (o[3] / 8):
+			var t: int = o[4] + k
+			var X: int = o[0] + (k % tw) * 8
+			var Y: int = o[1] + (k / tw) * 8
+			for yy in 8:
+				for xx in 8:
+					var b := g[t * 32 + yy * 4 + xx / 2]
+					var c := (b >> 4) if (xx & 1) else (b & 15)
+					if c == 0:
+						continue
+					var px := X + xx
+					var py := Y + yy
+					if px >= 0 and px < 256 and py >= 0 and py < 192:
+						img.set_pixel(px, py, pal[o[5] * 16 + c])
 	return img
 
 
-## Pantalla de título del DS en panorámico (342×192 → 1280×720), como la v17: el centro es el
-## título del DS (nubes en su posición del fotograma 400, flores, logo y ©), los lados siguen las capas.
-static func title_image(flowers: Dictionary) -> Image:
-	if _cache.has("title"):
-		return _cache.title
-	const SIDE := 43
-	var sc := _scene(256 + 2 * SIDE, -SIDE, func(x): return [39, 28, 17] if x >= SIDE and x < SIDE + 256 else [18, 18, 18], 0, 0)
-	_flower(sc, flowers.get("t1"), SIDE + 89, 160)
-	_flower(sc, flowers.get("t2"), SIDE + 216, 160)
-	P.comp(sc, title_objs(), SIDE, 0)
-	var big := P.blocks(sc, 4)
-	var out := P.lanczos(big, W, H)
-	_cache.title = out
+const T_SIDE := 43                    # columnas DS a cada lado del título (342 = 256 + 2·43)
+const T_KX := 1280.0 / 342.0          # escala del título: ×4 por bloques y Lanczos a 1280×720
+const T_KY := 720.0 / 192.0
+const T_OFFS := [39, 28, 17]          # nubes (franjas 0-63, 64-103, 104-191) en el fotograma 400 del DS
+const T_SPEED := [0.25, 0.125, 0.0]   # px del DS por fotograma (60 por segundo), medidos en melonDS
+const T_FLOWERS := [["s_hana1", 89], ["s_hana2", 216]]   # flores del título: modelo y x del DS (pie en y=160)
+
+
+## Escala una imagen del título (resolución DS) como la v17: ×4 por bloques y Lanczos.
+static func t_scale(im: Image) -> Image:
+	var big := P.blocks(im, 4)
+	return P.lanczos(big, roundi(im.get_width() * T_KX), roundi(im.get_height() * T_KY))
+
+
+## Partes del título para animarlo: franjas de nubes que se desplazan (tiras más anchas que la
+## pantalla), delante (cerros, castillo, suelo, © y destello), logo aparte y posiciones de las flores.
+static func title_parts() -> Dictionary:
+	if _cache.has("tparts"):
+		return _cache.tparts
+	var Ls := _layers()
+	var back: Image = Ls.back
+	var out := {}
+	var strips := []
+	for k in 2:
+		var y0: int = [0, 64][k]
+		var y1: int = [64, 104][k]
+		var w := 342 + 256
+		var st := P.img(w, y1 - y0)
+		if back != null:
+			for x in w:
+				st.blit_rect(back, Rect2i(posmod(-T_SIDE + x + int(T_OFFS[k]), back.get_width()), 288 + y0, 1, y1 - y0), Vector2i(x, 0))
+		strips.append({"img": t_scale(st), "y": roundi(y0 * T_KY), "speed": T_SPEED[k]})
+	out.strips = strips
+	var fr := _scene(342, -T_SIDE, func(_x): return T_OFFS, 0, 0)
+	# lo de arriba de la franja de abajo es de las tiras: se deja transparente donde solo hay cielo de back
+	var Lf := P.img(342, 192)
+	P.paste(Lf, P.crop(fr, 0, 104, 342, 192), 0, 104)
+	for n in ["free", "tikei"]:
+		var L: Image = Ls[n]
+		if L == null:
+			continue
+		for x in 342:
+			Lf.blend_rect(L, Rect2i(posmod(-T_SIDE + x, L.get_width()), 288, 1, 104), Vector2i(x, 0))
+	var objs := title_objs()
+	var small := P.img(342, 192)
+	var logo := P.img(342, 192)
+	P.comp(small, _objs_image([0, 1, 2, 3, 4, 5]), T_SIDE, 0)
+	P.comp(logo, _objs_image(range(6, TITLE_OBJS.size())), T_SIDE, 0)
+	out.front = t_scale(Lf)
+	out.small = t_scale(small)
+	out.logo = t_scale(logo)
+	out.flowers = []
+	for f in T_FLOWERS:
+		out.flowers.append({"model": f[0], "x": roundi((T_SIDE + f[1] - 32) * T_KX), "y": roundi((160 - 32) * T_KY)})
+	_cache.tparts = out
 	return out
+
+
+## Fotograma de una flor (64×64, 1 px por unidad) escalado como el título.
+static func t_flower(f64: Image) -> Image:
+	var o := P.img(64, 64)
+	_flower(o, f64, 32, 32)
+	return t_scale(o)
 
 
 ## Fondo de las demás pantallas (la pantalla de arriba del DS en el menú, ampliada ×5).

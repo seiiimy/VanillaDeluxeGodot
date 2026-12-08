@@ -63,6 +63,18 @@ var _flowers := {}    # t1, t2 (título), b1 (fondo del menú): flores 3D render
 var _chars := {}      # mario / luigi -> [imagen 1200×1200 recortada, caja]
 var _prev := {}       # vistas previas de los modos
 var _busy := true
+var _layer: Control          # piezas animadas encima de la imagen fija
+var _fade: ColorRect         # fundido entre pantallas
+var _pending := []           # piezas de la pantalla que se está componiendo
+var _born := {}              # clave -> momento en que apareció (para las que "saltan" al aparecer)
+var _t := 0.0                # tiempo total
+var _enter_t := 9.0          # tiempo desde que se entró en la pantalla
+var _sel_t := 9.0            # tiempo desde el último cambio de selección
+var _press_t := 9.0          # tiempo desde que se pulsó A
+var _going := false
+var _still := false          # MENU_STILL: animaciones continuas paradas (para comparar con el concepto)
+var _flower_frames := {}     # s_hana1 / s_hana2 -> fotogramas ya escalados del título
+var _live := {}              # mario / luigi -> personaje animado de Choose a Player
 
 
 func _ready() -> void:
@@ -80,11 +92,23 @@ func _ready() -> void:
 	_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_view)
+	_layer = Control.new()
+	_layer.size = Vector2(K.W, K.H)
+	_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_layer)
+	_fade = ColorRect.new()
+	_fade.size = Vector2(K.W, K.H)
+	_fade.color = Color(0, 0, 0, 1)
+	_fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_fade)
+	_still = OS.get_environment("MENU_STILL") != ""
 	_load()
 	_apply_settings()
 	await _render_models()
 	_busy = false
 	_show(S.TITLE)
+	_enter_t = 0.0
+	create_tween().tween_property(_fade, "color:a", 0.0, 0.35)
 	# el fondo común lleva un desenfoque lento: se prepara mientras se ve el título
 	_bg_thread = Thread.new()
 	_bg_thread.start(func(): K.base(_flowers); K.glow_image())
@@ -108,43 +132,23 @@ func _exit_tree() -> void:
 func _render_models() -> void:
 	var jobs := []
 	for who in ["mario", "luigi"]:
-		var sv := _viewport(Vector2i(1200, 1200), true, 34.0, Vector3(0, 14, 100), 0.55, true)
-		var body := RomStore.get_model("/player/%s_model_LZ.bin" % who, 1)
-		var head := RomStore.get_model("/player/%s_head_cap_LZ.bin" % who, 1, {"@texmtx": 1})
-		if body == null or head == null:
+		var cv := _char_viewport(who, 1200)
+		if cv.is_empty():
 			continue
-		var skel := body.build()
-		sv.add_child(skel)
-		var att := BoneAttachment3D.new()
-		skel.add_child(att)
-		att.bone_name = "face_1"
-		att.add_child(head.build())
-		var anim := RomStore.get_anim("/player/pl_%s_LZ.bin" % who)
-		var rests := []
-		for b in body.bones:
-			rests.append(b.rest)
-		if anim:
-			var poses: Array = anim.sample("wait" if who == "mario" else "L_wait", 0, rests)
-			for i in poses.size():
-				skel.set_bone_pose(i, poses[i])
-		jobs.append([sv, "c", who])
-	# flores: [clave, modelo, fotograma de h1_breeze] medidos en melonDS
+		_pose_char(cv, 0)
+		jobs.append([cv.sv, "c", who])
+	# Mario pequeño mirando a la derecha (vista previa del 1-1 hecha por el port)
+	var mv := _char_viewport("mario", 512, 40.0)
+	if not mv.is_empty():
+		_pose_char(mv, 0)
+		mv.pivot.rotation.y = deg_to_rad(90.0)
+		jobs.append([mv.sv, "m", "mario_small"])
+	# flor del fondo del menú: fotograma de h1_breeze medido en melonDS
 	var fanim := RomStore.get_anim("/enemy/s_hana.nsbca")
-	for f in [["t1", "s_hana1", 83], ["t2", "s_hana2", 80], ["b1", "s_hana1", 41]]:
-		var m := RomStore.get_model("/enemy/%s.nsbmd" % f[1], 0)
-		if m == null:
-			continue
-		var sv := _viewport(Vector2i(512, 512), false, 64.0, Vector3(0, 0, 100), 1.0, false)
-		var sk = m.build()
-		sv.add_child(sk)
-		if fanim and sk is Skeleton3D:
-			var rests := []
-			for b in m.bones:
-				rests.append(b.rest)
-			var poses: Array = fanim.sample("h1_breeze", f[2], rests)
-			for i in poses.size():
-				sk.set_bone_pose(i, poses[i])
-		jobs.append([sv, "f", f[0]])
+	var fl := _flower_viewport("s_hana1")
+	if not fl.is_empty():
+		_pose_flower(fl, fanim, 41)
+		jobs.append([fl.sv, "f", "b1"])
 	# marcador de arriba y pantalla de abajo del 1-1 (los del juego), para la vista previa
 	var hv := _viewport2d()
 	var hud := PortHud.new()
@@ -173,9 +177,95 @@ func _render_models() -> void:
 		elif j[1] == "c":
 			var bb := im.get_used_rect()
 			_chars[j[2]] = [im.get_region(bb), bb]
+		elif j[1] == "m":
+			_prev[j[2]] = P.trim(im)
 		else:
 			_flowers[j[2]] = P.nearest(im, 64, 64)
 		j[0].queue_free()
+	await _render_flower_frames(fanim)
+
+
+## Flores del título meciéndose (h1_breeze, 150 fotogramas; se guardan los pares, a 30 por segundo).
+func _render_flower_frames(fanim: NitroAnim) -> void:
+	if fanim == null:
+		return
+	const BATCH := 15
+	for f in K.T_FLOWERS:
+		var vps := []
+		for _i in BATCH:
+			var v := _flower_viewport(f[0])
+			if v.is_empty():
+				break
+			vps.append(v)
+		if vps.is_empty():
+			continue
+		var frames: Array[Texture2D] = []
+		for start in range(0, 150, 2 * BATCH):
+			for k in vps.size():
+				_pose_flower(vps[k], fanim, start + 2 * k)
+			for _i in 2:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			for k in vps.size():
+				if start + 2 * k >= 150:
+					break
+				var im: Image = vps[k].sv.get_texture().get_image()
+				im.convert(P.FMT)
+				frames.append(ImageTexture.create_from_image(K.t_flower(P.nearest(im, 64, 64))))
+		for v in vps:
+			v.sv.queue_free()
+		_flower_frames[f[0]] = frames
+
+
+func _flower_viewport(model: String) -> Dictionary:
+	var m := RomStore.get_model("/enemy/%s.nsbmd" % model, 0)
+	if m == null:
+		return {}
+	var sv := _viewport(Vector2i(512, 512), false, 64.0, Vector3(0, 0, 100), 1.0, false)
+	var sk = m.build()
+	sv.add_child(sk)
+	var rests := []
+	for b in m.bones:
+		rests.append(b.rest)
+	return {"sv": sv, "skel": sk, "rests": rests}
+
+
+func _pose_flower(v: Dictionary, anim: NitroAnim, frame: int) -> void:
+	if anim == null or not (v.skel is Skeleton3D):
+		return
+	var poses: Array = anim.sample("h1_breeze", frame, v.rests)
+	for i in poses.size():
+		(v.skel as Skeleton3D).set_bone_pose(i, poses[i])
+
+
+## Personaje en su SubViewport (cámara del concepto: ortográfica de 34 unidades, centro a 14).
+func _char_viewport(who: String, px: int, cam := 34.0) -> Dictionary:
+	var body := RomStore.get_model("/player/%s_model_LZ.bin" % who, 1)
+	var head := RomStore.get_model("/player/%s_head_cap_LZ.bin" % who, 1, {"@texmtx": 1})
+	var anim := RomStore.get_anim("/player/pl_%s_LZ.bin" % who)
+	if body == null or head == null or anim == null:
+		return {}
+	var sv := _viewport(Vector2i(px, px), true, cam, Vector3(0, 14, 100), 0.55, true)
+	var pivot := Node3D.new()
+	sv.add_child(pivot)
+	var skel := body.build()
+	pivot.add_child(skel)
+	var att := BoneAttachment3D.new()
+	skel.add_child(att)
+	att.bone_name = "face_1"
+	att.add_child(head.build())
+	var rests := []
+	for b in body.bones:
+		rests.append(b.rest)
+	var name := "wait" if who == "mario" else "L_wait"
+	return {"sv": sv, "skel": skel, "anim": anim, "rests": rests, "name": name, "pivot": pivot,
+		"frames": int(anim.anims[name].frames) if anim.anims.has(name) else 1}
+
+
+func _pose_char(cv: Dictionary, frame: int) -> void:
+	var poses: Array = cv.anim.sample(cv.name, frame % cv.frames, cv.rests)
+	for i in poses.size():
+		(cv.skel as Skeleton3D).set_bone_pose(i, poses[i])
 
 
 func _viewport2d() -> SubViewport:
@@ -284,9 +374,10 @@ func _show(s: int) -> void:
 
 
 func _build() -> void:
+	_pending.clear()
 	var C: Image
 	match state:
-		S.TITLE: C = K.title_image(_flowers)
+		S.TITLE: C = _screen_title()
 		S.GAME: C = _screen_game()
 		S.FILES: C = _screen_files()
 		S.PLAYER: C = _screen_player()
@@ -295,8 +386,144 @@ func _build() -> void:
 	var out := C.duplicate()
 	out.convert(Image.FORMAT_RGB8)   # como al guardar el concepto: se descarta el alfa
 	_view.texture = ImageTexture.create_from_image(out)
-	if OS.get_environment("MENU_DUMP") != "":
-		C.save_png(OS.get_environment("MENU_DUMP"))
+	_make_sprites()
+	_sel_t = 0.0
+
+
+## Pieza animada: en vez de pintarse en la imagen fija va encima como nodo.
+## g: entrada al llegar a la pantalla (0 nada, 1 desde la izquierda, 2 derecha, 3 abajo, 4 arriba).
+## k: animación continua ("sel", "spin", "bob", "pop", "pulse", "scroll", "flower", "logo", "char").
+func _spr(img: Variant, x: float, y: float, g := 0, k := "", extra := {}) -> void:
+	var d := {"img": img, "x": x, "y": y, "g": g, "k": k}
+	d.merge(extra)
+	_pending.append(d)
+
+
+const DIRS := [Vector2.ZERO, Vector2(-1, 0), Vector2(1, 0), Vector2(0, 1), Vector2(0, -1)]
+
+
+func _make_sprites() -> void:
+	for c in _layer.get_children():
+		_layer.remove_child(c)
+		c.queue_free()
+	var counts := {}
+	var keys := {}
+	for d in _pending:
+		var tr := TextureRect.new()
+		tr.texture = d.img if d.img is Texture2D else ImageTexture.create_from_image(d.img)
+		tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		tr.position = Vector2(d.x, d.y)
+		if d.has("size"):
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.size = d.size
+		else:
+			tr.size = tr.texture.get_size()
+		tr.pivot_offset = tr.size / 2.0 if not d.has("pivot") else d.pivot
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if d.has("mod"):
+			tr.self_modulate = d.mod
+		d.i = counts.get(d.g, 0)
+		counts[d.g] = d.i + 1
+		if d.has("key"):
+			keys[d.key] = true
+			if not _born.has(d.key):
+				_born[d.key] = _t
+		tr.set_meta("d", d)
+		_layer.add_child(tr)
+	for k in _born.keys():
+		if not keys.has(k):
+			_born.erase(k)
+
+
+static func _back_out(x: float) -> float:
+	const C1 := 1.70158
+	return 1.0 + (C1 + 1.0) * pow(x - 1.0, 3) + C1 * pow(x - 1.0, 2)
+
+
+static func _bounce_out(x: float) -> float:
+	if x < 1 / 2.75:
+		return 7.5625 * x * x
+	elif x < 2 / 2.75:
+		x -= 1.5 / 2.75
+		return 7.5625 * x * x + 0.75
+	elif x < 2.5 / 2.75:
+		x -= 2.25 / 2.75
+		return 7.5625 * x * x + 0.9375
+	x -= 2.625 / 2.75
+	return 7.5625 * x * x + 0.984375
+
+
+## Mueve las piezas: entrada, selección que late, moneda que gira, flechas que suben y bajan, etc.
+func _animate() -> void:
+	var t := 0.0 if _still else _t
+	for tr in _layer.get_children():
+		var d: Dictionary = tr.get_meta("d")
+		var pos := Vector2(d.x, d.y)
+		var sc := Vector2.ONE
+		var a := 1.0
+		if d.g != 0 and _enter_t < 1.5:
+			var e := clampf((_enter_t - 0.05 * d.i) / 0.32, 0.0, 1.0)
+			pos += DIRS[d.g] * 110.0 * (1.0 - _back_out(e))
+			a = clampf(e * 1.6, 0.0, 1.0)
+		match d.k:
+			"sel":
+				var s := 1.0 + 0.018 * sin(t * 4.5)
+				if _sel_t < 0.22:
+					s += 0.08 * sin(PI * _sel_t / 0.22)
+				if _press_t < 0.16:
+					s -= 0.07 * sin(PI * _press_t / 0.16)
+				sc = Vector2(s, s)
+			"spin":
+				var ph := fmod(t, 3.2) / 0.8
+				if ph < 1.0:
+					sc.x = cos(ph * TAU)
+			"bob":
+				pos.y += sin(t * 5.0) * 3.0 * float(d.get("dir", 1))
+			"pulse":
+				var s2 := 1.0 + 0.045 * sin(t * 3.2)
+				sc = Vector2(s2, s2)
+			"pop":
+				var age := _t - float(_born.get(d.get("key", ""), _t))
+				if age < 0.35:
+					var s3 := _back_out(clampf(age / 0.35, 0.0, 1.0))
+					sc = Vector2(s3, s3)
+			"scroll":
+				pos.x = d.x - fmod(float(d.speed) * t * 60.0, 256.0) * K.T_KX
+			"flower":
+				var fr: Array = d.frames
+				if not fr.is_empty():
+					tr.texture = fr[(int(d.start) + int(t * 30.0)) % fr.size()]
+			"logo":
+				var lt := clampf(_enter_t / 1.1, 0.0, 1.0)
+				pos.y -= 560.0 * (1.0 - _bounce_out(lt))
+			"char":
+				var cv: Dictionary = _live.get(d.who, {})
+				if not cv.is_empty():
+					_pose_char(cv, int(t * 60.0))
+				if d.get("hop", false) and _sel_t < 0.4:
+					pos.y -= 30.0 * sin(PI * _sel_t / 0.4)
+		tr.position = pos
+		tr.scale = sc
+		tr.modulate.a = a
+
+
+func _screen_title() -> Image:
+	var tp := K.title_parts()
+	var C := P.img(K.W, K.H, Color8(150, 220, 250))
+	for st in tp.strips:
+		_spr(st.img, 0, st.y, 0, "scroll", {"speed": st.speed, "pivot": Vector2.ZERO})
+	_spr(tp.front, 0, 0)
+	for k in tp.flowers.size():
+		var f: Dictionary = tp.flowers[k]
+		var frames: Array = _flower_frames.get(f.model, [])
+		var start: int = [41, 40][k]   # fotogramas 82 y 80 de h1_breeze (los del fotograma 400 del DS)
+		if frames.is_empty():
+			_spr(K.t_flower(_flowers.get("b1", P.img(64, 64))), f.x, f.y)
+		else:
+			_spr(frames[start % frames.size()], f.x, f.y, 0, "flower", {"frames": frames, "start": start})
+	_spr(tp.small, 0, 0)
+	_spr(tp.logo, 0, 0, 0, "logo")
+	return C
 
 
 func image() -> Image:
@@ -361,10 +588,14 @@ func _button(label: String, col: Color, selected: bool, icon: Image = null, w :=
 	return o
 
 
-func _star_counter(n: int, total := 240) -> Image:
+var _coin_off := Vector2i.ZERO   # posición de la moneda dentro del contador (para animarla aparte)
+
+
+func _star_counter(n: int, coin := true, total := 240) -> Image:
 	var o := P.img(360, 90)
 	var ic := K.wtex("im_collectionCoin_01", 1.2)
-	P.comp(o, ic, 0, (90 - ic.get_height()) / 2)
+	if coin:
+		P.comp(o, ic, 0, (90 - ic.get_height()) / 2)
 	if n >= total:
 		var t := K.text("MAX", 0.8, Color8(255, 250, 150), Color8(255, 170, 0))
 		P.comp(o, K.shadow(t, 4, 120), ic.get_width() + 10, (90 - t.get_height()) / 2)
@@ -373,7 +604,14 @@ func _star_counter(n: int, total := 240) -> Image:
 		P.comp(o, K.shadow(t, 4, 120), ic.get_width() + 10, (90 - t.get_height()) / 2)
 		var s2 := K.text("/%d" % total, 0.45, Color8(255, 255, 255), Color8(230, 230, 230))
 		P.comp(o, K.shadow(s2, 3, 120), ic.get_width() + 16 + t.get_width(), (90 - s2.get_height()) / 2 + 16)
-	return P.trim(o)
+	if coin:
+		var r := o.get_used_rect()
+		_coin_off = Vector2i(0, (90 - ic.get_height()) / 2) - r.position
+		return o.get_region(r)
+	# sin moneda: mismo recorte que con ella, para que lo demás quede en su sitio
+	var withc := o.duplicate()
+	P.comp(withc, ic, 0, (90 - ic.get_height()) / 2)
+	return o.get_region(withc.get_used_rect())
 
 
 func _fit_h(im: Image, h := 56) -> Image:
@@ -408,15 +646,20 @@ func _info_bar(w: int, txt: String, h := 60) -> Image:
 
 
 func _screen_game() -> Image:
-	var C := _base("Select a Game", _star_counter(_star_total()))
+	var C := _base("Select a Game", _star_counter(_star_total(), false))
+	var full := _star_counter(_star_total())
+	var off := _coin_off
+	var cx := K.W - K.M - full.get_width()
+	var cy := (K.TOP - full.get_height()) / 2
+	_spr(K.wtex("im_collectionCoin_01", 1.2), cx + off.x, cy + off.y, 0, "spin")
 	for i in MODES.size():
 		var b := _button(MODES[i][0], MODES[i][1], i == sel, _mode_icon(i))
-		P.comp(C, K.shadow(b, 5, 90), K.M - 8, K.BAND_T - 8 + i * 86)
+		_spr(K.shadow(b, 5, 90), K.M - 8, K.BAND_T - 8 + i * 86, 1, "sel" if i == sel else "", {"pivot": Vector2(b.get_width() / 2.0, b.get_height() / 2.0)})
 	var img := _preview(sel)
 	var fr := K.frame_img(img, 620, 256, 16, 10, Color8(255, 255, 255), float(img.get_width()) / img.get_height() > 2.6)
 	var x := K.W - K.M - 640
-	P.comp(C, K.shadow(fr, 8, 100), x, K.BAND_T - 8 + 4)
-	P.comp(C, _info_bar(640, MODE_DESC[sel]), x, K.BAND_T - 8 + 4 + fr.get_height() + 14)
+	_spr(K.shadow(fr, 8, 100), x, K.BAND_T - 8 + 4, 2, "pop", {"key": "prev%d" % sel})
+	_spr(_info_bar(640, MODE_DESC[sel]), x, K.BAND_T - 8 + 4 + fr.get_height() + 14, 2)
 	_hint(C, [["UD", "Select"], ["A", "OK"]])
 	_back(C)
 	return C
@@ -483,6 +726,11 @@ func _level_top_1_1() -> Image:
 	if t:
 		t.convert(P.FMT)
 		out.blend_rect(t, Rect2i(103, 304, 256, 192), Vector2i.ZERO)
+	# Mario pequeño (22 px, la altura medida en el original) de pie en el suelo
+	var m: Image = _prev.get("mario_small")
+	if m != null and m.get_height() > 0:
+		var ms := P.lanczos(m, maxi(1, roundi(m.get_width() * 22.0 / m.get_height())), 22)
+		P.comp(out, ms, 108 - ms.get_width() / 2, 177 - 22)
 	return out
 
 
@@ -581,7 +829,8 @@ func _screen_files() -> Image:
 	var gap := (K.W - 2 * K.M - 3 * 356) / 2
 	for i in 3:
 		var fr := _file_card(i, saves[i], i == sel)
-		P.comp(C, K.shadow(fr, 8, 90), K.M + i * (fr.get_width() + gap), K.BAND_T - 8 + (350 - fr.get_height()) / 2)
+		_spr(K.shadow(fr, 8, 90), K.M + i * (fr.get_width() + gap), K.BAND_T - 8 + (350 - fr.get_height()) / 2, 3,
+			"sel" if i == sel else "", {"pivot": Vector2(fr.get_width() / 2.0, fr.get_height() / 2.0)})
 	_hint(C, [["LR", "File"], ["A", "Start"], ["X", "Erase"], ["Y", "Copy"]])
 	_back(C)
 	return C
@@ -627,15 +876,21 @@ func _place(C: Image, who: String, k: float, cx: int, gy: int, dimmed: bool) -> 
 		return
 	var src: Image = _chars[who][0]
 	var bb: Rect2i = _chars[who][1]
-	var im := P.lanczos(src, int(src.get_width() * k), int(src.get_height() * k))
-	if dimmed:
-		im = _dim(im)
-	var sw := int(im.get_width() * 0.85)
+	var sw := int(int(src.get_width() * k) * 0.85)
 	var sh := P.img(sw, 36)
 	P.ellipse(sh, 0, 0, sw - 1, 35, Color8(0, 0, 0, 80))
 	sh = P.blur(sh, 6)
 	P.comp(C, sh, int(cx - sw / 2.0), gy - 18)
-	P.comp(C, im, int(cx - (600 - bb.position.x) * k), int(gy - (1105 - bb.position.y) * k))
+	var px := roundi(1200 * k)
+	var cv: Dictionary = _live.get(who, {})
+	if cv.is_empty():
+		cv = _char_viewport(who, px)
+		if cv.is_empty():
+			return
+		_live[who] = cv
+	cv.sv.size = Vector2i(px, px)
+	_spr(cv.sv.get_texture(), roundi(cx - 600 * k), roundi(gy - 1105 * k), 0, "char",
+		{"who": who, "hop": not dimmed, "size": Vector2(px, px), "mod": Color(0.55, 0.55, 0.6, 0.45) if dimmed else Color.WHITE})
 
 
 func _tri(up: bool) -> Image:
@@ -650,8 +905,8 @@ func _skin_column(C: Image, who: String, cx: int, cy: int, cur: int) -> void:
 	var gap := 10
 	var n := SKINS.size()
 	var top := cy - (n * sz + (n - 1) * gap) / 2
-	P.comp(C, _tri(true), cx - 17, top - 30)
-	P.comp(C, _tri(false), cx - 17, top + n * (sz + gap) - gap + 8)
+	_spr(_tri(true), cx - 17, top - 30, 0, "bob", {"dir": -1})
+	_spr(_tri(false), cx - 17, top + n * (sz + gap) - gap + 8, 0, "bob", {"dir": 1})
 	for i in n:
 		var s := P.img(sz, sz)
 		P.rrect(s, 0, 0, sz - 1, sz - 1, 13, Color8(255, 214, 20) if i == cur else Color8(255, 255, 255, 220))
@@ -662,7 +917,10 @@ func _skin_column(C: Image, who: String, cx: int, cy: int, cur: int) -> void:
 		else:
 			var q := K.text("?", 0.62, Color8(200, 200, 210), Color8(150, 150, 160))
 			P.comp(s, q, (sz - q.get_width()) / 2, (sz - q.get_height()) / 2)
-		P.comp(C, K.shadow(s, 3, 90), cx - sz / 2, top + i * (sz + gap))
+		if i == cur:
+			_spr(K.shadow(s, 3, 90), cx - sz / 2, top + i * (sz + gap), 0, "pop", {"key": "skin%d_%s" % [i, who]})
+		else:
+			P.comp(C, K.shadow(s, 3, 90), cx - sz / 2, top + i * (sz + gap))
 
 
 func _screen_player() -> Image:
@@ -681,14 +939,14 @@ func _screen_player() -> Image:
 			var sk: Array = SKINS[skin_sel]
 			var plate := _nameplate("%s  -  %s" % [names[i], sk[0]], true, 330, 70) if sk[1] \
 				else _plate2("%s  -  %s" % [names[i], sk[0]], "Locked: " + sk[2], false)
-			P.comp(C, plate, cx - 165, K.MID1 - 78)
+			_spr(plate, cx - 165, K.MID1 - 78, 3, "pop", {"key": "plate%d_%d" % [i, skin_sel]})
 			_skin_column(C, whos[i], cx + 215, K.MID0 + 215, skin_sel)
 			var pm := K.text("1P", 0.5)
 			var b := K.bar(pm.get_width() + 30, 46, Color8(220, 40, 40))
 			P.comp(b, pm, 15, (46 - pm.get_height()) / 2)
-			P.comp(C, b, cx - b.get_width() / 2, K.BAND_T - 22)
+			_spr(b, cx - b.get_width() / 2, K.BAND_T - 22, 4, "bob")
 		else:
-			P.comp(C, _nameplate(names[i], false), cx - 130, K.MID1 - 70)
+			_spr(_nameplate(names[i], false), cx - 130, K.MID1 - 70, 3)
 	_hint(C, [["LR", "Character"], ["UD", "Skin"], ["A", "Start"]])
 	_back(C)
 	return C
@@ -720,8 +978,8 @@ func _screen_mvl() -> Image:
 	var l := _pcard("im_luijiIcon_01", Color8(215, 250, 205), Color8(120, 210, 120), Color8(40, 150, 50), "2P")
 	var xl := K.W / 2 - 190 - m.get_width()
 	var xr := K.W / 2 + 190
-	P.comp(C, K.shadow(m), xl, K.BAND_T - 8)
-	P.comp(C, K.shadow(l), xr, K.BAND_T - 8)
+	_spr(K.shadow(m), xl, K.BAND_T - 8, 1)
+	_spr(K.shadow(l), xr, K.BAND_T - 8, 2)
 	for k in 2:
 		var x: int = [xl, xr][k]
 		var card: Image = [m, l][k]
@@ -731,12 +989,13 @@ func _screen_mvl() -> Image:
 			var rb := P.img(card.get_width(), 70)
 			P.comp(rb, K.bar(card.get_width() - 40, 64, K.DARK, 200), 20, 3)
 			P.comp(rb, rd, (card.get_width() - rd.get_width()) / 2, (70 - rd.get_height()) / 2)
-			P.comp(C, rb, x, K.BAND_T - 8 + card.get_height() / 2 - 35)
-			P.comp(C, _nameplate(nm, false, 240, 48), x + (card.get_width() - 240) / 2, K.BAND_T - 8 + card.get_height() + 8)
+			_spr(rb, x, K.BAND_T - 8 + card.get_height() / 2 - 35, 0, "pop", {"key": "ready%d" % k})
+			_spr(_nameplate(nm, false, 240, 48), x + (card.get_width() - 240) / 2, K.BAND_T - 8 + card.get_height() + 8, 3)
 		else:
-			P.comp(C, _nameplate(nm, true, 240, 48, true), x + (card.get_width() - 240) / 2, K.BAND_T - 8 + card.get_height() + 8)
+			_spr(_nameplate(nm, true, 240, 48, true), x + (card.get_width() - 240) / 2, K.BAND_T - 8 + card.get_height() + 8, 3,
+				"pop", {"key": "skinmvl%d_%d" % [k, mvl_skin[k]]})
 	var vs := K.glow(K.text("VS", 1.2, Color8(255, 245, 120), Color8(255, 120, 0)), Color8(255, 255, 255), 10, 180)
-	P.comp(C, vs, (K.W - vs.get_width()) / 2, K.BAND_T - 14)
+	_spr(vs, (K.W - vs.get_width()) / 2, K.BAND_T - 14, 4, "pulse")
 	for r in RULES.size():
 		var rw := P.img(330, 40)
 		P.comp(rw, K.bar(330, 40, Color8(30, 36, 60), 225), 0, 0)
@@ -744,14 +1003,14 @@ func _screen_mvl() -> Image:
 		P.comp(rw, a, 14, (40 - a.get_height()) / 2)
 		var v := K.textc(RULES[r][1][rules[r]], 0.36, K.GOLD)
 		P.comp(rw, v, 330 - 14 - v.get_width(), (40 - v.get_height()) / 2)
-		P.comp(C, rw, (K.W - 330) / 2, K.BAND_T + 62 + r * 46)
+		_spr(rw, (K.W - 330) / 2, K.BAND_T + 62 + r * 46, 3, "pop" if r == 1 else "", {"key": "rule%d_%d" % [r, rules[r]]})
 	var both: bool = mvl_ready[0] and mvl_ready[1]
 	if not both:
 		var okw := K.text("Waiting for %dP..." % (2 if mvl_ready[0] else 1), 0.4)
 		P.comp(C, K.shadow(okw, 3, 140), (K.W - okw.get_width()) / 2, K.BAND_T + 62 + 4 * 46 + 6)
 	else:
 		var st := K.textc("Get ready!  %d" % _countdown, 0.5, K.GOLD)
-		P.comp(C, K.shadow(st, 3, 140), (K.W - st.get_width()) / 2, K.BAND_T + 62 + 4 * 46 + 6)
+		_spr(K.shadow(st, 3, 140), (K.W - st.get_width()) / 2, K.BAND_T + 62 + 4 * 46 + 6, 0, "pop", {"key": "cd%d" % _countdown})
 	_hint(C, [["LR", "Skin"], ["UD", "Rules (1P)"], ["A", "Ready"], ["B", "Cancel"]])
 	_back(C)
 	return C
@@ -789,7 +1048,7 @@ func _screen_options() -> Image:
 	var C := _base("Options")
 	for i in CATS.size():
 		var b := _button(CATS[i][0], CATS[i][1], i == cat, null, 300, 58, 0.5)
-		P.comp(C, K.shadow(b, 4, 90), K.M - 8, K.BAND_T - 10 + i * 72)
+		_spr(K.shadow(b, 4, 90), K.M - 8, K.BAND_T - 10 + i * 72, 1, "sel" if i == cat else "", {"pivot": Vector2(b.get_width() / 2.0, b.get_height() / 2.0)})
 	var x := K.M + 300 + 40
 	var w := K.W - K.M - x
 	var panel := P.img(w, 350)
@@ -799,7 +1058,10 @@ func _screen_options() -> Image:
 	for r in rows_.size():
 		var o: Array = rows_[r]
 		var val: String = "Open" if o[2].is_empty() else o[2][_opt(o[0]) % o[2].size()]
-		P.comp(C, _opt_row(o[1], val, r == row, w - 28), x + 14, K.BAND_T + 4 + r * 56)
+		if r == row:
+			_spr(_opt_row(o[1], val, true, w - 28), x + 14, K.BAND_T + 4 + r * 56, 2, "pop", {"key": "row%d_%d_%s" % [cat, r, val]})
+		else:
+			_spr(_opt_row(o[1], val, false, w - 28), x + 14, K.BAND_T + 4 + r * 56, 2)
 	_hint(C, [["UD", "Setting"], ["LR", "Change"], ["L R", "Category"]])
 	_back(C)
 	return C
@@ -808,6 +1070,12 @@ func _screen_options() -> Image:
 # --- Entrada -----------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	_t += delta
+	_enter_t += delta
+	_sel_t += delta
+	_press_t += delta
+	if _layer:
+		_animate()
 	if _toast and _toast_t > 0.0:
 		_toast_t -= delta
 		if _toast_t <= 0.0:
@@ -842,7 +1110,7 @@ func _say(msg: String) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if _busy:
+	if _busy or _going:
 		return
 	if not (e is InputEventKey or e is InputEventJoypadButton or e is InputEventJoypadMotion):
 		return
@@ -869,19 +1137,19 @@ func _unhandled_input(e: InputEvent) -> void:
 		S.TITLE:
 			if a or start:
 				sel = 0
-				_show(S.GAME)
+				_go(S.GAME)
 		S.GAME:
 			if up or down:
 				sel = posmod(sel + (1 if down else -1), 4)
 				_build()
 			elif a:
 				match sel:
-					0: sel = 0; _show(S.FILES)
-					1: _show(S.MVL)
+					0: sel = 0; _go(S.FILES)
+					1: _go(S.MVL)
 					2: _say("Minigames: coming soon")
-					3: cat = 0; _show(S.OPTIONS)
+					3: cat = 0; _go(S.OPTIONS)
 			elif b:
-				_show(S.TITLE)
+				_go(S.TITLE)
 		S.FILES:
 			if left or right:
 				sel = posmod(sel + (1 if right else -1), 3)
@@ -890,7 +1158,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				if saves[sel].is_empty():
 					saves[sel] = {"world": 1, "lives": 5, "coins": 0, "star_coins": 0}
 					_save()
-				_show(S.PLAYER)
+				_go(S.PLAYER)
 			elif x_btn and not saves[sel].is_empty():
 				saves[sel] = {}
 				_save()
@@ -907,7 +1175,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				_say("No empty file")
 			elif b:
 				sel = 0
-				_show(S.GAME)
+				_go(S.GAME)
 		S.PLAYER:
 			if left or right:
 				sel = 1 - sel
@@ -922,9 +1190,10 @@ func _unhandled_input(e: InputEvent) -> void:
 					return
 				character = ["mario", "luigi"][sel]
 				skin = skin_sel
+				_press_t = 0.0
 				_start("A01", 1)
 			elif b:
-				_show(S.FILES)
+				_go(S.FILES)
 		S.MVL:
 			var p := 1 if pad2 else 0
 			if (left or right) and not mvl_ready[p]:
@@ -949,7 +1218,7 @@ func _unhandled_input(e: InputEvent) -> void:
 					_build()
 				elif p == 0:
 					sel = 1
-					_show(S.GAME)
+					_go(S.GAME)
 		S.OPTIONS:
 			var rows_: Array = OPTS[CATS[cat][0]]
 			if up or down:
@@ -977,10 +1246,29 @@ func _unhandled_input(e: InputEvent) -> void:
 						_say(o[1] + ": coming soon")
 			elif b:
 				sel = 3
-				_show(S.GAME)
+				_go(S.GAME)
+
+
+## Cambio de pantalla con fundido (la pantalla nueva se compone mientras está en negro).
+func _go(s: int) -> void:
+	_going = true
+	_press_t = 0.0
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, 0.14)
+	await tw.finished
+	_show(s)
+	_enter_t = 0.0
+	tw = create_tween()
+	tw.tween_property(_fade, "color:a", 0.0, 0.2)
+	await tw.finished
+	_going = false
 
 
 func _start(level: String, area: int) -> void:
+	_going = true
+	var tw := create_tween()
+	tw.tween_property(_fade, "color:a", 1.0, 0.3)
+	await tw.finished
 	WorldScript.level = level
 	WorldScript.area = area
 	WorldScript.entry = -1

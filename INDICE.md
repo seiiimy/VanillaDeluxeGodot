@@ -920,7 +920,11 @@ Escena del 1-1 construida en tiempo de ejecución a partir del ROM del jugador.
 ## scripts/port/menu/  (menú principal: el concepto aprobado v17, estilo NSMB Wii)
 - `main_menu.gd` (escena `scenes/port/main_menu.tscn`): Título (el del DS en panorámico) → Select a Game →
   Archivos → Choose a Player → juego; Mario Vs. Luigi, Minigames (pendiente) y Options. Cada pantalla se
-  compone en una Image de 1280×720 con las mismas piezas y medidas del concepto (diferencia media < 1/255).
+  compone en una Image de 1280×720 con las mismas piezas y medidas del concepto (diferencia media ≈ 1/255);
+  las piezas animadas van encima como nodos (`_spr`): entrada deslizándose, botón elegido que late, moneda
+  que gira, flechas, "Ready!"/cuenta que saltan, personajes 3D con su animación de espera y salto al elegirlos,
+  fundido entre pantallas. Título por capas: nubes desplazándose a su velocidad del DS, flores meciéndose
+  (h1_breeze) y logo que cae rebotando. `MENU_STILL=1` para las animaciones continuas (comparar con v17).
   Guarda `user://vd_saves.json` y `user://vd_settings_v2.json`. `NOMENU=1` (o sin archivos del Wii) salta el menú.
   Vistas previas: capturas propias del jugador en `user://menu_captures/` (mario_game, mvl, minigames, map:
   PNG 256×384, las dos pantallas del DS); si faltan, las hace el port (1-1 con su marcador y pantalla inferior).

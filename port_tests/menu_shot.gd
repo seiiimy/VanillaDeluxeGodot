@@ -1,5 +1,5 @@
 extends Node
-## Capturas del menú (xvfb): FIXTURE=rom WII_DIR=... OUT=carpeta MENU_TEST=1
+## Capturas del menú (xvfb): FIXTURE=rom WII_DIR=... OUT=carpeta MENU_TEST=1 MENU_STILL=1
 ## Recorre las pantallas con pulsaciones simuladas y guarda la imagen de cada una con el nombre
 ## de su concepto (v17_*) para compararlas.
 var menu: Control
@@ -20,7 +20,7 @@ func _key(k: int) -> void:
 	var up := ev.duplicate()
 	up.pressed = false
 	Input.parse_input_event(up)
-	await _frames(3)
+	await get_tree().create_timer(0.5).timeout
 
 
 func _pad(device: int, button: int) -> void:
@@ -32,7 +32,7 @@ func _pad(device: int, button: int) -> void:
 	var up := ev.duplicate()
 	up.pressed = false
 	Input.parse_input_event(up)
-	await _frames(3)
+	await get_tree().create_timer(0.5).timeout
 
 
 func _frames(n: int) -> void:
@@ -41,8 +41,9 @@ func _frames(n: int) -> void:
 
 
 func _shot(name: String) -> void:
-	await _frames(2)
-	menu.image().save_png("%s/%s.png" % [OS.get_environment("OUT"), name])
+	await get_tree().create_timer(1.2).timeout
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/%s.png" % [OS.get_environment("OUT"), name])
 	print("SHOT ", name)
 
 
