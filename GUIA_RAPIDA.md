@@ -60,3 +60,7 @@ Nybbles con la numeración de la Sprite DB de NSMBHD: bytes 1,0,5,4,3,2 → `Por
   el comando dump del arnés; las de overlays se leen del ROM). Usa NSMB-Code-Reference
   (github.com/MammaMiaTeam/NSMB-Code-Reference, clonado en /home/claude/ref). La salida va a /tmp:
   son datos del juego y no se suben al repositorio; al port solo se copian los números usados.
+- Pendiente mundo 1 (comparación 2026-12-07): Goombas/Koopas en cuestas de A04_1 (14,27)/(16,28):
+  el original da un saltito (vy −1,625) en la unión de tramos de cuesta (objeto ts1 74 sobre
+  escalones ts1 0); el port gira ahí. Probar el arreglo con tools/emu/mundo.sh A04_1.
+  También: Paratroopa vertical, balancín con peso de enemigos, Bowser/Bowser Jr. esperan a Mario.

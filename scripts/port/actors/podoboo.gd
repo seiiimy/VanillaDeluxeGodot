@@ -9,9 +9,14 @@ extends PortEnemy
 
 const NCG := "/obj/I_bubble256_ncg.bin"
 const NCL := "/obj/I_enemy_ncl.bin"
-const WAIT := 120
-const JUMP_VY := -5.5
-const GRAV := 0.1875
+## MEDIDO en melonDS (trazas de A08_1, tools/emu/comparar.py): gravedad 0,125 px/f² con tope 4 px/f;
+## al aparecer cae desde su casilla hasta hundirse en la lava (~76 px más abajo) y desde ahí salta.
+## APROXIMADO: la espera (68-96 f) y la velocidad de salto (−4,25 a −5,375) varían en el original
+## sin datos de sprite que lo expliquen; aquí se eligen al azar dentro de ese rango.
+const GRAV := 0.125
+const MAX_FALL := 4.0
+const SINK := 76.0
+var _wait := 80
 const TRAIL := 3
 var _rest := 0.0
 var _bvy := 0.0
@@ -28,8 +33,9 @@ func _setup() -> void:
 	uses_spawn_window = true
 	z_index = 0
 	hit_box = Rect2(-6, -14, 12, 12)
-	_rest = position.y + 16.0
-	position.y = _rest
+	_rest = position.y + SINK
+	_up = true  # primero cae hasta la lava
+	_bvy = 0.0
 	_ball.texture = RomStore.get_obj_sprite(NCG, 0, 2, 2, NCL, 0)
 	_ball.position = Vector2(0, -8)
 	for i in TRAIL:
@@ -51,19 +57,20 @@ func current_hit_box() -> Rect2:
 func _step() -> void:
 	_pt += 1
 	if not _up:
-		if _pt >= WAIT:
+		if _pt >= _wait:
 			_up = true
-			_bvy = JUMP_VY
+			_bvy = -(4.25 + randi_range(0, 9) / 8.0)
 			_hist.clear()
 			if on_screen(32.0):
 				PortSound.se("SE_EMY_BUBBLE")
 	else:
-		_bvy += GRAV
 		position.y += _bvy
+		_bvy = minf(_bvy + GRAV, MAX_FALL)
 		if position.y >= _rest and _bvy > 0.0:
 			position.y = _rest
 			_up = false
 			_pt = 0
+			_wait = randi_range(68, 96)
 			if on_screen(32.0):
 				PortSound.se("SE_EMY_BUBBLE_IN")
 	_hist.push_front(global_position)

@@ -104,7 +104,10 @@ def main():
         cam = []
     sym = simbolos()
     ok = mal = solo = 0
-    for key in sorted(set(orig) | set(port)):
+    # Monedas, monedas estrella y la bandera: en el original Mario las recoge al pasar (el recorrido
+    # forzado del port no recoge); agua, lava y efectos: controladores sin movimiento propio.
+    IGNORAR = {57, 235, 106, 32, 231, 234, 316, 317, 318, 319, 320, 315, 324, 325}
+    for key in sorted(k for k in set(orig) | set(port) if k[0] not in IGNORAR):
         a, b = orig.get(key, []), port.get(key, [])
         # Solo lo que pasa con el actor cerca de la pantalla (fuera, el original lo congela y lo borra
         # sin limpiar su memoria, y el port lo reinicia): borde de la cámara del original ± 96 px.
@@ -122,7 +125,9 @@ def main():
             if so is not None and (so[0] > 2 or so[1] > 2):
                 print('%3d %-26s (%d,%d) solo en el original: rx %.0f ry %.0f v %.2f/%.2f T%d' % ((key[0], name, key[1], key[2]) + so))
             continue
-        same = abs(so[0] - sp[0]) <= 8 and abs(so[1] - sp[1]) <= 8 and abs(so[2] - sp[2]) <= 0.07 and abs(so[3] - sp[3]) <= 0.07 and abs(so[4] - sp[4]) <= 8
+        # Periodo solo si hay un vaivén de verdad (los saltitos de menos de 2 px del suelo no cuentan).
+        per_ok = abs(so[4] - sp[4]) <= 8 or (so[0] < 2 and so[1] < 2) or (sp[0] < 2 and sp[1] < 2) or max(so[1], sp[1]) < 2
+        same = abs(so[0] - sp[0]) <= 8 and abs(so[1] - sp[1]) <= 8 and abs(so[2] - sp[2]) <= 0.07 and abs(so[3] - sp[3]) <= 0.07 and per_ok
         ok += same; mal += not same
         if not same and '--tramos' in sys.argv:
             print('      o: ' + describe([q[:3] for q in a])[:150])
