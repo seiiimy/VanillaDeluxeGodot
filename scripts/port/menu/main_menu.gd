@@ -467,7 +467,12 @@ func _animate() -> void:
 		var pos := Vector2(d.x, d.y)
 		var sc := Vector2.ONE
 		var a := 1.0
-		if d.g != 0 and _enter_t < 1.5:
+		if _leave_t >= 0.0:
+			var l := clampf(_leave_t / LEAVE, 0.0, 1.0)
+			var dir: Vector2 = DIRS[d.g] if d.g != 0 else Vector2.ZERO
+			pos += dir * 60.0 * l * l
+			a = 1.0 - l
+		elif d.g != 0 and _enter_t < 1.5:
 			var e := clampf((_enter_t - 0.06 * d.i) / 0.38, 0.0, 1.0)
 			pos += DIRS[d.g] * 60.0 * pow(1.0 - e, 3)
 			a = clampf(e * 1.8, 0.0, 1.0)
@@ -1120,6 +1125,8 @@ func _process(delta: float) -> void:
 	_enter_t += delta
 	_sel_t += delta
 	_press_t += delta
+	if _leave_t >= 0.0:
+		_leave_t += delta
 	if _layer:
 		_animate()
 	_toast_step(delta)
@@ -1319,28 +1326,55 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 ## Cambio de pantalla con fundido (la pantalla nueva se compone mientras está en negro).
-## Cambio de pantalla: la anterior se queda como foto encima y se desvanece mientras la nueva entra.
+## Cambio de pantalla al estilo del Wii. Entre pantallas del menú el fondo es el mismo: las piezas
+## de la pantalla actual salen deslizándose mientras lo fijo (título, paneles, ayuda) se funde con el
+## fondo limpio; luego entra lo de la nueva. Desde o hacia el título: fundido cruzado.
 func _go(s: int) -> void:
 	_going = true
 	_press_t = 0.0
-	await get_tree().create_timer(0.12).timeout   # que se vea el botón hundirse
-	await RenderingServer.frame_post_draw
-	var snap := TextureRect.new()
-	snap.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
-	snap.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	snap.stretch_mode = TextureRect.STRETCH_SCALE
-	snap.size = Vector2(K.W, K.H)
-	snap.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(snap)
-	move_child(snap, _fade.get_index())
-	_show(s)
-	_enter_t = 0.0
-	var tw := create_tween()
-	tw.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
-	tw.tween_property(snap, "modulate:a", 0.0, 0.32)
-	await tw.finished
-	snap.queue_free()
+	await get_tree().create_timer(0.1).timeout   # que se vea el botón hundirse
+	if state == S.TITLE or s == S.TITLE:
+		await RenderingServer.frame_post_draw
+		var snap := TextureRect.new()
+		snap.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+		snap.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		snap.stretch_mode = TextureRect.STRETCH_SCALE
+		snap.size = Vector2(K.W, K.H)
+		snap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(snap)
+		move_child(snap, _fade.get_index())
+		_show(s)
+		_enter_t = 0.0
+		var tw := create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+		tw.tween_property(snap, "modulate:a", 0.0, 0.35)
+		await tw.finished
+		snap.queue_free()
+	else:
+		var clean := TextureRect.new()
+		var bi := K.base(_flowers)
+		bi.convert(Image.FORMAT_RGB8)
+		clean.texture = ImageTexture.create_from_image(bi)
+		clean.size = Vector2(K.W, K.H)
+		clean.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		clean.modulate.a = 0.0
+		add_child(clean)
+		move_child(clean, _view.get_index() + 1)   # encima de lo fijo, debajo de las piezas
+		_leave_t = 0.0
+		var tw := create_tween().set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(clean, "modulate:a", 1.0, LEAVE)
+		await tw.finished
+		_leave_t = -1.0
+		_show(s)
+		_enter_t = 0.0
+		tw = create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+		tw.tween_property(clean, "modulate:a", 0.0, 0.28)
+		await tw.finished
+		clean.queue_free()
 	_going = false
+
+
+const LEAVE := 0.2
+var _leave_t := -1.0   # >= 0 mientras salen las piezas de la pantalla actual
 
 
 func _start(level: String, area: int) -> void:
