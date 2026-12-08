@@ -8,7 +8,7 @@ signal rom_failed(message: String)
 signal status(message: String)
 
 const CACHE_PATH := "user://nsmb_ds_cache.bin"
-const CACHE_VERSION := 26
+const CACHE_VERSION := 27
 const EXPECTED_CODE := "A2DE"
 const EXPECTED_SHA1 := "a22713711b5cd58dfbafc9688dadea66c59888ce"
 
@@ -205,7 +205,7 @@ func _on_files_dropped(paths: PackedStringArray) -> void:
 
 
 ## Todo lo necesario para cargar cualquier nivel (≈2,6 MB): cursos, tilesets y fondos.
-const LEVEL_PREFIXES := ["/course/", "/enemy/", "/obj/", "/polygon_unit/", "/BG_unt/", "/BG_ncg/", "/BG_ncl/", "/BG_nsc/", "/BG_pnl/", "/BG_chk/"]
+const LEVEL_PREFIXES := ["/player/", "/course/", "/enemy/", "/obj/", "/polygon_unit/", "/BG_unt/", "/BG_ncg/", "/BG_ncl/", "/BG_nsc/", "/BG_pnl/", "/BG_chk/"]
 ## Tablas del overlay 0 (USA A2DE) que convierten los números de tileset/fondo de cada zona en
 ## archivos (76 entradas de u32 = id de archivo − 131). Localizadas buscando las tablas que dan
 ## los archivos ya comprobados del 1-1 (índice 8) y de la sala subterránea (índice 35).

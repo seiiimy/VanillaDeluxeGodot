@@ -119,6 +119,8 @@ static func _default_bottom() -> bool:
 	return not PortWiiAssets.available()
 ## Objeto en reserva ("" si no hay). Se suelta con la acción "use_item" (Q / Select).
 static var reserve := ""
+## Options → HUD Style: Wii (vista ancha con el HUD del Wii) o DS.
+static var wii_hud := true
 var wide_hud: PortWideHud
 
 
@@ -129,12 +131,21 @@ func _place_bottom() -> void:
 	tree.root.content_scale_size = Vector2i(384, 408) if show_bottom else Vector2i(384, 216)
 	bottom_layer.visible = show_bottom
 	# Vista ancha (una sola pantalla) con el HUD estilo Wii si el jugador tiene sus archivos.
-	var wide := not show_bottom and wide_hud != null
+	var wide := not show_bottom and wide_hud != null and wii_hud
 	tree.root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if wide else Window.CONTENT_SCALE_MODE_VIEWPORT
 	hud.visible = not wide
 	if tree.root.mode == Window.MODE_WINDOWED and not Engine.is_embedded_in_editor():
-		var k := int(OS.get_environment("WIN_SCALE")) if OS.get_environment("WIN_SCALE") != "" else 2
-		tree.root.size = tree.root.content_scale_size * k
+		if OS.get_environment("WIN_SCALE") != "" or not has_node("/root/PortGame"):
+			var k := int(OS.get_environment("WIN_SCALE")) if OS.get_environment("WIN_SCALE") != "" else 2
+			tree.root.size = tree.root.content_scale_size * k
+		else:
+			# la resolución de Options; con las dos pantallas, la mayor escala entera que quepa
+			var ws: Vector2i = get_node("/root/PortGame").window_size()
+			if show_bottom:
+				var k := maxi(1, mini(ws.x / 384, ws.y / 408))
+				tree.root.size = Vector2i(384, 408) * k
+			else:
+				tree.root.size = ws
 	if wide_hud:
 		wide_hud.visible = wide
 	bottom_layer.offset = Vector2(0, PortCamera.GAME_SIZE.y)
@@ -208,7 +219,7 @@ func _build_ui() -> void:
 	clear_text.ds_origin = Vector2((PortCamera.GAME_SIZE.x - 256.0) / 2.0, PortCamera.GAME_SIZE.y - 192.0)
 	clear_text.view_w = PortCamera.GAME_SIZE.x
 	layer.add_child(clear_text)
-	layer.add_child(PortPauseHandler.new())
+	layer.add_child(PortPauseMenu.new())
 	layer.add_child(wipe)
 	# Pantalla inferior de la DS debajo del juego (Tab la muestra u oculta).
 	bottom_layer = CanvasLayer.new()
@@ -691,6 +702,8 @@ const DEATH_BLACK_FRAMES := 78
 
 
 func _on_died() -> void:
+	if has_node("/root/PortGame"):
+		get_node("/root/PortGame").rumble(0.5, 0.9, 0.5)
 	var dw := PortDeathWipe.new()
 	ui_layer.add_child(dw)
 	dw.center = PortCamera.GAME_SIZE / 2.0  # como en el original, hacia el centro de la pantalla
@@ -705,12 +718,30 @@ func _on_died() -> void:
 	carry_big = false
 	lives -= 1
 	if lives <= 0:
-		lives = START_LIVES
-		coins = 0
-		score = 0
-		checkpoint = Vector2.ZERO
-		star_coins = [false, false, false]
+		await _game_over()
+		return
 	_reload()
+
+
+## Game Over: letrero, se guardan 5 vidas en el archivo y se vuelve al menú (como en la DS, se
+## sigue desde lo último guardado).
+func _game_over() -> void:
+	var go := PortGameOver.new()
+	ui_layer.add_child(go)
+	sound.stop_bgm(false)
+	for i in 240:
+		await get_tree().physics_frame
+	lives = START_LIVES
+	coins = 0
+	score = 0
+	checkpoint = Vector2.ZERO
+	star_coins = [false, false, false]
+	if has_node("/root/PortGame"):
+		get_node("/root/PortGame").store_progress(lives, coins, score)
+	if allow_reload:
+		get_tree().change_scene_to_file("res://scenes/port/main_menu.tscn")
+	else:
+		_reload()
 
 
 func _update_hud() -> void:
@@ -795,8 +826,23 @@ func _end_level() -> void:
 					var k := 1.0 - n / 15.0
 					(ch as CanvasItem).modulate = Color(k, k, k, 1.0)
 		await get_tree().physics_frame
+	# progreso del archivo y siguiente nivel (1-1 … 1-4 encadenados; luego, al menú)
+	var game = get_node_or_null("/root/PortGame")
+	var next := ""
+	if game and game.slot >= 0:
+		game.level_cleared(level, star_coins, lives, coins, score)
+		next = game.NEXT_LEVEL.get(level, "")
 	checkpoint = Vector2.ZERO
 	star_coins = [false, false, false]
+	if game and game.slot >= 0 and allow_reload:
+		if next != "":
+			level = next
+			area = 1
+			entry = -1
+			carry_time = -1.0
+		else:
+			get_tree().change_scene_to_file("res://scenes/port/main_menu.tscn")
+			return
 	_reload()
 
 

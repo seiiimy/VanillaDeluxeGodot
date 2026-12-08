@@ -22,6 +22,10 @@ var mario: PortMario
 var _viewport := SubViewport.new()
 var _sprite := Sprite2D.new()
 var _pivot := Node3D.new()
+## Personaje elegido en el menú ("mario" o "luigi"). En la DS, para un jugador, Luigi se maneja igual
+## que Mario: cambian el modelo y las animaciones propias (pl_luigi: L_wait, L_walk, L_run).
+static var character := OS.get_environment("PLAYER") if OS.get_environment("PLAYER") != "" else "mario"
+
 var _camera := Camera3D.new()
 var _models := {}             # Size -> {root, skel, rests, height, min_y}
 var _anims := []              # [NitroAnim]
@@ -30,40 +34,60 @@ var _frame := 0.0
 var _ok := false
 
 
+## Gorra suelta (la de Luigi si es él y se puede leer).
+static func _capm(index: int, ov := {}) -> NitroModel:
+	if character == "luigi":
+		var m := RomStore.get_model("/player/luigi_cap_LZ.bin", index, ov)
+		if m != null:
+			return m
+	return RomStore.get_model("/player/cap_model_LZ.bin", index, ov)
+
+
+## Archivo del personaje elegido (p. ej. "model" → /player/luigi_model_LZ.bin).
+static func _p(part: String) -> String:
+	return "/player/%s_%s_LZ.bin" % [character, part]
+
+
 static func load_assets() -> Dictionary:
 	# Cuerpo y cabeza tienen versión grande (índice 0) y pequeña (índice 1) en el ROM.
 	# Cabezas: matriz de textura del material (los ojos usan escala 2 con espejo: sin ella sale un solo ojo).
 	var T := {"@texmtx": 1}
-	var big := RomStore.get_model("/player/mario_model_LZ.bin", 0)
-	var small := RomStore.get_model("/player/mario_model_LZ.bin", 1)
-	var head := RomStore.get_model("/player/mario_head_cap_LZ.bin", 0, T)
-	var small_head := RomStore.get_model("/player/mario_head_cap_LZ.bin", 1, T)
+	var big := RomStore.get_model(_p("model"), 0)
+	var small := RomStore.get_model(_p("model"), 1)
+	var head := RomStore.get_model(_p("head_cap"), 0, T)
+	var small_head := RomStore.get_model(_p("head_cap"), 1, T)
 	var anims := []
-	for f in ["/player/pl_mario_LZ.bin", "/player/pl_LZ.bin", "/player/pl2_LZ.bin", "/player/plnovs_LZ.bin"]:
+	if character == "luigi":
+		var la := RomStore.get_anim("/player/pl_luigi_LZ.bin")
+		if la:
+			for nm in ["wait", "walk", "run"]:   # mismos nombres que los de Mario
+				if la.anims.has("L_" + nm) and not la.anims.has(nm):
+					la.anims[nm] = la.anims["L_" + nm]
+	for f in ["/player/pl_%s_LZ.bin" % character, "/player/pl_LZ.bin", "/player/pl2_LZ.bin", "/player/plnovs_LZ.bin"]:
 		var a := RomStore.get_anim(f)
 		if a:
 			anims.append(a)
 	# Mario de fuego: misma malla con la segunda paleta (512 bytes después) de cuerpo y cabeza,
 	# comprobado en la VRAM de texturas del original.
-	var fire_body := RomStore.get_model("/player/mario_model_LZ.bin", 0, {"@n_mario_body": 512})
-	var fire_head := RomStore.get_model("/player/mario_head_cap_LZ.bin", 0, {"@n_mario_head": 512, "@texmtx": 1})
-	var dead_head := RomStore.get_model("/player/mario_deadhead_LZ.bin", 0, T)
-	var small_dead_head := RomStore.get_model("/player/mario_deadhead_LZ.bin", 1, T)
+	var fire_body := RomStore.get_model(_p("model"), 0, {"@n_%s_body" % character: 512})
+	var fire_head := RomStore.get_model(_p("head_cap"), 0, {"@n_%s_head" % character: 512, "@texmtx": 1})
+	var dead_head := RomStore.get_model(_p("deadhead"), 0, T)
+	var small_dead_head := RomStore.get_model(_p("deadhead"), 1, T)
 	# Meta: cabeza sin gorra + gorra suelta animada (`cap_LZ`), como en el original.
 	var caps := {}
 	for i in 2:
-		caps[i] = [RomStore.get_model("/player/mario_head_nocap_LZ.bin", i, T), RomStore.get_model("/player/cap_model_LZ.bin", i, T)]
-	caps[2] = [RomStore.get_model("/player/mario_head_nocap_LZ.bin", 0, {"@n_mario_head": 512, "@texmtx": 1}), RomStore.get_model("/player/cap_model_LZ.bin", 0, {"@n_mario_head": 512, "@texmtx": 1})]
+		caps[i] = [RomStore.get_model(_p("head_nocap"), i, T), _capm(i, T)]
+	caps[2] = [RomStore.get_model(_p("head_nocap"), 0, {"@n_%s_head" % character: 512, "@texmtx": 1}), _capm(0, {"@n_%s_head" % character: 512, "@texmtx": 1})]
 	# Mario de hielo (flor de hielo de Mario vs Luigi): mismas mallas con los colores de hielo.
 	var I := {"~recolor": "ice", "@texmtx": 1}
-	var ice_body := RomStore.get_model("/player/mario_model_LZ.bin", 0, {"~recolor": "ice"})
-	var ice_head := RomStore.get_model("/player/mario_head_cap_LZ.bin", 0, I)
-	caps[3] = [RomStore.get_model("/player/mario_head_nocap_LZ.bin", 0, I), RomStore.get_model("/player/cap_model_LZ.bin", 0, I)]
+	var ice_body := RomStore.get_model(_p("model"), 0, {"~recolor": "ice"})
+	var ice_head := RomStore.get_model(_p("head_cap"), 0, I)
+	caps[3] = [RomStore.get_model(_p("head_nocap"), 0, I), _capm(0, I)]
 	# Super Hoja = traje de tanuki de MMIM: textura del traje sobre el mismo modelo.
 	var K := {"~recolor": "tanooki", "@texmtx": 1}
-	var leaf_body := RomStore.get_model("/player/mario_model_LZ.bin", 0, {"~recolor": "tanooki"})
-	var leaf_head := RomStore.get_model("/player/mario_head_cap_LZ.bin", 0, K)
-	caps[4] = [RomStore.get_model("/player/mario_head_nocap_LZ.bin", 0, K), RomStore.get_model("/player/cap_model_LZ.bin", 0, K)]
+	var leaf_body := RomStore.get_model(_p("model"), 0, {"~recolor": "tanooki"})
+	var leaf_head := RomStore.get_model(_p("head_cap"), 0, K)
+	caps[4] = [RomStore.get_model(_p("head_nocap"), 0, K), _capm(0, K)]
 	var ok := big != null and small != null and head != null and small_head != null
 	return {"ok": ok, "leaf_body": leaf_body, "leaf_head": leaf_head, "ice_body": ice_body, "ice_head": ice_head, "fire_body": fire_body, "fire_head": fire_head, "big": big, "small": small, "head": head, "small_head": small_head,
 		"dead_head": dead_head, "small_dead_head": small_dead_head, "anims": anims, "caps": caps,
@@ -144,11 +168,12 @@ func _ready() -> void:
 					var use_mm: bool = mmb  # la flor de hielo también: mismo UV que el MMIM, textura de hielo de MvL
 					var body_d = mm_json[PortMario.Size.SMALL] if k == PortMario.Size.SMALL else mm_json[PortMario.Size.BIG]
 					var pts = {"body": body_d} if use_mm else mvl.models["small" if k == PortMario.Size.SMALL else "large"]
-					_use_mvl(_models[k], pts, forms[k], false, k == PortMario.Size.SMALL, use_mm)
+					if character == "mario":   # las mallas y texturas de MvL/MMIM son de Mario
+						_use_mvl(_models[k], pts, forms[k], false, k == PortMario.Size.SMALL, use_mm)
 		# Super Hoja: el traje de tanuki de MMIM es otra malla entera (`mario_model`, con capucha y orejas)
 		# con su textura; así lo hace el propio mod (tanookiMesh + mat_mario_tanooki).
 		var tan = PortModAssets.json("tanooki.json")
-		if tan != null and _models.has(LEAF):
+		if tan != null and _models.has(LEAF) and character == "mario":
 			_use_mvl(_models[LEAF], {"body": tan}, "mmim_tanooki.png", true)
 		_spin_yaw = mvl.anims.get("tail_spin_yaw", [])
 		_mvl_anim = PortUnityAnim.new()
@@ -289,7 +314,7 @@ func _make(body: NitroModel, head_model: NitroModel, dead_model: NitroModel = nu
 			att.add_child(dead_node)
 		if cap_pair.size() == 2 and cap_pair[0] and cap_pair[1]:
 			nocap_node = cap_pair[0].build()
-			if body == RomStore.get_model("/player/mario_model_LZ.bin", 1):
+			if body == RomStore.get_model(_p("model"), 1):
 				# La cabeza sin gorra del pequeño (índice 1) es un 16 % más grande que su cabeza con
 				# gorra, al revés que en el grande (sin gorra un 5 % menor): se iguala esa proporción.
 				nocap_node.scale = Vector3.ONE * 0.817

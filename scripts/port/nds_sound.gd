@@ -25,6 +25,9 @@ var _seqs := []                  # secuencias en curso
 var _acc := 0.0
 var _bgm: Dictionary = {}
 var master_db := 0.0
+## Volumen de Options (música y efectos por separado), en dB; lo pone PortGame.
+static var music_db := 0.0
+static var sfx_db := 0.0
 var _last_pf := -1
 static var instance: PortSound
 ## Golpes de la música ("¡bah!"): la secuencia del nivel pone su variable 2 a >0 y los Goombas dan
@@ -51,7 +54,7 @@ static func mod_se(name: String, fallback := "") -> void:
 		print("SE ", Engine.get_physics_frames(), " mod:", name)
 	var p := AudioStreamPlayer.new()
 	p.stream = st
-	p.volume_db = instance.master_db + MOD_DB
+	p.volume_db = instance.master_db + MOD_DB + sfx_db
 	instance.add_child(p)
 	p.finished.connect(p.queue_free)
 	p.play()
@@ -403,6 +406,11 @@ func stop_se(name: String) -> void:
 
 
 func play_se(name: String) -> void:
+	# voces: con Luigi, su versión (SE_VOC_MA_… → SE_VOC_LU_…) si existe
+	if PortMarioView.character == "luigi" and name.begins_with("SE_VOC_MA_") and ensure_loaded():
+		var lu := "SE_VOC_LU_" + name.substr(10)
+		if _sar_names.has(lu):
+			name = lu
 	if not ensure_loaded() or not _sar_names.has(name):
 		return
 	if OS.get_environment("SELOG") != "":
@@ -967,7 +975,7 @@ func _apply_voice(i: int) -> void:
 	var p := _players[i]
 	# Nivel por voz igual al de los registros del SPU; OUTPUT_DB iguala el volumen final
 	# (RMS de la música del nivel medido en melonDS: -5,2 dB respecto a la mezcla directa).
-	p.volume_db = float(db10) / 10.0 + master_db + OUTPUT_DB
+	p.volume_db = float(db10) / 10.0 + master_db + OUTPUT_DB + (music_db if s.get("bgm", false) else sfx_db)
 	var bi := AudioServer.get_bus_index(p.bus)
 	if bi >= 0:
 		var pan: int = clampi(int(t.pan) + int(v.rpan) - 64, 0, 127)

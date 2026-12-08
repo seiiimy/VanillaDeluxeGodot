@@ -917,6 +917,15 @@ Escena del 1-1 construida en tiempo de ejecución a partir del ROM del jugador.
 - 811 `_arrive_on_vine` Llegada trepando (entrada tipo 21, destino de la planta del 1-1): Mario aparece agarrado a
 
 
+## scripts/port/game.gd  (autoload PortGame, clase VDGame)
+- Ajustes de Options (OPTS, `user://vd_settings_v2.json`) y partidas (`user://vd_saves.json`): `apply()` (pantalla,
+  filtro, resolución, vsync, FPS, volumen de música/efectos por separado, HUD, silencio en segundo plano,
+  controles reasignados, Run Toggle, vibración), `level_cleared()` (Monedas Estrella por nivel, vidas, monedas,
+  puntos; Auto Save), `store_progress()`, `NEXT_LEVEL` (1-1 … 1-4 encadenados hasta que haya mapa).
+- `menu/pause_menu.gd` (PortPauseMenu: Continue / Exit) y `menu/game_over.gd` (PortGameOver).
+- Luigi: `PortMarioView.character` ("mario"/"luigi", o `PLAYER=luigi`): modelos luigi_* y pl_luigi (L_wait, L_walk,
+  L_run); voces SE_VOC_LU_; las mallas de MvL/MMIM solo para Mario (sus animaciones sí).
+
 ## scripts/port/menu/  (menú principal: el concepto aprobado v17, estilo NSMB Wii)
 - `main_menu.gd` (escena `scenes/port/main_menu.tscn`): Título (el del DS en panorámico) → Select a Game →
   Archivos → Choose a Player → juego; Mario Vs. Luigi, Minigames (pendiente) y Options. Cada pantalla se

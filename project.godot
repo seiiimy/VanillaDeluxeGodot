@@ -18,6 +18,7 @@ run/max_fps=60
 [autoload]
 
 RomStore="*res://scripts/port/rom_store.gd"
+PortGame="*res://scripts/port/game.gd"
 
 [display]
 

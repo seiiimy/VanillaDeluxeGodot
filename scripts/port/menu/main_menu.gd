@@ -10,7 +10,7 @@ const WorldScript := preload("res://scripts/port/world_1_1.gd")
 const SAVE_PATH := "user://vd_saves.json"
 const SETTINGS_PATH := "user://vd_settings_v2.json"
 
-enum S { TITLE, GAME, FILES, PLAYER, MVL, OPTIONS }
+enum S { TITLE, GAME, FILES, PLAYER, MVL, OPTIONS, REMAP, SOUND }
 
 const MODES := [["Mario Game", Color8(70, 180, 40)], ["Mario Vs. Luigi", Color8(30, 150, 110)],
 	["Minigames", Color8(40, 150, 160)], ["Options", Color8(110, 90, 210)]]
@@ -18,26 +18,7 @@ const MODE_DESC := ["Play through 8 worlds!", "Race a friend to the Big Stars!",
 	"Touch-screen fun for everyone!", "Video, audio, controls and more."]
 const CATS := [["Video", Color8(40, 120, 220)], ["Audio", Color8(220, 120, 40)], ["Controls", Color8(40, 160, 90)],
 	["Game", Color8(170, 60, 160)], ["Save Data", Color8(90, 90, 100)]]
-## Ajustes: [clave, etiqueta, valores] (sin valores = acción "Open"). El primer valor es el de fábrica.
-const OPTS := {
-	"Video": [["screen", "Screen", ["16:9 Widescreen", "DS (2 screens)"]],
-		["resolution", "Resolution", ["1920 x 1080", "1280 x 720", "2560 x 1440", "3840 x 2160"]],
-		["fps", "Frame Rate", ["60 FPS", "30 FPS"]], ["filter", "Filter", ["Pixel Perfect", "Smooth"]],
-		["fullscreen", "Fullscreen", ["On", "Off"]], ["vsync", "V-Sync", ["On", "Off"]]],
-	"Audio": [["music", "Music Volume", ["8 / 10", "9 / 10", "10 / 10", "0 / 10", "1 / 10", "2 / 10", "3 / 10", "4 / 10", "5 / 10", "6 / 10", "7 / 10"]],
-		["sfx", "Sound Effects", ["8 / 10", "9 / 10", "10 / 10", "0 / 10", "1 / 10", "2 / 10", "3 / 10", "4 / 10", "5 / 10", "6 / 10", "7 / 10"]],
-		["mode", "Sound Mode", ["Surround", "Stereo", "Headphones"]], ["dsmusic", "Original DS Music", ["On", "Off"]],
-		["mute", "Mute in Background", ["On", "Off"]], ["soundtest", "Sound Test", []]],
-	"Controls": [["device", "Device", ["Gamepad", "Keyboard"]], ["remap", "Remap Buttons", []],
-		["prompts", "Button Prompts", ["Nintendo", "Xbox", "PlayStation"]], ["runtoggle", "Run Toggle", ["Off", "On"]],
-		["rumble", "Rumble", ["On", "Off"]], ["touch", "Touch Screen", ["Mouse", "Off"]]],
-	"Game": [["lang", "Language", ["English"]], ["hud", "HUD Style", ["DS", "Wii"]],
-		["bottom", "DS Bottom Screen", ["Side Panel", "Hidden"]], ["schud", "Star Coin HUD", ["On", "Off"]],
-		["physics", "Original Physics", ["On"]], ["timer", "Show Timer", ["On", "Off"]]],
-	"Save Data": [["autosave", "Auto Save", ["On", "Off"]], ["importds", "Import DS Save (.sav)", []],
-		["export", "Export Save", []], ["import", "Import Save", []], ["folder", "Save Folder", []],
-		["deleteall", "Delete All Data", []]],
-}
+const OPTS := VDGame.OPTS
 ## Skins: [nombre, desbloqueada, requisito]
 const SKINS := [["Classic", true, ""], ["Fire", false, "Clear World 2"], ["Retro", false, "80 Star Coins"], ["Gold", false, "All Star Coins"]]
 const RULES := [["Wins", ["2", "3", "5", "1"]], ["Big Stars", ["5", "3", "10", "1"]], ["Lives", ["Endless", "1", "3", "5"]], ["Course", ["Choose", "Random"]]]
@@ -106,7 +87,9 @@ func _ready() -> void:
 	_apply_settings()
 	await _render_models()
 	_busy = false
-	_show(S.TITLE)
+	var back: bool = _game().back_from_game
+	_game().back_from_game = false
+	_show(S.GAME if back else S.TITLE)
 	_enter_t = 0.0
 	create_tween().tween_property(_fade, "color:a", 0.0, 0.35)
 	# el fondo común lleva un desenfoque lento: se prepara mientras se ve el título
@@ -310,60 +293,40 @@ func _viewport(sz: Vector2i, msaa: bool, cam_size: float, cam_pos: Vector3, ambi
 
 # --- Datos -------------------------------------------------------------------------------------
 
+func _game() -> VDGame:
+	return get_node("/root/PortGame")
+
+
 func _load() -> void:
-	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH)) if FileAccess.file_exists(SAVE_PATH) else null
-	saves = d if d is Array and d.size() == 3 else [{}, {}, {}]
-	if OS.get_environment("MENU_TEST") != "":
-		# datos de ejemplo del concepto (no se guardan)
-		saves = [{"world": 1, "lives": 5, "coins": 1234, "star_coins": 45, "last_star_coins": 2}, {}, {}]
-	var st = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH)) if FileAccess.file_exists(SETTINGS_PATH) else null
-	settings = st if st is Dictionary else {}
+	saves = _game().saves
+	settings = _game().settings
 
 
 func _save() -> void:
-	var f := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(saves))
-	f = FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
-	if f:
-		f.store_string(JSON.stringify(settings))
+	_game().save_all()
 
 
 func _opt(key: String) -> int:
-	return int(settings.get(key, 0))
+	return _game().opt(key)
 
 
 func _opt_value(key: String) -> String:
-	for c in OPTS:
-		for o in OPTS[c]:
-			if o[0] == key and o[2].size() > 0:
-				return o[2][_opt(key) % o[2].size()]
-	return ""
+	return _game().value(key)
 
 
 func _apply_settings() -> void:
-	if OS.get_environment("SWEEP") != "" or DisplayServer.get_name() == "headless" or OS.get_environment("MENU_TEST") != "":
-		return
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if _opt_value("fullscreen") == "On" else DisplayServer.WINDOW_MODE_WINDOWED)
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if _opt_value("vsync") == "On" else DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = 60 if _opt_value("fps") == "60 FPS" else 30
-	WorldScript.show_bottom = _opt("screen") == 1
-	var vol := int(_opt_value("music").split(" ")[0])
-	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, vol / 10.0)))
+	_game().apply()
 
 
 func _star_total() -> int:
-	var n := 0
-	for s in saves:
-		n += int(s.get("star_coins", 0))
-	return n
+	return _game().star_total()
 
 
 # --- Pantallas ---------------------------------------------------------------------------------
 
 func _show(s: int) -> void:
 	state = s
-	if s != S.OPTIONS:
+	if s != S.OPTIONS and s != S.REMAP and s != S.SOUND:
 		row = 0
 	if s == S.PLAYER:
 		sel = 0 if character == "mario" else 1
@@ -383,6 +346,8 @@ func _build() -> void:
 		S.PLAYER: C = _screen_player()
 		S.MVL: C = _screen_mvl()
 		S.OPTIONS: C = _screen_options()
+		S.REMAP: C = _screen_list("Remap Buttons", 2, _remap_rows(), [["UD", "Action"], ["A", "Change"], ["B", "Back"]])
+		S.SOUND: C = _screen_list("Sound Test", 1, _sound_rows(), [["UD", "Song"], ["A", "Play"], ["B", "Back"]])
 	var out := C.duplicate()
 	out.convert(Image.FORMAT_RGB8)   # como al guardar el concepto: se descarta el alfa
 	_view.texture = ImageTexture.create_from_image(out)
@@ -1073,7 +1038,7 @@ var _count_t := 0.0
 
 # --- Options -----------------------------------------------------------------------------------
 
-func _opt_row(label: String, val: String, selected: bool, w: int) -> Image:
+func _opt_row(label: String, val: String, selected: bool, w: int, arrows := true) -> Image:
 	var h := 52
 	var o := P.img(w, h + 8)
 	if selected:
@@ -1088,9 +1053,10 @@ func _opt_row(label: String, val: String, selected: bool, w: int) -> Image:
 	var x0 := w - 26 - vw
 	if v.get_width() > vw - 70:
 		v = P.lanczos(v, vw - 70, int(v.get_height() * float(vw - 70) / v.get_width()))
-	if val != "Open":
+	if val != "Open" and arrows:
 		P.comp(o, a1, x0, 4 + (h - a1.get_height()) / 2)
-	P.comp(o, a2, x0 + vw - a2.get_width(), 4 + (h - a2.get_height()) / 2)
+	if arrows:
+		P.comp(o, a2, x0 + vw - a2.get_width(), 4 + (h - a2.get_height()) / 2)
 	P.comp(o, v, x0 + (vw - v.get_width()) / 2, 4 + (h - v.get_height()) / 2)
 	return o
 
@@ -1211,7 +1177,51 @@ func _unhandled_input(e: InputEvent) -> void:
 	var lb: bool = (e is InputEventKey and e.physical_keycode == KEY_Q) or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_LEFT_SHOULDER)
 	var rb: bool = (e is InputEventKey and e.physical_keycode == KEY_E) or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_RIGHT_SHOULDER)
 	var pad2: bool = (e is InputEventJoypadButton or e is InputEventJoypadMotion) and e.device == 1
+	if state == S.REMAP and _waiting:
+		# la siguiente tecla o botón del mando es la nueva asignación (Esc cancela)
+		if e is InputEventKey and (e as InputEventKey).physical_keycode == KEY_ESCAPE:
+			_waiting = false
+		elif e is InputEventKey or e is InputEventJoypadButton:
+			_game().set_binding(VDGame.REMAP[row][0], e)
+			_waiting = false
+		else:
+			return
+		_build()
+		return
 	match state:
+		S.REMAP:
+			var n := VDGame.REMAP.size() + 1
+			if up or down:
+				row = posmod(row + (1 if down else -1), n)
+				_build()
+			elif a:
+				if row == n - 1:
+					_game().reset_bindings()
+					_say("Controls reset")
+				else:
+					_waiting = true
+				_build()
+			elif b:
+				row = 1
+				_go(S.OPTIONS)
+		S.SOUND:
+			var songs := _songs()
+			if up or down:
+				row = posmod(row + (1 if down else -1), maxi(songs.size(), 1))
+				_build()
+			elif a and not songs.is_empty():
+				if _snd == null:
+					_snd = PortSound.new()
+					add_child(_snd)
+				_snd.play_bgm(songs[row])
+				_playing = songs[row]
+				_build()
+			elif b:
+				if _snd:
+					_snd.stop_bgm(false)
+				_playing = ""
+				row = 5
+				_go(S.OPTIONS)
 		S.TITLE:
 			if a or start:
 				sel = 0
@@ -1236,6 +1246,7 @@ func _unhandled_input(e: InputEvent) -> void:
 				if saves[sel].is_empty():
 					saves[sel] = {"world": 1, "lives": 5, "coins": 0, "star_coins": 0}
 					_save()
+				_file = sel
 				_go(S.PLAYER)
 			elif x_btn and not saves[sel].is_empty():
 				saves[sel] = {}
@@ -1268,9 +1279,11 @@ func _unhandled_input(e: InputEvent) -> void:
 					return
 				character = ["mario", "luigi"][sel]
 				skin = skin_sel
+				PortMarioView.character = character
 				_press_t = 0.0
-				_start("A01", 1)
+				_start(_next_level(saves[_file]), 1)
 			elif b:
+				sel = _file
 				_go(S.FILES)
 		S.MVL:
 			var p := 1 if pad2 else 0
@@ -1315,9 +1328,21 @@ func _unhandled_input(e: InputEvent) -> void:
 				var o: Array = rows_[row]
 				if o[2].is_empty():
 					if o[0] == "deleteall":
-						saves = [{}, {}, {}]
+						for k in 3:
+							saves[k] = {}
 						_save()
 						_say("All data deleted")
+					elif o[0] == "remap":
+						row = 0
+						_waiting = false
+						_go(S.REMAP)
+					elif o[0] == "soundtest":
+						row = 0
+						_go(S.SOUND)
+					elif o[0] == "folder":
+						OS.shell_open(ProjectSettings.globalize_path("user://"))
+					elif o[0] == "export" or o[0] == "import":
+						_file_dialog(o[0] == "export")
 					else:
 						_say(o[1] + ": coming soon")
 			elif b:
@@ -1377,6 +1402,103 @@ const LEAVE := 0.2
 var _leave_t := -1.0   # >= 0 mientras salen las piezas de la pantalla actual
 
 
+var _file := 0   # archivo elegido en Select a File
+var _waiting := false   # Remap: esperando la tecla nueva
+var _snd: PortSound     # Sound Test
+var _playing := ""
+
+
+func _remap_rows() -> Array:
+	var rows := []
+	for i in VDGame.REMAP.size():
+		var r: Array = VDGame.REMAP[i]
+		var v: String = "Press a key..." if _waiting and i == row else _game().binding_text(r[0])
+		rows.append([r[1], v])
+	rows.append(["Reset to Default", "Open"])
+	return rows
+
+
+func _songs() -> Array:
+	PortSound.ensure_loaded()
+	var out := []
+	for k in PortSound._seq_names:
+		if String(k).begins_with("BGM_"):
+			out.append(k)
+	out.sort()
+	return out
+
+
+func _sound_rows() -> Array:
+	var rows := []
+	for nm in _songs():
+		rows.append([nm.substr(4).capitalize(), "Playing" if nm == _playing else "Open"])
+	return rows
+
+
+## Pantalla de lista dentro de Options (reasignar botones, prueba de sonido): como Options, con la
+## categoría marcada a la izquierda y 6 filas visibles que se desplazan con la selección.
+func _screen_list(title: String, cat_i: int, rows: Array, hint: Array) -> Image:
+	var C := _base(title)
+	for i in CATS.size():
+		var b := _button(CATS[i][0], CATS[i][1], i == cat_i, null, 300, 58, 0.5)
+		_spr(K.shadow(b, 4, 90), K.M - 8, K.BAND_T - 10 + i * 72, 1, "sel" if i == cat_i else "", {"pivot": Vector2(b.get_width() / 2.0, b.get_height() / 2.0)})
+	var x := K.M + 300 + 40
+	var w := K.W - K.M - x
+	var panel := P.img(w, 350)
+	P.rrect(panel, 0, 0, w - 1, 349, 24, Color8(255, 255, 255, 60))
+	P.comp(C, panel, x, K.BAND_T - 8)
+	var top := clampi(row - 2, 0, maxi(0, rows.size() - 6))
+	for k in mini(6, rows.size()):
+		var r := top + k
+		var sel_ := r == row
+		var img := _opt_row(rows[r][0], rows[r][1], sel_, w - 28, false)
+		if sel_:
+			_spr(img, x + 14, K.BAND_T + 4 + k * 56, 2, "pop", {"key": "l%d_%s" % [r, rows[r][1]]})
+		else:
+			_spr(img, x + 14, K.BAND_T + 4 + k * 56, 2)
+	_hint(C, hint)
+	_back(C)
+	return C
+
+
+## Exportar o importar las partidas (archivo .json) con el diálogo del sistema.
+func _file_dialog(export: bool) -> void:
+	var fd := FileDialog.new()
+	fd.use_native_dialog = true
+	fd.access = FileDialog.ACCESS_FILESYSTEM
+	fd.file_mode = FileDialog.FILE_MODE_SAVE_FILE if export else FileDialog.FILE_MODE_OPEN_FILE
+	fd.filters = PackedStringArray(["*.json ; Vanilla Deluxe saves"])
+	fd.current_file = "vanilla_deluxe_saves.json"
+	add_child(fd)
+	fd.file_selected.connect(func(path: String):
+		if export:
+			var f := FileAccess.open(path, FileAccess.WRITE)
+			if f:
+				f.store_string(JSON.stringify(saves))
+				_say("Saves exported")
+		else:
+			var d = JSON.parse_string(FileAccess.get_file_as_string(path))
+			if d is Array and d.size() == 3:
+				for k in 3:
+					saves[k] = d[k] if d[k] is Dictionary else {}
+				_save()
+				_say("Saves imported")
+			else:
+				_say("Not a valid save file")
+		fd.queue_free())
+	fd.canceled.connect(fd.queue_free)
+	fd.popup_centered()
+
+
+## Primer nivel sin terminar de los que ya se encadenan (1-1 … 1-4); si están todos, el 1-1.
+func _next_level(sv: Dictionary) -> String:
+	var cleared: Dictionary = sv.get("cleared", {})
+	for l in ["A01", "A02", "A03", "A04"]:
+		if not cleared.has(l):
+			return l
+	return "A01"
+
+
 func _start(level: String, area: int) -> void:
 	_going = true
 	var tw := create_tween()
@@ -1386,4 +1508,13 @@ func _start(level: String, area: int) -> void:
 	WorldScript.area = area
 	WorldScript.entry = -1
 	WorldScript.checkpoint = Vector2.ZERO
+	# partida del archivo elegido
+	var g := _game()
+	g.slot = _file
+	var sv: Dictionary = saves[_file]
+	WorldScript.lives = int(sv.get("lives", 5))
+	WorldScript.coins = int(sv.get("coins", 0))
+	WorldScript.score = int(sv.get("score", 0))
+	WorldScript.star_coins = [false, false, false]
+	g.back_from_game = true
 	get_tree().change_scene_to_file("res://scenes/port/world_1_1.tscn")
