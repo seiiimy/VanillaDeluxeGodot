@@ -239,13 +239,13 @@ func _pose_flower(v: Dictionary, anim: NitroAnim, frame: int) -> void:
 
 
 ## Personaje en su SubViewport (cámara del concepto: ortográfica de 34 unidades, centro a 14).
-func _char_viewport(who: String, px: int, cam := 34.0) -> Dictionary:
+func _char_viewport(who: String, px: int, cam := 34.0, cam_y := 14.0) -> Dictionary:
 	var body := RomStore.get_model("/player/%s_model_LZ.bin" % who, 1)
 	var head := RomStore.get_model("/player/%s_head_cap_LZ.bin" % who, 1, {"@texmtx": 1})
 	var anim := RomStore.get_anim("/player/pl_%s_LZ.bin" % who)
 	if body == null or head == null or anim == null:
 		return {}
-	var sv := _viewport(Vector2i(px, px), true, cam, Vector3(0, 14, 100), 0.55, true)
+	var sv := _viewport(Vector2i(px, px), true, cam, Vector3(0, cam_y, 100), 0.55, true)
 	var pivot := Node3D.new()
 	sv.add_child(pivot)
 	var skel := body.build()
@@ -422,8 +422,9 @@ func _make_sprites() -> void:
 		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		if d.has("mod"):
 			tr.self_modulate = d.mod
-		d.i = counts.get(d.g, 0)
-		counts[d.g] = d.i + 1
+		d.i = counts.get(d.g, 0) if not d.has("ii") else d.ii
+		if not d.has("ii"):
+			counts[d.g] = d.i + 1
 		if d.has("key"):
 			keys[d.key] = true
 			if not _born.has(d.key):
@@ -511,6 +512,10 @@ func _animate() -> void:
 					_pose_char(cv, int(t * 60.0))
 				if d.get("hop", false):
 					pos.y -= _hop()
+				if d.has("ready") and _born.has(d.ready):
+					var ra := _t - float(_born[d.ready])   # salta al ponerse "Ready!"
+					if ra < 0.4:
+						pos.y -= 18.0 * sin(PI * ra / 0.4)
 			"tag":
 				pos.y -= _hop()
 		tr.position = pos
@@ -985,8 +990,6 @@ func _pcard(icon: String, c0: Color, c1: Color, frame: Color, pl: String) -> Ima
 		var t := float(yy) / CH
 		card.fill_rect(Rect2i(0, yy, CW, 1), Color8(int(c0.r8 * (1 - t) + c1.r8 * t), int(c0.g8 * (1 - t) + c1.g8 * t), int(c0.b8 * (1 - t) + c1.b8 * t)))
 	P.put_alpha(card, P.rr_mask(CW, CH, 0, 0, CW - 1, CH - 1, 14))
-	var ic := K.wtex(icon, 4.6 if icon.contains("mario") else 4.0)
-	P.comp(card, ic, (CW - ic.get_width()) / 2, (CH - ic.get_height()) / 2 - 14)
 	var p := K.text(pl, 0.5)
 	P.comp(card, K.shadow(p, 3, 140), 12, CH - p.get_height() - 10)
 	P.comp(fr, card, 11, 11)
@@ -1000,7 +1003,9 @@ func _screen_mvl() -> Image:
 	var xl := K.W / 2 - 190 - m.get_width()
 	var xr := K.W / 2 + 190
 	_spr(K.shadow(m), xl, K.BAND_T - 8, 1)
+	_mvl_char("mario", xl, 1, 0)
 	_spr(K.shadow(l), xr, K.BAND_T - 8, 2)
+	_mvl_char("luigi", xr, 2, 1)
 	for k in 2:
 		var x: int = [xl, xr][k]
 		var card: Image = [m, l][k]
@@ -1010,7 +1015,8 @@ func _screen_mvl() -> Image:
 			var rb := P.img(card.get_width(), 70)
 			P.comp(rb, K.bar(card.get_width() - 40, 64, K.DARK, 200), 20, 3)
 			P.comp(rb, rd, (card.get_width() - rd.get_width()) / 2, (70 - rd.get_height()) / 2)
-			_spr(rb, x, K.BAND_T - 8 + card.get_height() / 2 - 35, 0, "pop", {"key": "ready%d" % k})
+			# abajo de la tarjeta, para no tapar la cara del personaje
+			_spr(rb, x, K.BAND_T - 8 + card.get_height() - 70 - 44, 0, "pop", {"key": "ready%d" % k})
 			_spr(_nameplate(nm, false, 240, 48), x + (card.get_width() - 240) / 2, K.BAND_T - 8 + card.get_height() + 8, 3)
 		else:
 			_spr(_nameplate(nm, true, 240, 48, true), x + (card.get_width() - 240) / 2, K.BAND_T - 8 + card.get_height() + 8, 3,
@@ -1038,6 +1044,20 @@ func _screen_mvl() -> Image:
 	_hint(C, [["LR", "Skin"], ["UD", "Rules (1P)"], ["A", "Ready"], ["B", "Cancel"]])
 	_back(C)
 	return C
+
+
+## Personaje 3D (modelo de la ROM con su animación de espera) dentro de su tarjeta, nítido a cualquier tamaño.
+func _mvl_char(who: String, x: int, g: int, k: int) -> void:
+	const PX := 250
+	var key := "mvl_" + who
+	var cv: Dictionary = _live.get(key, {})
+	if cv.is_empty():
+		cv = _char_viewport(who, PX, 27.0, 12.5)
+		if cv.is_empty():
+			return
+		_live[key] = cv
+	_spr(cv.sv.get_texture(), x + 11 + (260 - PX) / 2, K.BAND_T - 8 + 11 + 2, g, "char",
+		{"who": key, "hop": false, "ready": "ready%d" % k, "size": Vector2(PX, PX), "ii": 0})
 
 
 var _countdown := 3
@@ -1299,17 +1319,27 @@ func _unhandled_input(e: InputEvent) -> void:
 
 
 ## Cambio de pantalla con fundido (la pantalla nueva se compone mientras está en negro).
+## Cambio de pantalla: la anterior se queda como foto encima y se desvanece mientras la nueva entra.
 func _go(s: int) -> void:
 	_going = true
 	_press_t = 0.0
-	var tw := create_tween()
-	tw.tween_property(_fade, "color:a", 1.0, 0.14)
-	await tw.finished
+	await get_tree().create_timer(0.12).timeout   # que se vea el botón hundirse
+	await RenderingServer.frame_post_draw
+	var snap := TextureRect.new()
+	snap.texture = ImageTexture.create_from_image(get_viewport().get_texture().get_image())
+	snap.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	snap.stretch_mode = TextureRect.STRETCH_SCALE
+	snap.size = Vector2(K.W, K.H)
+	snap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(snap)
+	move_child(snap, _fade.get_index())
 	_show(s)
 	_enter_t = 0.0
-	tw = create_tween()
-	tw.tween_property(_fade, "color:a", 0.0, 0.2)
+	var tw := create_tween()
+	tw.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_SINE)
+	tw.tween_property(snap, "modulate:a", 0.0, 0.32)
 	await tw.finished
+	snap.queue_free()
 	_going = false
 
 
