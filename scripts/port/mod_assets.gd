@@ -9,6 +9,7 @@ static var _json := {}
 ## Personaje del jugador: con Luigi ("luigi/"), las piezas del cuerpo se leen de mod_assets/luigi/
 ## (las mismas que las de Mario y con sus nombres; las saca import_mod_assets.py). Sin fallback a Mario.
 static var character_dir := ""
+static var _root := ""
 const CHAR_FILES := ["mmim_large", "mmim_small", "mmim_body_", "mvl_all", "mvl_eyes", "mvl_head", "mvl_cap"]
 ## Piezas propias de cada personaje si las hay (si no, las de Mario): casco de hélice y pañuelo de Luigi.
 const CHAR_OPTIONAL := ["mmim_polygon0_001", "scarf"]
@@ -30,12 +31,22 @@ static func root() -> String:
 	var env := OS.get_environment("MOD_ASSETS")
 	# Predeterminado: junto al proyecto (mod_assets/), en user://, o donde GENERAR.bat los deja
 	# (generar_mod_assets/mod_assets, hermana o madre del proyecto).
+	if env != "" and FileAccess.file_exists(env.path_join("ice_flower.png")):
+		return env
+	if _root != "":
+		return _root
+	# Si hay varias copias (p. ej. una vieja en user://), la más reciente: GENERAR.bat reescribe todo.
 	var proj := ProjectSettings.globalize_path("res://")
-	for d in [env, OS.get_user_data_dir().path_join("mod_assets"), proj.path_join("mod_assets"),
+	var best := ""
+	var best_t := -1
+	for d in [OS.get_user_data_dir().path_join("mod_assets"), proj.path_join("mod_assets"),
 			proj.path_join("../generar_mod_assets/mod_assets"), proj.path_join("../../generar_mod_assets/mod_assets")]:
-		if d != "" and FileAccess.file_exists(String(d).path_join("ice_flower.png")):
-			return d
-	return ""
+		var f := String(d).path_join("ice_flower.png")
+		if FileAccess.file_exists(f) and int(FileAccess.get_modified_time(f)) > best_t:
+			best = d
+			best_t = int(FileAccess.get_modified_time(f))
+	_root = best
+	return best
 
 
 static func available() -> bool:
