@@ -121,6 +121,9 @@ static func _default_bottom() -> bool:
 static var reserve := ""
 ## Options → HUD Style: Wii (vista ancha con el HUD del Wii) o DS.
 static var wii_hud := true
+## Options → DS Bottom Screen: la pantalla de abajo al lado de la de juego (Side Panel) o debajo (Below).
+static var side_panel := false
+var _wall: TextureRect
 var wide_hud: PortWideHud
 
 
@@ -128,7 +131,10 @@ func _place_bottom() -> void:
 	var tree := get_tree()
 	if tree == null:
 		return
-	tree.root.content_scale_size = Vector2i(384, 408) if show_bottom else Vector2i(384, 216)
+	var side := show_bottom and side_panel
+	var cs := Vector2i(640, 216) if side else (Vector2i(384, 408) if show_bottom else Vector2i(384, 216))
+	tree.root.content_scale_size = cs
+	camera.panel_w = 256.0 if side else 0.0
 	bottom_layer.visible = show_bottom
 	# Vista ancha (una sola pantalla) con el HUD estilo Wii si el jugador tiene sus archivos.
 	var wide := not show_bottom and wide_hud != null and wii_hud
@@ -142,14 +148,23 @@ func _place_bottom() -> void:
 			# la resolución de Options; con las dos pantallas, la mayor escala entera que quepa
 			var ws: Vector2i = get_node("/root/PortGame").window_size()
 			if show_bottom:
-				var k := maxi(1, mini(ws.x / 384, ws.y / 408))
-				tree.root.size = Vector2i(384, 408) * k
+				var k := maxi(1, mini(ws.x / cs.x, ws.y / cs.y))
+				tree.root.size = cs * k
 			else:
 				tree.root.size = ws
 	if wide_hud:
 		wide_hud.visible = wide
-	bottom_layer.offset = Vector2(0, PortCamera.GAME_SIZE.y)
-	bottom.position = Vector2((PortCamera.GAME_SIZE.x - 256.0) / 2.0, 0)
+	if side:
+		# Panel a la derecha: muro de fondo en toda la altura y la pantalla de abajo centrada.
+		bottom_layer.offset = Vector2(PortCamera.GAME_SIZE.x, 0)
+		bottom.position = Vector2(0, (PortCamera.GAME_SIZE.y - 192.0) / 2.0)
+		if _wall:
+			_wall.size = Vector2(256, PortCamera.GAME_SIZE.y)
+	else:
+		bottom_layer.offset = Vector2(0, PortCamera.GAME_SIZE.y)
+		bottom.position = Vector2((PortCamera.GAME_SIZE.x - 256.0) / 2.0, 0)
+		if _wall:
+			_wall.size = Vector2(PortCamera.GAME_SIZE.x, 192)
 
 
 func _use_reserve() -> void:
@@ -174,6 +189,14 @@ func _use_reserve() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("use_item"):
 		_use_reserve()
+	# Pantalla táctil (Controls → Touch Screen: Mouse): tocar la caja de objeto de la pantalla de abajo
+	# suelta el objeto guardado, como en la DS.
+	var mb := event as InputEventMouseButton
+	if mb and mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT and show_bottom and bottom_layer and bottom_layer.visible:
+		var pg := get_node_or_null("/root/PortGame")
+		if pg == null or pg.value("touch") == "Mouse":
+			if Rect2(184, 120, 64, 64).has_point(bottom.get_local_mouse_position()):
+				_use_reserve()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -226,6 +249,7 @@ func _build_ui() -> void:
 	bottom_layer.layer = 2
 	add_child(bottom_layer)
 	var wall := PortBottomScreen.wall_strip()
+	_wall = wall
 	if wall:
 		bottom_layer.add_child(wall)
 	bottom_layer.add_child(bottom)

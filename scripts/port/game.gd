@@ -16,11 +16,11 @@ const OPTS := {
 	"Audio": [["music", "Music Volume", VOL], ["sfx", "Sound Effects", VOL],
 		["mode", "Sound Mode", ["Surround", "Stereo", "Headphones"]], ["dsmusic", "Original DS Music", ["On", "Off"]],
 		["mute", "Mute in Background", ["On", "Off"]], ["soundtest", "Sound Test", []]],
-	"Controls": [["device", "Device", ["Gamepad", "Keyboard"]], ["remap", "Remap Buttons", []],
+	"Controls": [["device", "Device", ["Auto", "Gamepad", "Keyboard"]], ["remap", "Remap Buttons", []],
 		["prompts", "Button Prompts", ["Nintendo", "Xbox", "PlayStation"]], ["runtoggle", "Run Toggle", ["Off", "On"]],
 		["rumble", "Rumble", ["On", "Off"]], ["touch", "Touch Screen", ["Mouse", "Off"]]],
 	"Game": [["lang", "Language", ["English"]], ["hud", "HUD Style", ["Wii", "DS"]],
-		["bottom", "DS Bottom Screen", ["Side Panel", "Hidden"]], ["schud", "Star Coin HUD", ["On", "Off"]],
+		["bottom", "DS Bottom Screen", ["Side Panel", "Hidden", "Below"]], ["schud", "Star Coin HUD", ["On", "Off"]],
 		["physics", "Original Physics", ["On"]], ["timer", "Show Timer", ["On", "Off"]]],
 	"Save Data": [["autosave", "Auto Save", ["On", "Off"]], ["importds", "Import DS Save (.sav)", []],
 		["export", "Export Save", []], ["import", "Import Save", []], ["folder", "Save Folder", []],
@@ -94,8 +94,10 @@ func apply() -> void:
 		return   # pruebas sin ventana: todo como siempre
 	_apply_input()
 	_apply_hud()
-	PortSound.music_db = linear_to_db(maxf(0.0001, volume("music")))
+	# Original DS Music: Off = sin música de fondo (los efectos siguen).
+	PortSound.music_db = linear_to_db(maxf(0.0001, volume("music"))) if on("dsmusic") else -80.0
 	PortSound.sfx_db = linear_to_db(maxf(0.0001, volume("sfx")))
+	_apply_sound_mode()
 	if test:
 		return
 	var root := get_tree().root
@@ -126,8 +128,10 @@ func window_size() -> Vector2i:
 
 func _apply_hud() -> void:
 	var W := preload("res://scripts/port/world_1_1.gd")
+	# Pantalla de abajo de la DS (solo con el HUD de la DS): al lado, debajo u oculta (Tab la muestra/oculta).
 	if OS.get_environment("WIDE") == "":
-		W.show_bottom = opt("screen") == 1
+		W.show_bottom = value("hud") == "DS" and value("bottom") != "Hidden"
+	W.side_panel = value("bottom") == "Side Panel"
 	PortWideHud.show_timer = on("timer")
 	PortWideHud.show_stars = on("schud")
 	PortHud.show_timer = on("timer")
@@ -213,6 +217,7 @@ func _first(a: String, e: InputEvent) -> bool:
 
 
 ## Texto de la asignación actual de una acción ("Space / A").
+## Tecla o botón de una acción, según Controls → Device (teclado o mando) y Button Prompts.
 func binding_text(a: String) -> String:
 	var key := ""
 	var pad := ""
@@ -221,15 +226,41 @@ func binding_text(a: String) -> String:
 			key = OS.get_keycode_string(e.physical_keycode if e.physical_keycode != 0 else e.keycode)
 		elif e is InputEventJoypadButton and pad == "":
 			pad = _pad_name(e.button_index)
+	match value("device"):
+		"Keyboard":
+			return key if key != "" else "-"
+		"Gamepad":
+			return pad if pad != "" else "-"
 	return "%s / %s" % [key if key != "" else "-", pad if pad != "" else "-"]
 
 
+## Nombre del botón del mando con el estilo elegido (Godot numera por posición: A = abajo, B = derecha,
+## X = izquierda, Y = arriba).
 func _pad_name(b: int) -> String:
-	var names := {JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y",
-		JOY_BUTTON_START: "Start", JOY_BUTTON_BACK: "Select", JOY_BUTTON_LEFT_SHOULDER: "L",
-		JOY_BUTTON_RIGHT_SHOULDER: "R", JOY_BUTTON_DPAD_UP: "Up", JOY_BUTTON_DPAD_DOWN: "Down",
+	var face := {"Xbox": ["A", "B", "X", "Y"], "PlayStation": ["Cross", "Circle", "Square", "Triangle"],
+		"Nintendo": ["B", "A", "Y", "X"]}
+	var sh := {"Xbox": ["LB", "RB", "View", "Menu"], "PlayStation": ["L1", "R1", "Share", "Options"],
+		"Nintendo": ["L", "R", "-", "+"]}
+	var st := value("prompts")
+	var f: Array = face.get(st, face["Nintendo"])
+	var o: Array = sh.get(st, sh["Nintendo"])
+	var names := {JOY_BUTTON_A: f[0], JOY_BUTTON_B: f[1], JOY_BUTTON_X: f[2], JOY_BUTTON_Y: f[3],
+		JOY_BUTTON_LEFT_SHOULDER: o[0], JOY_BUTTON_RIGHT_SHOULDER: o[1], JOY_BUTTON_BACK: o[2],
+		JOY_BUTTON_START: o[3], JOY_BUTTON_DPAD_UP: "Up", JOY_BUTTON_DPAD_DOWN: "Down",
 		JOY_BUTTON_DPAD_LEFT: "Left", JOY_BUTTON_DPAD_RIGHT: "Right"}
 	return names.get(b, "Btn %d" % b)
+
+
+## Audio → Sound Mode: anchura estéreo en el bus principal (Surround más abierto, Headphones más cerrado).
+func _apply_sound_mode() -> void:
+	var fx: AudioEffectStereoEnhance = null
+	for i in AudioServer.get_bus_effect_count(0):
+		if AudioServer.get_bus_effect(0, i) is AudioEffectStereoEnhance:
+			fx = AudioServer.get_bus_effect(0, i)
+	if fx == null:
+		fx = AudioEffectStereoEnhance.new()
+		AudioServer.add_bus_effect(0, fx)
+	fx.pan_pullout = {"Surround": 1.5, "Stereo": 1.0, "Headphones": 0.6}.get(value("mode"), 1.0)
 
 
 func set_binding(a: String, e: InputEvent) -> void:

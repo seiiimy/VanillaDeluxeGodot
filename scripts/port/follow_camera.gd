@@ -11,6 +11,8 @@ extends Camera2D
 
 var target: Node2D
 var view_bottom := 496.0
+## Ancho del panel lateral (pantalla de abajo al lado), 0 sin él.
+var panel_w := 0.0
 var _x := 0.0
 var _y := 0.0
 var _lead := 96.0 / 256.0
@@ -119,7 +121,10 @@ func _physics_process(_delta: float) -> void:
 		return
 	var size := GAME_SIZE
 	var extra := get_viewport_rect().size.y - GAME_SIZE.y
-	offset = Vector2(0, extra / 2.0)
+	# Con la pantalla de abajo al lado, la vista de juego es la parte izquierda (384 px): la cámara se
+	# corre medio panel y no la recortan los límites de Godot (ya se acota aquí mismo).
+	offset = Vector2(panel_w / 2.0, extra / 2.0)
+	limit_enabled = panel_w <= 0.0
 	limit_bottom = int(view_bottom + extra)
 	var m := target as PortMario
 	var speed := absf(m.velocity.x) / PortMario.F if m else 0.0
@@ -230,10 +235,10 @@ func _physics_process(_delta: float) -> void:
 		else:
 			_y = maxf(_y, k.line + ds_top_off)
 	global_position = Vector2(round(_x), round(_y))
-	base_center = global_position + Vector2(0, extra / 2.0)
+	base_center = global_position + Vector2(panel_w / 2.0, extra / 2.0)
 	var k := goal_zoom / 4096.0
 	zoom = Vector2.ONE / k
-	offset = Vector2(0, extra / 2.0 * k)
+	offset = Vector2(panel_w / 2.0, extra / 2.0) * k
 	if goal_zoom != 4096:
 		var anchor := Vector2(floorf(_ds), round(_y) + hh)
 		global_position = anchor + (global_position - anchor) * k

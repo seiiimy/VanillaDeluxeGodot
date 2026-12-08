@@ -8,7 +8,7 @@ signal rom_failed(message: String)
 signal status(message: String)
 
 const CACHE_PATH := "user://nsmb_ds_cache.bin"
-const CACHE_VERSION := 27
+const CACHE_VERSION := 28
 const EXPECTED_CODE := "A2DE"
 const EXPECTED_SHA1 := "a22713711b5cd58dfbafc9688dadea66c59888ce"
 
@@ -63,6 +63,7 @@ const REQUIRED_FILES := [
 	"/uiStudio/UI_O_1P_game_in_d_ncg.bin", "/uiStudio/d_2d_UI_O_1P_game_in_b_d_ncg.bin",
 	"/uiStudio/d_2d_UI_O_1P_game_in_b_d_ncl.bin", "/uiStudio/d_2d_UI_O_1P_game_in_d_nsc.bin",
 	"/uiStudio/d_2d_UI_O_1P_game_in_kabe01_d_nsc.bin", "/uiStudio/d_2d_UI_O_1P_coursemap_d_nsc.bin",
+	"/uiStudio/UI_O_2P_game_in_d_ncg.bin", "/uiStudio/d_2d_UI_O_2P_game_in_o_ud_ncl.bin",
 	"/enemy/obj_big_kinoko.nsbmd", "/enemy/obj_big_kinoko.nsbca",
 	"/obj/A_text_marioclear_ncg.bin",
 	# Menú: Luigi (modelo y animaciones) y el logo del título

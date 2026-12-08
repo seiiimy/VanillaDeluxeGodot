@@ -57,7 +57,7 @@ func _ready() -> void:
 		_world_digits.append(_put(26, Vector2i(16, 16), 6, Vector2(37, 12) + o))
 		_put(94, Vector2i(16, 16), 1, Vector2(52, 12) + o)
 		_level_digits.append(_put(26, Vector2i(16, 16), 6, Vector2(68, 12) + o))
-	# Vidas: cabeza de Mario, "×" y número
+	# Vidas: cabeza del jugador (Mario o Luigi), "×" y número
 	_head(Vector2(175, 8))
 	for o in [Vector2(1, 1), Vector2.ZERO]:
 		_put(114, Vector2i(16, 16), 0, Vector2(197, 12) + o)
@@ -156,13 +156,26 @@ func set_level_label(level_code: String) -> void:
 		sp.texture = _obj(26 + 4 * (n - 1), Vector2i(16, 16), 6)
 
 
+## Cabeza de Luigi: la hoja de 1 jugador solo trae la de Mario; la de Luigi está en la de 2 jugadores
+## (`UI_O_2P_game_in_d_ncg`, tiles 13-21 tras la de Mario en 4-12, paleta 7 de `d_2d_UI_O_2P_game_in_o_ud_ncl`).
+const OBJ2_NCG := "/uiStudio/UI_O_2P_game_in_d_ncg.bin"
+const OBJ2_NCL := "/uiStudio/d_2d_UI_O_2P_game_in_o_ud_ncl.bin"
+var _g2 := PackedByteArray()
+var _p2 := PackedByteArray()
+
+
 func _head(pos: Vector2) -> Node2D:
 	var n := Node2D.new()
 	n.position = pos
 	add_child(n)
+	var luigi := PortMarioView.character == "luigi"
+	if luigi and _g2.is_empty():
+		_g2 = NdsRom.lz77(RomStore.get_file(OBJ2_NCG))
+		_p2 = NdsRom.lz77(RomStore.get_file(OBJ2_NCL))
+	luigi = luigi and not _g2.is_empty() and not _p2.is_empty()
 	for part in [[118, Vector2i(16, 16), Vector2(0, 0)], [122, Vector2i(8, 16), Vector2(16, 0)], [124, Vector2i(16, 8), Vector2(0, 16)], [126, Vector2i(8, 8), Vector2(16, 16)]]:
 		var s := Sprite2D.new()
-		s.texture = _obj(part[0], part[1], 7)
+		s.texture = PortHud.obj4(_g2, _p2, (part[0] - 118 + 13) * 32, part[1].x, part[1].y, 7) if luigi else _obj(part[0], part[1], 7)
 		s.centered = false
 		s.position = part[2]
 		n.add_child(s)

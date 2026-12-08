@@ -1181,7 +1181,8 @@ func _unhandled_input(e: InputEvent) -> void:
 		# la siguiente tecla o botón del mando es la nueva asignación (Esc cancela)
 		if e is InputEventKey and (e as InputEventKey).physical_keycode == KEY_ESCAPE:
 			_waiting = false
-		elif e is InputEventKey or e is InputEventJoypadButton:
+		elif (e is InputEventKey and _game().value("device") != "Gamepad") or (e is InputEventJoypadButton and _game().value("device") != "Keyboard"):
+			# solo del dispositivo elegido en Controls → Device
 			_game().set_binding(VDGame.REMAP[row][0], e)
 			_waiting = false
 		else:
@@ -1412,7 +1413,7 @@ func _remap_rows() -> Array:
 	var rows := []
 	for i in VDGame.REMAP.size():
 		var r: Array = VDGame.REMAP[i]
-		var v: String = "Press a key..." if _waiting and i == row else _game().binding_text(r[0])
+		var v: String = ({"Keyboard": "Press a key...", "Gamepad": "Press a button..."}.get(_game().value("device"), "Press a key or button...")) if _waiting and i == row else _game().binding_text(r[0])
 		rows.append([r[1], v])
 	rows.append(["Reset to Default", "Open"])
 	return rows
