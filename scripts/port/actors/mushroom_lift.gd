@@ -55,7 +55,9 @@ func _ready() -> void:
 			_move_amp = 4 * 16.0
 		"bouncy":
 			process_physics_priority = 20  # después de Mario, como el muelle
-			if n.call(8) > 0:
+			# Ancho: nybble 9 (medido, A05_1: el Koopa rojo cruza dos champiñones con nybble 8
+			# distinto y nybble 9 = 1, sin hueco entre ellos: los dos miden 96 px).
+			if n.call(9) > 0:
 				cap_path = "/enemy/I_kinoko_ashib_t.nsbtx"
 				stem_path = "/enemy/I_kinoko_kuki_t.nsbtx"
 				cap_w = 96.0

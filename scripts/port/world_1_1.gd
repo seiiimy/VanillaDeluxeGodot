@@ -85,6 +85,15 @@ func _ready() -> void:
 
 ## Música de la zona. 1-1 y su sala están medidas; el resto se elige por tileset (provisional).
 func _area_bgm() -> String:
+	# Como el original: la música es la de la vista (StageView.bgmID, NSMB-Code-Reference), que es el
+	# número de la secuencia en el sound_data.
+	var vb: Array = data.get("view_bgm", [])
+	if OS.get_environment("BGMLOG") != "":
+		print("BGM vista ", vb, " -> ", PortSound.seq_name(int(vb[0])) if not vb.is_empty() else "")
+	if not vb.is_empty():
+		var nm := PortSound.seq_name(int(vb[0]))
+		if nm != "":
+			return nm
 	if level == "A01" and area == 1:
 		return "BGM_CHIJOU_CONT"
 	var unt: String = level_cfg.tilesets[1].unt if level_cfg.has("tilesets") and level_cfg.tilesets.size() > 1 else ""
@@ -329,7 +338,14 @@ func _build_world() -> void:
 	mario = PortMario.new()
 	var start: Vector2 = data.entrances[0].pos if not data.entrances.is_empty() else Vector2(80, 464)
 	mario.position = checkpoint if checkpoint != Vector2.ZERO else start + Vector2(8, 16)
-	var arrive = _entrance(entry) if entry >= 0 else null
+	# Sin entrada pedida, la de la cabecera de la zona (StageHeader::entrances[0]): si es una tubería,
+	# Mario sale de ella como en el original (con el reloj parado).
+	var first := entry if entry >= 0 else (int(data.get("start_entrance", -1)) if checkpoint == Vector2.ZERO else -1)
+	var arrive = _entrance(first) if first >= 0 else null
+	if arrive == null and entry < 0 and checkpoint == Vector2.ZERO and not data.entrances.is_empty():
+		arrive = data.entrances[0]  # la de la cabecera no existe: la primera (medido, A02_3/A07_3)
+	if OS.get_environment("BGMLOG") != "" and arrive != null:
+		print("ENTRADA ", first, " tipo ", arrive.type, " ajustes ", arrive.flags)
 	if arrive != null:
 		mario.position = arrive.pos + (Vector2(16, 14) if arrive.type == 4 else Vector2(16, 34))
 		if not arrive.type in [3, 4, 5, 6]:
@@ -367,10 +383,12 @@ func _build_world() -> void:
 	if arrive != null and arrive.type in [3, 4, 5, 6]:
 		_in_pipe = true
 		# Medido: tubería del techo (tipo 4) baja 22 px; tubería del suelo (tipo 3) sube 34 px.
+		# Al empezar el nivel no hay espera (medido, A02_2: el reloj se para solo lo que dura la salida).
+		var wait := PIPE_EXIT_WAIT if entry >= 0 else 0
 		if arrive.type == 4:
-			mario.start_pipe(Vector2.DOWN, 22.0, PIPE_EXIT_WAIT)
+			mario.start_pipe(Vector2.DOWN, 22.0, wait)
 		else:
-			mario.start_pipe(Vector2.UP, 34.0, PIPE_EXIT_WAIT)
+			mario.start_pipe(Vector2.UP, 34.0, wait)
 		await mario.pipe_done
 		mario.end_pipe()
 		_in_pipe = false
@@ -514,7 +532,9 @@ func _physics_process(delta: float) -> void:
 			_midway_icon_t = 2  # el icono del mapa sale 2 fotogramas después
 		# Medido: sobre la base agarra el mástil con el centro a 6 px; en el aire, a ~2 px.
 		var reach := 6.0 if mario.global_position.y >= _goal_ground - 0.5 else 2.0
-		if _goal_x > 0.0 and mario.global_position.x >= _goal_x - reach and mario.global_position.y > _goal_top:
+		# (solo junto al mástil: en A06_1 Mario empieza a la derecha de una meta y no la agarra)
+		if _goal_x > 0.0 and mario.global_position.x >= _goal_x - reach and mario.global_position.x < _goal_x + 16.0 \
+				and mario.global_position.y > _goal_top:
 			_reach_goal()
 	if mario.state == PortMario.State.GOAL:
 		_goal_frame()
@@ -657,6 +677,8 @@ func _on_shrunk() -> void:
 
 ## En el original todo el nivel se congela mientras Mario está quieto al morir (30 fotogramas).
 func _on_dying() -> void:
+	if OS.get_environment("SWEEP") != "":
+		print("S0 muere en ", mario.global_position, " f ", Engine.get_physics_frames())
 	sound.play_bgm("BGM_DOWN")
 	for n in get_children():
 		if n != mario and n != camera and n != sound and not (n is CanvasLayer) and not (n is PortBackground):

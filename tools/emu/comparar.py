@@ -49,13 +49,14 @@ def sig(pts):
                                 for i in range(len(pts) - 1))
         c.pop(0.0, None)
         return c.most_common(1)[0][0] if c else 0.0
-    return (max(xs) - min(xs), max(ys) - min(ys), vt(1), vt(2), per(pts))
+    axes = [k for k, r in ((1, max(xs) - min(xs)), (2, max(ys) - min(ys))) if r >= 16]
+    return (max(xs) - min(xs), max(ys) - min(ys), vt(1), vt(2), per(pts, axes))
 
 
-def per(pts):
+def per(pts, axes=(1, 2)):
     """Fotogramas típicos entre cambios de sentido (0 si no hay): para ciclos (pirañas, Podoboo...)."""
     t = []
-    for k in (1, 2):
+    for k in axes:
         last = None
         for i in range(1, len(pts) - 1):
             if (pts[i][k] - pts[i - 1][k]) * (pts[i + 1][k] - pts[i][k]) < 0 or \
@@ -102,6 +103,10 @@ def main():
         cam = [float(x) for x in open('%s/%s_cam.txt' % (OUT, zone))]
     except OSError:
         cam = []
+    bo = [int(l.split()[1]) for l in open('%s/%s_orig.txt' % (OUT, zone)) if l.startswith('B ')]
+    bp = [int(l.split()[1]) for l in open('%s/%s_port.txt' % (OUT, zone)) if l.startswith('B ')]
+    if bo or bp:
+        print('golpes de música  orig %s | port %s' % (bo[:8], bp[:8]))
     sym = simbolos()
     ok = mal = solo = 0
     # Monedas, monedas estrella y la bandera: en el original Mario las recoge al pasar (el recorrido
@@ -126,8 +131,11 @@ def main():
                 print('%3d %-26s (%d,%d) solo en el original: rx %.0f ry %.0f v %.2f/%.2f T%d' % ((key[0], name, key[1], key[2]) + so))
             continue
         # Periodo solo si hay un vaivén de verdad (los saltitos de menos de 2 px del suelo no cuentan).
-        per_ok = abs(so[4] - sp[4]) <= 8 or (so[0] < 2 and so[1] < 2) or (sp[0] < 2 and sp[1] < 2) or max(so[1], sp[1]) < 2
-        same = abs(so[0] - sp[0]) <= 8 and abs(so[1] - sp[1]) <= 8 and abs(so[2] - sp[2]) <= 0.07 and abs(so[3] - sp[3]) <= 0.07 and per_ok
+        # El periodo y la vy "típica" solo cuentan en movimientos amplios: en saltitos de pocos px la
+        # muestra cada 2 f los hace ruidosos (los tramos de --tramos sirven para mirarlos).
+        per_ok = abs(so[4] - sp[4]) <= 8 or max(so[0], so[1], sp[0], sp[1]) < 16
+        vy_ok = abs(so[3] - sp[3]) <= 0.07 or max(so[1], sp[1]) < 16
+        same = abs(so[0] - sp[0]) <= 8 and abs(so[1] - sp[1]) <= 8 and abs(so[2] - sp[2]) <= 0.07 and vy_ok and per_ok
         ok += same; mal += not same
         if not same and '--tramos' in sys.argv:
             print('      o: ' + describe([q[:3] for q in a])[:150])

@@ -41,6 +41,7 @@ def main():
     rom = os.path.join(tmp, 'z.nds')
     make_rom(Rom(ROM), zone, None, rom)
     L = ['load %s/map.state' % H, 'press RIGHT 10', 'run 120', 'press A 6', 'run 420']
+    L.append('peekt T 20ca8b4')  # reloj del nivel al empezar (el port arranca su recorrido en el mismo valor)
     yy = int(-y * 4096) & 0xFFFFFFFF
     for f in range(frames):
         L += ['poke %x %x' % (MARIO, int((x0 + vx * f) * 4096) & 0xFFFFFFFF), 'poke %x %x' % (MARIO + 4, yy), 'run 1']
@@ -48,11 +49,14 @@ def main():
             L.append('objs')
         if f % 2 == 0:
             L.append('peek %x 4' % CAM)
+        L.append('peekt B 2088b9c')  # bgmVariables[2]: golpe de la música (saltito de los Goombas)
     s = os.path.join(tmp, 's.txt')
     open(s, 'w').write('\n'.join(L) + '\n')
     p = subprocess.run([H + '/harness', rom, s], capture_output=True, text=True)
     raw = p.stderr.splitlines()
+    t0 = next((int(l.split()[2], 16) / 4096 for l in raw if l.startswith('T ')), None)
     lines = [l for l in raw if l.startswith('O ')]
+    beats = [l for l in raw if l.startswith('B ') and not l.endswith('00000000') and not l.endswith('ffffffff')]
     cams = []
     f_now = 0
     for l in raw:
@@ -64,15 +68,16 @@ def main():
     f0 = int(lines[0].split()[1]) if lines else 0
     open('%s/%s_orig.txt' % (OUT, zone), 'w').write('\n'.join(
         'O %d %s' % ((int(l.split()[1]) - f0), ' '.join(l.split()[2:])) for l in lines) + '\n' +
-        '\n'.join('C %d %s' % (int(c.split()[1]) - f0, c.split()[2]) for c in cams) + '\n')
+        '\n'.join('C %d %s' % (int(c.split()[1]) - f0, c.split()[2]) for c in cams) + '\n' +
+        ''.join('B %d\n' % (int(b.split()[1]) - f0) for b in beats))
     # PORT
     camf = '%s/%s_cam.txt' % (OUT, zone)
     open(camf, 'w').write('\n'.join(c.split()[2] for c in cams) + '\n')  # cámara del original cada 2 f
-    env.update(FRAMES=str(frames + 32), SWEEP='%f,%f,%f' % (x0, y, vx), SWEEP_CAM=camf)
+    env.update(FRAMES=str(frames + 32 + 600), SWEEP='%f,%f,%f' % (x0, y, vx), SWEEP_CAM=camf, SWEEP_T=('%f' % t0) if t0 else '')
     out = subprocess.run([GODOT, '--headless', '--path', ROOT, '--fixed-fps', '60', 'res://port_tests/plat_check.tscn'],
                          env=env, capture_output=True, text=True, timeout=int(os.environ.get('TIMEOUT', '240'))).stdout
-    open('%s/%s_port.txt' % (OUT, zone), 'w').write('\n'.join(l for l in out.splitlines() if l.startswith(('P ', 'C '))) + '\n')
-    print('%s: %d fotogramas, port %d líneas, original %d líneas' % (zone, frames, out.count('\nP '), len(lines)))
+    open('%s/%s_port.txt' % (OUT, zone), 'w').write('\n'.join(l for l in out.splitlines() if l.startswith(('P ', 'C ', 'B ', 'S0 '))) + '\n')
+    print('%s: %d fotogramas, port %d líneas, original %d líneas, T %s' % (zone, frames, out.count('\nP '), len(lines), t0))
 
 
 if __name__ == '__main__':

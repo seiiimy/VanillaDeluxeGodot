@@ -2,6 +2,7 @@ extends Node
 # Reproduce el mismo guion de entradas que el emulador (solo pruebas locales).
 var world: Node
 var f := -1
+var _beat_log := 0
 var ev := {}
 var xy_log := []
 const MAP := {"RIGHT": "move_right", "LEFT": "move_left", "Y": "run", "A": "jump", "DOWN": "move_down"}
@@ -50,6 +51,9 @@ func _physics_process(_d: float) -> void:
 	if world == null or world.get("mario") == null:
 		return
 	f += 1
+	if PortSound.bgm_beat != _beat_log:
+		_beat_log = PortSound.bgm_beat
+		print("BEAT ", f)
 	if f == 0:
 		if OS.get_environment("START_TIME") != "":
 			world.time_left = float(OS.get_environment("START_TIME"))

@@ -4,6 +4,8 @@ extends Node
 ## se mantiene pulsada desde HOLDF; JUMPF=fotograma de un salto.
 var world: Node
 var f := 0
+var _s0 := -1
+var _beat_log := 0
 var _cams: PackedStringArray
 func _ready() -> void:
 	process_physics_priority = 20  # después de la cámara (10)
@@ -22,26 +24,34 @@ func _physics_process(_d: float) -> void:
 	# SWEEP="x0,y0,vx": desde el fotograma 30 Mario se desplaza solo (posición forzada) y cada 2 f se
 	# imprime "P f tipo cx cy x y" de cada actor creado por un sprite (comparación con melonDS).
 	var sw := OS.get_environment("SWEEP")
-	if sw != "" and f >= 30:
+	# SWEEP_T: empezar cuando el reloj del nivel llegue a ese valor (el del original al empezar su
+	# recorrido), para que música, golpes de música y temporizadores vayan alineados con él.
+	if sw != "" and _s0 < 0 and f >= 30 and (OS.get_environment("SWEEP_T") == "" or world.time_left <= float(OS.get_environment("SWEEP_T"))):
+		_s0 = f
+		print("S0 %d tiempo %.4f musica %d mario %s %s" % [f, world.time_left, PortSound.bgm_beat_frame, m.state, m.global_position])
+	if sw != "" and _s0 >= 0:
 		var a := sw.split(",")
-		m.global_position = Vector2(float(a[0]) + float(a[2]) * (f - 30), float(a[1]))
+		m.global_position = Vector2(float(a[0]) + float(a[2]) * (f - _s0), float(a[1]))
 		m.velocity = Vector2.ZERO
 		world.camera.set("_locked", true)  # la cámara sigue a Mario sin el alcance gradual (como el original aquí)
 		# SWEEP_CAM: borde izquierdo de la cámara del original cada 2 f (trazar.py), para que los actores
 		# aparezcan en el mismo momento que en el original.
 		if _cams.is_empty() and OS.get_environment("SWEEP_CAM") != "":
 			_cams = FileAccess.get_file_as_string(OS.get_environment("SWEEP_CAM")).split("\n", false)
-		var ci := (f - 30) / 2
+		var ci := (f - _s0) / 2
 		if ci < _cams.size():
 			world.camera.set("_ds", float(_cams[ci]))  # después de la cámara (prioridad 20): borde izquierdo exacto
+		if PortSound.bgm_beat != _beat_log:
+			_beat_log = PortSound.bgm_beat
+			print("B %d" % [f - _s0])
 		if f % 60 == 0:
-			print("C %d %.1f %.1f %d %d" % [f - 30, world.camera.ds_left(), m.global_position.x, world.get_child_count(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+			print("C %d %.1f %.1f %d %d" % [f - _s0, world.camera.ds_left(), m.global_position.x, world.get_child_count(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 		if f % 2 == 0:
 			for c in world.get_children():
 				if c.has_meta("sprite") and c is Node2D:
 					var sp: Array = c.get_meta("sprite")
 					var tp: Vector2 = c.trace_pos() if c.has_method("trace_pos") else c.global_position
-					print("P %d %d %d %d %.3f %.3f" % [f - 30, sp[0], sp[1].x, sp[1].y, tp.x, tp.y])
+					print("P %d %d %d %d %.3f %.3f" % [f - _s0, sp[0], sp[1].x, sp[1].y, tp.x, tp.y])
 	if f == 30 and OS.get_environment("X") != "":
 		m.global_position = Vector2(float(OS.get_environment("X")), float(OS.get_environment("Y")))
 		m.velocity = Vector2.ZERO

@@ -2,12 +2,13 @@ class_name PortSeesaw
 extends AnimatableBody2D
 ## Sprite 75 «Seesaw lift»: tabla de 256 px (medida del modelo `enemy/seesaw.nsbmd`, que es un
 ## plano de 256×16 con la textura `seesaw_lift`) que gira sobre su centro según el peso de Mario.
-## Ángulo máximo y aceleraciones aproximados (no medidos).
+## Balanceo medido en el original (ver _physics_process).
 
 const WIDTH := 256.0
 const MAX_ANGLE := deg_to_rad(22.0)
 
-var _w := 0.0  # velocidad angular (rad/f)
+var _w := 16  # velocidad angular (unidades de 1/65536 de vuelta por fotograma)
+var _ang := 0
 
 
 func _ready() -> void:
@@ -40,13 +41,13 @@ func _ready() -> void:
 
 
 func _physics_process(_delta: float) -> void:
-	var m := PortPlatUtil.mario_of(self)
-	if PortPlatUtil.stands_on(m, self):
-		var k := clampf((m.global_position.x - global_position.x) / (WIDTH / 2.0), -1.0, 1.0)
-		_w += k * 0.0009
-	else:
-		_w += -rotation * 0.002
-	_w *= 0.94
-	rotation = clampf(rotation + _w, -MAX_ANGLE, MAX_ANGLE)
-	if absf(rotation) >= MAX_ANGLE:
-		_w = 0.0
+	# MEDIDO en melonDS (A02_1, rotación del objeto en la RAM): se balancea solo, sin depender de quién
+	# esté encima. Gira 16 unidades/f (65536 = 360°) y, al pasar de ±0x400, frena 2 unidades/f² hasta
+	# volver a ir a 16 en sentido contrario (unos ±6°, ida y vuelta en ~150 f).
+	# Sin medir: si Mario encima cambia algo (en el recorrido de medición no pisaba).
+	if _ang >= 0x400 and _w > -16:
+		_w -= 2
+	elif _ang <= -0x400 and _w < 16:
+		_w += 2
+	_ang += _w
+	rotation = float(_ang) / 65536.0 * TAU

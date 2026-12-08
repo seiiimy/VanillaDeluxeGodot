@@ -25,7 +25,12 @@ var _seqs := []                  # secuencias en curso
 var _acc := 0.0
 var _bgm: Dictionary = {}
 var master_db := 0.0
+var _last_pf := -1
 static var instance: PortSound
+## Golpes de la música ("¡bah!"): la secuencia del nivel pone su variable 2 a >0 y los Goombas dan
+## un saltito (Goomba::updateMusicEvents en NSMB-Code-Reference; bgmVariables[2] medido en melonDS).
+static var bgm_beat := 0
+static var bgm_beat_frame := -100
 
 
 static func se(name: String) -> void:
@@ -61,6 +66,16 @@ static func wii_se(wii_name: String, carrier: String) -> void:
 	PortWiiSound.override[carrier] = wii_name
 	se(carrier)
 	PortWiiSound.override.erase(carrier)
+
+
+## Nombre de la secuencia número `idx` del sound_data ("" si no existe).
+static func seq_name(idx: int) -> String:
+	if not ensure_loaded():
+		return ""
+	for k in _seq_names:
+		if _seq_names[k] == idx:
+			return k
+	return ""
 
 
 static func bgm(name: String) -> void:
@@ -331,6 +346,7 @@ static func _pick(ins: Dictionary, key: int) -> Dictionary:
 # --- Reproducción ---------------------------------------------------------------------------
 
 func _ready() -> void:
+	process_physics_priority = -100
 	instance = self
 	ensure_loaded()
 	for i in VOICES:
@@ -483,13 +499,32 @@ func _stop_seq(s: Dictionary) -> void:
 	_seqs.erase(s)
 
 
-func _process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
+	# El secuenciador avanza en el fotograma de física, antes que los actores (prioridad -100):
+	# en el original el "¡bah!" (variable 2) ya está puesto cuando los enemigos se actualizan.
 	if not _ok:
 		return
-	_acc += minf(delta, 0.1)
+	# El juego lee la variable 2 de la música (el "¡bah!") y la vuelve a poner a 0 (en la RAM del
+	# original dura 1 fotograma); sin esto, las músicas que la suben con "addvar" (BGM_WATER3)
+	# solo daban el primer golpe.
+	for sq in _seqs:
+		if sq.get("bgm", false) and sq.vars[2] != 0:
+			sq.vars[2] = 0
+	# El reloj del sonido avanza 1/59,8261 s por fotograma de juego (la DS va a 59,8261 Hz): así la
+	# música va al mismo paso que el juego que en el original (golpes de música medidos en melonDS).
+	var pf := Engine.get_physics_frames()
+	if _last_pf < 0:
+		_last_pf = pf
+	_acc += minf((pf - _last_pf) / 59.8261, 0.1) if pf > _last_pf else 0.0
+	_last_pf = pf
 	while _acc >= FRAME:
 		_acc -= FRAME
 		_sound_frame()
+
+
+func _process(_delta: float) -> void:
+	if not _ok:
+		return
 	for i in VOICES:
 		var v: Dictionary = _voices[i]
 		if v.on:
@@ -748,6 +783,8 @@ func _command(s: Dictionary, t: Dictionary) -> void:
 				t.pc += 3
 				_var_op(s, t, c, vi, val)
 			else:
+				if _dbg:
+					print("SND comando desconocido %02x en %s" % [c, s.get("name", "")])
 				t.end = true  # comando desconocido: se para la pista
 
 
@@ -761,6 +798,16 @@ static func _vars() -> Array:
 func _var_op(s: Dictionary, t: Dictionary, c: int, vi: int, val: int) -> void:
 	var v: Array = s.vars
 	vi &= 31
+	var before: int = v[vi]
+	_var_op2(s, t, c, vi, val, v)
+	if _dbg and s.get("bgm", false) and vi == 2:
+		print("SND var2 op %02x val %d antes %d después %d f %d" % [c, val, before, v[2], Engine.get_physics_frames()])
+	if s.get("bgm", false) and vi == 2 and v[2] > 0 and c <= 0xB6 and (before <= 0 or c == 0xB0):
+		bgm_beat += 1
+		bgm_beat_frame = Engine.get_physics_frames()
+
+
+func _var_op2(s: Dictionary, t: Dictionary, c: int, vi: int, val: int, v: Array) -> void:
 	match c:
 		0xB0: v[vi] = val
 		0xB1: v[vi] += val
