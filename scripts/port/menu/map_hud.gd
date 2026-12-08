@@ -228,7 +228,7 @@ func set_node(kind: String, has_slots: bool, got: Array, total_star_coins: int, 
 					s.centered = false
 					s.texture = t
 					s.scale = Vector2.ONE * 13.0 / t.get_height()
-					s.position = Vector2(26 + 15 * i, 21)
+					s.position = Vector2(26 + 15 * i, 25)   # debajo de las letras del Wii (más altas que las del DS)
 					top.add_child(s)
 					_slots.append(s)
 	else:
