@@ -310,5 +310,5 @@ func _build_bottom() -> void:
 		bottom.add_child(s)
 	_mini_mario = Sprite2D.new()
 	_mini_mario.centered = false
-	_mini_mario.texture = PortHud.obj4(_d, _p, B_MARIO + (128 if luigi else 0), 16, 16, 3)   # "L" de Luigi al lado de la "M"
+	_mini_mario.texture = PortHud.obj4(_d, _p, B_MARIO + (128 if luigi else 0), 16, 16, 1 if luigi else 3)   # "L": paleta 1 (verde y blanco, como la "M" roja y blanca)   # "L" de Luigi al lado de la "M"
 	bottom.add_child(_mini_mario)
