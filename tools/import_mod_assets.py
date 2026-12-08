@@ -1409,6 +1409,96 @@ def export_luigi_kitsune():
             print("Luigi kitsune: error", ex)
 
 
+# Traje de Luigi con la Super Hoja: como Mario (tanookiMesh = otra malla `mario_model` entera), el
+# MMIM cambia la malla del cuerpo. Se buscan las mallas enteras que no son la de Mario (16 huesos)
+# y las texturas de tanuki/kitsune/zorro; todo se anota en luigi_log.txt.
+def export_luigi_suit():
+    lsmr = None
+    for o_ in env.objects:
+        if o_.type.name == "SkinnedMeshRenderer":
+            try:
+                r_ = o_.read()
+                go_ = r_.m_GameObject.read()
+                nm_ = [t.m_GameObject.read().m_Name for t in chain_of(go_)]
+                if go_.m_Name == "mario_model_mg.001" and "LargeLuigi" in nm_:
+                    lsmr = r_
+            except Exception:
+                pass
+    for o_ in env.objects:
+        tn_ = o_.type.name
+        try:
+            nm = o_.peek_name()
+        except Exception:
+            continue
+        low = (nm or "").lower()
+        if tn_ in ("Texture2D", "Texture2DArray", "Material") and any(w in low for w in ("tanooki", "kitsune", "fox", "dw01", "luigi")):
+            try:
+                ob = o_.read()
+                if tn_ == "Material":
+                    envs_ = {k_: v_.m_Texture.read().m_Name for k_, v_ in ob.m_SavedProperties.m_TexEnvs if v_.m_Texture}
+                    print("Luigi traje: material", nm, envs_)
+                else:
+                    ims_ = ob.images if hasattr(ob, "images") else [ob.image]
+                    for li_, im_ in enumerate(ims_[:2]):
+                        im_.convert("RGBA").save(os.path.join(lout, "sdbg_%s_%d.png" % (nm.replace(" ", "_"), li_)))
+                    print("Luigi traje: textura", tn_, nm, ims_[0].size)
+            except Exception as ex:
+                print("Luigi traje: error", nm, ex)
+        if tn_ == "Mesh" and low in ("mario_model", "luigi_model", "kitsune", "luigi_tanooki", "tanookiluigi", "kitsuneluigi", "luigikitsune") or (tn_ == "Mesh" and any(w in low for w in ("tanooki", "kitsune", "fox"))):
+            try:
+                m_ = o_.read()
+                nb = len(m_.m_BindPose)
+                print("Luigi traje: malla", nm, "huesos", nb, "vértices", m_.m_VertexCount)
+                if nb == 16 and low == "mario_model":
+                    continue   # la de Mario
+                if lsmr is None or nb != len(lsmr.m_Bones):
+                    continue
+                h_ = MeshHandler(m_)
+                h_.process()
+                # Pose de enlace en el espacio de la raíz de Luigi grande (como export_luigi_body).
+                bts = [b.read() for b in lsmr.m_Bones]
+                names_ = [b.m_GameObject.read().m_Name for b in bts]
+                ri = names_.index("mario_all_root") if "mario_all_root" in names_ else 0
+                bch = chain_t(bts[ri])
+                bnm = [t.m_GameObject.read().m_Name for t in bch]
+                Mb = np.eye(4)
+                for t in bch[:bnm.index("mario_model_mg")]:
+                    Mb = mat4(t) @ Mb
+                bp = m_.m_BindPose[ri]
+                Br = np.array([[bp.e00, bp.e01, bp.e02, bp.e03], [bp.e10, bp.e11, bp.e12, bp.e13], [bp.e20, bp.e21, bp.e22, bp.e23], [0, 0, 0, 1]])
+                M_ = Mb @ Br
+                sc = 0.01
+                def _bn(n):
+                    while n.endswith("_end"):
+                        n = n[:-4]
+                    return {"head": "face_1"}.get(n, n)
+                def _src(n):
+                    while n.endswith("_end") and n[:-4] in names_:
+                        n = n[:-4]
+                    return n
+                jw = {}
+                for k_, n in enumerate(names_):
+                    b2 = m_.m_BindPose[k_]
+                    B2 = np.array([[b2.e00, b2.e01, b2.e02, b2.e03], [b2.e10, b2.e11, b2.e12, b2.e13], [b2.e20, b2.e21, b2.e22, b2.e23], [0, 0, 0, 1]])
+                    jw[n] = (M_ @ np.linalg.inv(B2))[:3, 3]
+                V = [(C * 100.0 * sc) @ (M_ @ np.array(list(p[:3]) + [1.0]))[:3] for p in h_.m_Vertices]
+                key = "kitsune_body" if not os.path.exists(os.path.join(lout, "kitsune_body.json")) else "kitsune_body_%s" % low
+                json.dump({"v": [[round(float(x), 4) for x in v] for v in V], "uv": [list(u[:2]) for u in h_.m_UV0],
+                           "w": [list(x) for x in h_.m_BoneWeights], "i": [list(x) for x in h_.m_BoneIndices],
+                           "bones": [_bn(n) for n in names_],
+                           "joints": [[round(float(x), 4) for x in (C * 100.0 * sc) @ jw[_src(n)]] for n in names_],
+                           "subs": [[list(t) for t in sm] for sm in h_.get_triangles()], "source": nm},
+                          open(os.path.join(lout, key + ".json"), "w"))
+                Va = np.array(V)
+                print("Luigi traje: guardado", key, Va.min(0).round(1).tolist(), Va.max(0).round(1).tolist())
+            except Exception as ex:
+                print("Luigi traje: error malla", nm, ex)
+
+
+try:
+    export_luigi_suit()
+except Exception as ex:
+    print("Luigi traje: error", ex)
 try:
     export_luigi_prop()
     export_luigi_prop("scarf", "scarf", "spin")   # pañuelo de Luigi (scarfluigi) del traje de tanuki

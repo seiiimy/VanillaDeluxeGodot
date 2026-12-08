@@ -185,8 +185,13 @@ func _ready() -> void:
 		# Luigi con la Super Hoja (kitsune del MMIM): su cuerpo con gorro y orejas de zorro.
 		if character == "luigi" and mmb and _models.has(LEAF) and mm_json[PortMario.Size.BIG] != null \
 				and PortModAssets.json("luigi/kitsune_hat.json") != null:
-			_use_mvl(_models[LEAF], {"body": mm_json[PortMario.Size.BIG]}, "mmim_body_0.png", false, false, true)
-			_mod_mesh("luigi/kitsune_hat", _models[LEAF].skel)
+			# Traje entero de Luigi (malla del MMIM que cambia el cuerpo, como el tanuki de Mario) si está.
+			var kb = PortModAssets.json("luigi/kitsune_body.json")
+			if kb != null and PortModAssets.tex("luigi/kitsune_body.png") != null:
+				_use_mvl(_models[LEAF], {"body": kb}, "luigi/kitsune_body.png", false, false, true)
+			else:
+				_use_mvl(_models[LEAF], {"body": mm_json[PortMario.Size.BIG]}, "mmim_body_0.png", false, false, true)
+				_mod_mesh("luigi/kitsune_hat", _models[LEAF].skel)
 			_mod_mesh("luigi/kitsune_ears", _models[LEAF].skel)
 		# Super Hoja: el traje de tanuki de MMIM es otra malla entera (`mario_model`, con capucha y orejas)
 		# con su textura; así lo hace el propio mod (tanookiMesh + mat_mario_tanooki).
