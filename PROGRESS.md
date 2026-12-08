@@ -1,5 +1,31 @@
 # PROGRESS
 
+## Plan para las próximas sesiones (8 dic 2026)
+Reglas de trabajo: modo ancho primero (DS después), tandas pequeñas, comprobar con números
+(diferencias de píxeles, `regresion.sh` 14/14, `niveles.sh N`), capturas/vídeo solo al final de cada tanda.
+Herramientas listas: `tools/emu/intro_track.py`, `port_tests/map_hud_shot.tscn` (NODE, WIDE, WII, WHO),
+`map_mario.tscn`, `map_video.tscn`, `intro_shot.tscn` (RS = resolución).
+
+1. **Cerrar el mapa del mundo 1** (1 tanda, barato)
+   - Colores de las casas Toad (preguntar al usuario o medir con el arnés en una partida avanzada).
+   - Mapa pequeño de abajo: quitar la máscara por tramos al abrir caminos.
+   - Hueco de Moneda Estrella lleno (gráfico real en `UI_O_1P_course_select_u_ncg`).
+   - Tablas junto a la casa Toad en modo ancho: confirmar con el usuario si se ocultan.
+2. **Marcador del mapa con diseños del Wii en modo ancho** (1-2 tandas)
+   - `Layout/corseSelectMenu`, `corseSelectUIGuide`, `worldCollectionCoin` (U8 + TPL ya soportados).
+3. **Guardar el poder de Mario entre niveles** (1 tanda): mapa grande/pequeño según el poder.
+4. **Efectos de la intro** (2-3 tandas, la más cara)
+   - Ampliar el arnés para volcar los polígonos 3D de las partículas por fotograma y reproducirlos
+     con las texturas del archivo SPA de la ROM (rayo, nube, humo, pájaros, polvo).
+5. **Mundos 2-8** (la mayor parte del trabajo; por amplitud, cola `generated/priorities.csv`)
+   - Plantillas `generic_spawner`, `generic_hazard`, `generic_shooter` primero; luego actores por
+     frecuencia (`python3 tools/mundo.py N`). Al acabar cada mundo: `niveles.sh N` + regresión + commit.
+   - Mapa de cada mundo: reutilizar world_map.gd con wN.nsbmd/wN_move.nsbca y su tabla de casillas
+     (RAM 0x20E79C4), cámara y marcadores ya generales.
+6. **Mario vs. Luigi y minijuegos** y borrar la rama vieja de GitHub.
+
+Para ahorrar: no repetir mediciones ya guardadas en GUIA_RAPIDA.md; una captura de control por tanda.
+
 ## Estado actual (2026-12-01)
 - 1-1 verificado contra melonDS (5 partidas: posiciones, puntuación, cámara, sonido, fondos, final).
 - Cargador universal: las 190 zonas de la ROM se importan con el mismo código (190/190, ~110 ms/zona).
