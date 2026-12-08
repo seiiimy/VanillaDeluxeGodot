@@ -104,13 +104,14 @@ func _ready() -> void:
 	_sv.add_child(_cam)
 	_out.texture = _sv.get_texture()
 	add_child(_out)
-	hud.wii = WorldScript.wii_hud or wide
+	hud.wii = wide   # DS (dos pantallas): todo del original; vista ancha: recursos del Wii
 	hud.screen = Vector2(WIDE) if wide else Vector2(256, 192)
+	hud.reserve = WorldScript.reserve
 	add_child(hud)
 	hud.bottom.position.y = 192
 	hud.bottom.visible = show_bottom
 	_mario.position = _pos.get(node, Vector3.ZERO)
-	_body.rotation.y = PI
+	_body.rotation.y = 0.0
 	_update_cam(true)
 	_update_hud()
 
@@ -275,7 +276,7 @@ func _build_mario() -> void:
 	var pl := "luigi" if who == "luigi" else "mario"
 	var body := RomStore.get_model("/player/%s_model_LZ.bin" % pl, MARIO_MODEL)
 	var head := RomStore.get_model("/player/%s_head_cap_LZ.bin" % pl, MARIO_MODEL, {"@texmtx": 1})
-	_anim = RomStore.get_anim("/player/pl_%s_LZ.bin" % pl)
+	_anim = RomStore.get_anim("/player/pl_map_LZ.bin")   # MEDIDO (RAM): animaciones del mapa (small_wait, walk, run)
 	if body == null:
 		return
 	_sv.add_child(_mario)
@@ -293,9 +294,10 @@ func _build_mario() -> void:
 	_mario.scale = Vector3.ONE * MARIO_K
 
 
-## MEDIDO (capturas): en el mapa Mario es el modelo grande; escala ajustada a su alto (17 px).
+## MEDIDO: en el mapa va el modelo pequeño (partida nueva: Mario pequeño) a escala 1 (silueta
+## igual a la del original en la salida: 14×17 px) con las animaciones de pl_map (small_wait, walk).
 const MARIO_MODEL := 1   # MEDIDO (capturas): en el mapa va el modelo pequeño (cabeza grande)
-const MARIO_K := 0.9
+const MARIO_K := 1.0
 ## Mario se inclina hacia la cámara (en el original se le ve de frente, no desde arriba).
 const MARIO_TILT := 0.0
 ## MEDIDO (cámara del mapa, actor 322 en la RAM): mira a (x acotada, 9, z) desde 336 unidades,
@@ -329,9 +331,9 @@ func _open(from: int, c: Array) -> bool:
 
 func _physics_process(_d: float) -> void:
 	_f += 1
-	var name := "wait"
+	var name := ("small_wait" if MARIO_MODEL == 1 else "wait") if who != "luigi" else "L_wait"
 	if not _walk.is_empty():
-		name = "walk"
+		name = "walk" if who != "luigi" else "L_walk"
 		var target: Vector3 = _walk[_wi]
 		var dv := target - _mario.position
 		if Vector2(dv.x, dv.z).length() > 0.01:
@@ -341,7 +343,9 @@ func _physics_process(_d: float) -> void:
 		if _wi >= _walk.size():
 			_walk = []
 			node = _to
-			_body.rotation.y = PI   # MEDIDO (capturas): parado, de espaldas a la cámara
+			# MEDIDO (capturas): parado mira a la cámara, girado a medias hacia donde venía andando
+			# (1-1 tras andar a la derecha: 45-60°; en la salida, sin andar: de frente).
+			_body.rotation.y = wrapf(_body.rotation.y, -PI, PI) * 0.5
 			_update_hud()
 	if _anim and _anim.anims.has(name) and _skel:
 		var poses: Array = _anim.sample(name, _f % maxi(1, int(_anim.anims[name].frames)), _rests)

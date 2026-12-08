@@ -77,10 +77,15 @@ func _ready() -> void:
 	bottom.modulate = Color(15.0 / 16.0, 15.0 / 16.0, 15.0 / 16.0)
 	if _g.is_empty() or _p.is_empty():
 		return
+	var wide := screen.x > 256.0
 	for e in TOP_FIXED:
 		if wii and e[1] == 161:
 			continue   # moneda estrella del DS: en el Wii, la suya
+		if wide and e[0] >= 211:
+			continue   # reserva del DS (círculo): en la vista ancha, el recuadro del Wii
 		_spr(top, _g, e)
+	if wide:
+		_wii_reserve()
 	if wii:
 		_wii_top()
 	else:
@@ -107,6 +112,24 @@ func _anchor(p: Vector2) -> Vector2:
 ## Como el original: la pieza en (x+1, y+1) y otra vez en (x, y).
 func _shadowed(parent: Node, g: PackedByteArray, e: Array) -> Array:
 	return [_spr(parent, g, e, Vector2(1, 1)), _spr(parent, g, e)]
+
+
+## Vista ancha: recuadro de reserva del HUD ancho (PortWideHud, con el marco del Wii y sus iconos),
+## abajo a la derecha donde el DS tiene su círculo, con el margen del HUD ancho.
+var reserve := ""
+var _wh: PortWideHud
+
+
+func _wii_reserve() -> void:
+	_wh = PortWideHud.new()
+	top.add_child(_wh)
+	for c in _wh.get_children():
+		c.visible = c == _wh._box
+	_wh.set_values(0, 0, 0, 0, [], reserve)
+	for c in _wh.get_children():
+		c.visible = c == _wh._box
+	var want := Vector2(screen.x - 1.0 - PortWideHud.M - 21.0, screen.y - PortWideHud.M - 21.0)
+	_wh.position = want - _wh._box.position
 
 
 ## Arriba con recursos del Wii: "W1-x" con la fuente del Wii, huecos de Moneda Estrella y moneda
