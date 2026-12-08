@@ -7,7 +7,8 @@ func _ready() -> void:
 	load("res://scripts/port/world_1_1.gd").wii_hud = OS.get_environment("WII") == "1"
 	m = load("res://scripts/port/menu/world_map.gd").new()
 	m.set("node", int(OS.get_environment("NODE")) if OS.get_environment("NODE") != "" else 0)
-	m.set("show_bottom", true)
+	m.set("show_bottom", OS.get_environment("WIDE") != "1")
+	m.set("wide", OS.get_environment("WIDE") == "1")
 	add_child(m)
 	get_window().size = Vector2i(256, 384)
 func _physics_process(_d: float) -> void:

@@ -19,6 +19,7 @@ func _ready() -> void:
 	map.node = int(sv.get("map_node", 0))
 	map.lives = int(sv.get("lives", 5))
 	map.show_bottom = WorldScript.show_bottom
+	map.wide = not map.show_bottom and WorldScript.wii_hud   # como en los niveles
 	add_child(map)
 	_fit()
 	get_viewport().size_changed.connect(_fit)
@@ -31,10 +32,12 @@ func _ready() -> void:
 
 func _fit() -> void:
 	var vs := get_viewport().get_visible_rect().size
-	var h := 384.0 if map.show_bottom else 192.0   # con la pantalla de abajo, debajo (como la DS)
-	var k := maxf(1.0, floorf(minf(vs.x / 256.0, vs.y / h)))
+	var sz := Vector2(384, 216) if map.wide else Vector2(256, 384.0 if map.show_bottom else 192.0)   # abajo, debajo (como la DS)
+	var k := maxf(1.0, floorf(minf(vs.x / sz.x, vs.y / sz.y)))
+	if map.wide:
+		k = minf(vs.x / sz.x, vs.y / sz.y)   # vista ancha: llena la ventana (como los niveles)
 	map.scale = Vector2.ONE * k
-	map.position = ((vs - Vector2(256, h) * k) / 2.0).floor()
+	map.position = ((vs - sz * k) / 2.0).floor()
 
 
 func _play(code: String) -> void:

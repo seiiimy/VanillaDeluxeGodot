@@ -92,4 +92,7 @@ Nybbles con la numeración de la Sprite DB de NSMBHD: bytes 1,0,5,4,3,2 → `Por
   Marcadores (scripts/port/menu/map_hud.gd): copiados de la OAM del original (arriba tiles de 128
   bytes, abajo de 32); con el HUD del Wii, texto y monedas del Wii. Prueba: NODE=1 [WII=1] …
   port_tests/map_hud_shot.tscn -> /tmp/map_hud.png (256×384).
+  Mario del mapa: modelo pequeño, escala 0,9, de espaldas parado (ajustado por diferencia de
+  píxeles con port_tests/map_mario.tscn, NODE=1 ROT=180). Puntos en y 0 (las casillas en y 6).
+  Vista ancha (WIDE=1 en map_hud_shot): 384×216, misma escala de píxeles, HUD pegado a los bordes.
   Pendiente: colores de las casas Toad, máscara del mapa pequeño al avanzar, hueco de moneda lleno.

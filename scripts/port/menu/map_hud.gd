@@ -51,6 +51,9 @@ const MINI_O := Vector2(12, 56)
 const MINI_K := Vector2(190.0 / 832.0, 20.0 / 64.0)
 
 var wii := false
+## Tamaño de la pantalla de arriba: en la vista ancha lo de la derecha y lo de abajo se pegan a
+## sus bordes (mismas distancias que en la DS).
+var screen := Vector2(256, 192)
 var top := Node2D.new()
 var bottom := Node2D.new()
 var _g := PackedByteArray()
@@ -90,11 +93,15 @@ func _spr(parent: Node, g: PackedByteArray, e: Array, pos_off := Vector2.ZERO) -
 	var s := Sprite2D.new()
 	s.centered = false
 	s.texture = PortHud.obj4(g, _p, int(e[4]), int(e[2]), int(e[3]), int(e[5]))
-	s.position = Vector2(e[0], e[1]) + pos_off
+	s.position = _anchor(Vector2(e[0], e[1])) + pos_off if parent == top else Vector2(e[0], e[1]) + pos_off
 	if e.size() > 6 and e[6]:
 		s.flip_h = true
 	parent.add_child(s)
 	return s
+
+
+func _anchor(p: Vector2) -> Vector2:
+	return p + Vector2(screen.x - 256.0 if p.x >= 128.0 else 0.0, screen.y - 192.0 if p.y >= 96.0 else 0.0)
 
 
 ## Como el original: la pieza en (x+1, y+1) y otra vez en (x, y).
@@ -117,7 +124,7 @@ func _wii_top() -> void:
 		s.centered = false
 		s.texture = big
 		s.scale = Vector2.ONE * 26.0 / big.get_height()
-		s.position = Vector2(6, 164)
+		s.position = _anchor(Vector2(6, 164))
 		top.add_child(s)
 
 
@@ -154,7 +161,7 @@ func set_node(kind: String, has_slots: bool, got: Array, total_star_coins: int, 
 	if wii:
 		var lab := "W1-" + (kind if kind.length() == 1 else "")
 		_wii_string(_wii_text, lab, Vector2(8, 3), 17.0)
-		_wii_string(_wii_count, "x%d" % total_star_coins, Vector2(33, 167), 17.0)
+		_wii_string(_wii_count, "x%d" % total_star_coins, _anchor(Vector2(33, 167)), 17.0)
 		if kind.length() > 1 and ICONS.has(kind):
 			_label += _shadowed(top, _g, [56, 4, 16, 16, ICONS[kind], 3 if kind == "start" else 1])
 		if has_slots:

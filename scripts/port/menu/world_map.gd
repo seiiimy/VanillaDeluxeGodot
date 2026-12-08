@@ -49,6 +49,10 @@ var star_coins := 0
 var who := "mario"
 var lives := 5
 var show_bottom := false
+## Vista ancha (384×216, como los niveles con el HUD del Wii): misma escala de píxeles que la DS,
+## se ve más mapa a los lados y arriba/abajo.
+var wide := false
+const WIDE := Vector2i(384, 216)
 var hud := PortMapHud.new()
 var _sv := SubViewport.new()
 var _cam := Camera3D.new()
@@ -67,7 +71,7 @@ var _out := TextureRect.new()
 
 
 func _ready() -> void:
-	_sv.size = Vector2i(256, 192)
+	_sv.size = WIDE if wide else Vector2i(256, 192)
 	_sv.own_world_3d = true
 	_sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	add_child(_sv)
@@ -96,15 +100,17 @@ func _ready() -> void:
 	_compute_nodes()
 	_build_props()
 	_build_mario()
-	_cam.fov = 36.0
+	_cam.fov = 36.0 if not wide else rad_to_deg(2.0 * atan(tan(deg_to_rad(18.0)) * WIDE.y / 192.0))
 	_sv.add_child(_cam)
 	_out.texture = _sv.get_texture()
 	add_child(_out)
-	hud.wii = WorldScript.wii_hud
+	hud.wii = WorldScript.wii_hud or wide
+	hud.screen = Vector2(WIDE) if wide else Vector2(256, 192)
 	add_child(hud)
 	hud.bottom.position.y = 192
 	hud.bottom.visible = show_bottom
 	_mario.position = _pos.get(node, Vector3.ZERO)
+	_body.rotation.y = PI
 	_update_cam(true)
 	_update_hud()
 
@@ -261,14 +267,14 @@ func _build_props() -> void:
 		if m == null:
 			continue
 		var n: Node3D = m.build()
-		n.position = _pos[i]
+		n.position = _pos[i] - Vector3(0, 6, 0)   # MEDIDO: los puntos van en el suelo (y 0); las casillas (Mario) en y 6
 		_sv.add_child(n)
 
 
 func _build_mario() -> void:
 	var pl := "luigi" if who == "luigi" else "mario"
-	var body := RomStore.get_model("/player/%s_model_LZ.bin" % pl, 0)
-	var head := RomStore.get_model("/player/%s_head_cap_LZ.bin" % pl, 0, {"@texmtx": 1})
+	var body := RomStore.get_model("/player/%s_model_LZ.bin" % pl, MARIO_MODEL)
+	var head := RomStore.get_model("/player/%s_head_cap_LZ.bin" % pl, MARIO_MODEL, {"@texmtx": 1})
 	_anim = RomStore.get_anim("/player/pl_%s_LZ.bin" % pl)
 	if body == null:
 		return
@@ -288,9 +294,10 @@ func _build_mario() -> void:
 
 
 ## MEDIDO (capturas): en el mapa Mario es el modelo grande; escala ajustada a su alto (17 px).
-const MARIO_K := 1.2
+const MARIO_MODEL := 1   # MEDIDO (capturas): en el mapa va el modelo pequeño (cabeza grande)
+const MARIO_K := 0.9
 ## Mario se inclina hacia la cámara (en el original se le ve de frente, no desde arriba).
-const MARIO_TILT := 0.5
+const MARIO_TILT := 0.0
 ## MEDIDO (cámara del mapa, actor 322 en la RAM): mira a (x acotada, 9, z) desde 336 unidades,
 ## 49,2° por encima (posición = objetivo + (0; 254,46; 219,43)); x acotada a [-285, 544] en el mundo 1.
 const CAM_OFF := Vector3(0, 254.46, 219.43)
@@ -334,6 +341,7 @@ func _physics_process(_d: float) -> void:
 		if _wi >= _walk.size():
 			_walk = []
 			node = _to
+			_body.rotation.y = PI   # MEDIDO (capturas): parado, de espaldas a la cámara
 			_update_hud()
 	if _anim and _anim.anims.has(name) and _skel:
 		var poses: Array = _anim.sample(name, _f % maxi(1, int(_anim.anims[name].frames)), _rests)
