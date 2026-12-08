@@ -465,28 +465,32 @@ func _animate() -> void:
 			var e := clampf((_enter_t - 0.05 * d.i) / 0.32, 0.0, 1.0)
 			pos += DIRS[d.g] * 110.0 * (1.0 - _back_out(e))
 			a = clampf(e * 1.6, 0.0, 1.0)
+		var light := 1.0   # brillo (>1 aclara); ninguna animación cambia el tamaño
 		match d.k:
 			"sel":
-				var s := 1.0 + 0.018 * sin(t * 4.5)
-				if _sel_t < 0.22:
-					s += 0.08 * sin(PI * _sel_t / 0.22)
+				# como en el Wii: el elegido brilla a pulsos, se eleva un poco al llegar y se hunde al pulsar A
+				light = 1.0 + 0.12 * (0.5 + 0.5 * sin(t * 5.0))
+				if _sel_t < 0.25:
+					pos.y -= 6.0 * sin(PI * _sel_t / 0.25)
+					light += 0.25 * (1.0 - _sel_t / 0.25)
 				if _press_t < 0.16:
-					s -= 0.07 * sin(PI * _press_t / 0.16)
-				sc = Vector2(s, s)
+					pos.y += 4.0 * sin(PI * _press_t / 0.16)
 			"spin":
 				var ph := fmod(t, 3.2) / 0.8
 				if ph < 1.0:
-					sc.x = cos(ph * TAU)
+					sc.x = absf(cos(ph * PI))
 			"bob":
 				pos.y += sin(t * 5.0) * 3.0 * float(d.get("dir", 1))
 			"pulse":
-				var s2 := 1.0 + 0.045 * sin(t * 3.2)
-				sc = Vector2(s2, s2)
+				light = 1.0 + 0.15 * (0.5 + 0.5 * sin(t * 3.2))
 			"pop":
+				# aparece cayendo un poco y destellando (sin cambiar de tamaño)
 				var age := _t - float(_born.get(d.get("key", ""), _t))
-				if age < 0.35:
-					var s3 := _back_out(clampf(age / 0.35, 0.0, 1.0))
-					sc = Vector2(s3, s3)
+				if age < 0.3:
+					var e := age / 0.3
+					pos.y -= 14.0 * (1.0 - _bounce_out(e))
+					a = minf(a, clampf(e * 2.0, 0.0, 1.0))
+					light = 1.0 + 0.35 * (1.0 - e)
 			"scroll":
 				pos.x = d.x - fmod(float(d.speed) * t * 60.0, 256.0) * K.T_KX
 			"flower":
@@ -504,7 +508,7 @@ func _animate() -> void:
 					pos.y -= 30.0 * sin(PI * _sel_t / 0.4)
 		tr.position = pos
 		tr.scale = sc
-		tr.modulate.a = a
+		tr.modulate = Color(light, light, light, a)
 
 
 func _screen_title() -> Image:
