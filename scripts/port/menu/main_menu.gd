@@ -1,13 +1,14 @@
 extends Control
-## Menú principal estilo New Super Mario Bros. Wii (concepto aprobado: v17).
-## Título (el original del DS en panorámico) → Select a Game → Archivos → Choose a Player → juego.
+## Menú principal: el concepto aprobado v17 (estilo New Super Mario Bros. Wii), dibujado igual que el
+## concepto (mismas piezas, medidas y operaciones) con recursos del jugador, en tiempo de ejecución.
+## Título (el del DS en panorámico) → Select a Game → Archivos → Choose a Player → juego.
 ## Desde Select a Game también: Mario Vs. Luigi, Minigames y Options.
-## Todo se dibuja en 1280×720 con recursos del jugador (ROM + archivos del Wii), en tiempo de ejecución.
 
 const K := preload("res://scripts/port/menu/menu_kit.gd")
+const P := preload("res://scripts/port/menu/menu_paint.gd")
 const WorldScript := preload("res://scripts/port/world_1_1.gd")
 const SAVE_PATH := "user://vd_saves.json"
-const SETTINGS_PATH := "user://vd_settings.json"
+const SETTINGS_PATH := "user://vd_settings_v2.json"
 
 enum S { TITLE, GAME, FILES, PLAYER, MVL, OPTIONS }
 
@@ -17,26 +18,29 @@ const MODE_DESC := ["Play through 8 worlds!", "Race a friend to the Big Stars!",
 	"Touch-screen fun for everyone!", "Video, audio, controls and more."]
 const CATS := [["Video", Color8(40, 120, 220)], ["Audio", Color8(220, 120, 40)], ["Controls", Color8(40, 160, 90)],
 	["Game", Color8(170, 60, 160)], ["Save Data", Color8(90, 90, 100)]]
-## Ajustes: [clave, etiqueta, valores] (valores vacíos = acción "Open")
+## Ajustes: [clave, etiqueta, valores] (sin valores = acción "Open"). El primer valor es el de fábrica.
 const OPTS := {
-	"Video": [["screen", "Screen", ["16:9 Widescreen", "DS (2 screens)"]], ["fullscreen", "Fullscreen", ["Off", "On"]],
-		["vsync", "V-Sync", ["On", "Off"]], ["fps", "Frame Rate", ["60 FPS", "30 FPS"]],
-		["filter", "Filter", ["Pixel Perfect", "Smooth"]], ["winscale", "Window Size", ["x2", "x3", "x4"]]],
-	"Audio": [["music", "Music Volume", ["10", "9", "8", "7", "6", "5", "4", "3", "2", "1", "0"]],
-		["sfx", "Sound Effects", ["10", "9", "8", "7", "6", "5", "4", "3", "2", "1", "0"]],
-		["mode", "Sound Mode", ["Stereo", "Surround", "Headphones"]], ["dsmusic", "Original DS Music", ["On", "Off"]],
-		["mute", "Mute in Background", ["Off", "On"]], ["soundtest", "Sound Test", []]],
-	"Controls": [["device", "Device", ["Keyboard", "Gamepad"]], ["remap", "Remap Buttons", []],
+	"Video": [["screen", "Screen", ["16:9 Widescreen", "DS (2 screens)"]],
+		["resolution", "Resolution", ["1920 x 1080", "1280 x 720", "2560 x 1440", "3840 x 2160"]],
+		["fps", "Frame Rate", ["60 FPS", "30 FPS"]], ["filter", "Filter", ["Pixel Perfect", "Smooth"]],
+		["fullscreen", "Fullscreen", ["On", "Off"]], ["vsync", "V-Sync", ["On", "Off"]]],
+	"Audio": [["music", "Music Volume", ["8 / 10", "9 / 10", "10 / 10", "0 / 10", "1 / 10", "2 / 10", "3 / 10", "4 / 10", "5 / 10", "6 / 10", "7 / 10"]],
+		["sfx", "Sound Effects", ["8 / 10", "9 / 10", "10 / 10", "0 / 10", "1 / 10", "2 / 10", "3 / 10", "4 / 10", "5 / 10", "6 / 10", "7 / 10"]],
+		["mode", "Sound Mode", ["Surround", "Stereo", "Headphones"]], ["dsmusic", "Original DS Music", ["On", "Off"]],
+		["mute", "Mute in Background", ["On", "Off"]], ["soundtest", "Sound Test", []]],
+	"Controls": [["device", "Device", ["Gamepad", "Keyboard"]], ["remap", "Remap Buttons", []],
 		["prompts", "Button Prompts", ["Nintendo", "Xbox", "PlayStation"]], ["runtoggle", "Run Toggle", ["Off", "On"]],
 		["rumble", "Rumble", ["On", "Off"]], ["touch", "Touch Screen", ["Mouse", "Off"]]],
-	"Game": [["lang", "Language", ["English"]], ["hud", "HUD Style", ["Wii", "DS"]],
+	"Game": [["lang", "Language", ["English"]], ["hud", "HUD Style", ["DS", "Wii"]],
 		["bottom", "DS Bottom Screen", ["Side Panel", "Hidden"]], ["schud", "Star Coin HUD", ["On", "Off"]],
 		["physics", "Original Physics", ["On"]], ["timer", "Show Timer", ["On", "Off"]]],
 	"Save Data": [["autosave", "Auto Save", ["On", "Off"]], ["importds", "Import DS Save (.sav)", []],
 		["export", "Export Save", []], ["import", "Import Save", []], ["folder", "Save Folder", []],
 		["deleteall", "Delete All Data", []]],
 }
-const SKINS := [["Classic", ""], ["Fire", "Clear World 2"], ["Retro", "80 Star Coins"], ["Gold", "All Star Coins"]]
+## Skins: [nombre, desbloqueada, requisito]
+const SKINS := [["Classic", true, ""], ["Fire", false, "Clear World 2"], ["Retro", false, "80 Star Coins"], ["Gold", false, "All Star Coins"]]
+const RULES := [["Wins", ["2", "3", "5", "1"]], ["Big Stars", ["5", "3", "10", "1"]], ["Lives", ["Endless", "1", "3", "5"]], ["Course", ["Choose", "Random"]]]
 
 static var character := "mario"   # elegido en Choose a Player (el juego aún usa siempre a Mario)
 static var skin := 0
@@ -48,14 +52,17 @@ var row := 0          # fila de Options
 var skin_sel := 0
 var mvl_ready := [false, false]
 var mvl_skin := [0, 0]
+var mvl_rule := 0     # regla que cambia el 1P con arriba/abajo
+var rules := [0, 0, 0, 0]
 var saves: Array = []
 var settings := {}
-var _layer: Control
-var _models := {}     # personaje -> [Skeleton3D, NitroAnim, rests, anim]
-var _anim_t := 0.0
-var _previews := {}
+var _view: TextureRect
+var _toast: TextureRect
 var _toast_t := 0.0
-var _toast: Control
+var _flowers := {}    # t1, t2 (título), b1 (fondo del menú): flores 3D renderizadas
+var _chars := {}      # mario / luigi -> [imagen 1200×1200 recortada, caja]
+var _prev := {}       # vistas previas de los modos
+var _busy := true
 
 
 func _ready() -> void:
@@ -68,9 +75,147 @@ func _ready() -> void:
 	if root.mode == Window.MODE_WINDOWED and not Engine.is_embedded_in_editor() and DisplayServer.get_name() != "headless":
 		root.size = Vector2i(K.W, K.H)
 	size = Vector2(K.W, K.H)
+	_view = TextureRect.new()
+	_view.size = Vector2(K.W, K.H)
+	_view.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_view)
 	_load()
 	_apply_settings()
+	await _render_models()
+	_busy = false
 	_show(S.TITLE)
+	# el fondo común lleva un desenfoque lento: se prepara mientras se ve el título
+	_bg_thread = Thread.new()
+	_bg_thread.start(func(): K.base(_flowers); K.glow_image())
+
+
+var _bg_thread: Thread
+
+
+func _wait_bg() -> void:
+	if _bg_thread and _bg_thread.is_started():
+		_bg_thread.wait_to_finish()
+		_bg_thread = null
+
+
+func _exit_tree() -> void:
+	_wait_bg()
+
+
+# --- Modelos 3D de la ROM renderizados una vez (personajes y flores del título) -------------------
+
+func _render_models() -> void:
+	var jobs := []
+	for who in ["mario", "luigi"]:
+		var sv := _viewport(Vector2i(1200, 1200), true, 34.0, Vector3(0, 14, 100), 0.55, true)
+		var body := RomStore.get_model("/player/%s_model_LZ.bin" % who, 1)
+		var head := RomStore.get_model("/player/%s_head_cap_LZ.bin" % who, 1, {"@texmtx": 1})
+		if body == null or head == null:
+			continue
+		var skel := body.build()
+		sv.add_child(skel)
+		var att := BoneAttachment3D.new()
+		skel.add_child(att)
+		att.bone_name = "face_1"
+		att.add_child(head.build())
+		var anim := RomStore.get_anim("/player/pl_%s_LZ.bin" % who)
+		var rests := []
+		for b in body.bones:
+			rests.append(b.rest)
+		if anim:
+			var poses: Array = anim.sample("wait" if who == "mario" else "L_wait", 0, rests)
+			for i in poses.size():
+				skel.set_bone_pose(i, poses[i])
+		jobs.append([sv, "c", who])
+	# flores: [clave, modelo, fotograma de h1_breeze] medidos en melonDS
+	var fanim := RomStore.get_anim("/enemy/s_hana.nsbca")
+	for f in [["t1", "s_hana1", 83], ["t2", "s_hana2", 80], ["b1", "s_hana1", 41]]:
+		var m := RomStore.get_model("/enemy/%s.nsbmd" % f[1], 0)
+		if m == null:
+			continue
+		var sv := _viewport(Vector2i(512, 512), false, 64.0, Vector3(0, 0, 100), 1.0, false)
+		var sk = m.build()
+		sv.add_child(sk)
+		if fanim and sk is Skeleton3D:
+			var rests := []
+			for b in m.bones:
+				rests.append(b.rest)
+			var poses: Array = fanim.sample("h1_breeze", f[2], rests)
+			for i in poses.size():
+				sk.set_bone_pose(i, poses[i])
+		jobs.append([sv, "f", f[0]])
+	# marcador de arriba y pantalla de abajo del 1-1 (los del juego), para la vista previa
+	var hv := _viewport2d()
+	var hud := PortHud.new()
+	hv.add_child(hud)
+	jobs.append([hv, "s", "hud"])
+	var bv := _viewport2d()
+	var wall := PortBottomScreen.wall_strip()
+	if wall:
+		wall.size = Vector2(256, 192)
+		bv.add_child(wall)
+	var bottom := PortBottomScreen.new()
+	bv.add_child(bottom)
+	jobs.append([bv, "s", "bottom"])
+	await get_tree().process_frame
+	hud.set_values(0, 396)
+	bottom.set_level_label("A01")
+	bottom.set_values(0, 5, 80.0)
+	for _i in 4:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	for j in jobs:
+		var im: Image = j[0].get_texture().get_image()
+		im.convert(P.FMT)
+		if j[1] == "s":
+			_prev[j[2]] = im
+		elif j[1] == "c":
+			var bb := im.get_used_rect()
+			_chars[j[2]] = [im.get_region(bb), bb]
+		else:
+			_flowers[j[2]] = P.nearest(im, 64, 64)
+		j[0].queue_free()
+
+
+func _viewport2d() -> SubViewport:
+	var sv := SubViewport.new()
+	sv.size = Vector2i(256, 192)
+	sv.transparent_bg = true
+	sv.disable_3d = true
+	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(sv)
+	return sv
+
+
+func _viewport(sz: Vector2i, msaa: bool, cam_size: float, cam_pos: Vector3, ambient: float, light: bool) -> SubViewport:
+	var sv := SubViewport.new()
+	sv.size = sz
+	sv.transparent_bg = true
+	sv.own_world_3d = true
+	if msaa:
+		sv.msaa_3d = Viewport.MSAA_4X
+	sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(sv)
+	var cam := Camera3D.new()
+	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
+	cam.size = cam_size
+	cam.position = cam_pos
+	sv.add_child(cam)
+	cam.make_current()
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_CLEAR_COLOR
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color.WHITE
+	env.environment.ambient_light_energy = ambient
+	sv.add_child(env)
+	if light:
+		var l := DirectionalLight3D.new()
+		l.rotation_degrees = Vector3(-35, 25, 0)
+		l.light_energy = 0.9
+		sv.add_child(l)
+	return sv
 
 
 # --- Datos -------------------------------------------------------------------------------------
@@ -78,6 +223,9 @@ func _ready() -> void:
 func _load() -> void:
 	var d = JSON.parse_string(FileAccess.get_file_as_string(SAVE_PATH)) if FileAccess.file_exists(SAVE_PATH) else null
 	saves = d if d is Array and d.size() == 3 else [{}, {}, {}]
+	if OS.get_environment("MENU_TEST") != "":
+		# datos de ejemplo del concepto (no se guardan)
+		saves = [{"world": 1, "lives": 5, "coins": 1234, "star_coins": 45, "last_star_coins": 2}, {}, {}]
 	var st = JSON.parse_string(FileAccess.get_file_as_string(SETTINGS_PATH)) if FileAccess.file_exists(SETTINGS_PATH) else null
 	settings = st if st is Dictionary else {}
 
@@ -104,13 +252,14 @@ func _opt_value(key: String) -> String:
 
 
 func _apply_settings() -> void:
-	if OS.get_environment("SWEEP") != "" or DisplayServer.get_name() == "headless":
+	if OS.get_environment("SWEEP") != "" or DisplayServer.get_name() == "headless" or OS.get_environment("MENU_TEST") != "":
 		return
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if _opt("fullscreen") == 1 else DisplayServer.WINDOW_MODE_WINDOWED)
-	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if _opt("vsync") == 0 else DisplayServer.VSYNC_DISABLED)
-	Engine.max_fps = 60 if _opt("fps") == 0 else 30
+	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if _opt_value("fullscreen") == "On" else DisplayServer.WINDOW_MODE_WINDOWED)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if _opt_value("vsync") == "On" else DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 60 if _opt_value("fps") == "60 FPS" else 30
 	WorldScript.show_bottom = _opt("screen") == 1
-	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, (10 - _opt("music")) / 10.0)))
+	var vol := int(_opt_value("music").split(" ")[0])
+	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.0001, vol / 10.0)))
 
 
 func _star_total() -> int:
@@ -135,502 +284,590 @@ func _show(s: int) -> void:
 
 
 func _build() -> void:
-	if _layer:
-		_layer.queue_free()
-	_layer = Control.new()
-	_layer.size = Vector2(K.W, K.H)
-	_layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_layer)
+	var C: Image
 	match state:
-		S.TITLE: _build_title()
-		S.GAME: _build_game()
-		S.FILES: _build_files()
-		S.PLAYER: _build_player()
-		S.MVL: _build_mvl()
-		S.OPTIONS: _build_options()
+		S.TITLE: C = K.title_image(_flowers)
+		S.GAME: C = _screen_game()
+		S.FILES: C = _screen_files()
+		S.PLAYER: C = _screen_player()
+		S.MVL: C = _screen_mvl()
+		S.OPTIONS: C = _screen_options()
+	var out := C.duplicate()
+	out.convert(Image.FORMAT_RGB8)   # como al guardar el concepto: se descarta el alfa
+	_view.texture = ImageTexture.create_from_image(out)
+	if OS.get_environment("MENU_DUMP") != "":
+		C.save_png(OS.get_environment("MENU_DUMP"))
 
 
-func _img(img: Image, rect: Rect2, filter := CanvasItem.TEXTURE_FILTER_NEAREST) -> TextureRect:
-	var r := TextureRect.new()
-	r.texture = ImageTexture.create_from_image(img)
-	r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	r.stretch_mode = TextureRect.STRETCH_SCALE
-	r.texture_filter = filter
-	r.position = rect.position
-	r.size = rect.size
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_layer.add_child(r)
-	return r
+func image() -> Image:
+	return (_view.texture as ImageTexture).get_image() if _view and _view.texture else null
 
 
-func _build_title() -> void:
-	var bg := K.title_background()
-	_img(bg, Rect2(0, 0, K.W, K.H))
-	var lg := K.logo()
-	var sx := float(K.W) / bg.get_width()
-	var sy := float(K.H) / bg.get_height()
-	_img(lg, Rect2(43 * sx, 0, lg.get_width() * sx, lg.get_height() * sy))
-	var ps := K.label("Press START", 34, K.WHITE)
-	ps.name = "Blink"
-	K.put(_layer, ps, Vector2((K.W - ps.size.x) / 2, 470))
+func _base(label: String, right: Image = null) -> Image:
+	_wait_bg()
+	var C := K.base(_flowers)
+	P.comp(C, K.shadow(K.text(label, 1.0), 6, 120), 44, 42)
+	if right != null:
+		P.comp(C, right, K.W - K.M - right.get_width(), (K.TOP - right.get_height()) / 2)
+	return C
 
 
-## Franjas del Wii: cielo arriba, nivel borroso con rayas en medio, suelo abajo.
-func _base(title: String, right: Control = null) -> void:
-	var sky := Gradient.new()
-	sky.set_color(0, Color8(150, 226, 248))
-	sky.set_color(1, Color8(190, 242, 248))
-	var gt := GradientTexture2D.new()
-	gt.gradient = sky
-	gt.fill_to = Vector2(0, 1)
-	var top := TextureRect.new()
-	top.texture = gt
-	top.size = Vector2(K.W, K.TOP)
-	top.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_layer.add_child(top)
-	if not _previews.has("blur"):
-		var b := K.title_background().duplicate()
-		b.resize(86, 48, Image.INTERPOLATE_BILINEAR)
-		b.resize(342, 192, Image.INTERPOLATE_BILINEAR)
-		b.adjust_bcs(0.6, 1.0, 1.0)
-		_previews.blur = b
-		var g := K.title_background().get_region(Rect2i(0, 160, 342, 32))
-		_previews.ground = g
-	var mid := _img(_previews.blur, Rect2(0, K.MID0, K.W, K.MID1 - K.MID0), CanvasItem.TEXTURE_FILTER_LINEAR)
-	mid.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	var lines := ColorRect.new()
-	lines.color = Color(0, 0, 0, 0.0)
-	_layer.add_child(lines)
-	for y in range(K.MID0, K.MID1, 6):
-		var l := ColorRect.new()
-		l.color = Color(0, 0, 0, 0.16)
-		l.position = Vector2(0, y)
-		l.size = Vector2(K.W, 2)
-		_layer.add_child(l)
-	_img(_previews.ground, Rect2(0, K.MID1, K.W, K.H - K.MID1))
-	for y0 in [K.TOP, K.MID1]:
-		for e in [[0, 20, Color8(120, 116, 60)], [3, 14, Color8(214, 206, 96)], [8, 4, Color8(236, 230, 140)]]:
-			var c := ColorRect.new()
-			c.color = e[2]
-			c.position = Vector2(0, y0 + e[0])
-			c.size = Vector2(K.W, e[1])
-			_layer.add_child(c)
-	K.put(_layer, K.label(title, 62, K.ORANGE), Vector2(K.M, 40))
-	if right:
-		K.put(_layer, right, Vector2(K.W - K.M - right.size.x, (K.TOP - right.size.y) / 2))
-	var back := K.bar(Vector2(200, 60), Color8(50, 50, 55))
-	K.center(back, K.label("Back", 32), Rect2(Vector2.ZERO, back.size))
-	K.put(_layer, back, Vector2(K.W - K.M - 200, K.H - 84))
+func _back(C: Image) -> void:
+	var b := K.pill("Back", Color8(50, 50, 55), 200, 60, 0.55)
+	P.comp(C, b, K.W - K.M - b.get_width(), K.H - 24 - b.get_height())
 
 
-## Franja de ayuda con los botones.
-func _hint(parts: Array) -> void:
-	var box := Control.new()
-	var x := 16.0
-	for p in parts:
-		var key := K.bar(Vector2(50, 42), Color8(240, 240, 245), false)
-		if p[0] == "<>" or p[0] == "^v":
-			var poly := Polygon2D.new()   # flechas dibujadas: se entienden sin leer
-			var tri := [PackedVector2Array([Vector2(10, 21), Vector2(22, 11), Vector2(22, 31)]),
-				PackedVector2Array([Vector2(40, 21), Vector2(28, 11), Vector2(28, 31)])] if p[0] == "<>" else \
-				[PackedVector2Array([Vector2(25, 5), Vector2(15, 18), Vector2(35, 18)]),
-				PackedVector2Array([Vector2(25, 37), Vector2(15, 24), Vector2(35, 24)])]
-			for pts in tri:
-				var pg := Polygon2D.new()
-				pg.polygon = pts
-				pg.color = Color8(40, 40, 60)
-				key.add_child(pg)
-		else:
-			var kl := K.label(p[0], 26, [Color8(40, 40, 60), Color8(20, 20, 40)], Color8(255, 255, 255))
-			K.center(key, kl, Rect2(Vector2.ZERO, key.size))
-		K.put(box, key, Vector2(x, 6))
-		x += 58
-		var t := K.label(p[1], 24, K.GOLD)
-		K.put(box, t, Vector2(x, (54 - t.size.y) / 2))
-		x += t.size.x + 28
-	var bar := K.bar(Vector2(x, 54), Color8(20, 24, 40, 215), false)
-	bar.add_child(box)
-	K.put(_layer, bar, Vector2(K.M, K.H - 78))
-
-
-func _button(label: String, col: Color, selected: bool, icon: Control, w := 470.0, h := 76.0, ts := 36.0) -> Control:
-	var root := Control.new()
-	root.size = Vector2(w + 16, h + 16)
-	if selected:
-		K.put(root, K.bar(root.size, Color8(255, 214, 20)), Vector2.ZERO)
-	var b := K.put(root, K.bar(Vector2(w, h), col), Vector2(8, 8))
-	var x0 := 0.0
-	if icon:
-		x0 = 146.0
-		K.put(b, icon, Vector2(16 + (130 - icon.size.x) / 2, (h - icon.size.y) / 2))
-	var t := K.label(label, ts, K.GOLD if selected else K.WHITE)
-	K.put(b, t, Vector2(x0 + (w - x0 - t.size.x) / 2, (h - t.size.y) / 2))
-	return root
-
-
-func _star_counter() -> Control:
-	var root := Control.new()
-	var ic := K.icon("im_collectionCoin_01.tpl", 76)
-	K.put(root, ic, Vector2.ZERO)
-	var n := _star_total()
-	if n >= 240:
-		var t := K.label("MAX", 50, [Color8(255, 250, 150), Color8(255, 170, 0)])
-		K.put(root, t, Vector2(ic.size.x + 10, (76 - t.size.y) / 2))
-		root.size = Vector2(ic.size.x + 10 + t.size.x, 76)
+func _key_icon(k: String) -> Image:
+	var kb := K.bar(50, 42, Color8(240, 240, 245))
+	var c := Color8(40, 40, 60)
+	if k == "LR":
+		P.polygon(kb, [Vector2(10, 21), Vector2(22, 11), Vector2(22, 31)], c)
+		P.polygon(kb, [Vector2(40, 21), Vector2(28, 11), Vector2(28, 31)], c)
+	elif k == "UD":
+		P.polygon(kb, [Vector2(25, 6), Vector2(15, 18), Vector2(35, 18)], c)
+		P.polygon(kb, [Vector2(25, 36), Vector2(15, 24), Vector2(35, 24)], c)
 	else:
-		var t := K.label("x%03d" % n, 50, K.WHITE)
-		var s := K.label("/240", 28, K.WHITE)
-		K.put(root, t, Vector2(ic.size.x + 10, (76 - t.size.y) / 2))
-		K.put(root, s, Vector2(ic.size.x + 16 + t.size.x, (76 - s.size.y) / 2 + 14))
-		root.size = Vector2(ic.size.x + 16 + t.size.x + s.size.x, 76)
-	return root
+		var t := K.text(k, 0.38, Color8(40, 40, 60), Color8(20, 20, 40), Color8(255, 255, 255))
+		P.comp(kb, t, (50 - t.get_width()) / 2, (42 - t.get_height()) / 2)
+	return kb
 
 
-func _mode_icon(i: int) -> Control:
+## Franja de ayuda con los botones: [["A", "OK"], ...]
+func _hint(C: Image, parts: Array) -> void:
+	var o := P.img(1000, 54)
+	var x := 16
+	for p in parts:
+		P.comp(o, _key_icon(p[0]), x, 6)
+		x += 58
+		var t := K.text(p[1], 0.4)
+		P.comp(o, t, x, (54 - t.get_height()) / 2)
+		x += t.get_width() + 28
+	var b := K.bar(x, 54, K.DARK, 215)
+	P.comp(b, P.crop(o, 0, 0, x, 54), 0, 0)
+	P.comp(C, b, K.M, K.H - 24 - 54)
+
+
+func _button(label: String, col: Color, selected: bool, icon: Image = null, w := 470, h := 76, sc := 0.58) -> Image:
+	var b := K.gloss(K.bar(w, h, col, 240))
+	var t := K.textc(label, sc, K.GOLD if selected else K.WHITE2)
+	var x0 := 16 + 130 if icon != null else 0
+	if icon != null:
+		P.comp(b, icon, 16 + (130 - icon.get_width()) / 2, (h - icon.get_height()) / 2)
+	P.comp(b, t, x0 + (w - x0 - t.get_width()) / 2, (h - t.get_height()) / 2)
+	var o := P.img(w + 16, h + 16)
+	if selected:
+		P.comp(o, K.bar(w + 16, h + 16, Color8(255, 214, 20)), 0, 0)
+	P.comp(o, b, 8, 8)
+	return o
+
+
+func _star_counter(n: int, total := 240) -> Image:
+	var o := P.img(360, 90)
+	var ic := K.wtex("im_collectionCoin_01", 1.2)
+	P.comp(o, ic, 0, (90 - ic.get_height()) / 2)
+	if n >= total:
+		var t := K.text("MAX", 0.8, Color8(255, 250, 150), Color8(255, 170, 0))
+		P.comp(o, K.shadow(t, 4, 120), ic.get_width() + 10, (90 - t.get_height()) / 2)
+	else:
+		var t := K.text("x%03d" % n, 0.8)
+		P.comp(o, K.shadow(t, 4, 120), ic.get_width() + 10, (90 - t.get_height()) / 2)
+		var s2 := K.text("/%d" % total, 0.45, Color8(255, 255, 255), Color8(230, 230, 230))
+		P.comp(o, K.shadow(s2, 3, 120), ic.get_width() + 16 + t.get_width(), (90 - s2.get_height()) / 2 + 16)
+	return P.trim(o)
+
+
+func _fit_h(im: Image, h := 56) -> Image:
+	im = P.trim(im)
+	return P.lanczos(im, int(im.get_width() * float(h) / im.get_height()), h)
+
+
+func _mvl_icon(h: float) -> Image:
+	var m := K.wtex("im_marioIcon_01", h / 48.0)
+	var l := K.wtex("im_luijiIcon_01", h / 55.0)
+	var vs := K.text("VS", h / 105.0, Color8(255, 245, 120), Color8(255, 120, 0))
+	var o := P.img(m.get_width() + l.get_width() + vs.get_width() - 6, maxi(m.get_height(), l.get_height()))
+	P.comp(o, m, 0, (o.get_height() - m.get_height()) / 2)
+	P.comp(o, l, o.get_width() - l.get_width(), (o.get_height() - l.get_height()) / 2)
+	P.comp(o, vs, m.get_width() - 3, (o.get_height() - vs.get_height()) / 2 + 4)
+	return o
+
+
+func _mode_icon(i: int) -> Image:
 	match i:
-		0: return K.icon("im_marioIcon_01.tpl", 56)
-		1: return K.mvl_icon(56)
-		2: return K.icon("im_star_02.tpl", 56, K.SI)
-		_: return K.icon("im_kinoko_02.tpl", 56, K.SI)
+		0: return _fit_h(K.wtex("im_marioIcon_01", 2))
+		1: return _fit_h(_mvl_icon(60))
+		2: return _fit_h(K.wtex("im_star_02", 1))
+		_: return _fit_h(K.wtex("im_kinoko_02", 1))
 
 
-func _build_game() -> void:
-	_base("Select a Game", _star_counter())
+func _info_bar(w: int, txt: String, h := 60) -> Image:
+	var t := K.text(txt, 0.42, Color8(255, 255, 255), Color8(235, 235, 235))
+	var p := K.bar(w, h, K.DARK, 215)
+	P.comp(p, t, (w - t.get_width()) / 2, (h - t.get_height()) / 2)
+	return p
+
+
+func _screen_game() -> Image:
+	var C := _base("Select a Game", _star_counter(_star_total()))
 	for i in MODES.size():
-		K.put(_layer, _button(MODES[i][0], MODES[i][1], i == sel, _mode_icon(i)), Vector2(K.M - 8, 207 + i * 86))
-	# vista previa del modo
-	var fr := K.bar(Vector2(640, 276), Color.WHITE, false)
-	K.put(_layer, fr, Vector2(K.W - K.M - 640, 211))
-	var pv := _preview(sel)
-	if pv:
-		pv.position = Vector2(10, 10)
-		pv.size = Vector2(620, 256)
-		fr.add_child(pv)
-	var ib := K.bar(Vector2(640, 60), Color8(20, 24, 40, 215), false)
-	K.center(ib, K.label(MODE_DESC[sel], 26), Rect2(Vector2.ZERO, ib.size))
-	K.put(_layer, ib, Vector2(K.W - K.M - 640, 501))
-	_hint([["^v", "Select"], ["A", "OK"]])
+		var b := _button(MODES[i][0], MODES[i][1], i == sel, _mode_icon(i))
+		P.comp(C, K.shadow(b, 5, 90), K.M - 8, K.BAND_T - 8 + i * 86)
+	var img := _preview(sel)
+	var fr := K.frame_img(img, 620, 256, 16, 10, Color8(255, 255, 255), float(img.get_width()) / img.get_height() > 2.6)
+	var x := K.W - K.M - 640
+	P.comp(C, K.shadow(fr, 8, 100), x, K.BAND_T - 8 + 4)
+	P.comp(C, _info_bar(640, MODE_DESC[sel]), x, K.BAND_T - 8 + 4 + fr.get_height() + 14)
+	_hint(C, [["UD", "Select"], ["A", "OK"]])
+	_back(C)
+	return C
 
 
-func _preview(i: int) -> Control:
-	match i:
-		0, 1:
-			var img := _level_view("A01_1" if i == 0 else "I01_1")
-			var r := TextureRect.new()
-			r.texture = ImageTexture.create_from_image(img)
-			r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-			r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			r.clip_contents = true
-			return r
-		2:
-			var c := Control.new()
-			c.clip_contents = true
-			var bg := ColorRect.new()
-			bg.color = Color8(40, 150, 160)
-			bg.size = Vector2(620, 256)
-			c.add_child(bg)
-			K.put(c, K.icon("im_star_02.tpl", 120, K.SI), Vector2(250, 40))
-			var t := K.label("Coming soon", 40)
-			K.put(c, t, Vector2((620 - t.size.x) / 2, 180))
-			return c
-		_:
-			var c := Control.new()
-			var bg := ColorRect.new()
-			bg.color = Color8(100, 80, 200)
-			bg.size = Vector2(620, 256)
-			c.add_child(bg)
-			var tiles := [["Video", _opt_value("screen") + " - " + _opt_value("fps")], ["Audio", "Music %s - SFX %s" % [_opt_value("music"), _opt_value("sfx")]],
-				["Controls", _opt_value("device")], ["Game", _opt_value("lang") + " - HUD " + _opt_value("hud")]]
-			for k in 4:
-				var tw := 286.0
-				var th := 104.0
-				var tile := K.bar(Vector2(tw, th), Color(1, 1, 1, 0.92), false)
-				var hd := K.bar(Vector2(tw, 40), CATS[k][1], false)
-				K.center(hd, K.label(tiles[k][0], 26), Rect2(Vector2.ZERO, hd.size))
-				tile.add_child(hd)
-				K.center(tile, K.label(tiles[k][1], 22, [Color8(70, 70, 90), Color8(40, 40, 60)]), Rect2(0, 40, tw, th - 40))
-				K.put(c, tile, Vector2(16 + (k % 2) * (tw + 16), 16 + (k / 2) * (th + 16)))
-			return c
+# --- Vistas previas ----------------------------------------------------------------------------
+
+## Las dos pantallas del DS una junto a otra (como las capturas del concepto).
+func _dual(top: Image, bottom: Image) -> Image:
+	var o := P.img(256 * 2 + 8, 192, Color8(255, 255, 255))
+	P.comp(o, top, 0, 0)
+	P.comp(o, bottom, 264, 0)
+	return o
 
 
-## Vista de un nivel hecha con el mismo constructor del juego (fondos + terreno junto a la entrada).
-func _level_view(zone: String) -> Image:
-	if _previews.has(zone):
-		return _previews[zone]
-	var data := NsmbLevelBuilder.new(RomStore.get_file).build(NsmbLevelBuilder.config_for(zone))
-	var out := Image.create_empty(384, 192, false, Image.FORMAT_RGBA8)
-	out.fill(Color8(24, 144, 255))
-	var ent: Vector2 = data.entrances[0].pos if data.entrances.size() > 0 else Vector2(0, 0)
-	var cx := maxi(0, int(ent.x) - 120)
-	var cy := maxi(0, int(ent.y) - 130)
-	for b in data.backgrounds:
-		var bi: Image = b.image
-		for x in 384:
-			out.blend_rect(bi, Rect2i(posmod(int(cx * b.kx) + x, bi.get_width()), 288, 1, 192), Vector2i(x, 0))
-	var t: Image = data.terrain
-	if t:
-		out.blend_rect(t, Rect2i(cx, cy, 384, 192), Vector2i.ZERO)
-	_previews[zone] = out
+## Captura propia del jugador (dos pantallas del DS, 256×384) en user://menu_captures/, si la hay.
+func _capture(name: String) -> Image:
+	var path := "user://menu_captures/%s.png" % name
+	if not FileAccess.file_exists(path):
+		return null
+	var im := Image.load_from_file(path)
+	if im == null or im.get_width() != 256 or im.get_height() < 384:
+		return null
+	im.convert(P.FMT)
+	return im
+
+
+func _preview(i: int) -> Image:
+	if i == 3:
+		return _opt_summary()
+	if _prev.has(i):
+		return _prev[i]
+	var cap := _capture(["mario_game", "mvl", "minigames"][i])
+	var out: Image
+	if cap != null:
+		out = _dual(P.crop(cap, 0, 0, 256, 192), P.crop(cap, 0, 192, 256, 384))
+	elif i == 0:
+		var top := _level_top_1_1()
+		if _prev.has("hud"):
+			P.comp(top, _prev.hud, 0, 0)
+		out = _dual(top, _prev.get("bottom", _bottom_wall()))
+	else:
+		out = _dual(K.ds_top(_flowers), _bottom_wall())
+	_prev[i] = out
 	return out
 
 
-func _build_files() -> void:
-	_base("Select a File")
-	var cw := 340.0
-	var ch := 320.0
-	var gap := (K.W - 2 * K.M - 3 * (cw + 16)) / 2
+## Pantalla de arriba del 1-1 al empezar, hecha con el constructor del juego: fondos (con la
+## posición de cada franja de nubes medida en melonDS) y terreno.
+func _level_top_1_1() -> Image:
+	var data := NsmbLevelBuilder.new(RomStore.get_file).build(NsmbLevelBuilder.config_for("A01_1"))
+	var out := P.img(256, 192, Color8(24, 144, 255))
+	var bgs: Array = data.backgrounds
+	if bgs.size() >= 2:
+		var b0: Image = bgs[0].image
+		var b1: Image = bgs[1].image
+		b0.convert(P.FMT)
+		b1.convert(P.FMT)
+		for x in 256:
+			for band in [[0, 9, 81], [9, 56, 55], [56, 89, 30], [89, 192, 5]]:
+				out.blit_rect(b0, Rect2i(posmod(x + band[2], b0.get_width()), 288 + band[0], 1, band[1] - band[0]), Vector2i(x, band[0]))
+			out.blend_rect(b1, Rect2i(posmod(x + 11, b1.get_width()), 288, 1, 192), Vector2i(x, 0))
+	var t: Image = data.terrain
+	if t:
+		t.convert(P.FMT)
+		out.blend_rect(t, Rect2i(103, 304, 256, 192), Vector2i.ZERO)
+	return out
+
+
+func _bottom_wall() -> Image:
+	var bs := PortBottomScreen.wall_strip()
+	var out := P.img(256, 192, Color8(220, 216, 200))
+	if bs and bs.texture:
+		var im := bs.texture.get_image()
+		im.convert(P.FMT)
+		for y in range(0, 192, im.get_height()):
+			for x in range(0, 256, im.get_width()):
+				P.comp(out, im, x, y)
+	return out
+
+
+func _opt_summary(w := 620, h := 256) -> Image:
+	var o := P.img(w, h)
+	for yy in h:
+		var t := float(yy) / h
+		o.fill_rect(Rect2i(0, yy, w, 1), Color8(int(120 - 30 * t), int(100 - 30 * t), int(220 - 40 * t)))
+	var tiles := [["Video", "%s  -  %s" % [_opt_value("screen").split(" ")[0], _opt_value("fps")], CATS[0][1]],
+		["Audio", "Music %s  -  SFX %s" % [_opt_value("music").split(" ")[0], _opt_value("sfx").split(" ")[0]], CATS[1][1]],
+		["Controls", "%s  -  %s" % [_opt_value("device"), _opt_value("prompts")], CATS[2][1]],
+		["Game", "%s  -  HUD %s" % [_opt_value("lang"), _opt_value("hud")], CATS[3][1]]]
+	var tw := (w - 3 * 16) / 2
+	var th := (h - 3 * 16) / 2
+	for i in tiles.size():
+		var x := 16 + (i % 2) * (tw + 16)
+		var y := 16 + (i / 2) * (th + 16)
+		var t := P.img(tw, th)
+		P.rrect(t, 0, 0, tw - 1, th - 1, 16, Color8(255, 255, 255, 235))
+		P.rrect(t, 0, 0, tw - 1, 40, 16, tiles[i][2])
+		P.rect(t, 0, 24, tw - 1, 40, tiles[i][2])
+		var a := K.text(tiles[i][0], 0.42)
+		P.comp(t, a, (tw - a.get_width()) / 2, (40 - a.get_height()) / 2 + 1)
+		var b := K.text(tiles[i][1], 0.4, Color8(70, 70, 90), Color8(40, 40, 60), Color8(255, 255, 255))
+		P.comp(t, b, (tw - b.get_width()) / 2, 40 + (th - 40 - b.get_height()) / 2)
+		P.comp(o, t, x, y)
+	return o
+
+
+# --- Archivos ----------------------------------------------------------------------------------
+
+func _file_card(i: int, s: Dictionary, selected: bool) -> Image:
+	const CW := 340
+	const CH := 320
+	var card := P.img(CW, CH)
+	var t0 := Color8(30, 80, 220) if selected else Color8(110, 160, 225)
+	var t1 := Color8(30, 200, 160) if selected else Color8(150, 220, 150)
+	for yy in CH:
+		var t := float(yy) / CH
+		card.fill_rect(Rect2i(0, yy, CW, 1), Color8(int(t0.r8 * (1 - t) + t1.r8 * t), int(t0.g8 * (1 - t) + t1.g8 * t), int(t0.b8 * (1 - t) + t1.b8 * t)))
+	if not s.is_empty():
+		var th := K.frame_img(_file_thumb(int(s.get("world", 1))), CW - 36, int((CW - 36) * 0.58), 8, 4)
+		P.comp(card, th, 14, 54)
+		var w1 := K.text("World %d" % int(s.get("world", 1)), 0.5)
+		P.comp(card, K.shadow(w1, 3, 140), CW - w1.get_width() - 16, 14)
+		var yb := 54 + th.get_height() + 10
+		var ic := K.wtex("im_marioIcon_01", 0.62)
+		P.comp(card, ic, 14, yb)
+		P.comp(card, K.text("x%02d" % int(s.get("lives", 5)), 0.42), 14 + ic.get_width() + 4, yb + 6)
+		var co := K.wtex("im_coin_01", 0.7)
+		var cx := CW / 2 - 50
+		P.comp(card, co, cx, yb + 2)
+		P.comp(card, K.text(str(int(s.get("coins", 0))), 0.42, Color8(255, 255, 255), Color8(230, 230, 230)), cx + co.get_width() + 4, yb + 6)
+		var sc := int(s.get("last_star_coins", 0))   # Monedas Estrella del último nivel jugado
+		for k in 3:
+			var s_ := K.wtex("im_collectionCoin_01" if k < sc else "im_collectionOff_00", 0.42)
+			P.comp(card, s_, CW - 106 + k * 30, yb + 4)
+	else:
+		var nw := K.text("NEW!!", 1.0, Color8(210, 255, 90), Color8(60, 190, 20), Color8(10, 60, 10))
+		P.comp(card, nw, (CW - nw.get_width()) / 2, (CH - nw.get_height()) / 2 + 12)
+	P.put_alpha(card, _and_alpha(card, P.rr_mask(CW, CH, 0, 0, CW - 1, CH - 1, 18)))
+	var fr := P.img(CW + 16, CH + 16)
+	P.rrect(fr, 0, 0, CW + 15, CH + 15, 24, Color8(255, 214, 20) if selected else Color8(255, 255, 255))
+	P.comp(fr, card, 8, 8)
+	var n := K.text(str(i + 1), 0.9, Color8(255, 250, 170), Color8(250, 200, 40))
+	P.comp(fr, n, 22, 16)
+	return fr
+
+
+## putalpha(máscara): la tarjeta es opaca, así que el alfa final es la máscara.
+func _and_alpha(_im: Image, mask: PackedByteArray) -> PackedByteArray:
+	return mask
+
+
+func _file_thumb(_world: int) -> Image:
+	if not _prev.has("thumb"):
+		var cap := _capture("map")
+		_prev.thumb = P.crop(cap, 20, 24, 236, 150) if cap != null else P.crop(_level_top_1_1(), 20, 40, 236, 166)
+	return _prev.thumb
+
+
+func _screen_files() -> Image:
+	var C := _base("Select a File")
+	var gap := (K.W - 2 * K.M - 3 * 356) / 2
 	for i in 3:
-		var s: Dictionary = saves[i]
-		var selected := i == sel
-		var fr := K.bar(Vector2(cw + 16, ch + 16), Color8(255, 214, 20) if selected else Color.WHITE, false)
-		var card := K.bar(Vector2(cw, ch), Color8(40, 110, 220) if selected else Color8(120, 170, 220), false)
-		K.put(fr, card, Vector2(8, 8))
-		K.put(card, K.label(str(i + 1), 50, [Color8(255, 250, 170), Color8(250, 200, 40)]), Vector2(14, 8))
-		if s.is_empty():
-			K.center(card, K.label("NEW!!", 64, [Color8(210, 255, 90), Color8(60, 190, 20)]), Rect2(0, 20, cw, ch - 20))
+		var fr := _file_card(i, saves[i], i == sel)
+		P.comp(C, K.shadow(fr, 8, 90), K.M + i * (fr.get_width() + gap), K.BAND_T - 8 + (350 - fr.get_height()) / 2)
+	_hint(C, [["LR", "File"], ["A", "Start"], ["X", "Erase"], ["Y", "Copy"]])
+	_back(C)
+	return C
+
+
+# --- Choose a Player ---------------------------------------------------------------------------
+
+func _nameplate(txt: String, gold: bool, w := 260, h := 56, arrows := false) -> Image:
+	var t := K.text(txt, 0.55, K.GOLD[0] if gold else Color8(255, 255, 255), K.GOLD[1] if gold else Color8(230, 230, 230))
+	var p := K.bar(w, h, K.DARK, 220)
+	P.comp(p, t, (w - t.get_width()) / 2, (h - t.get_height()) / 2)
+	if arrows:
+		var a := K.textc("<", 0.55, K.GOLD)
+		P.comp(p, a, 14, (h - a.get_height()) / 2)
+		var b := K.textc(">", 0.55, K.GOLD)
+		P.comp(p, b, w - 14 - b.get_width(), (h - b.get_height()) / 2)
+	return p
+
+
+func _plate2(line1: String, line2: String, gold := true, w := 330) -> Image:
+	var h := 70
+	var p := K.bar(w, h, K.DARK, 225)
+	var a := K.text(line1, 0.52, K.GOLD[0] if gold else Color8(255, 255, 255), K.GOLD[1] if gold else Color8(230, 230, 230))
+	var b := K.text(line2, 0.36, Color8(255, 255, 255), Color8(225, 225, 225))
+	P.comp(p, a, (w - a.get_width()) / 2, 6)
+	P.comp(p, b, (w - b.get_width()) / 2, h - b.get_height() - 8)
+	return p
+
+
+func _dim(im: Image) -> Image:
+	var d := im.get_data()
+	for p in range(0, d.size(), 4):
+		d[p] = int(d[p] * 0.55)
+		d[p + 1] = int(d[p + 1] * 0.55)
+		d[p + 2] = int(d[p + 2] * 0.6)
+		d[p + 3] = int(d[p + 3] * 0.45)
+	return Image.create_from_data(im.get_width(), im.get_height(), false, P.FMT, d)
+
+
+## Personaje (render 1200×1200, suelo en la fila 1105, centro en x=600) con su sombra.
+func _place(C: Image, who: String, k: float, cx: int, gy: int, dimmed: bool) -> void:
+	if not _chars.has(who):
+		return
+	var src: Image = _chars[who][0]
+	var bb: Rect2i = _chars[who][1]
+	var im := P.lanczos(src, int(src.get_width() * k), int(src.get_height() * k))
+	if dimmed:
+		im = _dim(im)
+	var sw := int(im.get_width() * 0.85)
+	var sh := P.img(sw, 36)
+	P.ellipse(sh, 0, 0, sw - 1, 35, Color8(0, 0, 0, 80))
+	sh = P.blur(sh, 6)
+	P.comp(C, sh, int(cx - sw / 2.0), gy - 18)
+	P.comp(C, im, int(cx - (600 - bb.position.x) * k), int(gy - (1105 - bb.position.y) * k))
+
+
+func _tri(up: bool) -> Image:
+	var o := P.img(34, 22)
+	var pts := [Vector2(17, 0), Vector2(0, 21), Vector2(33, 21)] if up else [Vector2(17, 21), Vector2(0, 0), Vector2(33, 0)]
+	P.polygon(o, pts, Color8(255, 214, 20), Color8(80, 50, 0))
+	return o
+
+
+func _skin_column(C: Image, who: String, cx: int, cy: int, cur: int) -> void:
+	var sz := 62
+	var gap := 10
+	var n := SKINS.size()
+	var top := cy - (n * sz + (n - 1) * gap) / 2
+	P.comp(C, _tri(true), cx - 17, top - 30)
+	P.comp(C, _tri(false), cx - 17, top + n * (sz + gap) - gap + 8)
+	for i in n:
+		var s := P.img(sz, sz)
+		P.rrect(s, 0, 0, sz - 1, sz - 1, 13, Color8(255, 214, 20) if i == cur else Color8(255, 255, 255, 220))
+		P.rrect(s, 4, 4, sz - 5, sz - 5, 10, Color8(60, 90, 200) if SKINS[i][1] else Color8(60, 60, 70))
+		if SKINS[i][1]:
+			var ic := K.wtex("im_marioIcon_01" if who == "mario" else "im_luijiIcon_01", 1.0)
+			P.comp(s, ic, (sz - ic.get_width()) / 2, (sz - ic.get_height()) / 2)
 		else:
-			var w1 := K.label("World %d" % int(s.get("world", 1)), 30)
-			K.put(card, w1, Vector2(cw - w1.size.x - 16, 16))
-			var th := _level_view("A01_1")
-			var r := TextureRect.new()
-			r.texture = ImageTexture.create_from_image(th)
-			r.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			r.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-			r.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-			r.clip_contents = true
-			r.position = Vector2(16, 60)
-			r.size = Vector2(cw - 32, 170)
-			card.add_child(r)
-			K.put(card, K.icon("im_marioIcon_01.tpl", 36), Vector2(16, 244))
-			K.put(card, K.label("x%02d" % int(s.get("lives", 5)), 26), Vector2(56, 248))
-			K.put(card, K.icon("im_coin_01.tpl", 30), Vector2(126, 247))
-			K.put(card, K.label(str(int(s.get("coins", 0))), 26), Vector2(160, 248))
-			var sc := int(s.get("star_coins", 0))
-			var scl := K.label("x%d" % sc, 26)
-			K.put(card, K.icon("im_collectionCoin_01.tpl", 30), Vector2(cw - 70 - scl.size.x, 247))
-			K.put(card, scl, Vector2(cw - 36 - scl.size.x, 248))
-		K.put(_layer, fr, Vector2(K.M + i * (cw + 16 + gap), 207 + (350 - ch - 16) / 2))
-	_hint([["<>", "File"], ["A", "Start"], ["-", "Erase"], ["+", "Copy"]])
+			var q := K.text("?", 0.62, Color8(200, 200, 210), Color8(150, 150, 160))
+			P.comp(s, q, (sz - q.get_width()) / 2, (sz - q.get_height()) / 2)
+		P.comp(C, K.shadow(s, 3, 90), cx - sz / 2, top + i * (sz + gap))
 
 
-func _build_player() -> void:
-	_base("Choose a Player")
+func _screen_player() -> Image:
+	var C := _base("Choose a Player")
 	var xs := [K.W / 2 - 250, K.W / 2 + 170]
+	var gy := K.MID1 - 90
 	var names := ["Mario", "Luigi"]
+	var whos := ["mario", "luigi"]
 	for i in 2:
 		var s := i == sel
-		_char_view(["mario", "luigi"][i], Vector2(xs[i], K.MID1 - 90), 1.0 if s else 0.85, not s)
+		var cx: int = xs[i]
+		if s:
+			K.glow_at(C, cx, K.MID0 + 200)
+		_place(C, whos[i], 0.36 if s else 0.32, cx, gy, not s)
 		if s:
 			var sk: Array = SKINS[skin_sel]
-			var ok: bool = sk[1] == ""
-			var pl := K.bar(Vector2(330, 70), Color8(20, 24, 40, 225), false)
-			if ok:
-				K.center(pl, K.label("%s - %s" % [names[i], sk[0]], 34, K.GOLD), Rect2(Vector2.ZERO, pl.size))
-			else:
-				var a := K.label("%s - %s" % [names[i], sk[0]], 32)
-				var b := K.label("Locked: " + sk[1], 22)
-				K.put(pl, a, Vector2((330 - a.size.x) / 2, 6))
-				K.put(pl, b, Vector2((330 - b.size.x) / 2, 70 - b.size.y - 8))
-			K.put(_layer, pl, Vector2(xs[i] - 165, K.MID1 - 78))
-			_skin_column(["mario", "luigi"][i], Vector2(xs[i] + 215, 385), skin_sel)
-			var tag := K.bar(Vector2(64, 46), Color8(220, 40, 40), false)
-			K.center(tag, K.label("1P", 30), Rect2(Vector2.ZERO, tag.size))
-			K.put(_layer, tag, Vector2(xs[i] - 32, 193))
+			var plate := _nameplate("%s  -  %s" % [names[i], sk[0]], true, 330, 70) if sk[1] \
+				else _plate2("%s  -  %s" % [names[i], sk[0]], "Locked: " + sk[2], false)
+			P.comp(C, plate, cx - 165, K.MID1 - 78)
+			_skin_column(C, whos[i], cx + 215, K.MID0 + 215, skin_sel)
+			var pm := K.text("1P", 0.5)
+			var b := K.bar(pm.get_width() + 30, 46, Color8(220, 40, 40))
+			P.comp(b, pm, 15, (46 - pm.get_height()) / 2)
+			P.comp(C, b, cx - b.get_width() / 2, K.BAND_T - 22)
 		else:
-			var pl := K.bar(Vector2(260, 56), Color8(20, 24, 40, 220), false)
-			K.center(pl, K.label(names[i], 34), Rect2(Vector2.ZERO, pl.size))
-			K.put(_layer, pl, Vector2(xs[i] - 130, K.MID1 - 70))
-	_hint([["<>", "Character"], ["^v", "Skin"], ["A", "Start"]])
+			P.comp(C, _nameplate(names[i], false), cx - 130, K.MID1 - 70)
+	_hint(C, [["LR", "Character"], ["UD", "Skin"], ["A", "Start"]])
+	_back(C)
+	return C
 
 
-func _skin_column(who: String, c: Vector2, cur: int) -> void:
-	var sz := 62.0
-	var gap := 10.0
-	var top := c.y - (SKINS.size() * sz + (SKINS.size() - 1) * gap) / 2
-	for i in SKINS.size():
-		var f := K.bar(Vector2(sz, sz), Color8(255, 214, 20) if i == cur else Color(1, 1, 1, 0.86), false)
-		var inner := K.bar(Vector2(sz - 8, sz - 8), Color8(60, 90, 200) if SKINS[i][1] == "" else Color8(60, 60, 70), false)
-		K.put(f, inner, Vector2(4, 4))
-		if SKINS[i][1] == "":
-			K.center(f, K.icon("im_marioIcon_01.tpl" if who == "mario" else "im_luijiIcon_01.tpl", 46), Rect2(Vector2.ZERO, f.size))
-		else:
-			K.center(f, K.label("?", 38, [Color8(200, 200, 210), Color8(150, 150, 160)]), Rect2(Vector2.ZERO, f.size))
-		K.put(_layer, f, Vector2(c.x - sz / 2, top + i * (sz + gap)))
-	for up in [true, false]:
-		var a := K.label("^" if up else "v", 30, K.GOLD)
-		K.put(_layer, a, Vector2(c.x - a.size.x / 2, top - 34 if up else top + SKINS.size() * (sz + gap)))
+# --- Mario Vs. Luigi ---------------------------------------------------------------------------
+
+func _pcard(icon: String, c0: Color, c1: Color, frame: Color, pl: String) -> Image:
+	const CW := 260
+	const CH := 280
+	var fr := P.img(CW + 22, CH + 22)
+	P.rrect(fr, 0, 0, CW + 21, CH + 21, 22, frame)
+	var card := P.img(CW, CH)
+	for yy in CH:
+		var t := float(yy) / CH
+		card.fill_rect(Rect2i(0, yy, CW, 1), Color8(int(c0.r8 * (1 - t) + c1.r8 * t), int(c0.g8 * (1 - t) + c1.g8 * t), int(c0.b8 * (1 - t) + c1.b8 * t)))
+	P.put_alpha(card, P.rr_mask(CW, CH, 0, 0, CW - 1, CH - 1, 14))
+	var ic := K.wtex(icon, 4.6 if icon.contains("mario") else 4.0)
+	P.comp(card, ic, (CW - ic.get_width()) / 2, (CH - ic.get_height()) / 2 - 14)
+	var p := K.text(pl, 0.5)
+	P.comp(card, K.shadow(p, 3, 140), 12, CH - p.get_height() - 10)
+	P.comp(fr, card, 11, 11)
+	return fr
 
 
-## Mario o Luigi pequeños en 3D (modelos de la ROM) con su animación de espera.
-func _char_view(who: String, foot: Vector2, scale_k: float, dimmed: bool) -> void:
-	var cont := SubViewportContainer.new()
-	cont.stretch = true
-	cont.size = Vector2(420, 420) * scale_k
-	cont.position = foot - Vector2(cont.size.x / 2, cont.size.y * 0.93)
-	cont.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	if dimmed:
-		cont.modulate = Color(0.55, 0.55, 0.62, 0.5)
-	var vp := SubViewport.new()
-	vp.transparent_bg = true
-	vp.own_world_3d = true
-	vp.msaa_3d = Viewport.MSAA_4X
-	cont.add_child(vp)
-	_layer.add_child(cont)
-	var pre := "/player/%s_" % who
-	var body := RomStore.get_model(pre + "model_LZ.bin", 1)
-	var head := RomStore.get_model(pre + "head_cap_LZ.bin", 1, {"@texmtx": 1})
-	if body == null or head == null:
-		return
-	var skel := body.build()
-	vp.add_child(skel)
-	var att := BoneAttachment3D.new()
-	skel.add_child(att)
-	att.bone_name = "face_1"
-	att.add_child(head.build())
-	var cam := Camera3D.new()
-	cam.projection = Camera3D.PROJECTION_ORTHOGONAL
-	cam.size = 34.0
-	cam.position = Vector3(0, 14, 100)
-	vp.add_child(cam)
-	var env := WorldEnvironment.new()
-	env.environment = Environment.new()
-	env.environment.background_mode = Environment.BG_CLEAR_COLOR
-	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.environment.ambient_light_color = Color.WHITE
-	env.environment.ambient_light_energy = 0.55
-	vp.add_child(env)
-	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-35, 25, 0)
-	light.light_energy = 0.9
-	vp.add_child(light)
-	var anim := RomStore.get_anim("/player/pl_%s_LZ.bin" % who)
-	var rests := []
-	for b in body.bones:
-		rests.append(b.rest)
-	_models[cont] = [skel, anim, rests, "wait" if who == "mario" else "L_wait"]
-
-
-func _build_mvl() -> void:
-	_base("Mario Vs. Luigi")
-	var xl := K.W / 2 - 190 - 282
+func _screen_mvl() -> Image:
+	var C := _base("Mario Vs. Luigi")
+	var m := _pcard("im_marioIcon_01", Color8(255, 215, 205), Color8(240, 120, 110), Color8(220, 40, 40), "1P")
+	var l := _pcard("im_luijiIcon_01", Color8(215, 250, 205), Color8(120, 210, 120), Color8(40, 150, 50), "2P")
+	var xl := K.W / 2 - 190 - m.get_width()
 	var xr := K.W / 2 + 190
-	var cards := [["im_marioIcon_01.tpl", Color8(220, 40, 40), Color8(250, 170, 160), "1P"],
-		["im_luijiIcon_01.tpl", Color8(40, 150, 50), Color8(170, 230, 160), "2P"]]
+	P.comp(C, K.shadow(m), xl, K.BAND_T - 8)
+	P.comp(C, K.shadow(l), xr, K.BAND_T - 8)
 	for k in 2:
-		var x: float = [xl, xr][k]
-		var fr := K.bar(Vector2(282, 302), cards[k][1], false)
-		var card := K.bar(Vector2(260, 280), cards[k][2], false)
-		K.put(fr, card, Vector2(11, 11))
-		K.center(card, K.icon(cards[k][0], 200), Rect2(0, -14, 260, 280))
-		K.put(card, K.label(cards[k][3], 30), Vector2(12, 240))
-		K.put(_layer, fr, Vector2(x, 199))
+		var x: int = [xl, xr][k]
+		var card: Image = [m, l][k]
+		var nm: String = SKINS[mvl_skin[k]][0]
 		if mvl_ready[k]:
-			var rb := K.bar(Vector2(242, 64), Color8(20, 24, 40, 200), false)
-			K.center(rb, K.label("Ready!", 46, [Color8(220, 255, 120), Color8(60, 200, 40)]), Rect2(Vector2.ZERO, rb.size))
-			K.put(_layer, rb, Vector2(x + 20, 199 + 151 - 32))
-		var pl := K.bar(Vector2(240, 48), Color8(20, 24, 40, 220), false)
-		var t := K.label(("" if mvl_ready[k] else "<  ") + SKINS[mvl_skin[k]][0] + ("" if mvl_ready[k] else "  >"), 28, K.WHITE if mvl_ready[k] else K.GOLD)
-		K.center(pl, t, Rect2(Vector2.ZERO, pl.size))
-		K.put(_layer, pl, Vector2(x + 21, 509))
-	var vs := K.label("VS", 74, K.ORANGE)
-	K.put(_layer, vs, Vector2((K.W - vs.size.x) / 2, 193))
-	var rules := [["Wins", "2"], ["Big Stars", "5"], ["Lives", "Endless"], ["Course", "Choose"]]
-	for r in 4:
-		var rb := K.bar(Vector2(330, 40), Color8(30, 36, 60, 225), false)
-		var a := K.label(rules[r][0], 22)
-		var v := K.label(rules[r][1], 22, K.GOLD)
-		K.put(rb, a, Vector2(14, (40 - a.size.y) / 2))
-		K.put(rb, v, Vector2(316 - v.size.x, (40 - v.size.y) / 2))
-		K.put(_layer, rb, Vector2((K.W - 330) / 2, 277 + r * 46))
-	var msg := "Get ready!" if mvl_ready[0] and mvl_ready[1] else "Waiting for %dP..." % (2 if mvl_ready[0] else 1)
-	var m := K.label(msg, 26, K.GOLD)
-	K.put(_layer, m, Vector2((K.W - m.size.x) / 2, 467))
-	_hint([["<>", "Skin"], ["A", "Ready"], ["B", "Cancel"]])
+			var rd := K.text("Ready!", 0.75, Color8(220, 255, 120), Color8(60, 200, 40), Color8(10, 60, 10))
+			var rb := P.img(card.get_width(), 70)
+			P.comp(rb, K.bar(card.get_width() - 40, 64, K.DARK, 200), 20, 3)
+			P.comp(rb, rd, (card.get_width() - rd.get_width()) / 2, (70 - rd.get_height()) / 2)
+			P.comp(C, rb, x, K.BAND_T - 8 + card.get_height() / 2 - 35)
+			P.comp(C, _nameplate(nm, false, 240, 48), x + (card.get_width() - 240) / 2, K.BAND_T - 8 + card.get_height() + 8)
+		else:
+			P.comp(C, _nameplate(nm, true, 240, 48, true), x + (card.get_width() - 240) / 2, K.BAND_T - 8 + card.get_height() + 8)
+	var vs := K.glow(K.text("VS", 1.2, Color8(255, 245, 120), Color8(255, 120, 0)), Color8(255, 255, 255), 10, 180)
+	P.comp(C, vs, (K.W - vs.get_width()) / 2, K.BAND_T - 14)
+	for r in RULES.size():
+		var rw := P.img(330, 40)
+		P.comp(rw, K.bar(330, 40, Color8(30, 36, 60), 225), 0, 0)
+		var a := K.text(RULES[r][0], 0.36)
+		P.comp(rw, a, 14, (40 - a.get_height()) / 2)
+		var v := K.textc(RULES[r][1][rules[r]], 0.36, K.GOLD)
+		P.comp(rw, v, 330 - 14 - v.get_width(), (40 - v.get_height()) / 2)
+		P.comp(C, rw, (K.W - 330) / 2, K.BAND_T + 62 + r * 46)
+	var both: bool = mvl_ready[0] and mvl_ready[1]
+	if not both:
+		var okw := K.text("Waiting for %dP..." % (2 if mvl_ready[0] else 1), 0.4)
+		P.comp(C, K.shadow(okw, 3, 140), (K.W - okw.get_width()) / 2, K.BAND_T + 62 + 4 * 46 + 6)
+	else:
+		var st := K.textc("Get ready!  %d" % _countdown, 0.5, K.GOLD)
+		P.comp(C, K.shadow(st, 3, 140), (K.W - st.get_width()) / 2, K.BAND_T + 62 + 4 * 46 + 6)
+	_hint(C, [["LR", "Skin"], ["UD", "Rules (1P)"], ["A", "Ready"], ["B", "Cancel"]])
+	_back(C)
+	return C
 
 
-func _build_options() -> void:
-	_base("Options")
+var _countdown := 3
+var _count_t := 0.0
+
+
+# --- Options -----------------------------------------------------------------------------------
+
+func _opt_row(label: String, val: String, selected: bool, w: int) -> Image:
+	var h := 52
+	var o := P.img(w, h + 8)
+	if selected:
+		P.comp(o, K.bar(w, h + 8, Color8(255, 214, 20)), 0, 0)
+	P.comp(o, K.bar(w - 8, h, Color8(30, 36, 60), 235), 4, 4)
+	var t := K.text(label, 0.42, Color8(255, 255, 255), Color8(232, 232, 232))
+	P.comp(o, t, 26, 4 + (h - t.get_height()) / 2)
+	var v := K.text(val, 0.4, K.GOLD[0] if selected else Color8(255, 255, 255), K.GOLD[1] if selected else Color8(230, 230, 230))
+	var a1 := K.text("<", 0.45, Color8(255, 240, 60), Color8(255, 165, 0))
+	var a2 := K.text(">", 0.45, Color8(255, 240, 60), Color8(255, 165, 0))
+	var vw := 290
+	var x0 := w - 26 - vw
+	if v.get_width() > vw - 70:
+		v = P.lanczos(v, vw - 70, int(v.get_height() * float(vw - 70) / v.get_width()))
+	if val != "Open":
+		P.comp(o, a1, x0, 4 + (h - a1.get_height()) / 2)
+	P.comp(o, a2, x0 + vw - a2.get_width(), 4 + (h - a2.get_height()) / 2)
+	P.comp(o, v, x0 + (vw - v.get_width()) / 2, 4 + (h - v.get_height()) / 2)
+	return o
+
+
+func _screen_options() -> Image:
+	var C := _base("Options")
 	for i in CATS.size():
-		K.put(_layer, _button(CATS[i][0], CATS[i][1], i == cat, null, 300, 58, 30), Vector2(K.M - 8, 205 + i * 72))
-	var x := K.M + 340.0
+		var b := _button(CATS[i][0], CATS[i][1], i == cat, null, 300, 58, 0.5)
+		P.comp(C, K.shadow(b, 4, 90), K.M - 8, K.BAND_T - 10 + i * 72)
+	var x := K.M + 300 + 40
 	var w := K.W - K.M - x
-	var panel := K.bar(Vector2(w, 350), Color(1, 1, 1, 0.24), false)
-	K.put(_layer, panel, Vector2(x, 207))
-	var rows: Array = OPTS[CATS[cat][0]]
-	for r in rows.size():
-		var o: Array = rows[r]
-		var s := r == row
-		var rr := Control.new()
-		rr.size = Vector2(w - 28, 60)
-		if s:
-			K.put(rr, K.bar(rr.size, Color8(255, 214, 20), false), Vector2.ZERO)
-		K.put(rr, K.bar(Vector2(w - 36, 52), Color8(30, 36, 60, 235), false), Vector2(4, 4))
-		var lab := K.label(o[1], 26)
-		K.put(rr, lab, Vector2(26, 4 + (52 - lab.size.y) / 2))
+	var panel := P.img(w, 350)
+	P.rrect(panel, 0, 0, w - 1, 349, 24, Color8(255, 255, 255, 60))
+	P.comp(C, panel, x, K.BAND_T - 8)
+	var rows_: Array = OPTS[CATS[cat][0]]
+	for r in rows_.size():
+		var o: Array = rows_[r]
 		var val: String = "Open" if o[2].is_empty() else o[2][_opt(o[0]) % o[2].size()]
-		var v := K.label(val, 24, K.GOLD if s else K.WHITE)
-		var vx := w - 28 - 26 - 290
-		if v.size.x > 220:
-			v.scale = Vector2.ONE * 220.0 / v.size.x
-		K.put(rr, v, Vector2(vx + (290 - v.size.x * v.scale.x) / 2, 4 + (52 - v.size.y * v.scale.y) / 2))
-		if not o[2].is_empty():
-			K.put(rr, K.label("<", 26, K.GOLD), Vector2(vx, 14))
-		K.put(rr, K.label(">", 26, K.GOLD), Vector2(vx + 276, 14))
-		K.put(_layer, rr, Vector2(x + 14, 219 + r * 56))
-	_hint([["^v", "Setting"], ["<>", "Change"], ["L R", "Category"]])
+		P.comp(C, _opt_row(o[1], val, r == row, w - 28), x + 14, K.BAND_T + 4 + r * 56)
+	_hint(C, [["UD", "Setting"], ["LR", "Change"], ["L R", "Category"]])
+	_back(C)
+	return C
 
 
 # --- Entrada -----------------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
-	_anim_t += delta
-	var b := _layer.get_node_or_null("Blink") if _layer else null
-	if b:
-		b.modulate.a = 0.55 + 0.45 * sin(_anim_t * 4.0)
-	for c in _models:
-		if not is_instance_valid(c):
-			continue
-		var m: Array = _models[c]
-		if m[1] == null:
-			continue
-		var poses: Array = m[1].sample(m[3], _anim_t * 30.0, m[2])
-		for i in poses.size():
-			(m[0] as Skeleton3D).set_bone_pose(i, poses[i])
 	if _toast and _toast_t > 0.0:
 		_toast_t -= delta
 		if _toast_t <= 0.0:
 			_toast.queue_free()
 			_toast = null
+	if state == S.MVL and mvl_ready[0] and mvl_ready[1]:
+		_count_t += delta
+		if _count_t >= 1.0:
+			_count_t = 0.0
+			_countdown -= 1
+			if _countdown <= 0:
+				mvl_ready = [false, false]
+				_countdown = 3
+				_build()
+				_say("Mario Vs. Luigi: coming soon")
+			else:
+				_build()
 
 
 func _say(msg: String) -> void:
 	if _toast:
 		_toast.queue_free()
-	_toast = K.bar(Vector2(640, 70), Color8(20, 24, 40, 235), false)
-	K.center(_toast, K.label(msg, 30, K.GOLD), Rect2(Vector2.ZERO, _toast.size))
-	K.put(self, _toast, Vector2((K.W - 640) / 2, K.H / 2 - 35))
+	var b := K.bar(640, 70, K.DARK, 235)
+	var t := K.textc(msg, 0.5, K.GOLD)
+	P.comp(b, t, (640 - t.get_width()) / 2, (70 - t.get_height()) / 2)
+	_toast = TextureRect.new()
+	_toast.texture = ImageTexture.create_from_image(b)
+	_toast.position = Vector2((K.W - 640) / 2, K.H / 2 - 35)
+	_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_toast)
 	_toast_t = 1.6
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if _busy:
+		return
 	if not (e is InputEventKey or e is InputEventJoypadButton or e is InputEventJoypadMotion):
 		return
 	if not e.is_pressed():
 		return
-	var up := e.is_action_pressed("move_up", true)
-	var down := e.is_action_pressed("move_down", true)
-	var left := e.is_action_pressed("move_left", true)
-	var right := e.is_action_pressed("move_right", true)
-	var a: bool = e.is_action_pressed("jump") or (e is InputEventKey and e.physical_keycode == KEY_ENTER)
-	var b: bool = e.is_action_pressed("run") or (e is InputEventKey and e.physical_keycode == KEY_ESCAPE)
-	var minus: bool = (e is InputEventKey and e.physical_keycode == KEY_C) or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_BACK)
-	var plus: bool = (e is InputEventKey and e.physical_keycode == KEY_V) or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_START)
+	var jb := e as InputEventJoypadButton
+	var jm := e as InputEventJoypadMotion
+	var ax := 0
+	if jm and absf(jm.axis_value) > 0.6 and (jm.axis == JOY_AXIS_LEFT_X or jm.axis == JOY_AXIS_LEFT_Y):
+		ax = (1 if jm.axis_value > 0 else -1) * (2 if jm.axis == JOY_AXIS_LEFT_Y else 1)
+	var up: bool = e.is_action_pressed("move_up", true) or (jb != null and jb.button_index == JOY_BUTTON_DPAD_UP) or ax == -2
+	var down: bool = e.is_action_pressed("move_down", true) or (jb != null and jb.button_index == JOY_BUTTON_DPAD_DOWN) or ax == 2
+	var left: bool = e.is_action_pressed("move_left", true) or (jb != null and jb.button_index == JOY_BUTTON_DPAD_LEFT) or ax == -1
+	var right: bool = e.is_action_pressed("move_right", true) or (jb != null and jb.button_index == JOY_BUTTON_DPAD_RIGHT) or ax == 1
+	var a: bool = e.is_action_pressed("jump") or (e is InputEventKey and e.physical_keycode == KEY_ENTER) or (jb != null and jb.button_index == JOY_BUTTON_A)
+	var b: bool = e.is_action_pressed("run") or (e is InputEventKey and e.physical_keycode == KEY_ESCAPE) or (jb != null and jb.button_index == JOY_BUTTON_B)
+	var x_btn: bool = (e is InputEventKey and e.physical_keycode == KEY_C) or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_X)
+	var y_btn: bool = (e is InputEventKey and e.physical_keycode == KEY_V) or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_Y)
+	var start: bool = (e is InputEventKey and e.physical_keycode == KEY_ENTER) or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_START)
 	var lb: bool = (e is InputEventKey and e.physical_keycode == KEY_Q) or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_LEFT_SHOULDER)
 	var rb: bool = (e is InputEventKey and e.physical_keycode == KEY_E) or (e is InputEventJoypadButton and e.button_index == JOY_BUTTON_RIGHT_SHOULDER)
+	var pad2: bool = (e is InputEventJoypadButton or e is InputEventJoypadMotion) and e.device == 1
 	match state:
 		S.TITLE:
-			if a or plus:
+			if a or start:
 				sel = 0
 				_show(S.GAME)
 		S.GAME:
@@ -654,12 +891,12 @@ func _unhandled_input(e: InputEvent) -> void:
 					saves[sel] = {"world": 1, "lives": 5, "coins": 0, "star_coins": 0}
 					_save()
 				_show(S.PLAYER)
-			elif minus and not saves[sel].is_empty():
+			elif x_btn and not saves[sel].is_empty():
 				saves[sel] = {}
 				_save()
 				_build()
 				_say("File %d erased" % (sel + 1))
-			elif plus and not saves[sel].is_empty():
+			elif y_btn and not saves[sel].is_empty():
 				for k in 3:
 					if saves[k].is_empty():
 						saves[k] = saves[sel].duplicate()
@@ -680,8 +917,8 @@ func _unhandled_input(e: InputEvent) -> void:
 				skin_sel = posmod(skin_sel + (1 if down else -1), SKINS.size())
 				_build()
 			elif a:
-				if SKINS[skin_sel][1] != "":
-					_say("Locked: " + SKINS[skin_sel][1])
+				if not SKINS[skin_sel][1]:
+					_say("Locked: " + SKINS[skin_sel][2])
 					return
 				character = ["mario", "luigi"][sel]
 				skin = skin_sel
@@ -689,41 +926,48 @@ func _unhandled_input(e: InputEvent) -> void:
 			elif b:
 				_show(S.FILES)
 		S.MVL:
-			if left or right:
-				mvl_skin[0] = posmod(mvl_skin[0] + (1 if right else -1), SKINS.size()) if not mvl_ready[0] else mvl_skin[0]
+			var p := 1 if pad2 else 0
+			if (left or right) and not mvl_ready[p]:
+				mvl_skin[p] = posmod(mvl_skin[p] + (1 if right else -1), SKINS.size())
+				_build()
+			elif (up or down) and p == 0 and not mvl_ready[0]:
+				rules[1] = posmod(rules[1] + (1 if down else -1), RULES[1][1].size())
 				_build()
 			elif a:
-				if SKINS[mvl_skin[0]][1] != "":
-					_say("Locked: " + SKINS[mvl_skin[0]][1])
+				if not SKINS[mvl_skin[p]][1]:
+					_say("Locked: " + SKINS[mvl_skin[p]][2])
 					return
-				mvl_ready = [true, true]  # el 2P aún no tiene mando propio: se marca listo con el 1P
+				mvl_ready[p] = true
+				_countdown = 3
+				_count_t = 0.0
 				_build()
-				_say("2P: coming soon")
+				if p == 0 and not mvl_ready[1]:
+					_say("2P: connect a second controller")
 			elif b:
-				if mvl_ready[0]:
-					mvl_ready = [false, false]
+				if mvl_ready[p]:
+					mvl_ready[p] = false
 					_build()
-				else:
+				elif p == 0:
 					sel = 1
 					_show(S.GAME)
 		S.OPTIONS:
-			var rows: Array = OPTS[CATS[cat][0]]
+			var rows_: Array = OPTS[CATS[cat][0]]
 			if up or down:
-				row = posmod(row + (1 if down else -1), rows.size())
+				row = posmod(row + (1 if down else -1), rows_.size())
 				_build()
 			elif lb or rb:
 				cat = posmod(cat + (1 if rb else -1), CATS.size())
 				row = 0
 				_build()
 			elif left or right:
-				var o: Array = rows[row]
+				var o: Array = rows_[row]
 				if o[2].size() > 1:
 					settings[o[0]] = posmod(_opt(o[0]) + (1 if right else -1), o[2].size())
 					_save()
 					_apply_settings()
 					_build()
 			elif a:
-				var o: Array = rows[row]
+				var o: Array = rows_[row]
 				if o[2].is_empty():
 					if o[0] == "deleteall":
 						saves = [{}, {}, {}]

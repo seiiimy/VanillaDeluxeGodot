@@ -65,8 +65,8 @@ func _refresh(extra: String) -> void:
 
 
 func _play() -> void:
-	# Menú principal (estilo Wii); NOMENU=1 entra directo al juego como antes.
-	if OS.get_environment("NOMENU") != "":
+	# Menú principal (estilo Wii, necesita los archivos del Wii); NOMENU=1 entra directo al juego.
+	if OS.get_environment("NOMENU") != "" or not PortWiiAssets.available():
 		get_tree().change_scene_to_file("res://scenes/port/world_1_1.tscn")
 	else:
 		get_tree().change_scene_to_file("res://scenes/port/main_menu.tscn")

@@ -917,10 +917,17 @@ Escena del 1-1 construida en tiempo de ejecución a partir del ROM del jugador.
 - 811 `_arrive_on_vine` Llegada trepando (entrada tipo 21, destino de la planta del 1-1): Mario aparece agarrado a
 
 
-## scripts/port/menu/  (menú principal estilo NSMB Wii)
+## scripts/port/menu/  (menú principal: el concepto aprobado v17, estilo NSMB Wii)
 - `main_menu.gd` (escena `scenes/port/main_menu.tscn`): Título (el del DS en panorámico) → Select a Game →
-  Archivos → Choose a Player → juego; Mario Vs. Luigi, Minigames (pendiente) y Options. Diseño 1280×720.
-  Guarda `user://vd_saves.json` y `user://vd_settings.json`. `NOMENU=1` salta el menú.
-- `menu_kit.gd`: letra y barras del Wii, fondo del título (capas demo_castle de la ROM) y logo (piezas OBJ
-  de UI_O_menu_title_logo con posiciones medidas en melonDS).
-- Prueba con capturas: `port_tests/menu_shot.tscn` (xvfb; FIXTURE, WII_DIR, OUT).
+  Archivos → Choose a Player → juego; Mario Vs. Luigi, Minigames (pendiente) y Options. Cada pantalla se
+  compone en una Image de 1280×720 con las mismas piezas y medidas del concepto (diferencia media < 1/255).
+  Guarda `user://vd_saves.json` y `user://vd_settings_v2.json`. `NOMENU=1` (o sin archivos del Wii) salta el menú.
+  Vistas previas: capturas propias del jugador en `user://menu_captures/` (mario_game, mvl, minigames, map:
+  PNG 256×384, las dos pantallas del DS); si faltan, las hace el port (1-1 con su marcador y pantalla inferior).
+- `menu_kit.gd`: letra y barras del Wii, fondos del título (capas demo_castle con la posición de cada franja
+  de nubes medida en melonDS), flores 3D s_hana, logo y © (OBJ de la OAM del título), base común (se guarda en
+  `user://menu_cache/`).
+- `menu_paint.gd`: operaciones de dibujo como las del concepto (mezcla por alfa, Lanczos premultiplicado,
+  tinte por luminancia, desenfoque gaussiano de 3 cajas, rectángulos redondeados).
+- Prueba: `port_tests/menu_shot.tscn` (xvfb; FIXTURE, WII_DIR, OUT, MENU_TEST=1 con datos de ejemplo): guarda
+  cada pantalla con el nombre de su concepto (v17_*) para compararlas.
