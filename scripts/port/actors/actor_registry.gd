@@ -154,6 +154,16 @@ static func _red(world: Node, s: Dictionary, pos: Vector2, is_ring: bool) -> voi
 ## Nybble `i` (0-11) de los datos del sprite tal y como los numera la Sprite DB de NSMBHD (y
 ## NSMB Editor): los 6 bytes del archivo se leen en el orden 1, 0, 5, 4, 3, 2 (comprobado con la
 ## salida especial 155: zona, entrada y largo cuadran con las entradas de A01_1/A01_2/A05_1).
+## Debajo del fondo del nivel (para borrar lo que cae): el alto real de la zona + 64 px, no un
+## número fijo (las zonas altas, como la de 1-5, pasan de 700 px).
+static func below_level(n: Node2D) -> bool:
+	var w = n.get_parent()
+	var h := 700.0
+	if w and w.get("data") is Dictionary and w.data.has("size_tiles"):
+		h = maxf(h, float(w.data.size_tiles.y) * 16.0 + 64.0)
+	return n.global_position.y > h
+
+
 static func nybble(data: PackedByteArray, i: int) -> int:
 	const ORDER := [1, 0, 5, 4, 3, 2]
 	var b: int = data[ORDER[i >> 1]]

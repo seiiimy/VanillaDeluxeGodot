@@ -167,7 +167,7 @@ func _physics_process(_delta: float) -> void:
 		move_and_slide()
 		if is_on_wall():
 			dir = -dir
-		if global_position.y > 700:
+		if PortActors.below_level(self):
 			queue_free()
 		return
 	if kind == "star":
@@ -184,7 +184,7 @@ func _physics_process(_delta: float) -> void:
 			dir = -dir
 		if is_on_ceiling():
 			velocity.y = 0.0
-		if global_position.y > 700:
+		if PortActors.below_level(self):
 			queue_free()
 		return
 	velocity.x = dir * WALK * F
@@ -192,7 +192,7 @@ func _physics_process(_delta: float) -> void:
 	move_and_slide()
 	if is_on_wall():
 		dir = -dir
-	if global_position.y > 700:
+	if PortActors.below_level(self):
 		queue_free()
 
 
@@ -263,5 +263,5 @@ func _leaf_fall() -> void:
 		# Hoja de MMIM al estilo NSMB: fotograma según hacia dónde se balancea (izquierda, centro, derecha).
 		var c := cos(ph)
 		_leaf_spr.texture = PortModAssets.tex("leaffall_%d.png" % (1 if absf(c) < 0.4 else (0 if c < 0.0 else 2)))
-	if global_position.y > 700:
+	if PortActors.below_level(self):
 		queue_free()

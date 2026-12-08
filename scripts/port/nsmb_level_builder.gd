@@ -197,11 +197,13 @@ func build(cfg: Dictionary = LEVEL_1_1) -> Dictionary:
 			cells[Vector2i(x, y) + c] = r.cells[c]
 		if OS.get_environment("OBJDBG") != "" and ts == 0 and num >= int(OS.get_environment("OBJDBG")) and num < int(OS.get_environment("OBJDBG")) + 20:
 			print("objdbg ts%d obj%d (%d,%d): %s" % [ts, num, x, y, r.cells])
+		var obj_polys := []
 		for poly in r.slopes:
 			var moved := PackedVector2Array()
 			for p in poly:
 				moved.append((p + Vector2(x, y)) * TILE)
-			slopes.append(moved)
+			obj_polys.append(moved)
+		slopes.append_array(_merge_slope_chain(obj_polys))
 		for c in r.slope_cells:
 			slope_cells[Vector2i(x, y) + c] = true
 
@@ -247,6 +249,16 @@ func build(cfg: Dictionary = LEVEL_1_1) -> Dictionary:
 			# Remate de cuesta: suelo plano, pero 1 px más estrecho del lado de la cuesta (medido: Mario
 			# no aterriza en él con el pie a 0,96 px dentro; el original sigue la cuesta por el centro).
 			var r := Rect2(Vector2(c) * TILE, Vector2(TILE, TILE))
+			# Si el remate queda bajo la superficie de una cuesta (escalones de relleno debajo de ella),
+			# no se pone: su esquina asomaba 1 px por encima de la cuesta y los enemigos chocaban ahí
+			# (trazas de melonDS, A04_1).
+			var under := false
+			for poly in slopes:
+				if Geometry2D.is_point_in_polygon(Vector2(c) * TILE + Vector2(TILE / 2.0, 1.0), poly):
+					under = true
+					break
+			if under:
+				continue
 			if slope_cells.has(c + Vector2i(-1, 0)):
 				r = r.grow_individual(-1, 0, 0, 0)
 			if slope_cells.has(c + Vector2i(1, 0)):
@@ -650,6 +662,48 @@ static func _merge_rects(solid: Dictionary) -> Array:
 ## Cada tubería (grupo de casillas de tubería conectadas) va aparte del terreno para que Mega Mario
 ## pueda romperla: rectángulo en casillas e imagen propia.
 var _pipe_ids := {}
+
+
+## Une los triángulos de una misma cuesta (uno por cada 2×1 casillas) en un solo polígono. Separados,
+## cada uno deja un borde vertical en la unión y los enemigos chocaban ahí y se daban la vuelta; en el
+## original la cuesta es continua (trazas de melonDS, A04_1). Solo une triángulos de suelo (ángulo
+## recto abajo) encadenados con la misma pendiente.
+func _merge_slope_chain(polys: Array) -> Array:
+	if polys.size() < 2:
+		return polys
+	var surf := []  # [inicio, fin] de la superficie de cada triángulo
+	for poly in polys:
+		if poly.size() != 3:
+			return polys
+		var ys := [poly[0].y, poly[1].y, poly[2].y]
+		var bottom: float = ys.max()
+		var top_pts := []
+		for q in poly:
+			if q.y < bottom or top_pts.is_empty():
+				top_pts.append(q)
+		var low := []
+		for q in poly:
+			if is_equal_approx(q.y, bottom):
+				low.append(q)
+		if low.size() != 2:
+			return polys
+		# superficie: el punto alto y el punto bajo que no está en la vertical del alto
+		var hi: Vector2 = poly[ys.find(ys.min())]
+		var lo: Vector2 = low[0] if not is_equal_approx(low[0].x, hi.x) else low[1]
+		surf.append([hi, lo] if hi.x < lo.x else [lo, hi])
+	surf.sort_custom(func(a, b): return a[0].x < b[0].x)
+	for i in range(1, surf.size()):
+		if not surf[i][0].is_equal_approx(surf[i - 1][1]):
+			return polys
+	var a0: Vector2 = surf[0][0]
+	var a1: Vector2 = surf[-1][1]
+	var bottom := maxf(a0.y, a1.y)
+	var out := PackedVector2Array([a0, a1])
+	if not is_equal_approx(a1.y, bottom):
+		out.append(Vector2(a1.x, bottom))
+	if not is_equal_approx(a0.y, bottom):
+		out.append(Vector2(a0.x, bottom))
+	return [out]
 
 
 func _pipe_groups(pipes: Array) -> Array:

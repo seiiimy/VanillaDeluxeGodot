@@ -68,6 +68,23 @@ func _physics_process(_d: float) -> void:
 				print("act ", f, " ", c.debug_state() if c.has_method("debug_state") else str(c.global_position.round()))
 	# MAPA=f1,f2: mapa de texto de 40×15 casillas alrededor de Mario (# sólido, - solo desde arriba,
 	# M Mario, letras = actores con su leyenda). Mucho más barato de leer que una captura.
+	# SLOPES="x0,y0,x1,y1" (casillas): polígonos de cuesta y rectángulos sólidos de esa zona, en f 31.
+	if f == 31 and OS.get_environment("SLOPES") != "":
+		var b := OS.get_environment("SLOPES").split(",")
+		var area := Rect2(float(b[0]) * 16, float(b[1]) * 16, (float(b[2]) - float(b[0])) * 16, (float(b[3]) - float(b[1])) * 16)
+		for poly in world.data.get("slopes", []):
+			var pr := Rect2(poly[0], Vector2.ZERO)
+			for q in poly:
+				pr = pr.expand(q)
+			if pr.intersects(area):
+				print("cuesta ", poly)
+		for r in world.data.get("cap_rects", []):
+			if Rect2(r).intersects(area):
+				print("tapa ", r)
+		for r in world.data.get("solid_rects", []):
+			var rr: Rect2 = Rect2(r) if r is Rect2 else Rect2(r.position * 16, r.size * 16) if r is Rect2i else Rect2()
+			if rr.intersects(area) or Rect2(rr.position * 16, rr.size * 16).intersects(area):
+				print("sólido ", r)
 	for mf in OS.get_environment("MAPA").split(","):
 		if mf != "" and f == int(mf):
 			_mapa(m)

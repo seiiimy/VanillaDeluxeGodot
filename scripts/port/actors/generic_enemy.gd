@@ -130,7 +130,7 @@ func _step() -> void:
 					_turn()
 		_:
 			pass
-	if global_position.y > 700.0:
+	if PortActors.below_level(self):
 		queue_free()
 
 

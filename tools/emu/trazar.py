@@ -34,7 +34,7 @@ def main():
                          env=env, capture_output=True, text=True).stdout
     st = [l for l in out.splitlines() if l.startswith('f ')]
     x0, y0 = (float(v) for v in st[0].split('pos (')[1].split(')')[0].split(', ')) if st else (64.0, 400.0)
-    y = y0 - alto
+    y = float(os.environ.get("SWEEP_Y", "-48"))  # por encima del nivel: Mario no toca bloques ni enemigos (antes y0 - alto)
     frames = int((max(xs) + 256 - x0) / vx)
     # ORIGINAL
     tmp = tempfile.mkdtemp()

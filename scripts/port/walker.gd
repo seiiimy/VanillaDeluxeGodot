@@ -189,10 +189,14 @@ func _physics_process(delta: float) -> void:
 			velocity.x = 0.0
 		move_and_slide()
 		if is_on_wall():
+			if OS.get_environment("WALLDBG") != "":
+				for i in get_slide_collision_count():
+					var c := get_slide_collision(i)
+					print("giro %s pos %s choque %s normal %s %s" % [species, global_position.round(), c.get_position().round(), c.get_normal(), c.get_collider()])
 			dir = -dir
 	else:
 		_shell_step()
-	if global_position.y > 700:
+	if PortActors.below_level(self):
 		queue_free()
 	_update_views(delta)
 	if mode == Mode.SHELL_MOVING:
@@ -279,8 +283,8 @@ func _ground_ahead() -> bool:
 		var body = hit.collider
 		if body is CollisionObject2D:
 			var o = body.shape_owner_get_owner(body.shape_find_owner(hit.shape))
-			if o is CollisionShape2D and o.one_way_collision:
-				ex.append(hit.rid)  # los bloques ocultos no son suelo
+			if o is CollisionShape2D and o.one_way_collision and not (body is AnimatableBody2D):
+				ex.append(hit.rid)  # los bloques ocultos no son suelo (las plataformas de una cara, como las setas, sí)
 				continue
 		return true
 	return false
@@ -470,3 +474,7 @@ func released(face: int, thrown: bool) -> void:
 		_shell_combo = 0
 		_skip_move = 1
 		PortSound.se("SE_EMY_KAME_KERU")
+
+
+func debug_state() -> String:
+	return "%s(%s act%s fr%d dir%d suelo%s tw%d v%s)" % [species, global_position.round(), active, _frozen, dir, is_on_floor(), _turn_wait, velocity.round()]
