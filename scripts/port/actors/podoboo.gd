@@ -11,8 +11,8 @@ const NCG := "/obj/I_bubble256_ncg.bin"
 const NCL := "/obj/I_enemy_ncl.bin"
 ## MEDIDO en melonDS (trazas de A08_1, tools/emu/comparar.py): gravedad 0,125 px/f² con tope 4 px/f;
 ## al aparecer cae desde su casilla hasta hundirse en la lava (~76 px más abajo) y desde ahí salta.
-## APROXIMADO: la espera (68-96 f) y la velocidad de salto (−4,25 a −5,375) varían en el original
-## sin datos de sprite que lo expliquen; aquí se eligen al azar dentro de ese rango.
+## MEDIDO: cada uno salta justo hasta su casilla (alturas 79/93/124/159 px en A08_1).
+## APROXIMADO: la espera (68-96 f) varía en el original sin datos de sprite que lo expliquen (al azar).
 const GRAV := 0.125
 const MAX_FALL := 4.0
 const SINK := 76.0
@@ -54,12 +54,24 @@ func current_hit_box() -> Rect2:
 	return hit_box if _up else Rect2()
 
 
+var _top := 0.0   # cima del salto: su casilla
+var _fixed := false
 func _step() -> void:
+	if not _fixed:
+		# MEDIDO (A08_1): todas saltan desde la misma lava hasta su propia casilla; la lava está ~76 px
+		# bajo el Podoboo más bajo de la zona (alturas 79/93/124/159 px según su casilla).
+		_fixed = true
+		_top = position.y
+		var low := position.y
+		for n in get_parent().get_children():
+			if n is PortPodoboo:
+				low = maxf(low, (n as Node2D).position.y if not (n as PortPodoboo)._fixed else (n as PortPodoboo)._top)
+		_rest = maxf(_rest, low + SINK)
 	_pt += 1
 	if not _up:
 		if _pt >= _wait:
 			_up = true
-			_bvy = -(4.25 + randi_range(0, 9) / 8.0)
+			_bvy = -sqrt(2.0 * GRAV * maxf(16.0, _rest - _top))  # llega justo a su casilla
 			_hist.clear()
 			if on_screen(32.0):
 				PortSound.se("SE_EMY_BUBBLE")

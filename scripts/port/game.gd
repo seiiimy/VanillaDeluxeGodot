@@ -298,6 +298,34 @@ func star_total() -> int:
 
 ## Nivel terminado: Monedas Estrella de ese nivel (se suman a las ya conseguidas), vidas, monedas y
 ## puntos. Con "Auto Save" se escribe en disco al momento.
+## Options → Import DS Save: lee las partidas (MainSave, magia "7000", 0x248 bytes) de un .sav de la
+## DS. Estructura según NSMB-Code-Reference (include/nsmb/core/system/save.hpp): vidas, monedas,
+## puntos, Monedas Estrella conseguidas y mundo guardado. Devuelve cuántas partidas se importaron.
+func import_ds_save(path: String) -> int:
+	var b := FileAccess.get_file_as_bytes(path)
+	var at := []
+	var i := b.find(0x37)
+	while i >= 0 and i + 0x248 <= b.size():
+		if b[i + 1] == 0x30 and b[i + 2] == 0x30 and b[i + 3] == 0x30:
+			at.append(i)
+			i += 0x248
+		i = b.find(0x37, i + 1)
+	if at.size() == 6:
+		at = [at[0], at[2], at[4]]   # cada partida con su copia de respaldo
+	var n := 0
+	for k in mini(3, at.size()):
+		var o: int = at[k]
+		if b.decode_u32(o + 4) & 1 == 0:
+			continue   # partida vacía
+		var stars := b.decode_u32(o + 0x18)
+		saves[k] = {"lives": b.decode_u32(o + 0x0C), "coins": b.decode_u32(o + 0x10), "score": b.decode_u32(o + 0x14),
+			"star_coins": stars, "ds_star_coins": stars, "world": b.decode_u32(o + 0x24) + 1, "cleared": {}, "imported": true}
+		n += 1
+	if n > 0:
+		save_all()
+	return n
+
+
 func level_cleared(level: String, stars: Array, lives: int, coins: int, score: int) -> void:
 	if slot < 0:
 		return
@@ -313,7 +341,7 @@ func level_cleared(level: String, stars: Array, lives: int, coins: int, score: i
 	for l in cleared:
 		for b in cleared[l]:
 			total += 1 if b else 0
-	s["star_coins"] = total
+	s["star_coins"] = total + int(s.get("ds_star_coins", 0))   # las importadas de la DS se mantienen
 	s["last_star_coins"] = now.count(true)
 	s["lives"] = lives
 	s["coins"] = coins

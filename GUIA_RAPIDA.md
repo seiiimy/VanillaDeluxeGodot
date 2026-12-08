@@ -64,3 +64,10 @@ Nybbles con la numeración de la Sprite DB de NSMBHD: bytes 1,0,5,4,3,2 → `Por
   el original da un saltito (vy −1,625) en la unión de tramos de cuesta (objeto ts1 74 sobre
   escalones ts1 0); el port gira ahí. Probar el arreglo con tools/emu/mundo.sh A04_1.
   También: Paratroopa vertical, balancín con peso de enemigos, Bowser/Bowser Jr. esperan a Mario.
+
+- Mundo 1 (2026-12-08, tools/emu/mundo.sh 1): A01_2, A04_3, A05_2, A07_1, A08_2 coinciden; Podoboo
+  ya salta hasta su casilla; A08_1 ya no se cuelga; tubería cañón (189) jugable. Siguen distintos:
+  Dry Bones de A08_1 (en el original suben/bajan: ¿plataformas?), Bowser (A08_3) y Bowser Jr. (A07_2)
+  esperan/saltan en el original, caídas de Goombas en A02_3, Cheep Cheep de A06_2, esperas (T) de giro.
+- Personajes: `tools/ver_personaje.sh "mario luigi" "big fire leaf" "idle walk jump mega star dead goal"`
+  (VP_SHOT=1 recortes en /tmp/vp) → una línea por caso con la altura del esqueleto y ok/ROTO.

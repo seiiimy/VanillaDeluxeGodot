@@ -459,10 +459,10 @@
  "189": {
   "name": "Tubería cañón",
   "family": "tubería/transición",
-  "status": "importado",
+  "status": "jugable",
   "kind": "pipe_cannon",
   "params": {},
-  "note": "Código listo (PortPipeCannon) pero sin probar: en el mundo 1 (A07_1) no hay tubería del tileset junto al sprite, así que no se activa. Tubería del tileset. Aproximado: velocidades de salida por N11 y espera de 30 f. Formato: nsmbhd.net/spritedb (nybbles en orden NSMBe: bytes 1,0,5,4,3,2)"
+  "note": "Funciona en A07_1 (2026-12-08): Mario encima → entra y sale disparado hacia la zona alta. La tubería es del tileset. Velocidades de salida aproximadas (sin medir en melonDS). Formato: nsmbhd.net/spritedb"
  },
  "228": {
   "name": "Bloque ruleta",

@@ -1344,6 +1344,8 @@ func _unhandled_input(e: InputEvent) -> void:
 						OS.shell_open(ProjectSettings.globalize_path("user://"))
 					elif o[0] == "export" or o[0] == "import":
 						_file_dialog(o[0] == "export")
+					elif o[0] == "importds":
+						_ds_dialog()
 					else:
 						_say(o[1] + ": coming soon")
 			elif b:
@@ -1486,6 +1488,26 @@ func _file_dialog(export: bool) -> void:
 				_say("Saves imported")
 			else:
 				_say("Not a valid save file")
+		fd.queue_free())
+	fd.canceled.connect(fd.queue_free)
+	fd.popup_centered()
+
+
+## Import DS Save: partidas de un .sav de la DS (vidas, monedas, puntos, Monedas Estrella, mundo).
+func _ds_dialog() -> void:
+	var fd := FileDialog.new()
+	fd.use_native_dialog = true
+	fd.access = FileDialog.ACCESS_FILESYSTEM
+	fd.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+	fd.filters = PackedStringArray(["*.sav, *.dsv ; DS save"])
+	add_child(fd)
+	fd.file_selected.connect(func(path: String):
+		var n: int = _game().import_ds_save(path)
+		if n > 0:
+			saves = _game().saves
+			_say("DS save imported (%d)" % n)
+		else:
+			_say("No NSMB DS save found")
 		fd.queue_free())
 	fd.canceled.connect(fd.queue_free)
 	fd.popup_centered()
