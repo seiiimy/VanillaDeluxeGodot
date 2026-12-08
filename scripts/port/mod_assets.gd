@@ -12,7 +12,7 @@ static var character_dir := ""
 static var _root := ""
 const CHAR_FILES := ["mmim_large", "mmim_small", "mmim_body_", "mvl_all", "mvl_eyes", "mvl_head", "mvl_cap"]
 ## Piezas propias de cada personaje si las hay (si no, las de Mario): casco de hélice y pañuelo de Luigi.
-const CHAR_OPTIONAL := ["mmim_polygon0_001", "scarf"]
+const CHAR_OPTIONAL := ["mmim_polygon0_001", "scarf", "mmim_hammer_helmet", "mmim_hammer_shell"]
 
 
 static func _char(name: String) -> String:

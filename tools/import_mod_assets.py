@@ -1507,6 +1507,9 @@ except Exception as ex:
 try:
     export_luigi_prop()
     export_luigi_prop("scarf", "scarf", "spin")   # pañuelo de Luigi (scarfluigi) del traje de tanuki
+    # Casco y caparazón del traje de martillo colocados sobre la cabeza/espalda de Luigi (más alto que Mario).
+    export_luigi_prop("hammer_helmet", "mmim_hammer_helmet", "head")
+    export_luigi_prop("hammer_shell", "mmim_hammer_shell", "spin")
     export_luigi_prop("kitsunehat", "kitsune_hat", "head")
     export_luigi_prop("foxears", "kitsune_ears", "head")
     export_luigi_prop("whitehat", "kitsune_hat_w", "head")
