@@ -56,3 +56,7 @@ Nybbles con la numeración de la Sprite DB de NSMBHD: bytes 1,0,5,4,3,2 → `Por
 - Mundo 1 (2026-12-07): coinciden caminantes (velocidad), piraña de tubería, Paratroopa, setas,
   báscula, muros (quietos hasta su evento), monedas, bloques. Pendiente: Bowser (el original espera),
   Dry Bones de A07_1, caídas de Goomba/Koopa en A02_1 (146-151,22-27), A08_1 cuelga el recorrido del port.
+- Constantes del original: `python3 tools/emu/constantes.py RAM.bin [filtro]` (RAM de un nivel con
+  el comando dump del arnés; las de overlays se leen del ROM). Usa NSMB-Code-Reference
+  (github.com/MammaMiaTeam/NSMB-Code-Reference, clonado en /home/claude/ref). La salida va a /tmp:
+  son datos del juego y no se suben al repositorio; al port solo se copian los números usados.

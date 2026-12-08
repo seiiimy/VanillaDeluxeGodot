@@ -4,7 +4,9 @@ extends Node
 ## se mantiene pulsada desde HOLDF; JUMPF=fotograma de un salto.
 var world: Node
 var f := 0
+var _cams: PackedStringArray
 func _ready() -> void:
+	process_physics_priority = 20  # después de la cámara (10)
 	if not RomStore.is_ready():
 		RomStore.load_rom_bytes(FileAccess.get_file_as_bytes(OS.get_environment("FIXTURE")))
 	var W = load("res://scripts/port/world_1_1.gd")
@@ -25,8 +27,15 @@ func _physics_process(_d: float) -> void:
 		m.global_position = Vector2(float(a[0]) + float(a[2]) * (f - 30), float(a[1]))
 		m.velocity = Vector2.ZERO
 		world.camera.set("_locked", true)  # la cámara sigue a Mario sin el alcance gradual (como el original aquí)
+		# SWEEP_CAM: borde izquierdo de la cámara del original cada 2 f (trazar.py), para que los actores
+		# aparezcan en el mismo momento que en el original.
+		if _cams.is_empty() and OS.get_environment("SWEEP_CAM") != "":
+			_cams = FileAccess.get_file_as_string(OS.get_environment("SWEEP_CAM")).split("\n", false)
+		var ci := (f - 30) / 2
+		if ci < _cams.size():
+			world.camera.set("_ds", float(_cams[ci]))  # después de la cámara (prioridad 20): borde izquierdo exacto
 		if f % 60 == 0:
-			print("C %d %.1f %.1f" % [f - 30, world.camera.ds_left(), m.global_position.x])
+			print("C %d %.1f %.1f %d %d" % [f - 30, world.camera.ds_left(), m.global_position.x, world.get_child_count(), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
 		if f % 2 == 0:
 			for c in world.get_children():
 				if c.has_meta("sprite") and c is Node2D:

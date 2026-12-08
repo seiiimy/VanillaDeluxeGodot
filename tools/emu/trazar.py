@@ -16,6 +16,7 @@ ROM = os.environ.get('FIXTURE', '/mnt/user-data/uploads/0434_-_New_Super_Mario_B
 H = os.environ.get('HARNESS_DIR', '/home/claude/tools_dl/harness')
 GODOT = os.environ.get('GODOT', '/home/claude/guardado/godot/Godot_v4.7.2-stable_linux.x86_64')
 MARIO = 0x21B6A3C
+CAM = 0x2085AB4  # borde izquierdo de la cámara (fx32), ver oam_anim.py
 OUT = '/tmp/traza'
 
 
@@ -35,11 +36,6 @@ def main():
     x0, y0 = (float(v) for v in st[0].split('pos (')[1].split(')')[0].split(', ')) if st else (64.0, 400.0)
     y = y0 - alto
     frames = int((max(xs) + 256 - x0) / vx)
-    # PORT
-    env.update(FRAMES=str(frames + 32), SWEEP='%f,%f,%f' % (x0, y, vx))
-    out = subprocess.run([GODOT, '--headless', '--path', ROOT, '--fixed-fps', '60', 'res://port_tests/plat_check.tscn'],
-                         env=env, capture_output=True, text=True).stdout
-    open('%s/%s_port.txt' % (OUT, zone), 'w').write('\n'.join(l for l in out.splitlines() if l.startswith('P ')) + '\n')
     # ORIGINAL
     tmp = tempfile.mkdtemp()
     rom = os.path.join(tmp, 'z.nds')
@@ -50,13 +46,32 @@ def main():
         L += ['poke %x %x' % (MARIO, int((x0 + vx * f) * 4096) & 0xFFFFFFFF), 'poke %x %x' % (MARIO + 4, yy), 'run 1']
         if f % 2 == 0:
             L.append('objs')
+        if f % 2 == 0:
+            L.append('peek %x 4' % CAM)
     s = os.path.join(tmp, 's.txt')
     open(s, 'w').write('\n'.join(L) + '\n')
     p = subprocess.run([H + '/harness', rom, s], capture_output=True, text=True)
-    lines = [l for l in p.stderr.splitlines() if l.startswith('O ')]
+    raw = p.stderr.splitlines()
+    lines = [l for l in raw if l.startswith('O ')]
+    cams = []
+    f_now = 0
+    for l in raw:
+        if l.startswith('O '):
+            f_now = int(l.split()[1])
+        elif len(l.strip()) == 8:
+            v = int(l.strip(), 16)
+            cams.append('C %d %.1f' % (f_now, (v - (1 << 32) if v & 0x80000000 else v) / 4096))
     f0 = int(lines[0].split()[1]) if lines else 0
     open('%s/%s_orig.txt' % (OUT, zone), 'w').write('\n'.join(
-        'O %d %s' % ((int(l.split()[1]) - f0), ' '.join(l.split()[2:])) for l in lines) + '\n')
+        'O %d %s' % ((int(l.split()[1]) - f0), ' '.join(l.split()[2:])) for l in lines) + '\n' +
+        '\n'.join('C %d %s' % (int(c.split()[1]) - f0, c.split()[2]) for c in cams) + '\n')
+    # PORT
+    camf = '%s/%s_cam.txt' % (OUT, zone)
+    open(camf, 'w').write('\n'.join(c.split()[2] for c in cams) + '\n')  # cámara del original cada 2 f
+    env.update(FRAMES=str(frames + 32), SWEEP='%f,%f,%f' % (x0, y, vx), SWEEP_CAM=camf)
+    out = subprocess.run([GODOT, '--headless', '--path', ROOT, '--fixed-fps', '60', 'res://port_tests/plat_check.tscn'],
+                         env=env, capture_output=True, text=True, timeout=int(os.environ.get('TIMEOUT', '240'))).stdout
+    open('%s/%s_port.txt' % (OUT, zone), 'w').write('\n'.join(l for l in out.splitlines() if l.startswith(('P ', 'C '))) + '\n')
     print('%s: %d fotogramas, port %d líneas, original %d líneas' % (zone, frames, out.count('\nP '), len(lines)))
 
 

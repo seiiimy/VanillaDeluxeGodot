@@ -50,7 +50,9 @@ func _physics_process(_delta: float) -> void:
 			# con salto pulsado suben 6 casillas (96 px); sin pulsar, 4,0 px/f dan un bote corto.
 			m.stomp_bounce()
 			m.global_position.y -= 2.0
-			m.velocity.y = -(4.15 if hold else 4.0) * PortMario.F
+			# 4,25: Trampoline.jumpBoostVelocities[0] del original (NSMB-Code-Reference); sin pulsar,
+			# 4,0 sigue siendo aproximado.
+			m.velocity.y = -(4.25 if hold else 4.0) * PortMario.F
 			PortSound.se("SE_OBJ_TRAMPOLINE_JUMP2" if hold else "SE_OBJ_TRAMPOLINE_JUMP")
 	elif not on:
 		_sq = 0

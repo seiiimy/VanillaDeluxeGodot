@@ -4,8 +4,39 @@ recorrido en X/Y, velocidad típica (px por fotograma) y si coinciden.
   python3 tools/emu/comparar.py A02_1 [--todo]   (--todo: también los que coinciden)
 Emparejado: objeto del original -> sprite de la zona con la misma clase (tabla de la ROM, /tmp/inv)
 y más cercano a donde aparece (< 64 px)."""
-import collections, json, sys
+import collections, json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from segmentos import describe
 OUT = '/tmp/traza'
+
+
+def simbolos():
+    """dirección -> 'Clase::función' de los comentarios '// 020E1538' de NSMB-Code-Reference."""
+    import re
+    ref = os.environ.get('NSMB_REF', '/home/claude/ref/NSMB-Code-Reference/include')
+    out = {}
+    for dp, _, fs in os.walk(ref):
+        for f in fs:
+            if f.endswith('.hpp'):
+                t = open(os.path.join(dp, f), encoding='utf-8', errors='ignore').read()
+                cls = (re.findall(r'class (\w+)\s*(?::|\{)', t) or [f[:-4]])[0]
+                for m in re.finditer(r'//\s*([0-9A-Fa-f]{8})\s*\n\s*[^\n(]*?\b(\w+)\(', t):
+                    out[int(m.group(1), 16)] = m.group(2)
+    return out
+
+
+def estados(pts, sym):
+    """[(f, x, y, estado)] -> 'walkState 160f > turnState 10f > ...' (solo si hay nombres)."""
+    seq = []
+    for q in pts:
+        n = sym.get(q[3]) if len(q) > 3 else None
+        if n is None:
+            continue
+        if seq and seq[-1][0] == n:
+            seq[-1][2] = q[0]
+        else:
+            seq.append([n, q[0], q[0]])
+    return ' > '.join('%s %df' % (n.replace('State', ''), b - a + 2) for n, a, b in seq[:10])
 
 
 def sig(pts):
@@ -47,13 +78,13 @@ def main():
     o = collections.defaultdict(list); ocls = {}
     for l in open('%s/%s_orig.txt' % (OUT, zone)):
         p = l.split()
-        if len(p) < 7:
+        if len(p) < 7 or p[0] != 'O':
             continue
         uid = int(p[2]); ocls[uid] = int(p[3])
-        o[uid].append((int(p[1]), float(p[5]), float(p[6])))
+        o[uid].append((int(p[1]), float(p[5]), float(p[6])) + ((int(p[7], 16),) if len(p) > 7 else ()))
     orig = {}
     for uid, pts in o.items():
-        c = ocls[uid]; f, x, y = pts[0]
+        c = ocls[uid]; f, x, y = pts[0][:3]
         best = None
         for t, sx, sy in sprites:
             if cls.get(t) == c:
@@ -65,14 +96,26 @@ def main():
     port = collections.defaultdict(list)
     for l in open('%s/%s_port.txt' % (OUT, zone)):
         p = l.split()
-        if len(p) == 7:
+        if len(p) == 7 and p[0] == 'P':
             port[(int(p[2]), int(p[3]), int(p[4]))].append((int(p[1]), float(p[5]), float(p[6])))
+    try:
+        cam = [float(x) for x in open('%s/%s_cam.txt' % (OUT, zone))]
+    except OSError:
+        cam = []
+    sym = simbolos()
     ok = mal = solo = 0
     for key in sorted(set(orig) | set(port)):
         a, b = orig.get(key, []), port.get(key, [])
+        # Solo lo que pasa con el actor cerca de la pantalla (fuera, el original lo congela y lo borra
+        # sin limpiar su memoria, y el port lo reinicia): borde de la cámara del original ± 96 px.
+        def vis(q):
+            c = cam[min(len(cam) - 1, q[0] // 2)] if cam else None
+            return c is None or c - 96 <= q[1] <= c + 256 + 96
+        a = [q for q in a if vis(q)]
+        b = [q for q in b if vis(q)]
         if a and b:  # mismos fotogramas en los dos (el original crea y borra según la pantalla)
             b = [q for q in b if a[0][0] <= q[0] <= a[-1][0]]
-        so, sp = sig(a), sig(b)
+        so, sp = sig([q[:3] for q in a]), sig(b)
         name = names.get(str(key[0]), {}).get('name', '?')[:26]
         if so is None or sp is None:
             solo += 1
@@ -81,6 +124,12 @@ def main():
             continue
         same = abs(so[0] - sp[0]) <= 8 and abs(so[1] - sp[1]) <= 8 and abs(so[2] - sp[2]) <= 0.07 and abs(so[3] - sp[3]) <= 0.07 and abs(so[4] - sp[4]) <= 8
         ok += same; mal += not same
+        if not same and '--tramos' in sys.argv:
+            print('      o: ' + describe([q[:3] for q in a])[:150])
+            e = estados(a, sym)
+            if e:
+                print('      estados o: ' + e[:150])
+            print('      p: ' + describe(b)[:150])
         if todo or not same:
             print('%3d %-26s (%d,%d) %s orig rx %.0f ry %.0f v %.2f/%.2f T%d | port rx %.0f ry %.0f v %.2f/%.2f T%d' % (
                 (key[0], name, key[1], key[2], 'OK ' if same else 'DIF') + so + sp))

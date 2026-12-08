@@ -3,11 +3,13 @@ extends Node2D
 ## Generador de enemigos en tubería (sprite 287). Datos (spritedb de NSMBHD): nibble 10 (byte 2 alto)
 ## = enemigo (0 Goomba, 1 Bob-omb); nibble 11 (byte 2 bajo) = dirección (0 arriba, 1 abajo,
 ## 2 izquierda, 3 derecha). Saca Goombas normales (PortWalker) por la boca de la tubería más cercana.
-## APROXIMADO (no medido): uno cada 150 f mientras la boca está en pantalla, como mucho 3 vivos a la
+## Esperas 113, 113 y 226 f como el original (constantes de su código); APROXIMADO: el resto, mientras la boca está en pantalla, como mucho 3 vivos a la
 ## vez; sale a 0,5 px/f por detrás de la tubería durante 16 px (32 hacia arriba) y luego anda.
 ## Bob-omb: no implementado (no se usa en el mundo 1); con enemigo 1 no saca nada.
 
-const EVERY := 150
+## Esperas del original entre Goombas (PipeEnemySpawner.goombaCooldowns, NSMB-Code-Reference).
+const COOLDOWNS := [113, 113, 226]
+var _n := 0
 const MAX_ALIVE := 3
 var enemy := 0
 var direction := 3
@@ -66,9 +68,10 @@ func _physics_process(_d: float) -> void:
 	if mouth.x < l - 16.0 or mouth.x > l + 272.0:
 		return
 	_t += 1
-	if _t < EVERY or _alive.size() >= MAX_ALIVE:
+	if _t < COOLDOWNS[_n % 3] or _alive.size() >= MAX_ALIVE:
 		return
 	_t = 0
+	_n += 1
 	var g := PortWalker.new()
 	g.species = "goomba"
 	var step := Vector2.ZERO

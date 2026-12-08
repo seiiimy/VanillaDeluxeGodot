@@ -322,8 +322,8 @@ func _build_world() -> void:
 		var before := get_child_count()
 		PortActors.spawn(self, s)
 		# Marca lo creado con su sprite de origen (para comparar con el original: tools/emu/comparar.py).
-		for k in range(before, get_child_count()):
-			get_child(k).set_meta("sprite", [int(s.type), Vector2i(s.cell)])
+		if get_child_count() > before:  # solo el nodo principal (algunos sprites crean piezas aparte)
+			get_child(before).set_meta("sprite", [int(s.type), Vector2i(s.cell)])
 
 	# Mario
 	mario = PortMario.new()
@@ -791,6 +791,8 @@ func _add_goal_base_edge() -> void:
 
 
 func _reload() -> void:
+	if OS.get_environment("SWEEP") != "":  # recorrido de comparación: nunca recargar (reiniciaría la prueba)
+		return
 	if allow_reload:
 		get_tree().reload_current_scene()
 	else:
@@ -800,7 +802,7 @@ func _reload() -> void:
 ## Salida especial (sprite 155): misma transición que una tubería, sin animación de tubería.
 ## dest_area 0 = la zona actual.
 func warp_to(dest_area: int, dest_id: int) -> void:
-	if _in_pipe or finished:
+	if _in_pipe or finished or OS.get_environment("SWEEP") != "":  # SWEEP: recorrido de comparación, sin salir de la zona
 		return
 	_in_pipe = true
 	wipe.visible = true

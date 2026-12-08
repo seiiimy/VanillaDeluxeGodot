@@ -34,6 +34,7 @@ var _skip_move := 0
 var _knocked := false
 var _kv := Vector2.ZERO
 var _vy := 0.0
+var _fall_v := 0.0  # caída andando (px/f)
 var _moved_frame := -1
 var _shell_combo := 0
 var _foot: CollisionShape2D
@@ -171,7 +172,13 @@ func _physics_process(delta: float) -> void:
 		return
 	if mode == Mode.WALK:
 		velocity.x = dir * 0.5 * F
-		velocity.y = minf(velocity.y + 0.3 * F * F * delta, 4.0 * F)
+		# MEDIDO (trazas de melonDS, A02_1): al salir de un borde cae desde vy 0 con gravedad
+		# 0,1875 px/f² hasta 4 px/f.
+		# Se mueve con la vy actual y luego suma la gravedad (el primer fotograma en el aire, vy 0).
+		if is_on_floor():
+			_fall_v = -0.1875  # tras sumar la gravedad queda en 0: el primer fotograma en el aire no cae
+		velocity.y = maxf(_fall_v, 0.01) * F  # 0,01: un empujón mínimo para que siga detectando el suelo
+		_fall_v = minf(_fall_v + 0.1875, 4.0)
 		if _turn_wait == 0 and stays_on_ledges and is_on_floor() and not _ground_ahead():
 			_turn_wait = TURN_WAIT
 		if _turn_wait > 0:

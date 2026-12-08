@@ -136,8 +136,9 @@ int main(int argc, char** argv) {
       for (u32 a = 0x2100000; a < 0x2300000; a += 4) {
         if (nds->ARM9Read32(a + 0x24) != a || nds->ARM9Read32(a + 0x30) != a) continue;
         s32 x = (s32)nds->ARM9Read32(a + 0x60), y = (s32)nds->ARM9Read32(a + 0x64);
-        fprintf(stderr, "O %ld %u %u %08x %.3f %.3f\n", frame, nds->ARM9Read32(a + 4), nds->ARM9Read32(a + 0xc) & 0xffff,
-                nds->ARM9Read32(a + 8), x / 4096.0, -y / 4096.0);
+        // +0x3F4: función de estado actual (updateFunction de los StageEntity, ver NSMB-Code-Reference)
+        fprintf(stderr, "O %ld %u %u %08x %.3f %.3f %08x\n", frame, nds->ARM9Read32(a + 4), nds->ARM9Read32(a + 0xc) & 0xffff,
+                nds->ARM9Read32(a + 8), x / 4096.0, -y / 4096.0, nds->ARM9Read32(a + 0x3f4));
       }
     }
     else if (c == "frame") { fprintf(stderr, "%ld\n", frame); }

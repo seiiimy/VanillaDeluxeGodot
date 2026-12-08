@@ -212,7 +212,8 @@ static func _platform(world: Node, s: Dictionary, kind: String, p: Dictionary, p
 			n = mu
 		"seesaw":
 			n = PortSeesaw.new()
-			n.position = top_left + Vector2(8, 8)
+			# MEDIDO (melonDS, A02_1): el eje está 128 px a la derecha de la casilla del sprite.
+			n.position = top_left + Vector2(128, 8)
 		"scale_lift":
 			var sl := PortScaleLift.new()
 			sl.data = data

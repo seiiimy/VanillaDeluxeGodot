@@ -35,7 +35,9 @@ func _setup() -> void:
 	_shape.shape = r
 	_shape.position = Vector2(0, -6 * k)
 	add_child(_shape)
-	hit_box = Rect2(-7 * k, -24 * k, 14 * k, 24 * k)
+	# Caja de daño del original (NSMB-Code-Reference, DryBones.acConfig): 16×16 (Dry Bones) y
+	# 24×28 (Super Dry Bones), apoyadas en los pies.
+	hit_box = Rect2(-12, -28, 24, 28) if big else Rect2(-8, -16, 16, 16)
 	view = add_model("/enemy/karon_body.nsbmd", "/enemy/karon.nsbca", "karon_walk", k,
 		[["/enemy/karon_head.nsbmd", "head"]], 8.0, true)
 	if view:
