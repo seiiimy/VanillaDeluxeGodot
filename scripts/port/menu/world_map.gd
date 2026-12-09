@@ -67,7 +67,17 @@ var _moves: NitroAnim
 var _pos := {}          # casilla -> Vector3
 var _walk: Array = []   # puntos del camino en curso
 var _yaw_target := 0.0
+var _anim_name := ""
+var _anim_t := 0.0
+## MEDIDO (tabla WMAnimation del ov8 en 0x20E4010): todas las animaciones del mapa a velocidad 1,0
+## (quieto = small_wait, andar = walk, empiezan desde su primer fotograma).
+func anim_rate(_n: String) -> float:
+	return 1.0
+
 const TURN_STEP := PI / 8.0
+## MEDIDO (comparando capturas con el original): la casa Toad va 30 unidades detrás de su casilla,
+## y en la casilla se ve un punto (negro si aún no se llega, rojo si se llega).
+const HOUSE_OFF := Vector3(0, 0, -30)
 var _wi := 0
 var _to := -1
 var _f := 0
@@ -97,7 +107,10 @@ func _ready() -> void:
 	for i in 23:
 		if not shown.has(i):
 			hide.append("move%02d" % i)
-	var terrain := RomStore.get_model("/map/w1.nsbmd", 0, {"~hide_bones": hide, "@alpha": 1})
+	var _ov := {"~hide_bones": hide, "@alpha": 1}
+	_ov["@texmtx"] = 1   # MEDIDO (comparando con el original): sin la matriz/recorte de textura salían
+	                     # triángulos pálidos en el suelo y caminos que el original no muestra
+	var terrain := RomStore.get_model("/map/w1.nsbmd", 0, _ov)
 	if terrain:
 		_sv.add_child(terrain.build())
 	_build_trees()
@@ -124,18 +137,19 @@ func _ready() -> void:
 	hud.bottom.position.y = 192
 	hud.bottom.visible = show_bottom
 	_mario.position = _pos.get(node, Vector3.ZERO)
-	_body.rotation.y = _rest_yaw(node)
-	_yaw_target = _body.rotation.y
+	_body.rotation.y = 0.0
+	_yaw_target = 0.0
 	_update_cam(true)
 	_update_hud()
 
 
 ## Cartel de arriba: número del nivel, A (1-A), torre, castillo, casa Toad o la salida.
-## Hacia dónde mira Mario parado. MEDIDO (melonDS, partida nueva, capturas cada 4 f): en el 1-1
-## se queda de espaldas a la cámara (mirando el nivel); en la salida, de frente.
-## APROXIMADO: torres, castillos, casas y cañones como los niveles; el resto como la salida.
-func _rest_yaw(i: int) -> float:
-	return PI if node_kind(i) not in ["", "start"] else 0.0
+## Hacia dónde mira Mario parado. MEDIDO (melonDS, partida nueva, comparando capturas del 1-1 a los
+## 40-450 f de llegar con giros de 0° a 180°: el mejor es 90°): sigue mirando hacia donde andaba y
+## la animación small_wait (180 f, velocidad 1,0 en la tabla del ov8 0x20E4010) gira la cabeza y el
+## cuerpo. Al empezar, de frente a la cámara.
+func _rest_yaw(_i: int) -> float:
+	return _body.rotation.y
 
 
 func node_kind(i: int) -> String:
@@ -270,10 +284,15 @@ func _build_props() -> void:
 	var by_type := {13: "/map/w1_tower.nsbmd", 14: "/map/w1_castle.nsbmd",
 		17: "/map/w1_kinoko_r.nsbmd", 18: "/map/w1_kinoko_g.nsbmd", 19: "/map/w1_kinoko_b.nsbmd", 23: "/map/w1_kinoko_a.nsbmd"}
 	var reach := _reachable()
+	var shown := revealed_paths()
 	for i in NODES.size():
 		if not _pos.has(i):
 			continue
 		var t: int = NODES[i][0]
+		# MEDIDO (captura del original, partida nueva): la casa azul (tipo 23, junto al 1-1) no se ve
+		# mientras su camino (move21) está cerrado.
+		if t == 23 and not NODES[i][1].any(func(c): return shown.has(c[1])):
+			continue
 		var path := ""
 		if by_type.has(t):
 			path = by_type[t]
@@ -294,7 +313,21 @@ func _build_props() -> void:
 			continue
 		var n: Node3D = m.build()
 		n.position = _pos[i] - Vector3(0, 6, 0)   # MEDIDO: los puntos van en el suelo (y 0); las casillas (Mario) en y 6
+		if path.contains("kinoko_"):
+			n.position += HOUSE_OFF
+			var pt := RomStore.get_model("/map/map_point.nsbmd", 0, {"point_c5.1": "point_c5.2" if reach.has(i) else "point_c5.3"})
+			if pt:
+				var pn: Node3D = pt.build()
+				pn.position = _pos[i] - Vector3(0, 6, 0)
+				_sv.add_child(pn)
 		_sv.add_child(n)
+		# Casas Toad: el tejado de color va sobre la casa de madera (w1_kinoko_p), como en el original.
+		if path.contains("kinoko_"):
+			var wood := RomStore.get_model("/map/w1_kinoko_p.nsbmd")
+			if wood:
+				var wn: Node3D = wood.build()
+				wn.position = n.position
+				_sv.add_child(wn)
 
 
 func _build_mario() -> void:
@@ -375,11 +408,14 @@ func _physics_process(_d: float) -> void:
 			_yaw_target = _rest_yaw(node)
 			_update_hud()
 	elif absf(angle_difference(_body.rotation.y, _yaw_target)) > 0.001:
-		# MEDIDO (melonDS, capturas cada 4 f): al llegar a la casilla se gira en ~4 f (22,5°/f).
 		var d := angle_difference(_body.rotation.y, _yaw_target)
 		_body.rotation.y += clampf(d, -TURN_STEP, TURN_STEP)
 	if _anim and _anim.anims.has(name) and _skel:
-		var poses: Array = _anim.sample(name, _f % maxi(1, int(_anim.anims[name].frames)), _rests)
+		if name != _anim_name:
+			_anim_name = name
+			_anim_t = 0.0
+		var poses: Array = _anim.sample(name, int(_anim_t) % maxi(1, int(_anim.anims[name].frames)), _rests)
+		_anim_t += anim_rate(name)
 		for i in poses.size():
 			_skel.set_bone_pose(i, poses[i])
 	_update_cam()

@@ -222,8 +222,11 @@ func parse(d: PackedByteArray, model_index := 0) -> bool:
 
 	var world := _rest_world()
 	var hide: Array = name_override.get("~hide_bones", [])   # nodos que no se dibujan (p. ej. caminos del mapa sin abrir)
+	var hide_tex: Array = name_override.get("~hide_tex", [])   # dibujos que no se pintan por textura
 	for dr in draws:
 		if not hide.is_empty() and dr[2] < bones.size() and bones[dr[2]].name in hide:
+			continue
+		if not hide_tex.is_empty() and dr[1] >= 0 and dr[1] < mats.size() and String(mats[dr[1]].tex) in hide_tex:
 			continue
 		if name_override.has("@alpha") and dr[1] >= 0 and dr[1] < mats.size() and ((int(mats[dr[1]].polyattr) >> 4) & 3) == 3:
 			continue   # polígonos de sombra (volumen de sombra de la DS): no se dibujan como superficie
