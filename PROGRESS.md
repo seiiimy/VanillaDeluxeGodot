@@ -6,18 +6,21 @@ Reglas de trabajo: modo ancho primero (DS después), tandas pequeñas, comprobar
 Herramientas listas: `tools/emu/intro_track.py`, `port_tests/map_hud_shot.tscn` (NODE, WIDE, WII, WHO),
 `map_mario.tscn`, `map_video.tscn`, `intro_shot.tscn` (RS = resolución).
 
-1. **Cerrar el mapa del mundo 1** (1 tanda, barato)
+1. **Cerrar el mapa del mundo 1** — HECHO (casas Toad por tipo, mapa pequeño que se abre, moneda llena aprox.)
    - Colores de las casas Toad (preguntar al usuario o medir con el arnés en una partida avanzada).
    - Mapa pequeño de abajo: quitar la máscara por tramos al abrir caminos.
    - Hueco de Moneda Estrella lleno (gráfico real en `UI_O_1P_course_select_u_ncg`).
    - Tablas junto a la casa Toad en modo ancho: confirmar con el usuario si se ocultan.
 2. **Marcador del mapa con diseños del Wii en modo ancho** (1-2 tandas)
    - `Layout/corseSelectMenu`, `corseSelectUIGuide`, `worldCollectionCoin` (U8 + TPL ya soportados).
-3. **Guardar el poder de Mario entre niveles** (1 tanda): mapa grande/pequeño según el poder.
+3. **Guardar el poder de Mario entre niveles** — HECHO (carry_power, guardado en el archivo).
 4. **Efectos de la intro** (2-3 tandas, la más cara)
    - Ampliar el arnés para volcar los polígonos 3D de las partículas por fotograma y reproducirlos
      con las texturas del archivo SPA de la ROM (rayo, nube, humo, pájaros, polvo).
-5. **Mundos 2-8** (la mayor parte del trabajo; por amplitud, cola `generated/priorities.csv`)
+5. **Mundos 2-8** — en curso: 15 enemigos generic_enemy (8 dic). Lo que queda son sobre todo
+   mecánicas con clase propia: interruptores ?/!, ascensores giratorios, eventos, efectos de primer plano,
+   lanzadores (Bill Blaster, Spike Bass), Boo, Whomp, Skeeter, Blockhopper.
+   (la mayor parte del trabajo; por amplitud, cola `generated/priorities.csv`)
    - Plantillas `generic_spawner`, `generic_hazard`, `generic_shooter` primero; luego actores por
      frecuencia (`python3 tools/mundo.py N`). Al acabar cada mundo: `niveles.sh N` + regresión + commit.
    - Mapa de cada mundo: reutilizar world_map.gd con wN.nsbmd/wN_move.nsbca y su tabla de casillas
