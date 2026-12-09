@@ -353,6 +353,9 @@ func level_cleared(level: String, stars: Array, lives: int, coins: int, score: i
 	s["score"] = score
 	s["world"] = maxi(int(s.get("world", 1)), level.unicode_at(0) - 64)
 	s["last"] = level
+	var W = load("res://scripts/port/world_1_1.gd")
+	s["big"] = W.carry_big
+	s["power"] = W.carry_power
 	saves[slot] = s
 	if on("autosave"):
 		save_all()

@@ -21,6 +21,9 @@ static var entry := -1
 static var carry_time := -1.0
 static var reload_reason := ""  # "pipe" al cambiar de zona (lo usan las pruebas de repetición)
 static var carry_big := false
+## Poder que Mario lleva al siguiente nivel o zona ("" ninguno; fire, ice, leaf, shell, hammer,
+## propeller, mini). Se pierde al morir, como en el original.
+static var carry_power := ""
 ## Nivel que se carga ("A01" = 1-1). Cualquier curso del ROM vale: la zona sale de `area`.
 static var level := "A01"
 ## Si es false (benchmarks/herramientas) no se recarga la escena al morir o cambiar de zona.
@@ -402,6 +405,13 @@ func _build_world() -> void:
 	if carry_big:
 		mario.size = PortMario.Size.BIG
 		mario._apply_hitbox()
+	if carry_power != "":
+		var flag: String = {"shell": "blue"}.get(carry_power, carry_power)
+		if flag in mario:
+			mario.set(flag, true)
+			if flag == "mini":
+				mario.size = PortMario.Size.SMALL
+			mario._apply_hitbox()
 
 	var view: Rect2 = data.view
 	camera.limit_left = 0  # en el original la cámara empieza en x = 0
@@ -628,6 +638,7 @@ func _go_through(e: Dictionary) -> void:
 	entry = e.dest_id
 	carry_time = time_left
 	carry_big = mario.size == PortMario.Size.BIG
+	carry_power = mario.power()
 	reload_reason = "pipe"
 	_reload()
 
@@ -740,6 +751,7 @@ func _on_died() -> void:
 	entry = -1
 	carry_time = -1.0
 	carry_big = false
+	carry_power = ""
 	lives -= 1
 	if lives <= 0:
 		await _game_over()
@@ -853,6 +865,8 @@ func _end_level() -> void:
 	# progreso del archivo y siguiente nivel (1-1 … 1-4 encadenados; luego, al menú)
 	var game = get_node_or_null("/root/PortGame")
 	var next := ""
+	carry_big = mario.size == PortMario.Size.BIG   # el poder pasa al mapa y al siguiente nivel
+	carry_power = mario.power()
 	if game and game.slot >= 0:
 		game.level_cleared(level, star_coins, lives, coins, score)
 		next = game.NEXT_LEVEL.get(level, "")
@@ -909,6 +923,7 @@ func warp_to(dest_area: int, dest_id: int) -> void:
 	entry = dest_id
 	carry_time = time_left
 	carry_big = mario.size == PortMario.Size.BIG
+	carry_power = mario.power()
 	reload_reason = "pipe"
 	_reload()
 

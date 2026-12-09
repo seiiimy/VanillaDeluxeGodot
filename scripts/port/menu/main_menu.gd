@@ -1568,6 +1568,8 @@ func _start(level: String, area: int) -> void:
 	g.slot = _file
 	var sv: Dictionary = saves[_file]
 	WorldScript.lives = int(sv.get("lives", 5))
+	WorldScript.carry_big = bool(sv.get("big", false))   # poder guardado en el archivo
+	WorldScript.carry_power = str(sv.get("power", ""))
 	WorldScript.coins = int(sv.get("coins", 0))
 	WorldScript.score = int(sv.get("score", 0))
 	WorldScript.star_coins = [false, false, false]

@@ -311,8 +311,10 @@ func _build_mario() -> void:
 
 ## MEDIDO: en el mapa va el modelo pequeño (partida nueva: Mario pequeño) a escala 1 (silueta
 ## igual a la del original en la salida: 14×17 px) con las animaciones de pl_map (small_wait, walk).
-const MARIO_MODEL := 1   # MEDIDO (capturas): en el mapa va el modelo pequeño (cabeza grande)
-const MARIO_K := 1.0
+## MEDIDO (capturas, partida nueva): Mario pequeño = modelo 1 a escala 1. Grande (con poder):
+## modelo 0; APROXIMADO su escala (1,3), sin captura del original con Mario grande.
+var MARIO_MODEL := 0 if WorldScript.carry_big else 1
+var MARIO_K := 1.3 if WorldScript.carry_big else 1.0
 ## Mario se inclina hacia la cámara (en el original se le ve de frente, no desde arriba).
 const MARIO_TILT := 0.0
 ## MEDIDO (cámara del mapa, actor 322 en la RAM): mira a (x acotada, 9, z) desde 336 unidades,
