@@ -972,5 +972,15 @@
    "script": "res://scripts/port/actors/lakitu_spawner.gd"
   },
   "note": "Medido en melonDS (B02_1): vuelo 0,0234 px/f² hasta 2 px/f con vaivén delante de Mario, huevo cada 162 f sostenido 119 f, lanzamiento vx 0,5 vy -3 g 0,1875, rebotes -2/-1, reaparición ~460 f. Zona = nybble 9. Aproximado: nube no montable, salida de la zona."
+ },
+ "283": {
+  "name": "Spike Bass (generador)",
+  "family": "enemigo acuático",
+  "status": "jugable",
+  "kind": "script",
+  "params": {
+   "script": "res://scripts/port/actors/spike_bass_spawner.gd"
+  },
+  "note": "Medido en melonDS (B07_1): movimiento respecto a la pantalla, persecución 0,0625 px/f² hasta 2,5, vuelta tras pasar 36,5 px, sube 0,25 px/f a 16 px bajo la superficie, salto con vy -5,25 y g 0,375. Zona = nybble 9. Aproximado: espera entre peces, caja."
  }
 }
