@@ -21,6 +21,8 @@ func _physics_process(_d: float) -> void:
 	var m = world.get("mario")
 	if m == null:
 		return
+	if OS.get_environment("STAR") != "" and f % 480 == 60 and m.state != 4:
+		m.get_power("star")   # prueba de recorrido: invencible ante enemigos
 	if f == 60 and OS.get_environment("POWER") != "":
 		m.get_power(OS.get_environment("POWER"))
 	if f == 90:
