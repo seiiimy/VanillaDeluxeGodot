@@ -27,7 +27,11 @@ const TOP_FIXED := [[1, 5, 32, 16, 4480, 3], [33, 5, 32, 16, 4736, 3], [65, 5, 3
 ## Letras con sombra (se dibujan dos veces: +1,+1 y encima): "W", "-" y "×".
 const TOP_SHADOWED := [[8, 4, 16, 16, 4352, 1], [40, 4, 16, 16, 4224, 1], [31, 169, 16, 16, 7424, 0]]
 const DIGIT16 := 1152          # "1" en 1280: cifra d en 1152 + d·128 (paleta 1)
-const ICONS := {"A": 2304, "tower": 3456, "castle": 3712, "house": 2816, "cannon": 3200, "start": 10880}
+const ICONS := {"A": 2304, "tower": 3456, "castle": 3712, "house": 2816, "cannon": 3200, "start": 10880, "fork": 4096}
+## MEDIDO (OAM de melonDS con el mundo 1 avanzado): torre = tile 46, castillo = tile 48, cruce = tile 51
+## (byte = (tile − 19) · 128 en este archivo, como la cifra "1" = tile 29),
+## todos con paleta 3 (unidad de 128 bytes). Los demás iconos, paleta 1 (sin medir).
+const ICON_PAL := {"tower": 3, "castle": 3, "start": 3, "fork": 3}
 const SLOT := 11264            # hueco de Moneda Estrella (paleta 2)
 ## Abajo (en el orden de la OAM): [x, y, ancho, alto, desplazamiento, paleta, volteo h]
 const BOTTOM_FIXED := [[12, 8, 32, 16, 3176, 1, 0], [44, 8, 32, 16, 3432, 1, 0], [13, 9, 32, 16, 3176, 1, 0], [45, 9, 32, 16, 3432, 1, 0],
@@ -219,7 +223,7 @@ func set_node(kind: String, has_slots: bool, got: Array, total_star_coins: int, 
 		_wii_label(kind)
 		_wii_string(_wii_count, "x%d" % total_star_coins, _anchor(Vector2(33, 167)), 17.0)
 		if kind.length() > 1 and ICONS.has(kind):
-			_label += _shadowed(top, _g, [56, 4, 16, 16, ICONS[kind], 3 if kind == "start" else 1])
+			_label += _shadowed(top, _g, [56, 4, 16, 16, ICONS[kind], ICON_PAL.get(kind, 1)])
 		if has_slots and PortWideHud.show_stars:   # Options → Star Coin HUD
 			for i in 3:
 				var t := PortWiiAssets.texture(GS, "im_collectionCoin_01.tpl" if i < got.size() and got[i] else "im_collectionOff_00.tpl")
@@ -236,10 +240,10 @@ func set_node(kind: String, has_slots: bool, got: Array, total_star_coins: int, 
 		if kind.length() == 1 and kind.is_valid_int():
 			_label += _shadowed(top, _g, [56, 4, 16, 16, DIGIT16 + 128 * int(kind), 1])
 		elif ICONS.has(kind):
-			if kind == "start":
-				_label.append(_spr(top, _g, [57, 5, 16, 16, ICONS.start, 3]))
+			if kind == "start" or kind == "fork":
+				_label.append(_spr(top, _g, [57, 5, 16, 16, ICONS[kind], 3]))
 			else:
-				_label += _shadowed(top, _g, [56, 4, 16, 16, ICONS[kind], 1])
+				_label += _shadowed(top, _g, [56, 4, 16, 16, ICONS[kind], ICON_PAL.get(kind, 1)])
 		if has_slots and PortWideHud.show_stars:
 			for i in 3:
 				var s := _spr(top, _g, [25 + 15 * i, 20, 16, 16, SLOT, 2])

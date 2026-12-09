@@ -169,6 +169,8 @@ func node_kind(i: int) -> String:
 		return "house"
 	if int(NODES[i][0]) == 16:
 		return "cannon"
+	if int(NODES[i][0]) == 20:
+		return "fork"   # MEDIDO (OAM de melonDS en el cruce tras el 1-3): "W1-" + punto (tile 51, paleta 3)
 	return ""
 
 
