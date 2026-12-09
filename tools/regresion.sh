@@ -11,7 +11,7 @@ set -u
 cd "$(dirname "$0")/.."
 GODOT="${GODOT:-/home/claude/guardado/godot/Godot_v4.7.2-stable_linux.x86_64}"
 export FIXTURE="${FIXTURE:-/mnt/user-data/uploads/0434_-_New_Super_Mario_Bros___USA_.nds}"
-export MOD_ASSETS="${MOD_ASSETS:-/mnt/user-data/uploads/generar_mod_assets/mod_assets}"
+export MOD_ASSETS="${MOD_ASSETS:-$( [ -d /home/claude/res/mod_assets ] && echo /home/claude/res/mod_assets || echo /mnt/user-data/uploads/generar_mod_assets/mod_assets)}"
 export WII_DIR="${WII_DIR:-/mnt/user-data/uploads/New Super Mario Bros. Wii (USA) (En,Fr,Es) (Rev 2)/Archivos nsmbwii/DATA/files}"
 export ANIMLOG=1
 OUT="${OUT:-/tmp/regresion}"

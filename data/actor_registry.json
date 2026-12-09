@@ -952,5 +952,15 @@
    "script": "res://scripts/port/actors/bill_blaster.gd"
   },
   "note": "Medido: bala ±1,0 px/f (refconst), intervalo 265-302 f, no dispara a <153 px, la bala sigue a la cámara (observar.py B09_2). Aproximado: espera al azar en ese rango, caja de la bala."
+ },
+ "38": {
+  "name": "Boo",
+  "family": "enemigo",
+  "status": "jugable",
+  "kind": "script",
+  "params": {
+   "script": "res://scripts/port/actors/boo.gd"
+  },
+  "note": "Medido: aceleración y velocidad de persecución, cuadros de animación (refconst boo). Aproximado: frenado al taparse, caja, sin vaivén."
  }
 }
