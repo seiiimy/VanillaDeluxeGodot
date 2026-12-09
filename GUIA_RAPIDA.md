@@ -35,6 +35,13 @@ Nybbles con la numeración de la Sprite DB de NSMBHD: bytes 1,0,5,4,3,2 → `Por
 (Godot) y `nyb()` en tools/mundo.py. Nombres de los 326 sprites: `data/spritedb_cache.json`
 (guardar ahí la descripción de los nybbles cuando se consulte un sprite, para no volver a buscarla).
 
+## Referencias sin emulador
+- `python3 tools/refconst.py <actor> [ROM] [ref]`: constantes del actor leídas del ROM (ARM9 u overlay) con las
+  direcciones de NSMB-Code-Reference (`git clone --depth 1 https://github.com/MammaMiaTeam/NSMB-Code-Reference /home/claude/ncr`).
+  54 cabeceras traen tablas (velocidades, aceleraciones, desplazamientos). Ej.: bulletbill, boo, trampoline.
+- Tipos de casilla del mapa: `include/nsmb/game/worldmap/common.hpp` (WorldmapNodeType).
+- Comportamiento parecido en el Wii: decompilación NSMBW (github.com/NSMBW-Community/NSMBW-Decomp).
+
 ## Pruebas
 - `tools/regresion.sh` animaciones y mecánicas de Mario (14 casos, ~15 s). No lanzarla mientras
   otro Godot regenera la caché: da falsos 0/14.
