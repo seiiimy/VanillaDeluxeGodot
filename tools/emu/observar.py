@@ -27,6 +27,14 @@ def main():
     rom = os.path.join(tmp, 'z.nds')
     make_rom(Rom(ROM), zone, None, rom)
     L = ['load %s/map.state' % H, 'press RIGHT 10', 'run 120', 'press A 6', 'run 420']
+    # DESDE=x0: antes de quedarse quieto, Mario va de x0 a x a 3 px/f (sin registrar), para que la
+    # cámara avance y el juego cree los sprites del camino (el original los crea al desplazarse).
+    if os.environ.get('DESDE'):
+        x0 = float(os.environ['DESDE'])
+        y0 = float(os.environ.get('DESDE_Y', y))  # altura del recorrido (por encima del terreno)
+        while abs(x0 - x) > 3:
+            x0 += 3 if x > x0 else -3
+            L += ['poke %x %x' % (MARIO, int(x0 * 4096) & 0xFFFFFFFF), 'poke %x %x' % (MARIO + 4, int(-y0 * 4096) & 0xFFFFFFFF), 'run 1']
     for f in range(frames):
         L += ['poke %x %x' % (MARIO, int(x * 4096) & 0xFFFFFFFF), 'poke %x %x' % (MARIO + 4, int(-y * 4096) & 0xFFFFFFFF), 'run 1', 'objs']
     open(tmp + '/s.txt', 'w').write('\n'.join(L) + '\n')
