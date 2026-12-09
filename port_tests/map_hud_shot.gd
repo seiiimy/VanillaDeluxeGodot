@@ -9,6 +9,9 @@ func _ready() -> void:
 	m = load("res://scripts/port/menu/world_map.gd").new()
 	m.set("node", int(OS.get_environment("NODE")) if OS.get_environment("NODE") != "" else 0)
 	m.set("who", PortMarioView.character)
+	var cl := {}
+	for l in OS.get_environment("CLEARED").split(",", false): cl[l] = [false, false, false]
+	m.set("cleared", cl)
 	m.set("show_bottom", OS.get_environment("WIDE") != "1")
 	m.set("wide", OS.get_environment("WIDE") == "1")
 	add_child(m)

@@ -111,6 +111,13 @@ func _ready() -> void:
 	hud.wii = wide   # DS (dos pantallas): todo del original; vista ancha: recursos del Wii
 	hud.screen = Vector2(WIDE) if wide else Vector2(256, 192)
 	hud.reserve = WorldScript.reserve
+	var pts := []
+	var open_paths := revealed_paths()
+	for a in NODES.size():
+		for c in NODES[a][1]:
+			if open_paths.has(c[1]) and c[1] != 0:   # el de la salida ya está en la máscara de partida nueva
+				pts.append(_path(c[1], false))
+	hud.revealed_points = pts
 	add_child(hud)
 	hud.bottom.position.y = 192
 	hud.bottom.visible = show_bottom
@@ -131,8 +138,10 @@ func node_kind(i: int) -> String:
 		"A06": return "A"
 		"A07": return "tower"
 		"A08": return "castle"
-	if int(NODES[i][0]) in [16, 17, 18, 19]:
+	if int(NODES[i][0]) in [17, 18, 19, 23]:
 		return "house"
+	if int(NODES[i][0]) == 16:
+		return "cannon"
 	return ""
 
 
@@ -246,8 +255,10 @@ func _build_trees() -> void:
 ## casas Toad (kinoko r/g/b/p según el tipo de casilla 16-19).
 func _build_props() -> void:
 	# la casa roja junto al 1-2 es la de tipo 17 (captura del original); el resto de colores, a ojo
-	var by_type := {13: "/map/w1_tower.nsbmd", 14: "/map/w1_castle.nsbmd", 16: "/map/w1_kinoko_g.nsbmd",
-		17: "/map/w1_kinoko_r.nsbmd", 18: "/map/w1_kinoko_b.nsbmd", 19: "/map/w1_kinoko_p.nsbmd"}
+	# Tipos de casilla (NSMB-Code-Reference, WorldmapNodeType): 13 torre, 14 castillo, 16 cañón
+	# (sin modelo propio en /map), 17 casa roja, 18 verde, 19 amarilla ("big"), 23 azul ("ao1")
+	var by_type := {13: "/map/w1_tower.nsbmd", 14: "/map/w1_castle.nsbmd",
+		17: "/map/w1_kinoko_r.nsbmd", 18: "/map/w1_kinoko_g.nsbmd", 19: "/map/w1_kinoko_b.nsbmd", 23: "/map/w1_kinoko_a.nsbmd"}
 	var reach := _reachable()
 	for i in NODES.size():
 		if not _pos.has(i):

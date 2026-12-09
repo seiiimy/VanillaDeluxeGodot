@@ -27,7 +27,7 @@ const TOP_FIXED := [[1, 5, 32, 16, 4480, 3], [33, 5, 32, 16, 4736, 3], [65, 5, 3
 ## Letras con sombra (se dibujan dos veces: +1,+1 y encima): "W", "-" y "×".
 const TOP_SHADOWED := [[8, 4, 16, 16, 4352, 1], [40, 4, 16, 16, 4224, 1], [31, 169, 16, 16, 7424, 0]]
 const DIGIT16 := 1152          # "1" en 1280: cifra d en 1152 + d·128 (paleta 1)
-const ICONS := {"A": 2304, "tower": 3328, "castle": 3456, "house": 2816, "start": 10880}
+const ICONS := {"A": 2304, "tower": 3328, "castle": 3456, "house": 2816, "cannon": 3200, "start": 10880}
 const SLOT := 11264            # hueco de Moneda Estrella (paleta 2)
 ## Abajo (en el orden de la OAM): [x, y, ancho, alto, desplazamiento, paleta, volteo h]
 const BOTTOM_FIXED := [[12, 8, 32, 16, 3176, 1, 0], [44, 8, 32, 16, 3432, 1, 0], [13, 9, 32, 16, 3176, 1, 0], [45, 9, 32, 16, 3432, 1, 0],
@@ -207,7 +207,7 @@ func _wii_string(parent: Node2D, text: String, pos: Vector2, h: float) -> void:
 		x += g.get_width() * k * (0.62 if ch == "x" else 0.72)
 
 
-## Casilla actual: kind = "1".."8", "A", "tower", "castle", "house", "start" o "" (sin cartel).
+## Casilla actual: kind = "1".."8", "A", "tower", "castle", "house", "cannon", "start" o "".
 func set_node(kind: String, has_slots: bool, got: Array, total_star_coins: int, lives: int, mini_pos: Vector3) -> void:
 	for n in _label + _slots + _count + _lives:
 		n.queue_free()
@@ -244,7 +244,10 @@ func set_node(kind: String, has_slots: bool, got: Array, total_star_coins: int, 
 			for i in 3:
 				var s := _spr(top, _g, [25 + 15 * i, 20, 16, 16, SLOT, 2])
 				if i < got.size() and got[i]:
-					s.modulate = Color(1.0, 0.85, 0.2)   # APROXIMADO: hueco lleno (falta su gráfico)
+					# Conseguida: la Moneda Estrella grande (5376, 32×32) a la mitad. APROXIMADO: el gráfico
+					# del original para el hueco lleno no está en esta hoja (se carga aparte).
+					s.texture = PortHud.obj4(_g, _p, 5376, 32, 32, 2)
+					s.scale = Vector2(0.5, 0.5)
 				_slots.append(s)
 		var digits := str(clampi(total_star_coins, 0, 999))
 		for i in digits.length():
@@ -260,9 +263,36 @@ func set_node(kind: String, has_slots: bool, got: Array, total_star_coins: int, 
 				bottom.add_child(s)
 				_lives.append(s)
 		if _mini_mario:
-			var mx := mini_pos.x + 352.0
-			var px := mx * 20.0 / 64.0 if mx <= 64.0 else 20.0 + (mx - 64.0) * 190.0 / 832.0
-			_mini_mario.position = MINI_O + Vector2(px, mini_pos.z * MINI_K.y)
+			_mini_mario.position = _mini(mini_pos) - Vector2(8, 8)
+
+
+## Máscara del mapa pequeño (tapa los tramos sin abrir): se quitan sus tiles por donde pasan los
+## caminos abiertos. APROXIMADO: posición de los caminos en el mapa pequeño con la misma escala
+## que el icono de Mario (el tile bajo cada punto).
+var revealed_points: Array = []
+
+
+func _mini(p: Vector3) -> Vector2:
+	var mx := p.x + 352.0
+	var px := mx * 20.0 / 64.0 if mx <= 64.0 else 20.0 + (mx - 64.0) * 190.0 / 832.0
+	return MINI_O + Vector2(px, p.z * MINI_K.y) + Vector2(8, 8)
+
+
+func _open_mask(scr: PackedByteArray) -> PackedByteArray:
+	var out := scr.duplicate()
+	var hdr := 0x24 if scr.size() >= 4 and scr.slice(0, 4).get_string_from_ascii() == "RCSN" else 0
+	for path in revealed_points:   # cada camino abierto: sus puntos, recorridos de 2 en 2 px
+		for i in range(1, path.size()):
+			var a := _mini(path[i - 1]) - Vector2(0, BG_SHIFT_Y)
+			var b := _mini(path[i]) - Vector2(0, BG_SHIFT_Y)
+			var n := maxi(1, int(a.distance_to(b) / 2.0))
+			for k in n + 1:
+				var c := a.lerp(b, float(k) / n)
+				var tx: int = int(c.x / 8.0)
+				var ty: int = int(c.y / 8.0)
+				if tx >= 0 and tx < 32 and ty >= 0 and ty < 24:
+					out.encode_u16(hdr + (ty * 32 + tx) * 2, 0)
+	return out
 
 
 func _build_bottom() -> void:
@@ -274,7 +304,10 @@ func _build_bottom() -> void:
 	var bs := PortBottomScreen.new()
 	for i in BG_LAYERS.size():
 		var li := Image.create_empty(256, 192 + 8, false, Image.FORMAT_RGBA8)
-		bs._draw_bg(li, NdsRom.lz77(RomStore.get_file(BG_LAYERS[i])), g, p, i > 0)
+		var scr := NdsRom.lz77(RomStore.get_file(BG_LAYERS[i]))
+		if i == BG_LAYERS.size() - 1:
+			scr = _open_mask(scr)
+		bs._draw_bg(li, scr, g, p, i > 0)
 		# MEDIDO (capturas): los marcos y el mapa pequeño van 4 px más arriba (desplazamiento del fondo)
 		var dy: int = 0 if i == 0 else BG_SHIFT_Y
 		img.blend_rect(li, Rect2i(0, dy, 256, 192), Vector2i.ZERO) if i > 0 else img.blit_rect(li, Rect2i(0, 0, 256, 192), Vector2i.ZERO)
