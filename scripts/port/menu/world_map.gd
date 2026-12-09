@@ -66,6 +66,8 @@ var _anim: NitroAnim
 var _moves: NitroAnim
 var _pos := {}          # casilla -> Vector3
 var _walk: Array = []   # puntos del camino en curso
+var _yaw_target := 0.0
+const TURN_STEP := PI / 8.0
 var _wi := 0
 var _to := -1
 var _f := 0
@@ -122,12 +124,20 @@ func _ready() -> void:
 	hud.bottom.position.y = 192
 	hud.bottom.visible = show_bottom
 	_mario.position = _pos.get(node, Vector3.ZERO)
-	_body.rotation.y = 0.0
+	_body.rotation.y = _rest_yaw(node)
+	_yaw_target = _body.rotation.y
 	_update_cam(true)
 	_update_hud()
 
 
 ## Cartel de arriba: número del nivel, A (1-A), torre, castillo, casa Toad o la salida.
+## Hacia dónde mira Mario parado. MEDIDO (melonDS, partida nueva, capturas cada 4 f): en el 1-1
+## se queda de espaldas a la cámara (mirando el nivel); en la salida, de frente.
+## APROXIMADO: torres, castillos, casas y cañones como los niveles; el resto como la salida.
+func _rest_yaw(i: int) -> float:
+	return PI if node_kind(i) not in ["", "start"] else 0.0
+
+
 func node_kind(i: int) -> String:
 	if i == 0:
 		return "start"
@@ -362,10 +372,12 @@ func _physics_process(_d: float) -> void:
 		if _wi >= _walk.size():
 			_walk = []
 			node = _to
-			# MEDIDO (capturas): parado mira a la cámara, girado a medias hacia donde venía andando
-			# (1-1 tras andar a la derecha: 45-60°; en la salida, sin andar: de frente).
-			_body.rotation.y = wrapf(_body.rotation.y, -PI, PI) * 0.5
+			_yaw_target = _rest_yaw(node)
 			_update_hud()
+	elif absf(angle_difference(_body.rotation.y, _yaw_target)) > 0.001:
+		# MEDIDO (melonDS, capturas cada 4 f): al llegar a la casilla se gira en ~4 f (22,5°/f).
+		var d := angle_difference(_body.rotation.y, _yaw_target)
+		_body.rotation.y += clampf(d, -TURN_STEP, TURN_STEP)
 	if _anim and _anim.anims.has(name) and _skel:
 		var poses: Array = _anim.sample(name, _f % maxi(1, int(_anim.anims[name].frames)), _rests)
 		for i in poses.size():
