@@ -68,7 +68,8 @@ func _step() -> void:
 	velocity.x = 0.0
 	match _state:
 		0:
-			if m and absf(m.global_position.x - global_position.x) < 200.0:
+			# MEDIDO (melonDS, A08_3 con Mario en el aire): no empieza hasta que Mario pisa el suelo.
+			if m and absf(m.global_position.x - global_position.x) < 200.0 and m.is_on_floor():
 				_state = 1
 				_st = 0
 				_face_mario()

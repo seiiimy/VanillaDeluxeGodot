@@ -7,7 +7,7 @@ extends PortEnemy
 ## salta, 0/3 con máscara); nibble 9 (byte 3 bajo) = progresión de velocidad (0 lento-lento-medio,
 ## 1 lento-medio-medio, 2 lento-medio-rápido).
 ## Combate (versión básica jugable, APROXIMADA: patrón y tiempos no medidos en el original):
-## - Cuando Mario entra en la sala: animación `ready`, luego corre hacia Mario (lento 0,75 px/f,
+## - Cuando Mario entra en la sala: `ready`, espera, salto en el sitio y corre (ver SPEEDS, medido);
 ##   medio 1, rápido 1,25); si Mario queda más de 16 px detrás, se gira a los 20 f. Los tipos "que saltan" saltan cada
 ##   ~2 s (vy −4,5).
 ## - Pisotón: −1 vida (tiene 3); se mete en el caparazón y patina 3 s a 2 px/f rebotando en las
@@ -17,7 +17,16 @@ extends PortEnemy
 ## Máscara (comportamiento 0/3): no se usa en el mundo 1; se juega como el normal.
 
 const GRAV := 0.1875
-const SPEEDS := [[0.75, 0.75, 1.0], [0.75, 1.0, 1.0], [0.75, 1.0, 1.25]]
+## MEDIDO (melonDS, A07_2, progresión 0): espera 22 f, salta en el sitio (vy −2,8875, g 0,1875),
+## al caer corre en el sentido en que miraba (izquierda) acelerando 0,125 px/f², a los ~8 f con Mario
+## detrás derrapa (−1/64 px/f²) y se gira, y corre hacia Mario a 1,0 px/f. APROXIMADO: velocidades
+## medio y rápido (misma proporción que antes: ×4/3).
+const SPEEDS := [[1.0, 1.0, 1.333], [1.0, 1.333, 1.333], [1.0, 1.333, 1.667]]
+const RUN_ACC := 0.125
+const SKID := 1.0 / 64.0
+const READY_WAIT := 22
+const READY_VY := -2.8875
+const TURN_DELAY := 8
 const SHELL_VX := 2.0
 const SHELL_TIME := 180
 const LIVES := 3
@@ -28,6 +37,7 @@ var _state := 0  # 0 espera, 1 ready, 2 corre, 3 daño, 4 caparazón, 5 sale, 6 
 var _st := 0
 var _jump_t := 0
 var _turn_t := 0
+var _vx := 0.0
 var _shape := CollisionShape2D.new()
 var _started := false
 
@@ -97,18 +107,25 @@ func _step() -> void:
 				if w and w.get("sound"):
 					w.sound.play_bgm("BGM_KUPPAJR")
 		1:
-			if _st >= 61:
-				_run()
+			if _st == READY_WAIT:
+				velocity.y = READY_VY * F
+			elif _st > READY_WAIT + 2 and is_on_floor():
+				_run(false)
 		2:
 			# Se pasa de largo y se gira cuando Mario lleva un rato detrás (20 f, a ojo).
 			if m and (m.global_position.x - global_position.x) * dir < -16.0:
 				_turn_t += 1
-				if _turn_t >= 20:
+				if _turn_t >= TURN_DELAY:
 					_turn_t = 0
 					_face_mario()
 			else:
 				_turn_t = 0
-			velocity.x = dir * _speed() * F
+			var target := dir * _speed()
+			if _vx * target < 0.0:
+				_vx = move_toward(_vx, 0.0, SKID)   # derrape al girarse
+			else:
+				_vx = move_toward(_vx, target, RUN_ACC)
+			velocity.x = _vx * F
 			if _jumps() and is_on_floor():
 				_jump_t += 1
 				if _jump_t >= 120:
@@ -151,17 +168,20 @@ func _step() -> void:
 	move_and_slide()
 	if is_on_wall() and (_state == 2 or _state == 4):
 		dir = -dir
+		_vx = -_vx
 		if view:
 			view.set_facing(dir)
 	if not was_floor and is_on_floor() and _state == 2:
 		PortSound.se("SE_EMY_KPJR_LAND")
 
 
-func _run() -> void:
+func _run(face := true) -> void:
 	_state = 2
 	_st = 0
 	_jump_t = 0
-	_face_mario()
+	_vx = 0.0
+	if face:
+		_face_mario()
 	if view:
 		view.play("run")
 
