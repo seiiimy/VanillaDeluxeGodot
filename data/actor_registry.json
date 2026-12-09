@@ -813,5 +813,134 @@
    ]
   },
   "note": "Bola gigante rodando. Aproximado: tamaño de caja y velocidad sin medir."
+ },
+ "211": {
+  "name": "Blooper",
+  "family": "enemigo acuático",
+  "status": "jugable",
+  "kind": "generic_enemy",
+  "params": {
+   "model": "/enemy/gesso.nsbmd",
+   "anim": "/enemy/gesso.nsbca",
+   "play": "swim1",
+   "motion": "chase",
+   "speed": 0.5,
+   "chase_y": true,
+   "stompable": false,
+   "face": false
+  },
+  "note": "Sigue a Mario nadando. Aproximado: en el original sube a impulsos y baja despacio."
+ },
+ "109": {
+  "name": "Amp",
+  "family": "enemigo",
+  "status": "jugable",
+  "kind": "generic_enemy",
+  "params": {
+   "model": "/enemy/bilikyu.nsbmd",
+   "anim": "/enemy/bilikyu.nsbca",
+   "play": "body_wait",
+   "motion": "static",
+   "stompable": false,
+   "face": false,
+   "hitbox": [
+    -8,
+    -16,
+    16,
+    16
+   ]
+  },
+  "note": "Bola eléctrica quieta. Aproximado: algunos se mueven por raíles en el original."
+ },
+ "284": {
+  "name": "Splunkin",
+  "family": "enemigo",
+  "status": "jugable",
+  "kind": "generic_enemy",
+  "params": {
+   "model": "/enemy/kabochan.nsbmd",
+   "anim": "/enemy/kabochan.nsbca",
+   "play": "walk",
+   "motion": "walk",
+   "speed": 0.5,
+   "sound": "SE_EMY_FUMU_1"
+  },
+  "note": "Calabaza caminante. Aproximado: no se enfada al pisarla la primera vez."
+ },
+ "130": {
+  "name": "Jumping Cheep Cheep",
+  "family": "enemigo acuático",
+  "status": "jugable",
+  "kind": "generic_enemy",
+  "params": {
+   "model": "/enemy/pukupuku.nsbmd",
+   "anim": "/enemy/pukupuku.nsbca",
+   "play": "swim",
+   "motion": "hop",
+   "speed": 1.0,
+   "hop_vy": -5.0,
+   "hop_wait": 60
+  },
+  "note": "Salta del agua. Aproximado: arco y espera sin medir."
+ },
+ "207": {
+  "name": "Mega Cheep Cheep",
+  "family": "enemigo acuático",
+  "status": "jugable",
+  "kind": "generic_enemy",
+  "params": {
+   "model": "/enemy/big_pukupuku.nsbmd",
+   "anim": "/enemy/big_pukupuku.nsbca",
+   "play": "swim",
+   "motion": "patrol",
+   "speed": 0.5,
+   "range": 48,
+   "hitbox": [
+    -16,
+    -32,
+    32,
+    32
+   ]
+  },
+  "note": "Pez grande que va y viene. Aproximado: recorrido sin medir."
+ },
+ "113": {
+  "name": "Cheep Chomp",
+  "family": "enemigo acuático",
+  "status": "jugable",
+  "kind": "generic_enemy",
+  "params": {
+   "model": "/enemy/bakubaku.nsbmd",
+   "anim": "/enemy/bakubaku.nsbca",
+   "play": "swim",
+   "motion": "chase",
+   "speed": 0.6,
+   "chase_y": true,
+   "stompable": false,
+   "immune": true,
+   "hitbox": [
+    -24,
+    -48,
+    48,
+    48
+   ]
+  },
+  "note": "Persigue a Mario y se lo traga. Aproximado: sin la animación de morder; daña al tocar."
+ },
+ "180": {
+  "name": "Climbing Koopa",
+  "family": "enemigo",
+  "status": "jugable",
+  "kind": "generic_enemy",
+  "params": {
+   "model": "/enemy/net_nokonoko.nsbmd",
+   "anim": "/enemy/net_nokonoko.nsbca",
+   "play": "net_walk_1",
+   "motion": "vpatrol",
+   "speed": 0.25,
+   "range": 32,
+   "sound": "SE_EMY_KAME_HIT_1"
+  },
+  "note": "Koopa en la reja, sube y baja. Aproximado: sin dar la vuelta a la reja ni horizontal."
  }
 }
