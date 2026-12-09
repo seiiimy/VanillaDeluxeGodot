@@ -68,6 +68,8 @@ var _pos := {}          # casilla -> Vector3
 var _walk: Array = []   # puntos del camino en curso
 var _yaw_target := 0.0
 var _anim_name := ""
+var _entering := -1   # fotogramas desde que se pulsó entrar al nivel
+const ENTER_FADE := 40
 var _anim_t := 0.0
 ## MEDIDO (tabla WMAnimation del ov8 en 0x20E4010): todas las animaciones del mapa a velocidad 1,0
 ## (quieto = small_wait, andar = walk, empiezan desde su primer fotograma).
@@ -78,6 +80,7 @@ const TURN_STEP := PI / 8.0
 ## MEDIDO (comparando capturas con el original): la casa Toad va 30 unidades detrás de su casilla,
 ## y en la casilla se ve un punto (negro si aún no se llega, rojo si se llega).
 const HOUSE_OFF := Vector3(0, 0, -30)
+const FORT_OFF := Vector3(0, 0, -50)   # APROXIMADO (a ojo, sin captura del original): torre y castillo
 var _wi := 0
 var _to := -1
 var _f := 0
@@ -313,8 +316,8 @@ func _build_props() -> void:
 			continue
 		var n: Node3D = m.build()
 		n.position = _pos[i] - Vector3(0, 6, 0)   # MEDIDO: los puntos van en el suelo (y 0); las casillas (Mario) en y 6
-		if path.contains("kinoko_") or t == 13 or t == 14:   # APROXIMADO: torre y castillo como las casas
-			n.position += HOUSE_OFF
+		if path.contains("kinoko_") or t == 13 or t == 14:
+			n.position += HOUSE_OFF if path.contains("kinoko_") else FORT_OFF
 			var pt := RomStore.get_model("/map/map_point.nsbmd", 0, {"point_c5.1": "point_c5.2" if reach.has(i) else "point_c5.3"})
 			if pt:
 				var pn: Node3D = pt.build()
@@ -363,6 +366,7 @@ const MARIO_TILT := 0.0
 ## MEDIDO (cámara del mapa, actor 322 en la RAM): mira a (x acotada, 9, z) desde 336 unidades,
 ## 49,2° por encima (posición = objetivo + (0; 254,46; 219,43)); x acotada a [-285, 544] en el mundo 1.
 const CAM_OFF := Vector3(0, 254.46, 219.43)
+const WIDE_ZOOM := 0.88   # vista ancha: un poco más cerca que el DS (a petición, no medido)
 const CAM_Y := 9.0
 const CAM_X := Vector2(-285, 544)
 
@@ -371,7 +375,7 @@ func _update_cam(snap := false) -> void:
 	var c := _mario.position
 	c.x = clampf(c.x, CAM_X.x, CAM_X.y)
 	c.y = CAM_Y
-	var want := c + CAM_OFF
+	var want := c + CAM_OFF * (WIDE_ZOOM if wide else 1.0)
 	_cam.position = want if snap else _cam.position.lerp(want, 0.15)
 	_cam.look_at(_cam.position - CAM_OFF, Vector3.UP)
 
@@ -394,7 +398,16 @@ func _physics_process(_d: float) -> void:
 	# pequeño: small_wait y walk (los mismos para Luigi); grande: wait/walk o L_wait/L_walk
 	var big_l := MARIO_MODEL == 0 and who == "luigi"
 	var name := "small_wait" if MARIO_MODEL == 1 else ("L_wait" if big_l else "wait")
-	if not _walk.is_empty():
+	if _entering >= 0:
+		# Entrar al nivel: animación course_in (índice 4 de la tabla WMAnimation, velocidad 1,0) y
+		# SE_SYS_COURSE_IN. MEDIDO (melonDS, capturas cada 8 f): se gira hacia la cámara en ~16 f y el
+		# fundido a negro empieza ~40 f después de pulsar (negro del todo a ~64 f).
+		name = "course_in"
+		_body.rotation.y = move_toward(_body.rotation.y, 0.0, PI / 32.0)   # MEDIDO: ~16 f para 90°
+		_entering += 1
+		if _entering == ENTER_FADE:
+			play_level.emit(LEVELS[node])
+	elif not _walk.is_empty():
 		name = "L_walk" if big_l else "walk"
 		var target: Vector3 = _walk[_wi]
 		var dv := target - _mario.position
@@ -414,7 +427,9 @@ func _physics_process(_d: float) -> void:
 		if name != _anim_name:
 			_anim_name = name
 			_anim_t = 0.0
-		var poses: Array = _anim.sample(name, int(_anim_t) % maxi(1, int(_anim.anims[name].frames)), _rests)
+		var nf := maxi(1, int(_anim.anims[name].frames))
+		var fr := mini(int(_anim_t), nf - 1) if name == "course_in" else int(_anim_t) % nf
+		var poses: Array = _anim.sample(name, fr, _rests)
 		_anim_t += anim_rate(name)
 		for i in poses.size():
 			_skel.set_bone_pose(i, poses[i])
@@ -426,6 +441,8 @@ func _physics_process(_d: float) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
+	if _entering >= 0:
+		return
 	if not _walk.is_empty():
 		return
 	for a in DIRS:
@@ -437,7 +454,8 @@ func _unhandled_input(e: InputEvent) -> void:
 					_to = c[0]
 					return
 	if e.is_action_pressed("ui_accept") or e.is_action_pressed("jump"):
-		if LEVELS.has(node):
-			play_level.emit(LEVELS[node])
+		if LEVELS.has(node) and _entering < 0 and _walk.is_empty():
+			_entering = 0
+			PortSound.se("SE_SYS_COURSE_IN_L" if who == "luigi" else "SE_SYS_COURSE_IN")
 	elif e.is_action_pressed("ui_cancel"):
 		back.emit()

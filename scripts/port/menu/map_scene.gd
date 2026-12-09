@@ -60,4 +60,15 @@ func _play(code: String) -> void:
 	WorldScript.entry = -1
 	WorldScript.checkpoint = Vector2.ZERO
 	WorldScript.star_coins = [false, false, false]
+	# MEDIDO (melonDS): fundido a negro de ~24 f antes del nivel.
+	var cl := CanvasLayer.new()
+	cl.layer = 100
+	var r := ColorRect.new()
+	r.color = Color(0, 0, 0, 0)
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	cl.add_child(r)
+	add_child(cl)
+	var tw := create_tween()
+	tw.tween_property(r, "color:a", 1.0, 24.0 / 60.0)
+	await tw.finished
 	get_tree().change_scene_to_file("res://scenes/port/world_1_1.tscn")
