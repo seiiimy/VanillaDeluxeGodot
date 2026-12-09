@@ -82,6 +82,16 @@ static func spawn(world: Node, s: Dictionary) -> bool:
 			ge.configure(p, PackedByteArray(s.data))
 			ge.position = pos
 			world.add_child(ge)
+		"script":
+			# Actor con su propia clase: params.script = ruta del .gd; recibe setup(datos, params).
+			var sc = load(String(p.get("script", "")))
+			if sc == null:
+				return false
+			var node = sc.new()
+			node.position = pos
+			if node.has_method("setup"):
+				node.setup(PackedByteArray(s.data), p)
+			world.add_child(node)
 		"generic_platform":
 			var gp := PortLift.new()
 			gp.mode = "generic"
