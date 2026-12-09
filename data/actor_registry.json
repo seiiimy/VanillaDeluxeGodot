@@ -666,5 +666,152 @@
   "params": {
    "mode": "leftright"
   }
+ },
+ "59": {
+  "name": "Hammer Bro.",
+  "family": "enemigo",
+  "status": "importado",
+  "kind": "generic_enemy",
+  "params": {
+   "model": "/enemy/hammer_bros.nsbmd",
+   "anim": "/enemy/hammer_bros.nsbca",
+   "play": "walk",
+   "motion": "patrol",
+   "speed": 0.25,
+   "range": 16,
+   "sound": "SE_EMY_KAME_HIT_1"
+  },
+  "note": "Plantilla generic_enemy: va y viene 16 px. Falta: lanzar martillos y saltar entre pisos."
+ },
+ "158": {
+  "name": "Boomerang Bro.",
+  "family": "enemigo",
+  "status": "importado",
+  "kind": "generic_enemy",
+  "params": {
+   "model": "/enemy/hammer_bros.nsbmd",
+   "anim": "/enemy/hammer_bros.nsbca",
+   "play": "walk",
+   "motion": "patrol",
+   "speed": 0.25,
+   "range": 16,
+   "sound": "SE_EMY_KAME_HIT_1"
+  },
+  "note": "Como 59 (mismo modelo, falta su paleta). Falta: lanzar el bumerán."
+ },
+ "186": {
+  "name": "Paragoomba",
+  "family": "enemigo",
+  "status": "jugable",
+  "kind": "generic_enemy",
+  "params": {
+   "model": "/enemy/kuribo.nsbmd",
+   "anim": "/enemy/kuribo.nsbca",
+   "play": "walk",
+   "motion": "hop",
+   "speed": 0.5,
+   "hop_vy": -3.0,
+   "hop_wait": 40,
+   "sound": "SE_EMY_FUMU_1"
+  },
+  "note": "Goomba que avanza a saltos. Aproximado: salto y espera sin medir; sin alas (el modelo no las trae)."
+ },
+ "94": {
+  "name": "Swooper",
+  "family": "enemigo aéreo",
+  "status": "jugable",
+  "kind": "generic_enemy",
+  "params": {
+   "model": "/enemy/basabasa.nsbmd",
+   "anim": "/enemy/basabasa.nsbca",
+   "play": "fly",
+   "motion": "chase",
+   "speed": 0.75,
+   "chase_y": true,
+   "sound": "SE_EMY_FUMU_1"
+  },
+  "note": "Murciélago que persigue a Mario. Aproximado: en el original cuelga quieto hasta que Mario se acerca."
+ },
+ "204": {
+  "name": "Fire Snake",
+  "family": "enemigo",
+  "status": "jugable",
+  "kind": "generic_enemy",
+  "params": {
+   "model": "/enemy/f_snake.nsbmd",
+   "motion": "hop",
+   "speed": 0.75,
+   "hop_vy": -3.5,
+   "hop_wait": 30,
+   "stompable": false,
+   "immune": false
+  },
+  "note": "Salta hacia Mario. Aproximado: sin cola de fuego ni medir saltos."
+ },
+ "123": {
+  "name": "Venus Fire Trap (Grounded)",
+  "family": "enemigo",
+  "status": "importado",
+  "kind": "generic_enemy",
+  "params": {
+   "model": "/enemy/v_pakkun.nsbmd",
+   "anim": "/enemy/v_pakkun.nsbca",
+   "play": "wait",
+   "motion": "static",
+   "stompable": false,
+   "face": false,
+   "hitbox": [
+    -8,
+    -32,
+    16,
+    32
+   ],
+   "sound": "SE_EMY_PAKKUN_DOWN"
+  },
+  "note": "Quieta. Falta: escupir fuego hacia Mario."
+ },
+ "102": {
+  "name": "Spiked Ball",
+  "family": "enemigo",
+  "status": "jugable",
+  "kind": "generic_enemy",
+  "params": {
+   "model": "/enemy/I_tekkyu.nsbmd",
+   "anim": "/enemy/I_tekkyu.nsbca",
+   "play": "I_tekkyu",
+   "motion": "walk",
+   "speed": 0.75,
+   "stompable": false,
+   "immune": true,
+   "face": false,
+   "hitbox": [
+    -8,
+    -16,
+    16,
+    16
+   ]
+  },
+  "note": "Bola de pinchos rodando. Aproximado: velocidad sin medir, no acelera en cuestas."
+ },
+ "115": {
+  "name": "Giant Spiked Ball",
+  "family": "enemigo",
+  "status": "jugable",
+  "kind": "generic_enemy",
+  "params": {
+   "model": "/enemy/big_iron_ball.nsbmd",
+   "motion": "walk",
+   "speed": 0.5,
+   "stompable": false,
+   "immune": true,
+   "face": false,
+   "hitbox": [
+    -24,
+    -48,
+    48,
+    48
+   ]
+  },
+  "note": "Bola gigante rodando. Aproximado: tamaño de caja y velocidad sin medir."
  }
 }
