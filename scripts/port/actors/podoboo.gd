@@ -15,7 +15,7 @@ const NCL := "/obj/I_enemy_ncl.bin"
 ## APROXIMADO: la espera (68-96 f) varía en el original sin datos de sprite que lo expliquen (al azar).
 const GRAV := 0.125
 const MAX_FALL := 4.0
-const SINK := 76.0
+const SINK := 79.0   # MEDIDO: recorrido vertical de 79-80 px en A08_1
 var _wait := 80
 const TRAIL := 3
 var _rest := 0.0
@@ -35,7 +35,7 @@ func _setup() -> void:
 	hit_box = Rect2(-6, -14, 12, 12)
 	_rest = position.y + SINK
 	_up = true  # primero cae hasta la lava
-	_bvy = 0.0
+	_bvy = 0.125
 	_ball.texture = RomStore.get_obj_sprite(NCG, 0, 2, 2, NCL, 0)
 	_ball.position = Vector2(0, -8)
 	for i in TRAIL:
@@ -71,13 +71,14 @@ func _step() -> void:
 	if not _up:
 		if _pt >= _wait:
 			_up = true
-			_bvy = -sqrt(2.0 * GRAV * maxf(16.0, _rest - _top))  # llega justo a su casilla
+			_bvy = -snappedf(sqrt(2.0 * GRAV * maxf(16.0, _rest - _top)), 0.125)  # llega a su casilla; MEDIDO: vy múltiplo de 1/8 (−6,25, −4,375)
 			_hist.clear()
 			if on_screen(32.0):
 				PortSound.se("SE_EMY_BUBBLE")
 	else:
-		position.y += _bvy
+		# MEDIDO: la caída empieza con un paso de 0,25 (la gravedad se suma antes de mover).
 		_bvy = minf(_bvy + GRAV, MAX_FALL)
+		position.y += _bvy
 		if position.y >= _rest and _bvy > 0.0:
 			position.y = _rest
 			_up = false
