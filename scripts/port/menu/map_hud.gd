@@ -116,7 +116,7 @@ func _shadowed(parent: Node, g: PackedByteArray, e: Array) -> Array:
 
 
 ## Vista ancha: recuadro de reserva del HUD ancho (PortWideHud, con el marco del Wii y sus iconos),
-## abajo a la derecha donde el DS tiene su círculo, con el margen del HUD ancho.
+## en el mismo sitio y con el mismo aspecto que en el juego.
 var reserve := ""
 var _wh: PortWideHud
 
@@ -129,8 +129,7 @@ func _wii_reserve() -> void:
 	_wh.set_values(0, 0, 0, 0, [], reserve)
 	for c in _wh.get_children():
 		c.visible = c == _wh._box
-	var want := Vector2(screen.x - 1.0 - PortWideHud.M - 21.0, screen.y - PortWideHud.M - 21.0)
-	_wh.position = want - _wh._box.position
+	_wh.position = Vector2.ZERO   # mismo sitio que en el juego (arriba a la derecha, bajo el tiempo)
 
 
 ## Arriba con recursos del Wii: "W1-x" con la fuente del Wii, huecos de Moneda Estrella y moneda
