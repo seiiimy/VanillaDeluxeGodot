@@ -54,6 +54,11 @@ func _ready() -> void:
 	saves = sv if sv is Array and sv.size() == 3 else [{}, {}, {}]
 	if test:
 		saves = [{"world": 1, "lives": 5, "coins": 1234, "star_coins": 45, "last_star_coins": 2}, {}, {}]
+		# MENU_SAVE: partida 1 de prueba en JSON (p. ej. niveles superados sin Monedas Estrella).
+		if OS.get_environment("MENU_SAVE") != "":
+			var ms = JSON.parse_string(OS.get_environment("MENU_SAVE"))
+			if ms is Dictionary:
+				saves = [ms, {}, {}]
 	apply.call_deferred()
 
 
