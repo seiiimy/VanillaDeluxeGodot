@@ -254,6 +254,10 @@ func _physics_process(delta: float) -> void:
 			velocity = Vector2(dir * 0.5 * F, 0.0)
 			move_and_slide()
 			apply_floor_snap()
+		elif is_on_wall() and not stopped and get_wall_normal().x * dir < 0.0 and _small_bump():
+			# MEDIDO (melonDS, A04_1 (14,27)/(16,28) y A02_3): en la unión de dos tramos de cuesta el
+			# original da un saltito (vy −1,625, g 0,1875: unos 7 px) y sigue; el port se giraba.
+			_fall_v = -1.625 + 0.1875
 		elif is_on_wall() and not stopped and get_wall_normal().x * dir < 0.0:
 			if OS.get_environment("WALLDBG") != "":
 				for i in get_slide_collision_count():
@@ -369,6 +373,16 @@ func _ledge_step() -> void:
 
 
 ## Altura del escalón si todo lo que ha tocado de lado está a menos de 3 px de los pies (0 si no).
+## Escalón bajo (4-6 px) delante, sin techo: el saltito del original lo supera.
+func _small_bump() -> bool:
+	if not is_on_floor():
+		return false
+	var up := global_transform.translated(Vector2(0, -6.5))
+	if test_move(global_transform, Vector2(0, -6.5)):
+		return false
+	return not test_move(up, Vector2(dir * 2.0, 0))
+
+
 func _low_step() -> float:
 	var best := 0.0
 	for i in get_slide_collision_count():
