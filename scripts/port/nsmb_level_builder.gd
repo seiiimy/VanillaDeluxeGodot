@@ -217,7 +217,7 @@ func build(cfg: Dictionary = LEVEL_1_1) -> Dictionary:
 		"size_tiles": size, "terrain": null, "solid_rects": [], "cap_rects": [], "slopes": slopes,
 		"coins": [], "qblocks": [], "bricks": [], "hidden": [], "pipes": [], "pipe_groups": [],
 		"sprites": [], "entrances": [], "view": Rect2(), "time": 400,
-		"backgrounds": [], "textures": {}, "views": [], "water": [],
+		"backgrounds": [], "textures": {}, "views": [], "zones": {}, "water": [],
 	}
 
 	var img := Image.create_empty(size.x * TILE, size.y * TILE, false, Image.FORMAT_RGBA8)
@@ -325,6 +325,13 @@ func build(cfg: Dictionary = LEVEL_1_1) -> Dictionary:
 	for k in range(0, vw.size() - 15, 16):
 		result.views.append(Rect2(_u16(vw, k), _u16(vw, k + 2), _u16(vw, k + 4), _u16(vw, k + 6)))
 		result.view_bgm.append(vw[k + 10])
+	# Zonas (bloque 8, StageZone de NSMB-Code-Reference: x, y, ancho, alto en px, id): las usan el
+	# generador de Lakitu y otros sprites que se limitan a una zona.
+	result.zones = {}
+	if blocks.size() > 8:
+		var zb: PackedByteArray = blocks[8]
+		for k in range(0, zb.size() - 11, 12):
+			result.zones[int(zb[k + 8])] = Rect2(_u16(zb, k), _u16(zb, k + 2), _u16(zb, k + 4), _u16(zb, k + 6))
 	result.water = []
 	for s in result.sprites:
 		# 316 ("Water FG effect", zonas submarinas enteras) y 231 ("Water", agua real con superficie):

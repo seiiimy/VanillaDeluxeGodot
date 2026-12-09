@@ -962,5 +962,15 @@
    "script": "res://scripts/port/actors/boo.gd"
   },
   "note": "Medido: aceleración y velocidad de persecución, cuadros de animación (refconst boo). Aproximado: frenado al taparse, caja, sin vaivén."
+ },
+ "183": {
+  "name": "Lakitu (generador)",
+  "family": "enemigo aéreo",
+  "status": "jugable",
+  "kind": "script",
+  "params": {
+   "script": "res://scripts/port/actors/lakitu_spawner.gd"
+  },
+  "note": "Medido en melonDS (B02_1): vuelo 0,0234 px/f² hasta 2 px/f con vaivén delante de Mario, huevo cada 162 f sostenido 119 f, lanzamiento vx 0,5 vy -3 g 0,1875, rebotes -2/-1, reaparición ~460 f. Zona = nybble 9. Aproximado: nube no montable, salida de la zona."
  }
 }
