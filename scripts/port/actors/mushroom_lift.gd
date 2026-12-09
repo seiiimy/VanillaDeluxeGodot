@@ -65,7 +65,10 @@ func _ready() -> void:
 			else:
 				cap_path = "/enemy/I_kinoko_ashib_s.nsbtx"
 				stem_path = "/enemy/I_kinoko_kuki_s.nsbtx"
-				width = 64.0
+				# MEDIDO (melonDS, A05_1): con nybble 8 = 0 mide ~104 px ((364,38): Mario rebota de x 5792
+				# a 5888 y cae en 5786 y 5896; centro 5840); con nybble 8 = 1, 64 px ((274,41): el
+				# Goomba cae como en el original).
+				width = 104.0 if n.call(8) == 0 else 64.0
 			match n.call(10):
 				1: position.x -= 8.0
 				2: position.x += 8.0
