@@ -10,7 +10,7 @@ func _ready() -> void:
 		RomStore.load_rom_bytes(FileAccess.get_file_as_bytes(OS.get_environment("FIXTURE")))
 	var W = load("res://scripts/port/world_1_1.gd")
 	W.level = OS.get_environment("LEVEL") if OS.get_environment("LEVEL") != "" else "A01"
-	W.area = 1
+	W.area = int(OS.get_environment("AREA")) if OS.get_environment("AREA") != "" else 1
 	world = load("res://scenes/port/world_1_1.tscn").instantiate()
 	add_child(world)
 func _ray(a: Vector2, b: Vector2) -> bool:
@@ -25,6 +25,9 @@ func _physics_process(_d: float) -> void:
 		m.get_power("star")   # prueba de recorrido: invencible ante enemigos
 	if f == 60 and OS.get_environment("POWER") != "":
 		m.get_power(OS.get_environment("POWER"))
+	if f == 85 and OS.get_environment("START") != "":   # START=x,y: prueba del final del nivel
+		var sp := OS.get_environment("START").split(",")
+		m.global_position = Vector2(float(sp[0]), float(sp[1]))
 	if f == 90:
 		Input.action_press("move_right")
 		Input.action_press("run")
@@ -54,6 +57,7 @@ func _physics_process(_d: float) -> void:
 			jump_left = 34
 			cool = 12
 	if m.state == 5:
+		if clear_f == 0: print("META f ", f)
 		clear_f += 1
 	if clear_f > 420 or f >= int(OS.get_environment("FRAMES")):
 		get_tree().quit()
