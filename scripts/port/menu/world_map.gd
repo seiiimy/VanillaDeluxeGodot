@@ -313,7 +313,7 @@ func _build_props() -> void:
 			continue
 		var n: Node3D = m.build()
 		n.position = _pos[i] - Vector3(0, 6, 0)   # MEDIDO: los puntos van en el suelo (y 0); las casillas (Mario) en y 6
-		if path.contains("kinoko_"):
+		if path.contains("kinoko_") or t == 13 or t == 14:   # APROXIMADO: torre y castillo como las casas
 			n.position += HOUSE_OFF
 			var pt := RomStore.get_model("/map/map_point.nsbmd", 0, {"point_c5.1": "point_c5.2" if reach.has(i) else "point_c5.3"})
 			if pt:
