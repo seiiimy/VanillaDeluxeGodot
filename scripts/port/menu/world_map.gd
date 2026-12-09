@@ -80,7 +80,7 @@ const TURN_STEP := PI / 8.0
 ## MEDIDO (comparando capturas con el original): la casa Toad va 30 unidades detrás de su casilla,
 ## y en la casilla se ve un punto (negro si aún no se llega, rojo si se llega).
 const HOUSE_OFF := Vector3(0, 0, -30)
-const FORT_OFF := Vector3(0, 0, -50)   # APROXIMADO (a ojo, sin captura del original): torre y castillo
+const FORT_OFF := Vector3(0, 0, -40)   # APROXIMADO (a ojo, sin captura del original): torre y castillo
 var _wi := 0
 var _to := -1
 var _f := 0
