@@ -137,7 +137,7 @@ int main(int argc, char** argv) {
     }
     else if (c == "objs") { // objs : objetos del juego (base con autorreferencias en +0x24 y +0x30)
       // una línea "O frame uid clase ajustes x y" (x, y en píxeles, y hacia abajo) por objeto
-      for (u32 a = 0x2100000; a < 0x2300000; a += 4) {
+      for (u32 a = 0x2000000; a < 0x23E0000; a += 4) {
         if (nds->ARM9Read32(a + 0x24) != a || nds->ARM9Read32(a + 0x30) != a) continue;
         s32 x = (s32)nds->ARM9Read32(a + 0x60), y = (s32)nds->ARM9Read32(a + 0x64);
         // +0x3F4: función de estado actual (updateFunction de los StageEntity, ver NSMB-Code-Reference)

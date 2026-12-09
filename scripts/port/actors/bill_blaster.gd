@@ -1,10 +1,10 @@
 class_name PortBillBlaster
-extends StaticBody2D
-## Cañón de Bill (sprite 27 → objectID 248, BulletBillBlaster de NSMB-Code-Reference).
-## Piezas: /enemy/I_killer_houdai (cañón), I_killer_black (cuerpo), I_killer_ashiba (pie).
-## Datos: nybble 10 = piezas de cuerpo extra (0-15). El pie ocupa la casilla del sprite y el cañón
-## queda encima: la bala sale del centro de la casilla del cañón (MEDIDO: blaster (63,23) → bala en
-## y = 360 = casilla 22,5).
+extends Node2D
+## Lanzador de Bill (sprite 27). MEDIDO (melonDS, B09_2): el cañón son casillas del escenario y el
+## sprite no crea ningún objeto (ni el 248 BulletBillBlaster); solo hace salir balas (objectID 27).
+## Datos: nybble 10 = casillas de cañón extra. El cañón ocupa la casilla del sprite y 1 + n por
+## encima (comprobado en el mapa: (18,26) n=1 → 3 casillas; (30,26) y (63,23) n=0 → 2); la bala sale
+## del centro de la casilla de arriba (MEDIDO: (63,23) → bala en y = 360).
 ## MEDIDO (tools/emu/observar.py B09_2): dispara hacia Mario (ShootDirection Auto) cada 265-302 f;
 ## no dispara si Mario está a menos de ~153 px (dispara con 156, no con 150).
 ## APROXIMADO: la espera entre 265 y 302 f se toma al azar; la primera, igual.
@@ -19,7 +19,6 @@ const WAIT_MIN := 265
 const WAIT_MAX := 302
 var height := 0
 var _cool := 0
-var _views: Array = []
 
 
 func setup(data: PackedByteArray, _p: Dictionary) -> void:
@@ -27,33 +26,7 @@ func setup(data: PackedByteArray, _p: Dictionary) -> void:
 
 
 func _ready() -> void:
-	collision_layer = 1
-	collision_mask = 0
-	var total := 2 + height
-	var sh := CollisionShape2D.new()
-	var r := RectangleShape2D.new()
-	r.size = Vector2(16, 16 * total)
-	sh.shape = r
-	sh.position = Vector2(0, -8 * total)
-	add_child(sh)
-	# Pie en la casilla del sprite, cuerpos encima y el cañón arriba (origen = centro inferior
-	# de la casilla del sprite, como lo coloca PortActors.spawn).
-	_piece("/enemy/I_killer_ashiba.nsbmd", 0)
-	for i in height:
-		_piece("/enemy/I_killer_black.nsbmd", -1 - i)
-	_piece("/enemy/I_killer_houdai.nsbmd", -1 - height)
 	_cool = randi_range(WAIT_MIN, WAIT_MAX)
-
-
-func _piece(path: String, row: int) -> void:
-	var mdl := RomStore.get_model(path)
-	if mdl == null:
-		return
-	var v := PortNitroSprite.new()
-	v.setup(mdl, null)
-	v.position = Vector2(0, 16 * row - v._min_y)
-	add_child(v)
-	_views.append(v)
 
 
 func _physics_process(_delta: float) -> void:

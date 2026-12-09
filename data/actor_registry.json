@@ -944,14 +944,14 @@
   "note": "Koopa en la reja, sube y baja. Aproximado: sin dar la vuelta a la reja ni horizontal."
  },
  "27": {
-  "name": "Bill Blaster",
+  "name": "Bill Blaster (lanzador)",
   "family": "enemigo",
   "status": "jugable",
   "kind": "script",
   "params": {
    "script": "res://scripts/port/actors/bill_blaster.gd"
   },
-  "note": "Medido: bala ±1,0 px/f (refconst), intervalo 265-302 f, no dispara a <153 px, la bala sigue a la cámara (observar.py B09_2). Aproximado: espera al azar en ese rango, caja de la bala."
+  "note": "Medido: el cañón son casillas; el sprite solo dispara balas (objectID 27) a ±1,0 px/f cada 265-302 f, no a <153 px; la bala nace a 40 px del borde de la pantalla. Aproximado: espera al azar en ese rango."
  },
  "38": {
   "name": "Boo",
