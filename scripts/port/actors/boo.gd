@@ -5,13 +5,18 @@ extends PortEnemy
 ## (16 casillas seguidas cada uno): 0-2 mueve los brazos, 3 se tapa la cara, 4-5 se gira.
 ## MEDIDO (tools/refconst.py boo, SpeedType Boo = índice 0): persigue con 0,0078 px/f² hasta
 ## 0,625 px/f en x y en y; waveFrameIDs 0,1,2,1 cada 8 f; turnFrameIDs 4,5,6,0 cada 2 f
-## (el 6 = el 4 ya con el nuevo sentido). Nace 8 px por encima del pie de su casilla (spawnPositionCentered).
-## APROXIMADO: se tapa y frena con la misma aceleración cuando Mario lo mira; caja 20×20;
-## sin el vaivén (bobTimer) porque falta su amplitud.
+## (el 6 = el 4 ya con el nuevo sentido).
+## MEDIDO (melonDS, D08_1, Mario quieto de espaldas a 80 px): su posición es el pie de su casilla
+## (se dibuja 8 px más arriba); empieza mirando a la izquierda y tarda 12 f en girarse antes de
+## moverse; en y deja de moverse (vy = 0) al quedar a 8 px de los pies de Mario; los que Mario mira
+## no se mueven.
+## APROXIMADO: al taparse se para en seco; caja 20×20; sin el vaivén (bobTimer).
 
 const NCG := "/obj/I_teresa256_ncg.bin"
 const NCL := "/obj/I_enemy_ncl.bin"
 const VMAX := 0.625
+const NEAR_Y := 8.0
+const TURN_STEP := 3  # 4 cuadros × 3 f = 12 f medidos
 const ACC := 32.0 / 4096.0
 const WAVE := [0, 1, 2, 1]
 const TURN := [4, 5, 4, 0]  # el 6 del original = el 4 ya con el nuevo sentido
@@ -29,8 +34,8 @@ func _setup() -> void:
 	stompable = false
 	projectile_immune = true
 	uses_spawn_window = true
-	hit_box = Rect2(-10, -10, 20, 20)
-	position.y -= 8.0
+	hit_box = Rect2(-10, -18, 20, 20)
+	_spr2.position = Vector2(0, -8)
 	for f in 6:
 		_tex.append(RomStore.get_obj_sprite(NCG, f * 16, 4, 4, NCL, 1))
 	_spr2.texture = _tex[0]
@@ -38,9 +43,7 @@ func _setup() -> void:
 
 
 func _on_activate() -> void:
-	var m := mario()
-	if m:
-		_face = 1 if m.global_position.x > global_position.x else -1
+	_face = -1
 	_show(0)
 
 
@@ -54,7 +57,7 @@ func _step() -> void:
 	var m := mario()
 	if m == null:
 		return
-	var mc := m.global_position + Vector2(0, -8)
+	var mc := m.global_position
 	var side := 1 if mc.x > global_position.x else -1
 	var shy := m.facing == -side
 	if shy != _shy and not shy and on_screen():
@@ -63,16 +66,19 @@ func _step() -> void:
 	if _turn < 0 and side != _face and not shy:
 		_turn = 0
 		_anim_t = 0
-	if shy:
-		_v.x = move_toward(_v.x, 0.0, ACC)
-		_v.y = move_toward(_v.y, 0.0, ACC)
+	if shy or _turn >= 0:
+		_v = Vector2.ZERO
 	else:
 		_v.x = move_toward(_v.x, VMAX * side, ACC)
-		_v.y = move_toward(_v.y, VMAX * (1 if mc.y > global_position.y else -1), ACC)
+		var dy := mc.y - global_position.y
+		if absf(dy) <= NEAR_Y:
+			_v.y = 0.0
+		else:
+			_v.y = move_toward(_v.y, VMAX * signf(dy), ACC)
 	position += _v
 	_anim_t += 1
 	if _turn >= 0:
-		if _anim_t >= 2:
+		if _anim_t >= TURN_STEP:
 			_anim_t = 0
 			_turn += 1
 			if _turn == 2:

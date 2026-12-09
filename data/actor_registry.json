@@ -961,7 +961,7 @@
   "params": {
    "script": "res://scripts/port/actors/boo.gd"
   },
-  "note": "Medido: aceleración y velocidad de persecución, cuadros de animación (refconst boo). Aproximado: frenado al taparse, caja, sin vaivén."
+  "note": "Medido: tablas de persecución y cuadros (refconst) y en melonDS (D08_1): posición al pie de la casilla, giro de 12 f antes de moverse, se para en y a 8 px de Mario, quieto si Mario lo mira. Aproximado: parada en seco al taparse, caja, sin vaivén."
  },
  "183": {
   "name": "Lakitu (generador)",
