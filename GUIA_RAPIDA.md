@@ -9,7 +9,7 @@ MMIM manda en animaciones; mantener los power-ups actuales; vídeo solo si lo pi
 3. Escribir la entrada en un JSON de prueba y probarla sin tocar `data/`:
    `CLASE=PortGenericEnemy tools/probar.sh <tipo> /tmp/x.json` (salida de texto; `SHOT=1` = una captura).
 4. Pasarla a `data/actor_registry.json` con `"status": "jugable"` y un `note` con lo aproximado.
-5. `tools/niveles.sh N` (una línea por nivel) y `tools/regresion.sh` (debe dar 14/14).
+5. `tools/niveles.sh N` (una línea por nivel) y `tools/regresion.sh` (debe dar 14/14). `tools/finales.sh`: cada nivel del mundo 1 termina (meta o jefe; debe dar 9/9).
 
 Plantillas por datos (kind):
 - `generic_enemy` (scripts/port/actors/generic_enemy.gd): model/anim/play, motion
