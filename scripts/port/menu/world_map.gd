@@ -308,6 +308,9 @@ func _build_props() -> void:
 		# punto de nivel: texturas de map_point.nsbtp (point_start c5.4, point_clear c5.1, point_ng c5.3;
 		# el rojo c5.2 es el de un nivel al que se puede llegar y aún no se ha terminado)
 		var ov := {}
+		# La bandera de la torre solo aparece cuando la torre está superada (original: sin bandera antes).
+		if t == 13 and not cleared.has(LEVELS.get(i, "")):
+			ov["~hide_bones"] = ["flag", "flag2"]
 		if path == "/map/map_point.nsbmd":
 			if i == 0:
 				ov = {"point_c5.1": "point_c5.4", "pal:point_c5.1": "point_c5.4.tga"}
