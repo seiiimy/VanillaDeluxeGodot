@@ -21,7 +21,7 @@ func _drive_map() -> void:
 	var nd: int = wm.get("node")
 	_idle = 0 if walking else _idle + 1
 	if nd != 7 and _idle == 45:
-		var e := InputEventAction.new(); e.action = "ui_down" if nd == 15 else "ui_right"; e.pressed = true
+		var e := InputEventAction.new(); e.action = "ui_up" if nd == 15 else "ui_right"; e.pressed = true
 		wm._unhandled_input(e)
 	if nd == 7 and _idle == 150:
 		_done = 1

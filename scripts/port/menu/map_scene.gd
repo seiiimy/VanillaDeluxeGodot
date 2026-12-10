@@ -16,7 +16,16 @@ func _ready() -> void:
 	map.render_scale = _scale_for(get_viewport().get_visible_rect().size)
 	map.who = PortMarioView.character
 	map.cleared = sv.get("cleared", {})
-	map.star_coins = int(sv.get("star_coins", 0))
+	map.star_coins = int(sv.get("star_coins", 0)) - int(sv.get("star_spent", 0))
+	map.signs = sv.get("signs", [])
+	map.sign_opened.connect(func(pth: int):
+		if game and game.slot >= 0:
+			var s: Dictionary = game.saves[game.slot]
+			s["star_spent"] = int(s.get("star_spent", 0)) + 5
+			var l: Array = s.get("signs", [])
+			l.append(pth)
+			s["signs"] = l
+			game.save_all())
 	map.node = int(sv.get("map_node", 0))
 	map.lives = int(sv.get("lives", 5))
 	map.show_bottom = WorldScript.show_bottom

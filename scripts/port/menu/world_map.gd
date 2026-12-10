@@ -41,11 +41,15 @@ const NODES := [
 ## Caminos con cartel de Monedas Estrella (en la tabla de caminos: 5 monedas, bandera 2).
 const SIGN_PATHS := [11, 13, 15, 17]
 const LEVELS := {1: "A01", 2: "A02", 3: "A03", 4: "A07", 5: "A04", 6: "A05", 7: "A08", 12: "A06"}
-const DIRS := {"ui_up": 0, "ui_right": 1, "ui_down": 2, "ui_left": 3}
+## MEDIDO (melonDS): en el original ARRIBA es la dirección 2 y ABAJO la 0 (en el 1-3, ARRIBA va al
+## cartel de la casa verde; en el cruce tras el 1-4, ABAJO va al 1-A).
+const DIRS := {"ui_up": 2, "ui_right": 1, "ui_down": 0, "ui_left": 3}
 
 var node := 0
 var cleared := {}
-var star_coins := 0
+var star_coins := 0   # Monedas Estrella que se pueden gastar (recogidas − gastadas)
+var signs: Array = []   # caminos de cartel ya pagados
+signal sign_opened(path: int)
 var who := "mario"
 var lives := 5
 var show_bottom := false
@@ -239,12 +243,9 @@ func revealed_paths() -> Dictionary:
 		if _cleared(n):
 			for pth in UNLOCKS[n]:
 				out[pth] = true
-	# Carteles de Monedas Estrella (APROXIMADO: con 5 monedas, si el cartel está junto a un camino abierto).
-	if star_coins >= 5:
-		for a in NODES.size():
-			for c in NODES[a][1]:
-				if c[1] in SIGN_PATHS and NODES[a][1].any(func(d): return out.has(d[1])):
-					out[c[1]] = true
+	# Carteles de Monedas Estrella ya pagados.
+	for pth in signs:
+		out[pth] = true
 	return out
 
 
@@ -384,7 +385,25 @@ func _update_cam(snap := false) -> void:
 
 
 func _open(_from: int, c: Array) -> bool:
-	return revealed_paths().has(c[1])
+	if revealed_paths().has(c[1]):
+		return true
+	# MEDIDO (melonDS): los caminos 11, 13, 15 y 17 tienen cartel; al ir hacia él el juego pregunta
+	# si gastar 5 Monedas Estrella y, al aceptar, abre el camino y descuenta 5.
+	# APROXIMADO: sin el cuadro de diálogo (se paga al pulsar la dirección).
+	if c[1] in SIGN_PATHS and star_coins >= 5 and revealed_paths().has(_any_open_path(_from)):
+		star_coins -= 5
+		signs.append(c[1])
+		sign_opened.emit(c[1])
+		_update_hud()
+		return true
+	return false
+
+
+func _any_open_path(n: int) -> int:
+	for c in NODES[n][1]:
+		if revealed_paths().has(c[1]):
+			return c[1]
+	return -1
 
 
 func _physics_process(_d: float) -> void:
