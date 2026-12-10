@@ -11,7 +11,7 @@ var segs := 3
 func _setup() -> void:
 	segs = clampi(PortActors.nybble(sprite_data, 11), 1, 8) if sprite_data.size() == 6 else 3
 	p = {"motion": "walk", "speed": 0.375, "stompable": false, "face": false,
-		"hitbox": [-8, -segs * 16, 16, segs * 16], "sound": "SE_EMY_DOWN"}
+		"hitbox": [-8, -segs * 16, 16, segs * 16], "sound": "SE_EMY_SB_DOWN"}
 	super._setup()
 	for i in segs:
 		var head := i == segs - 1
