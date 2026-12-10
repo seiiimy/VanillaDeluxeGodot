@@ -885,6 +885,7 @@ const FLY_HEIGHT := 22.0
 static var returned := false   # se vuelve de un nivel (los bloques se mueven)
 var actors: Array = []
 var move_actors := false
+var actors_fixed: Array = []   # huecos que acaban de volver por puntos: no se mueven
 signal actors_moved(actors: Array)
 var _act_nodes: Array = []    # [Node3D raíz, Skeleton3D bloque, rests, Skeleton3D sombra, rests sombra]
 var _act_from: Array = []
@@ -918,7 +919,8 @@ func _build_actors() -> void:
 		var taken := []
 		for i in actors.size():
 			var a: int = actors[i]
-			if a < 0:
+			if a < 0 or i in actors_fixed:
+				taken.append(a)
 				continue
 			var opts := _level_neighbors(a).filter(func(x): return not actors.has(x) and not taken.has(x))
 			if not opts.is_empty():

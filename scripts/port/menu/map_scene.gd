@@ -49,15 +49,24 @@ func _ready() -> void:
 		var k := acts.find(int(sv.get("map_node", -1)))
 		if k >= 0:
 			acts[k] = -1
-	# MainSave.actorRespawnWorld: cada 50000 puntos vuelven los bloques usados (APROXIMADO: a su
-	# casilla de partida).
+	# MainSave.tempScore: por cada 50000 puntos vuelve UN bloque usado (el primero), y ese no se
+	# mueve al volver. MEDIDO (melonDS, volviendo del 1-1 con tempScore 50010/100010): vuelve el
+	# hueco 0 a la casilla 5 y el 1 a la 6; si vuelven los dos a la vez, a la 6 y la 3.
 	var mark := int(sv.get("score", 0)) / 50000
-	if mark > int(sv.get("actors_mark", 0)):
-		for i in acts.size():
-			if int(acts[i]) < 0:
-				acts[i] = PortWorldMap.FLYING_START[i]
-		if game and game.slot >= 0:
-			game.saves[game.slot]["actors_mark"] = mark
+	var n := mark - int(sv.get("actors_mark", 0))
+	var back := []
+	for _i in maxi(n, 0):
+		var k := acts.find(-1)
+		if k >= 0:
+			acts[k] = -2   # marca: vuelve ahora
+			back.append(k)
+	if back.size() == 2:
+		acts = [6, 3]
+	elif back.size() == 1:
+		acts[back[0]] = [5, 6][back[0]]
+	if n > 0 and game and game.slot >= 0:
+		game.saves[game.slot]["actors_mark"] = mark
+	map.set("actors_fixed", back)
 	map.actors = acts
 	map.move_actors = PortWorldMap.returned
 	PortWorldMap.returned = false
