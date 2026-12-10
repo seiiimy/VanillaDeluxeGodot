@@ -29,6 +29,7 @@ func _ready() -> void:
 			ac.append(int(a))
 		m.set("actors", ac)
 	m.set("move_actors", OS.get_environment("MOVE") == "1")
+	m.set("game_done", OS.get_environment("GAMEDONE") == "1")
 	m.connect("paths_seen", func(l): print("VISTOS f ", f, " ", l))
 	add_child(m)
 	DirAccess.make_dir_recursive_absolute("/tmp/rvp")

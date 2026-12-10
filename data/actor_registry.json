@@ -992,5 +992,21 @@
    "script": "res://scripts/port/actors/whomp.gd"
   },
   "note": "Medido en melonDS (C09_1): alcance 46-70 px, salto vy -3 g 0,1875, espera 15 f, caída en 16 f, tumbado 223 f, tiembla 34 f, se levanta en 64 f, 32 f de pie. Aproximado: daño al tocarlo, sin monedas ni trozos al romperlo."
+ },
+ "301": {
+  "name": "Toad de la casa (juego de la casa Toad)",
+  "family": "controlador",
+  "status": "jugable",
+  "kind": "toad_house",
+  "blocking": false,
+  "note": "Cursos I01-I04. Byte 2: 0 verde (cartas 1UP), 2 naranja (bloque Mega), 3 roja (ruleta), 4 azul (fondos). Verde medida en melonDS; las otras aproximadas. Ver scripts/port/actors/toad_house.gd."
+ },
+ "302": {
+  "name": "Bloque de la casa Toad",
+  "family": "bloque",
+  "status": "jugable",
+  "kind": "house_block",
+  "blocking": false,
+  "note": "Byte 2: índice del bloque. Rojo hasta que entra la carta; luego «?»."
  }
 }

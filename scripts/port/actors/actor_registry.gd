@@ -132,6 +132,18 @@ static func spawn(world: Node, s: Dictionary) -> bool:
 			world.add_child(bb)
 		"model_decor":
 			_model_decor(world, s, p, pos)
+		"toad_house":   # sprite 301: Toad y el juego de la casa (byte 2: 0 verde, 2 naranja, 3 roja, 4 azul)
+			var th := PortToadHouse.new()
+			th.type = int(s.data[2]) & 15
+			th.world = world
+			th.position = Vector2(s.cell) * 16.0 + Vector2(8, 16)
+			world.add_child(th)
+		"house_block":   # sprite 302: bloque de la casa (byte 2: índice)
+			var hb := PortToadHouse.HouseBlock.new()
+			hb.index = int(s.data[2]) & 15
+			hb.setup(PortBlock.Kind.QUESTION, "", PortPlatUtil.block_textures(world))
+			hb.position = Vector2(s.cell) * 16.0
+			world.add_child(hb)
 		# --- fin fork CÁMARA ---
 		_:
 			return false

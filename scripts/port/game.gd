@@ -336,6 +336,9 @@ func import_ds_save(path: String) -> int:
 	return n
 
 
+const FINAL_CASTLE := "H12"
+
+
 func level_cleared(level: String, stars: Array, lives: int, coins: int, score: int, secret := false) -> void:
 	if slot < 0:
 		return
@@ -367,6 +370,10 @@ func level_cleared(level: String, stars: Array, lives: int, coins: int, score: i
 	s["coins"] = coins
 	s["score"] = score
 	s["world"] = maxi(int(s.get("world", 1)), level.unicode_at(0) - 64)
+	# MainSave.completion StoryCompleted (0x20): al pasar el castillo final del mundo 8 (H12, el
+	# último con el interruptor del puente de Bowser). Abre la casa azul del mundo 1 (camino 21).
+	if level == FINAL_CASTLE:
+		s["game_done"] = true
 	s["last"] = level
 	var W = load("res://scripts/port/world_1_1.gd")
 	s["big"] = W.carry_big

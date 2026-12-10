@@ -18,6 +18,7 @@ func _ready() -> void:
 	map.cleared = sv.get("cleared", {})
 	map.star_coins = int(sv.get("star_coins", 0)) - int(sv.get("star_spent", 0))
 	map.signs = sv.get("signs", [])
+	map.houses_done = sv.get("houses_done", [])
 	map.secrets = sv.get("secret", [])
 	map.game_done = bool(sv.get("game_done", false))
 	map.normal = sv.get("normal", (sv.get("cleared", {}) as Dictionary).keys())   # partidas viejas: todo normal

@@ -40,6 +40,11 @@ const NODES := [
 ]
 ## Caminos con cartel de Monedas Estrella (en la tabla de caminos: 5 monedas, bandera 2).
 const SIGN_PATHS := [11, 13, 15, 17]
+## Casas Toad: tipo de casilla → curso (por el color de la sala: I01 verde, I02 naranja, I03 roja,
+## I04 azul).
+const HOUSE_CODES := {18: "I01", 17: "I03", 19: "I02", 23: "I04"}
+var houses_done: Array = []
+var _house_code := ""
 const LEVELS := {1: "A01", 2: "A02", 3: "A03", 4: "A07", 5: "A04", 6: "A05", 7: "A08", 12: "A06"}
 ## MEDIDO (melonDS): en el original ARRIBA es la dirección 2 y ABAJO la 0 (en el 1-3, ARRIBA va al
 ## cartel de la casa verde; en el cruce tras el 1-4, ABAJO va al 1-A).
@@ -325,6 +330,9 @@ func _build_props() -> void:
 		# mientras su camino (move21) está cerrado.
 		if t == 23 and not NODES[i][1].any(func(c): return shown.has(c[1])):
 			continue
+		# mariowiki: la casa Toad desaparece del mapa una vez jugada.
+		if HOUSE_CODES.has(t) and houses_done.has(i):
+			continue
 		var path := ""
 		if by_type.has(t):
 			path = by_type[t]
@@ -443,6 +451,11 @@ func _fx_step() -> void:
 			(n as Sprite3D).texture = SpaTexture.get_tex(SPA, b0 + mini(7 if b0 == 20 else 3, e[1] / 2))
 			(n as Sprite3D).modulate.a = clampf((16 - e[1]) / 6.0, 0.0, 1.0)
 			if e[1] >= 16:
+				n.queue_free()
+				_fx.erase(e)
+		elif e[2] == "dust":
+			(n as Sprite3D).texture = SpaTexture.get_tex(SPA, 35 + mini(2, e[1] / 4))   # bola, aro, aro de puntos
+			if e[1] >= 12:
 				n.queue_free()
 				_fx.erase(e)
 		elif e[2] == "puff":   # nube blanca (spl_coursesel 35-40), ~16 f
@@ -603,6 +616,9 @@ var MARIO_K := 1.3 if WorldScript.carry_big else 1.0
 const MARIO_TILT := 0.0
 ## MEDIDO (cámara del mapa, actor 322 en la RAM): mira a (x acotada, 9, z) desde 336 unidades,
 ## 49,2° por encima (posición = objetivo + (0; 254,46; 219,43)); x acotada a [-285, 544] en el mundo 1.
+## MEDIDO (melonDS): con Mario en el 1-5 (z −64) y en el 1-A (z +64) la imagen del mapa es la
+## misma salvo Mario: la cámara no sigue la profundidad en el mundo 1 (se queda en la fila del medio).
+const CAM_Z := Vector2(0, 0)
 const CAM_OFF := Vector3(0, 254.46, 219.43)
 const WIDE_ZOOM := 0.88   # vista ancha: un poco más cerca que el DS (a petición, no medido)
 const CAM_Y := 9.0
@@ -613,6 +629,8 @@ func _update_cam(snap := false) -> void:
 	var c: Vector3 = _mario.position if _focus == null else _focus
 	c.x = clampf(c.x, CAM_X.x, CAM_X.y)
 	c.y = CAM_Y
+	if _focus == null:   # las animaciones (caminos, cartel) sí se acercan a lo que enseñan
+		c.z = clampf(c.z, CAM_Z.x, CAM_Z.y)
 	var want := c + CAM_OFF * (WIDE_ZOOM if wide else 1.0) * _zoom
 	_cam.position = want if snap else _cam.position.lerp(want, 0.15)
 	_cam.look_at(_cam.position - CAM_OFF, Vector3.UP)
@@ -664,9 +682,10 @@ func _open_dialog() -> void:
 ## 5 monedas; a los ~68 f la cámara se acerca; a los ~76 f el cartel sale volando (animación del
 ## .nsbca) y al acabar queda una nube; luego el camino se revela como siempre y, al volver la
 ## cámara, el juego pregunta "Save?" (Yes/No).
-## APROXIMADO: el sitio de los carteles 13, 15 y 17 (misma regla que el 11) y el patrón de textura
-## (.nsbtp) del cartel, que no se aplica.
-const SIGN_DIST := 15.0
+## APROXIMADO: el patrón de textura (.nsbtp) del cartel, que no se aplica.
+## MEDIDO (melonDS: pie del tablero en pantalla con Mario en las casillas 3, 5, 6 y 12, pasado
+## al suelo con la cámara del port): [casilla o cruce de donde se cuenta, distancia por el camino].
+const SIGN_AT := {11: [3, 16.0], 13: [5, 16.0], 15: [15, 29.3], 17: [6, 53.3]}
 var _sign_nodes := {}      # camino -> Skeleton3D del cartel
 var _sign_anim: NitroAnim
 var _sign_rests := []
@@ -694,7 +713,8 @@ func _build_signs() -> void:
 					ends.append(i)
 		if ends.is_empty():
 			continue
-		var from: int = ends.min()
+		var from: int = SIGN_AT.get(pth, [ends.min()])[0]
+		var dist: float = SIGN_AT.get(pth, [0, 16.0])[1]
 		var pts := _path(pth, false)
 		if pts.is_empty():
 			continue
@@ -704,8 +724,8 @@ func _build_signs() -> void:
 		var acc := 0.0
 		for k in range(1, pts.size()):
 			var seg := (pts[k] as Vector3).distance_to(pts[k - 1])
-			if acc + seg >= SIGN_DIST:
-				at = (pts[k - 1] as Vector3).lerp(pts[k], (SIGN_DIST - acc) / seg)
+			if acc + seg >= dist:
+				at = (pts[k - 1] as Vector3).lerp(pts[k], (dist - acc) / seg)
 				break
 			acc += seg
 		var n: Skeleton3D = mdl.build()
@@ -752,6 +772,18 @@ func _sign_step() -> void:
 		_save_ask = true
 		_add_reveal(_dialog_path)
 		_rv_t = 0   # la cámara ya está cerca: sin espera ni segundo acercamiento
+
+
+func _dust(at: Vector3) -> void:
+	var sp := Sprite3D.new()
+	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sp.pixel_size = 0.55
+	sp.shaded = false
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sp.texture = SpaTexture.get_tex(SPA, 35)
+	sp.position = at
+	_sv.add_child(sp)
+	_fx.append([sp, 0, "dust"])
 
 
 func _puff(at: Vector3) -> void:
@@ -902,7 +934,7 @@ func _physics_process(_d: float) -> void:
 		_body.rotation.y = move_toward(_body.rotation.y, 0.0, PI / 32.0)   # MEDIDO: ~16 f para 90°
 		_entering += 1
 		if _entering == ENTER_FADE:
-			play_level.emit(LEVELS[node])
+			play_level.emit(_house_code if _house_code != "" else LEVELS[node])
 	elif not _walk.is_empty():
 		name = "L_walk" if big_l else "walk"
 		var target: Vector3 = _walk[_wi]
@@ -910,6 +942,11 @@ func _physics_process(_d: float) -> void:
 		if Vector2(dv.x, dv.z).length() > 0.01:
 			_body.rotation.y = atan2(dv.x, dv.z)
 		_mario.position = target
+		# MEDIDO (capturas cada 2 f): al andar suelta una nubecita blanca a los pies, detrás, cada ~12 f;
+		# se deshace en un aro de puntos en ~12 f (spl_coursesel 35-37) y se queda en su sitio.
+		if _wi % 12 == 4:
+			var back := Vector3(sin(_body.rotation.y), 0, cos(_body.rotation.y)) * -4.0
+			_dust(_mario.position + back + Vector3(0, 2, 0))
 		_wi += 1
 		if _wi >= _walk.size():
 			_walk = []
@@ -957,7 +994,11 @@ func _unhandled_input(e: InputEvent) -> void:
 					_to = c[0]
 					return
 	if e.is_action_pressed("ui_accept") or e.is_action_pressed("jump"):
-		if LEVELS.has(node) and _entering < 0 and _walk.is_empty():
+		if not LEVELS.has(node) and HOUSE_CODES.has(NODES[node][0]) and not houses_done.has(node) and _entering < 0 and _walk.is_empty():
+			_house_code = HOUSE_CODES[NODES[node][0]]
+			_entering = 0
+			PortSound.se("SE_SYS_COURSE_IN_L" if who == "luigi" else "SE_SYS_COURSE_IN")
+		elif LEVELS.has(node) and _entering < 0 and _walk.is_empty():
 			_entering = 0
 			PortSound.se("SE_SYS_COURSE_IN_L" if who == "luigi" else "SE_SYS_COURSE_IN")
 	elif e.is_action_pressed("ui_cancel"):
