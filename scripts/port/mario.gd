@@ -223,8 +223,50 @@ func height() -> float:
 var frame_start_pos := Vector2.ZERO
 
 
+## --- Sonidos de Mario medidos en melonDS (registro de playSFX, 0204E2F8, con el arnés `sehook`) ---
+## Salto: pequeño SE_PLY_JUMP, grande SE_PLY_JUMP_2, mini SE_PLY_JUMP_3 (el doble y el triple usan
+## el mismo más la voz). Agacharse: SE_PLY_QUAT (mini no). Deslizarse agachado y derrapar:
+## SE_PLY_SLIP cada fotograma mientras dura (mini no se desliza agachado). Machacar: SE_PLY_ROLLING
+## al empezar el giro y SE_PLY_HIP_ATTACK al tocar el suelo (mini SE_PLY_HIP_ATTACK_M). Pasos:
+## SE_PLY_FOOTNOTE_F el primero a los 13 f de arrancar y luego cada 15, 11 y 8 f según la velocidad
+## (8 f a partir de 1,5 px/f, también corriendo). Morir: SE_PLY_DOWN.
+var _held_se := {}      # nombre -> fotogramas sin renovar
+var _step_t := -1
+
+
+## Efecto continuo (playSFXContinuous del original): suena mientras se pida cada fotograma.
+func _se_hold(name: String) -> void:
+	if not _held_se.has(name):
+		PortSound.se(name)
+	_held_se[name] = 2
+
+
+func _held_se_tick() -> void:
+	for k in _held_se.keys():
+		_held_se[k] -= 1
+		if _held_se[k] <= 0:
+			_held_se.erase(k)
+			if PortSound.instance and is_instance_valid(PortSound.instance):
+				PortSound.instance.stop_se(k)
+
+
+func _footsteps(on_floor: bool) -> void:
+	var spd := absf(velocity.x) / F
+	if not on_floor or state != State.NORMAL or crouching or skid_state != 0 or spd < 0.05 or in_shell:
+		_step_t = -1
+		return
+	if _step_t < 0:
+		_step_t = 15 - 13   # el primer paso a los 13 f de arrancar
+	_step_t += 1
+	var every := clampi(roundi(12.0 / spd), 8, 15)
+	if _step_t >= every:
+		_step_t = 0
+		PortSound.se("SE_PLY_FOOTNOTE_F")
+
+
 func _physics_process(delta: float) -> void:
 	frame_start_pos = global_position
+	_held_se_tick()
 	# Sonido del taladro: suena mientras taladra con la hélice y se corta en cuanto deja de hacerlo
 	# (aterrizar, perder el poder, morir, entrar en una tubería…).
 	_drill_sound(propeller and prop_drill and prop_flying and state == State.NORMAL)
@@ -365,11 +407,14 @@ func _physics_process(delta: float) -> void:
 	var want_crouch := on_floor and down and state == State.NORMAL and not in_shell
 	if want_crouch != crouching:
 		crouching = want_crouch
+		if crouching and not mini:
+			PortSound.se("SE_PLY_QUAT")
 		if not crouching and size == Size.BIG and _blocked_above():
 			crouching = true
 		_apply_hitbox()
 
 	_shell_step(run, jump_pressed, on_floor, axis)
+	_footsteps(on_floor)
 
 	match state:
 		State.POUND_SPIN:
@@ -543,6 +588,8 @@ func _move_horizontal(axis: float, run: bool, on_floor: bool, _delta: float) -> 
 		return
 	if crouching:
 		velocity.x = move_toward(v, 0.0, FRICTION) * F
+		if not mini and absf(velocity.x) > 0.0:
+			_se_hold("SE_PLY_SLIP")
 		return
 	# Derrape al cambiar de sentido corriendo (medido en melonDS: de 3 px/f a la izquierda):
 	# primer fotograma −0,1875, luego −0,09375 hasta 0; 9 fotogramas parado (anim `turn`) y
@@ -565,6 +612,7 @@ func _move_horizontal(axis: float, run: bool, on_floor: bool, _delta: float) -> 
 		velocity.x = v * F
 		return
 	if axis != 0.0 and skid_state == 1:
+		_se_hold("SE_PLY_SLIP")
 		v = move_toward(v, 0.0, SKID / 2.0)
 		if v == 0.0:
 			skid_state = 2
@@ -597,6 +645,7 @@ func _move_horizontal(axis: float, run: bool, on_floor: bool, _delta: float) -> 
 			_mega_turn = 0
 		if on_floor and v != 0.0 and signf(v) != dir and speed > 1.5:
 			skid_state = 1
+			_se_hold("SE_PLY_SLIP")
 			_skid_dir = dir
 			velocity.x = move_toward(v, 0.0, SKID) * F
 			return
@@ -788,16 +837,16 @@ func _gravity_and_jumps(axis: float, down: bool, on_floor: bool, _delta: float) 
 			_air_was_jump = true
 			_buffer = 0.0
 			_coyote = 0.0
-			# Medido en melonDS: el doble y el triple salto usan el mismo sonido de salto (onda de
-			# SE_PLY_JUMP_2) más la voz de Mario: "SE_VOC_MA_THROW_1" en el doble y
-			# "SE_VOC_MA_JUMP_03" (¡yahoo!) en el triple. SE_PLY_JUMP_3 no suena en el juego base.
+			# Medido en melonDS (registro de playSFX): el salto suena según el tamaño (pequeño
+			# SE_PLY_JUMP, grande SE_PLY_JUMP_2, mini SE_PLY_JUMP_3) y el doble y el triple añaden la
+			# voz: "SE_VOC_MA_THROW_1" en el doble y "SE_VOC_MA_JUMP_03" (¡yahoo!) en el triple.
 			if mini:
 				# Salto del MMIM: jumpVelocity 6,738 + |vx| / RunningMaxSpeed (5,625) × 1,15 (+0,5 en el triple).
 				var jv := 6.738 + absf(velocity.x) / F / MVL_U / 5.625 * 1.15 + (0.5 if triple_jump else 0.0)
 				velocity.y = -jv * MVL_U * F
-				PortCatalog.sfx("mini_salto")  # sonido 55
+				PortSound.se("SE_PLY_JUMP_3")
 			else:
-				PortSound.se("SE_PLY_JUMP_2" if (triple_jump or double_jump) else "SE_PLY_JUMP")
+				PortSound.se("SE_PLY_JUMP_2" if size == Size.BIG else "SE_PLY_JUMP")
 			if triple_jump:
 				PortSound.se("SE_VOC_MA_JUMP_03")
 			elif double_jump:
@@ -810,6 +859,7 @@ func _gravity_and_jumps(axis: float, down: bool, on_floor: bool, _delta: float) 
 			state = State.NORMAL
 
 	if not on_floor and down and Input.is_action_just_pressed("move_down") and state != State.WALL_SLIDE and not prop_flying:
+		PortSound.se("SE_PLY_ROLLING")
 		state = State.POUND_SPIN
 		_state_t = 0.0
 		velocity = Vector2.ZERO
@@ -915,6 +965,7 @@ func _after_move(pre: Vector2) -> void:
 		_bonk = true
 	if state == State.POUND_FALL and is_on_floor():
 		state = State.NORMAL
+		PortSound.se("SE_PLY_HIP_ATTACK_M" if mini else "SE_PLY_HIP_ATTACK")
 
 
 func _blocked_above() -> bool:
@@ -1095,8 +1146,12 @@ func get_power(kind: String) -> void:
 		_apply_hitbox()
 	if not mini and model_scale < 1.0:
 		model_scale = 2.0 if size == Size.BIG else 1.0
-	# Mismo sonido de poder para todos (el que ya tenía la flor de hielo).
-	PortCatalog.sfx("coger_poder")
+	# Mismo sonido de poder para todos (el que ya tenía la flor de hielo), salvo el minichampiñón,
+	# que en el original suena SE_PLY_CHANGE_MAME (en el Wii, el mismo nombre).
+	if mini:
+		PortSound.se("SE_PLY_CHANGE_MAME")
+	else:
+		PortCatalog.sfx("coger_poder")
 	fire_flash = 0
 	shrunk.emit()  # misma congelación del mundo
 	grew.emit()
@@ -1342,6 +1397,7 @@ func kill() -> void:
 	state = State.DEAD
 	_state_t = 0.0
 	_state_frames = 0
+	PortSound.se("SE_PLY_DOWN")
 	dying.emit()
 	velocity = Vector2.ZERO
 	position.y -= 2.0  # el original sube a Mario 2 px al morir

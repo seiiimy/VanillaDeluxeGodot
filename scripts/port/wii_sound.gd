@@ -6,14 +6,18 @@ class_name PortWiiSound
 ## Opcional: variable de entorno WII_SFX=1 o archivo user://wii_sfx.txt con "1"; F6 lo alterna.
 
 ## Efecto de DS -> efecto del Wii (mismo nombre si no aparece aquí).
-const MAP := {"SE_PLY_JUMP_2": "SE_PLY_JUMP", "SE_VOC_MA_THROW_1": "SE_VOC_MA_JUMP_2ND",
+## Tamaños del Wii: sin sufijo = grande, _S = pequeño, _SS = mini (como CHANGE_MAME/SPLASH_MAME).
+const MAP := {"SE_PLY_JUMP": "SE_PLY_JUMP_S", "SE_PLY_JUMP_2": "SE_PLY_JUMP", "SE_PLY_JUMP_3": "SE_PLY_JUMP_SS",
+	"SE_PLY_LAND_WATER": "SE_PLY_SPLASH", "SE_PLY_LAND_WATER_M": "SE_PLY_SPLASH_MAME", "SE_VOC_MA_THROW_1": "SE_VOC_MA_JUMP_2ND",
 	"SE_VOC_MA_JUMP_03": "SE_VOC_MA_JUMP_3RD", "SE_VOC_MA_WIN": "SE_VOC_MA_CLEAR_NORMAL"}
 ## Efectos que se cambian (los que suenan en el 1-1 y existen en el Wii).
 const USE := ["SE_PLY_JUMP", "SE_PLY_JUMP_2", "SE_VOC_MA_THROW_1", "SE_VOC_MA_JUMP_03", "SE_OBJ_GET_COIN",
 	"SE_EMY_KURIBO_FUMU", "SE_EMY_KAME_FUMU", "SE_EMY_KAME_KERU", "SE_EMY_KAME_HIT_1", "SE_PLY_HIT_BLOCK",
 	"SE_OBJ_BLOCK_BREAK", "SE_OBJ_ITEM_APPEAR", "SE_PLY_CHANGE_BIG", "SE_PLY_CHANGE_SMALL",
 	"SE_PLY_THROW_FIRE", "SE_OBJ_FIREBALL_DISAPP", "SE_SYS_ONE_UP", "SE_OBJ_GET_DRAGON_COIN",
-	"SE_PLY_DOKAN_IN_OUT", "SE_SYS_STOCK_ITEM", "SE_SYS_STOCK_ITEM_USE"]
+	"SE_PLY_DOKAN_IN_OUT", "SE_SYS_STOCK_ITEM", "SE_SYS_STOCK_ITEM_USE",
+	"SE_PLY_JUMP_3", "SE_PLY_QUAT", "SE_PLY_SLIP", "SE_PLY_ROLLING", "SE_PLY_HIP_ATTACK", "SE_PLY_HIP_ATTACK_M",
+	"SE_PLY_FOOTNOTE_F", "SE_PLY_LAND_WATER", "SE_PLY_LAND_WATER_M", "SE_PLY_CHANGE_MAME"]
 
 ## Por defecto activados si el jugador tiene sus archivos del Wii (WII_SFX=0 o user://wii_sfx.txt
 ## con "0" los desactiva; F6 cambia en juego).
@@ -26,7 +30,9 @@ static func _default_enabled() -> bool:
 		return e != "0"
 	if FileAccess.file_exists("user://wii_sfx.txt"):
 		return FileAccess.get_file_as_string("user://wii_sfx.txt").strip_edges() != "0"
-	return false  # desactivados por defecto: no suenan bien todavía (F6 o WII_SFX=1 para probarlos)
+	# Activados por defecto si están los archivos del Wii (el usuario quiere los sonidos actualizados);
+	# F6 o WII_SFX=0 vuelven a los de la DS.
+	return PortWiiAssets.available()
 static var _d := PackedByteArray()
 static var _ok := -1
 static var _names := []

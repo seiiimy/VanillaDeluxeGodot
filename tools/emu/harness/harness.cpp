@@ -22,6 +22,9 @@
 #include "Args.h"
 #include "SPI_Firmware.h"
 using namespace melonDS;
+namespace melonDS { extern u32 HookAddr9; extern void (*HookFn9)(ARM*); }
+static FILE* g_sefile = nullptr; static long* g_frame = nullptr;
+static void se_hook(ARM* a) { if (g_sefile) fprintf(g_sefile, "%ld %d %d\n", *g_frame, (int)a->R[0], (int)a->R[1]); }
 namespace melonDS::Platform {
 struct FileHandle { FILE* f; };
 void SignalStop(StopReason, void*) {}
@@ -161,6 +164,8 @@ int main(int argc, char** argv) {
         fclose(o); } else fprintf(stderr, "sin framebuffer\n"); }
     else if (c == "save") { std::string f; ss >> f; Savestate st; nds->DoSavestate(&st); FILE* o = fopen(f.c_str(), "wb"); fwrite(st.Buffer(), 1, st.Length(), o); fclose(o); }
     else if (c == "load") { std::string f; ss >> f; std::ifstream i(f, std::ios::binary); std::vector<char> d((std::istreambuf_iterator<char>(i)), {}); Savestate st(d.data(), d.size(), false); nds->DoSavestate(&st); }
+    else if (c == "sehook") { // sehook fichero : cada efecto de sonido (playSFX interno 0204E2F8) -> "fotograma r0 r1"
+      std::string f; ss >> f; g_sefile = fopen(f.c_str(), "a"); g_frame = &frame; HookAddr9 = 0x0204E2F8; HookFn9 = se_hook; }
     else if (c == "log") { // log fichero hexaddr nwords nframes : una línea por fotograma con n palabras
       std::string f, a; int nw, nf; ss >> f >> a >> nw >> nf; u32 ad = strtoul(a.c_str(), 0, 16); FILE* o = fopen(f.c_str(), "a"); static std::map<std::string,int> cnt;
       for (int i = 0; i < nf; i++) { step(1); fprintf(o, "%d", ++cnt[f]); for (int w = 0; w < nw; w++) fprintf(o, " %x", nds->ARM9Read32(ad + 4 * w)); fprintf(o, "\n"); } fclose(o); }
