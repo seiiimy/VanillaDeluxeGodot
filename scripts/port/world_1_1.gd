@@ -49,7 +49,7 @@ var _midway_y := 0.0
 var _midway_icon_t := -1
 var _castle_flag: Node2D
 var _goal_x := 0.0
-var _goal_secret := false
+var _goals: Array = []   # todas las metas de la zona
 var _goal_ground := 0.0
 var _goal_top := 0.0
 var _level_bottom := 512.0
@@ -458,26 +458,17 @@ func set_midway(s: Dictionary) -> void:
 
 
 func set_goal(s: Dictionary) -> void:
-	# MEDIDO (melonDS, A02_2): la zona final del 1-2 tiene dos metas; la de datos 0 (bandera negra en
-	# x 528) es la normal y bloquea a Mario con su base; la otra lleva el nybble 4 = 1 (salida
-	# secreta, aún sin hacer en el port). Se usa la normal aunque venga antes en la lista.
-	var secret := PortActors.nybble(PackedByteArray(s.get("data", [])), 4) == 1
-	if _goal_x > 0.0 and secret and not _goal_secret:
-		return
-	if _goal_x > 0.0 and not secret and not _goal_secret:
-		return
-	_goal_secret = secret
-	if _flag:
-		_flag.queue_free()
-		_flag = null
-	if _castle_flag:
-		_castle_flag.queue_free()
-		_castle_flag = null
+	# MEDIDO (melonDS, A02_2): una zona puede tener varias metas y todas valen igual (en el 1-2,
+	# las dos banderas, x 528 y x 1344, cuentan como salida normal: abren el camino al 1-3). Se
+	# guardan todas; al tocar una, pasa a ser la meta activa (_goal_x…).
 	_goal_x = s.cell.x * TILE
 	_goal_ground = (s.cell.y + 1) * TILE
 	_goal_top = _goal_ground - 9 * TILE
+	_flag = null
+	_castle_flag = null
 	_add_goal_flag()
 	_add_goal_base_edge()
+	_goals.append({"x": _goal_x, "ground": _goal_ground, "top": _goal_top, "flag": _flag, "castle": _castle_flag})
 
 
 func _add_goal_flag() -> void:
@@ -592,11 +583,18 @@ func _physics_process(delta: float) -> void:
 			checkpoint = mario.global_position
 			_midway_icon_t = 2  # el icono del mapa sale 2 fotogramas después
 		# Medido: sobre la base agarra el mástil con el centro a 6 px; en el aire, a ~2 px.
-		var reach := 6.0 if mario.global_position.y >= _goal_ground - 0.5 else 2.0
 		# (solo junto al mástil: en A06_1 Mario empieza a la derecha de una meta y no la agarra)
-		if _goal_x > 0.0 and mario.global_position.x >= _goal_x - reach and mario.global_position.x < _goal_x + 16.0 \
-				and mario.global_position.y > _goal_top:
-			_reach_goal()
+		for g in _goals:
+			var reach := 6.0 if mario.global_position.y >= g.ground - 0.5 else 2.0
+			if mario.global_position.x >= g.x - reach and mario.global_position.x < g.x + 16.0 \
+					and mario.global_position.y > g.top:
+				_goal_x = g.x
+				_goal_ground = g.ground
+				_goal_top = g.top
+				_flag = g.flag
+				_castle_flag = g.castle
+				_reach_goal()
+				break
 	if mario.state == PortMario.State.GOAL:
 		_goal_frame()
 	if _midway_icon_t > 0:
