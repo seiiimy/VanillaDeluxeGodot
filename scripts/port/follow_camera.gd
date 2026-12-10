@@ -49,6 +49,11 @@ func ds_left() -> float:
 	return _ds
 
 
+## Borde superior de la pantalla de la DS (192 px, alineada abajo con la vista del juego).
+func ds_top() -> float:
+	return round(_y) + GAME_SIZE.y / 2.0 - 192.0
+
+
 func _ready() -> void:
 	# La cámara se actualiza después de Mario y antes que los enemigos (orden del original).
 	process_physics_priority = 10

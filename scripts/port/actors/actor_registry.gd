@@ -66,7 +66,14 @@ static func spawn(world: Node, s: Dictionary) -> bool:
 		"star_coin":
 			world.spawn_star_coin(s)
 		"coin":
-			world.spawn_coin_at(Vector2i(s.cell))
+			# Byte 2 = 1 o 2: moneda en burbuja que se mueve (bajo el agua, A06_2).
+			if s.data.size() > 3 and (s.data[2] & 15) in [1, 2]:
+				var bc := PortBubbleCoin.new()
+				bc.setup(s.data)
+				bc.position = Vector2(s.cell) * 16.0 + Vector2(8, 16)
+				world.add_child(bc)
+			else:
+				world.spawn_coin_at(Vector2i(s.cell))
 		"midway":
 			world.set_midway(s)
 		"goal":
