@@ -336,6 +336,7 @@ func import_ds_save(path: String) -> int:
 	return n
 
 
+## Castillo final: NSMB-Code-Reference, Game::getStage: mundo 8, casilla 22 (FCST) = nivel 0x0B → H12.
 const FINAL_CASTLE := "H12"
 
 

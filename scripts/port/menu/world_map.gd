@@ -734,7 +734,8 @@ func _open_dialog() -> void:
 ## 5 monedas; a los ~68 f la cámara se acerca; a los ~76 f el cartel sale volando (animación del
 ## .nsbca) y al acabar queda una nube; luego el camino se revela como siempre y, al volver la
 ## cámara, el juego pregunta "Save?" (Yes/No).
-## APROXIMADO: el patrón de textura (.nsbtp) del cartel, que no se aplica.
+## El .nsbtp del cartel alterna tdora_n.1 y tdora_n.2, que en el modelo apuntan a la misma textura y
+## paleta (comprobado: mismos desplazamientos en TEX0): no cambia nada, no hace falta aplicarlo.
 ## MEDIDO (melonDS: pie del tablero en pantalla con Mario en las casillas 3, 5, 6 y 12, pasado
 ## al suelo con la cámara del port): [casilla o cruce de donde se cuenta, distancia por el camino].
 const SIGN_AT := {11: [3, 16.0], 13: [5, 16.0], 15: [15, 29.3], 17: [6, 53.3]}
