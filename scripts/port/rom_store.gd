@@ -206,7 +206,9 @@ func _on_files_dropped(paths: PackedStringArray) -> void:
 
 
 ## Todo lo necesario para cargar cualquier nivel (≈2,6 MB): cursos, tilesets y fondos.
-const LEVEL_PREFIXES := ["/player/", "/map/", "/uiStudio/", "/course/", "/enemy/", "/obj/", "/polygon_unit/", "/BG_unt/", "/BG_ncg/", "/BG_ncl/", "/BG_nsc/", "/BG_pnl/", "/BG_chk/", "/particle/"]
+## Fuente de los textos del juego (sale del ARM9 al cargar la ROM).
+const FONT_FILE := "/@font.nftr"
+const LEVEL_PREFIXES := ["/player/", "/map/", "/uiStudio/", "/course/", "/enemy/", "/obj/", "/polygon_unit/", "/BG_unt/", "/BG_ncg/", "/BG_ncl/", "/BG_nsc/", "/BG_pnl/", "/BG_chk/", "/particle/", "/script/"]
 ## Tablas del overlay 0 (USA A2DE) que convierten los números de tileset/fondo de cada zona en
 ## archivos (76 entradas de u32 = id de archivo − 131). Localizadas buscando las tablas que dan
 ## los archivos ya comprobados del 1-1 (índice 8) y de la sala subterránea (índice 35).
@@ -258,6 +260,7 @@ func load_rom_bytes(bytes: PackedByteArray) -> void:
 		for p in rom.list_dir(pre):
 			extracted[p] = rom.get_file(p)
 	extracted[TABLE_FILE] = JSON.stringify(_level_tables(rom)).to_utf8_buffer()
+	extracted[FONT_FILE] = rom.get_font()
 	files = extracted
 	save_cache()
 	rom_loaded.emit()

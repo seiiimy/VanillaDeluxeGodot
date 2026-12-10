@@ -255,7 +255,7 @@ func set_node(kind: String, has_slots: bool, got: Array, total_star_coins: int, 
 				_slots.append(s)
 		var digits := str(clampi(total_star_coins, 0, 999))
 		for i in digits.length():
-			_count += _shadowed(top, _g, [56 + 8 * i, 169, 8, 16, int(digits[i]) * 64, 0])
+			_count += _shadowed(top, _g, [56 + 8 * i, 169, 8, 16, int(digits[i]) * 128, 0])   # cifras de 8×16 cada 128 bytes (0 en 0, 1 en 128…)
 	if not _d.is_empty():
 		var lv := str(clampi(lives, 0, 99))
 		for i in lv.length():

@@ -389,13 +389,14 @@ var _fx: Array = []        # [nodo, edad, tipo]
 var _pop: Array = []       # [punto nuevo, edad]
 ## MEDIDO (capturas cada 2 f): el punto rojo crece en ~6 f; un aro rosa plano sale de él y se
 ## abre a ~2 veces mientras se apaga (~16 f); brillos rosas suben por la punta del camino.
-## Texturas de /particle/spl.spa: brillo rosa 45/46, aro 10 (teñido; el tinte es APROXIMADO).
-const SPA := "/particle/spl.spa"
+## Texturas de /particle/spl_coursesel.spa (partículas del mapa): brillo rosa 20-27 (fotogramas),
+## aro 7 (un cuarto, reflejado a las 4 esquinas).
+const SPA := "/particle/spl_coursesel.spa"
 
 
 func _spark(at: Vector3) -> void:
 	var sp := Sprite3D.new()
-	sp.texture = SpaTexture.get_tex(SPA, 45)
+	sp.texture = SpaTexture.get_tex(SPA, 20)
 	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sp.pixel_size = 0.6
 	sp.shaded = false
@@ -412,7 +413,7 @@ func _ring(at: Vector3) -> void:
 	pm.size = Vector2.ONE
 	mi.mesh = pm
 	var mat := StandardMaterial3D.new()
-	mat.albedo_texture = SpaTexture.get_tex(SPA, 10, Color(1.3, 0.75, 0.85, 1.8))
+	mat.albedo_texture = SpaTexture.get_quad(SPA, 7)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.render_priority = -1
@@ -434,7 +435,7 @@ func _fx_step() -> void:
 		var n: Node3D = e[0]
 		if e[2] == "spark":
 			n.position.y += 0.25
-			(n as Sprite3D).texture = SpaTexture.get_tex(SPA, 45 if e[1] < 8 else 46)
+			(n as Sprite3D).texture = SpaTexture.get_tex(SPA, 20 + mini(7, e[1] / 2))
 			(n as Sprite3D).modulate.a = clampf((16 - e[1]) / 6.0, 0.0, 1.0)
 			if e[1] >= 16:
 				n.queue_free()
@@ -599,19 +600,43 @@ func _update_cam(snap := false) -> void:
 func _open(_from: int, c: Array) -> bool:
 	if revealed_paths().has(c[1]):
 		return true
-	# MEDIDO (melonDS): los caminos 11, 13, 15 y 17 tienen cartel; al ir hacia él el juego pregunta
-	# si gastar 5 Monedas Estrella y, al aceptar, abre el camino y descuenta 5.
-	# APROXIMADO: sin el cuadro de diálogo (se paga al pulsar la dirección).
-	if c[1] in SIGN_PATHS and star_coins >= 5 and revealed_paths().has(_any_open_path(_from)):
-		star_coins -= 5
-		signs.append(c[1])
-		sign_opened.emit(c[1])
-		_update_hud()
-		# como en el original, el camino nuevo se enseña antes de poder andarlo
-		_add_reveal([c[1], _from, c[0], (c[2] & 0x40) != 0])
-		_rv_t = -1
+	# MEDIDO (melonDS): los caminos 11, 13, 15 y 17 tienen cartel; al ir hacia él, a los 34 f sale
+	# el cuadro "You need 5 Star Coins…" (Yes/No, empieza en No). Con Yes se pagan 5 (SE_SYS_STAR_COIN_DEC)
+	# y el camino se enseña; sin 5 monedas sale "You don't have enough Star Coins!".
+	if c[1] in SIGN_PATHS and revealed_paths().has(_any_open_path(_from)) and _dialog == null and _dialog_wait < 0:
+		_dialog_wait = 34
+		_dialog_path = [c[1], _from, c[0], (c[2] & 0x40) != 0]
 		return false
 	return false
+
+
+var _dialog: MapDialog
+var _dialog_wait := -1
+var _dialog_path: Array = []
+
+
+func _dialog_step() -> void:
+	if _dialog_wait < 0:
+		return
+	_dialog_wait -= 1
+	if _dialog_wait >= 0:
+		return
+	_dialog = MapDialog.new()
+	var enough := star_coins >= 5
+	_dialog.setup(MapDialog.message(6 if enough else 10), [MapDialog.message(0), MapDialog.message(1)] if enough else [])
+	if wide:
+		_dialog.position = Vector2(WIDE - Vector2i(256, 192)) / 2.0
+	add_child(_dialog)
+	_dialog.closed.connect(func(choice: int):
+		_dialog = null
+		if choice == 0 and enough:
+			star_coins -= 5
+			signs.append(_dialog_path[0])
+			sign_opened.emit(_dialog_path[0])
+			PortSound.se("SE_SYS_STAR_COIN_DEC")
+			_update_hud()
+			_add_reveal(_dialog_path)
+			_rv_t = -1)
 
 
 func _any_open_path(n: int) -> int:
@@ -629,6 +654,7 @@ func _physics_process(_d: float) -> void:
 	if not _reveal.is_empty():
 		_reveal_step()
 	_fx_step()
+	_dialog_step()
 	if _entering >= 0:
 		# Entrar al nivel: animación course_in (índice 4 de la tabla WMAnimation, velocidad 1,0) y
 		# SE_SYS_COURSE_IN. MEDIDO (melonDS, capturas cada 8 f): se gira hacia la cámara en ~16 f y el
@@ -672,7 +698,14 @@ func _physics_process(_d: float) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if _entering >= 0 or not _reveal.is_empty():
+	if _dialog != null:
+		for a in ["ui_left", "ui_right", "ui_accept", "ui_cancel"]:
+			if e.is_action_pressed(a):
+				_dialog.input(a)
+		if e.is_action_pressed("jump"):
+			_dialog.input("ui_accept")
+		return
+	if _entering >= 0 or not _reveal.is_empty() or _dialog_wait >= 0:
 		return
 	if not _walk.is_empty():
 		return

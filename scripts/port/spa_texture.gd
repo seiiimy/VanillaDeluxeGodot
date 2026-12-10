@@ -63,6 +63,30 @@ static func get_tex(path: String, index: int, tint := Color.WHITE) -> ImageTextu
 	return tex
 
 
+## Cuarto de círculo reflejado en las 4 esquinas (como lo pinta el emisor del original).
+static func get_quad(path: String, index: int) -> ImageTexture:
+	var key := "%s#%d#quad" % [path, index]
+	if _cache.has(key):
+		return _cache[key]
+	var t := get_tex(path, index)
+	if t == null:
+		return null
+	var q := t.get_image()
+	var w := q.get_width()
+	var h := q.get_height()
+	var img := Image.create(w * 2, h * 2, false, Image.FORMAT_RGBA8)
+	for y in h:
+		for x in w:
+			var c := q.get_pixel(x, y)
+			img.set_pixel(x, y, c)
+			img.set_pixel(2 * w - 1 - x, y, c)
+			img.set_pixel(x, 2 * h - 1 - y, c)
+			img.set_pixel(2 * w - 1 - x, 2 * h - 1 - y, c)
+	var tex := ImageTexture.create_from_image(img)
+	_cache[key] = tex
+	return tex
+
+
 static func _find(d: PackedByteArray) -> int:
 	for i in range(NdsRom.u32(d, 16) & ~3, d.size() - 4, 4):
 		if d[i] == 0x20 and d[i + 1] == 0x54 and d[i + 2] == 0x50 and d[i + 3] == 0x53:
