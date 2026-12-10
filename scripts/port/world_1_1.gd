@@ -674,7 +674,9 @@ func _check_pipes() -> void:
 				_go_through(e)
 				return
 		# Tubería lateral con la boca a la derecha (tipo 6): andar a la izquierda contra ella.
-		# APROXIMADO: reflejo de la de tipo 5 (salida medida: sale en x y anda 24 px a la derecha).
+		# MEDIDO (A04_1, entrada 1 en 2048,448): pulsando a la izquierda desde x ≈ 2060 Mario entra
+		# andando a 0,75 px/f hasta x = 2048 (la x de la entrada) y ~70 f después carga la otra zona.
+		# APROXIMADO: el borde derecho del rango (x + 25, reflejo de la de tipo 5).
 		if e.type == 6 and Input.is_action_pressed("move_left") and absf(p.y - (ey + 32.0)) < 2.0 and p.x > ex and p.x <= ex + 25.0:
 			mario.facing = -1
 			mario.start_pipe(Vector2.LEFT, p.x - ex, 0, true)

@@ -8,6 +8,8 @@ func _ready():
 	var W = load("res://scripts/port/world_1_1.gd")
 	W.level = OS.get_environment("LEVEL")
 	W.area = int(OS.get_environment("AREA")) if OS.get_environment("AREA") != "" else 1
+	if OS.get_environment("ENTRY") != "":
+		W.entry = int(OS.get_environment("ENTRY"))
 	world = load("res://scenes/port/world_1_1.tscn").instantiate()
 	add_child(world)
 	DirAccess.make_dir_recursive_absolute("/tmp/hz")
