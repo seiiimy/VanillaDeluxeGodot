@@ -3,6 +3,7 @@
 anda a la derecha saltando y lee la partida (banderas de casillas y caminos abiertos).
   NJ=40 [EX=x EV=vista] python3 tools/emu/salida_meta.py A02_2 2 -1 0
   (EX/EV: mueve la entrada 0 a esa x y vista, p. ej. A02_2 EX=1056 EV=1 = meta secreta)"""
+import os, subprocess, sys, tempfile
 sys.path.insert(0,'tools'); sys.path.insert(0,'tools/emu')
 from ndsrom import Rom
 from visible_test import make_rom

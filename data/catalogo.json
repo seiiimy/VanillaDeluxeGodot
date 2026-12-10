@@ -2462,6 +2462,18 @@
    128,
    64
   ],
+  "mmim_large_mat_mario_big_5.png": [
+   128,
+   64
+  ],
+  "mmim_large_mat_mario_big_6.png": [
+   128,
+   64
+  ],
+  "mmim_large_mat_mario_big_7.png": [
+   128,
+   64
+  ],
   "mmim_large_mat_mario_eyes_0.png": [
    16,
    32
@@ -2533,6 +2545,26 @@
   "mmim_shell.png": [
    128,
    128
+  ],
+  "mmim_small_mat_mario_eyes_0.png": [
+   16,
+   32
+  ],
+  "mmim_small_mat_mario_eyes_1.png": [
+   16,
+   32
+  ],
+  "mmim_small_mat_mario_eyes_2.png": [
+   16,
+   32
+  ],
+  "mmim_small_mat_mario_eyes_3.png": [
+   16,
+   32
+  ],
+  "mmim_small_mat_mario_eyes_4.png": [
+   16,
+   32
   ],
   "mmim_small_mat_mario_small_body_0.png": [
    64,
@@ -2773,6 +2805,7 @@
   }
  },
  "sfx_mmim": [
+  "beefly",
   "block_powerup",
   "blueshell_enter",
   "drill",
@@ -2780,11 +2813,19 @@
   "freeze",
   "freeze_melt",
   "freeze_shatter",
+  "galaxyspin",
+  "goldballhit",
+  "goldcollect",
+  "goldfireball",
+  "gummyball_shoot",
   "hammer_throw",
   "hammersuit_bounce",
   "ice_skidding",
   "iceball_break",
   "iceball_shoot",
+  "lightningball_break",
+  "lightningball_charge",
+  "lightningball_shoot",
   "minimushroom_collect",
   "minimushroom_groundpound",
   "minimushroom_jump",
@@ -2803,6 +2844,7 @@
   "tanookichange",
   "tanookifloat",
   "tanookiswipe",
+  "thunder_struck",
   "twirl"
  ],
  "problemas": [],
