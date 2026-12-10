@@ -23,6 +23,12 @@ func _ready() -> void:
 	m.set("secrets", sec)
 	m.set("seen_paths", seen)
 	m.set("star_coins", int(OS.get_environment("STARS")))
+	if OS.get_environment("ACTORS") != "":
+		var ac := []
+		for a in OS.get_environment("ACTORS").split(","):
+			ac.append(int(a))
+		m.set("actors", ac)
+	m.set("move_actors", OS.get_environment("MOVE") == "1")
 	m.connect("paths_seen", func(l): print("VISTOS f ", f, " ", l))
 	add_child(m)
 	DirAccess.make_dir_recursive_absolute("/tmp/rvp")

@@ -11,6 +11,13 @@ extends Node2D
 ## abre creciendo desde 0,48 en 4 f (SE_SYS_WINDOW_OPEN) y el texto sale al quinto; al elegir, el
 ## texto se va y encoge en 4 f (SE_SYS_WINDOW_CLOSE). Empieza en "No".
 signal closed(choice: int)   # 0 = Yes, 1 = No / sin opciones
+signal saving   # "Save?" → Yes: el mapa guarda mientras se ve "Saving..."
+## MEDIDO (melonDS): tras Yes en "Save?" el mismo cuadro pasa a "Saving..." ~130 f y luego a
+## "Saved." con el botón A (tiles 68-71, en x 207 y 127) hasta que se pulsa A. Una línea sola va
+## arriba en y 88 (centrada en x).
+var save_mode := false
+var _saving := -1
+var _a_icon := false
 
 const BOX := Rect2i(13, 39, 230, 114)
 const NCG := "/uiStudio/UI_O_menu_common_window_o_u_ncg.bin"
@@ -24,6 +31,7 @@ var _frame: Sprite2D
 var _text: Sprite2D
 var _arrow_r: Texture2D
 var _arrow_l: Texture2D
+var _a_tex: Image
 
 
 static func message(index: int) -> String:
@@ -72,6 +80,10 @@ func _ready() -> void:
 	_arrow_r = ImageTexture.create_from_image(ar)
 	ar.flip_x()
 	_arrow_l = ImageTexture.create_from_image(ar)
+	var ai := Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	for k in 4:
+		_tile(ai, ncg, 68 + k, 8 * (k % 2), 8 * (k / 2), false, false)
+	_a_tex = ai
 	_text = Sprite2D.new()
 	_text.centered = false
 	_text.visible = false
@@ -90,6 +102,8 @@ func _tile(img: Image, ncg: PackedByteArray, t: int, x0: int, y0: int, fx: bool,
 			var c := Color(0, 0, 0, 0.6) if v == 1 else Color(1, 1, 1, 0.6)
 			if t <= 1:
 				c = Color.WHITE
+			elif t >= 68:   # botón A: blanco con la letra negra, opaco
+				c = Color.WHITE if v == 15 else Color.BLACK
 			img.set_pixel(x0 + (7 - x if fx else x), y0 + (7 - y if fy else y), c)
 
 
@@ -121,9 +135,12 @@ func _redraw() -> void:
 	var img := Image.create(256, 192, false, Image.FORMAT_RGBA8)
 	var f := NitroFont.shared()
 	if f:
+		var y0 := 59 if not _options.is_empty() else 88 - (_lines.size() - 1) * NitroFont.LINE / 2
 		for i in _lines.size():
 			var ln := _lines[i]
-			f.draw(img, ln, (256 - f.width(ln)) / 2, 59 + NitroFont.LINE * i)
+			f.draw(img, ln, (256 - f.width(ln)) / 2, y0 + NitroFont.LINE * i)
+		if _a_icon:
+			img.blend_rect(_a_tex, Rect2i(0, 0, 16, 16), Vector2i(207, 127))
 		var cx := [80, 175]
 		for k in _options.size():
 			var o: String = _options[k]
@@ -138,7 +155,21 @@ func _redraw() -> void:
 
 ## Entrada (la pasa el mapa): izquierda/derecha cambian, A acepta, B = No.
 func input(action: String) -> void:
-	if _t < SCALES.size() or _closing >= 0:
+	if _t < SCALES.size() or _closing >= 0 or _saving >= 0:
+		return
+	if _a_icon:
+		if action == "ui_accept":
+			PortSound.se("SE_SYS_DECIDE")
+			_sel = 0
+			_close()
+		return
+	if save_mode and action == "ui_accept" and _sel == 0:
+		PortSound.se("SE_SYS_DECIDE")
+		_lines = PackedStringArray([message(11)])
+		_options = []
+		_saving = 130
+		_redraw()
+		saving.emit()
 		return
 	if action in ["ui_left", "ui_right"] and _options.size() > 1:
 		var n := 0 if action == "ui_left" else 1
@@ -166,10 +197,18 @@ func _physics_process(_d: float) -> void:
 		_closing += 1
 		var k: int = SCALES.size() - 1 - _closing
 		if k < 0:
-			closed.emit(_sel if _options.size() > 1 else 1)
+			closed.emit(0 if _a_icon else (_sel if _options.size() > 1 else 1))
 			queue_free()
 			return
 		_frame.scale = Vector2.ONE * SCALES[k]
+		return
+	if _saving > 0:
+		_saving -= 1
+		if _saving == 0:
+			_saving = -1
+			_lines = PackedStringArray([message(12)])
+			_a_icon = true
+			_redraw()
 		return
 	_t += 1
 	if _t < SCALES.size():

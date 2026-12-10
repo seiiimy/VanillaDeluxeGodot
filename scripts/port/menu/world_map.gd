@@ -132,6 +132,7 @@ func _ready() -> void:
 	_compute_nodes()
 	_build_props()
 	_build_signs()
+	_build_actors()
 	_build_mario()
 	_cam.fov = 36.0 if not wide else rad_to_deg(2.0 * atan(tan(deg_to_rad(18.0)) * WIDE.y / 192.0))
 	_sv.add_child(_cam)
@@ -527,13 +528,12 @@ func _reveal_step() -> void:
 				_save_ask = false
 				_dialog = MapDialog.new()
 				_dialog.setup(MapDialog.message(7), [MapDialog.message(0), MapDialog.message(1)])
+				_dialog.save_mode = true
 				if wide:
 					_dialog.position = Vector2(WIDE - Vector2i(256, 192)) / 2.0
 				add_child(_dialog)
-				_dialog.closed.connect(func(choice: int):
-					_dialog = null
-					if choice == 0:
-						save_requested.emit())
+				_dialog.saving.connect(func(): save_requested.emit())
+				_dialog.closed.connect(func(_choice: int): _dialog = null)
 		return
 	var r: Array = _reveal[_rv_i]
 	if _rv_i == 0 and _rv_t == 1 and not _save_ask:
@@ -765,6 +765,117 @@ func _puff(at: Vector3) -> void:
 	_fx.append([sp, 0, "puff"])
 
 
+## --- Bloques ? voladores del mapa (MainSave.wmActors, tipo FlyingBlock) --------------------------
+## MEDIDO (melonDS, 24 vueltas al mapa): en una partida nueva están en las casillas 3 y 6; cada vez
+## que se vuelve de un nivel cada uno pasa a una casilla de nivel vecina (los cruces no cuentan) al
+## azar, solo entre 3, 4, 5, 6 y 12 y nunca en la del otro. Al cargar el mapa vuela de la vieja a la
+## nueva (~72 f del 1-3 a la torre) y luego se queda flotando. Si Mario entra al nivel donde está,
+## dentro sale el bloque rojo (sprite 117) y al golpearlo desaparece del mapa.
+## Modelo /enemy/pata_block.nsbmd (animación "swing") con la sombra /map/map_shadow.nsbmd.
+## APROXIMADO: la espera antes de volar, la trayectoria (recta) y la vuelta alrededor de la casilla.
+const FLYING_START := [3, 6]
+const FLYING_NODES := [3, 4, 5, 6, 12]
+const FLY_WAIT := 60
+const FLY_FRAMES_3_4 := 72.0
+const FLY_HEIGHT := 22.0
+static var returned := false   # se vuelve de un nivel (los bloques se mueven)
+var actors: Array = []
+var move_actors := false
+signal actors_moved(actors: Array)
+var _act_nodes: Array = []    # [Node3D raíz, Skeleton3D bloque, rests, Skeleton3D sombra, rests sombra]
+var _act_from: Array = []
+var _act_t := 0
+var _blk_anim: NitroAnim
+var _shd_anim: NitroAnim
+
+
+func _level_neighbors(n: int) -> Array:
+	var out := []
+	var seen := {n: true}
+	var todo := [n]
+	while not todo.is_empty():
+		var a: int = todo.pop_front()
+		for c in NODES[a][1]:
+			var b: int = c[0]
+			if seen.has(b):
+				continue
+			seen[b] = true
+			if LEVELS.has(b):
+				if b in FLYING_NODES:
+					out.append(b)
+			elif NODES[b][0] == 20:   # cruce: se sigue
+				todo.append(b)
+	return out
+
+
+func _build_actors() -> void:
+	_act_from = actors.duplicate()
+	if move_actors:
+		var taken := []
+		for i in actors.size():
+			var a: int = actors[i]
+			if a < 0:
+				continue
+			var opts := _level_neighbors(a).filter(func(x): return not actors.has(x) and not taken.has(x))
+			if not opts.is_empty():
+				actors[i] = opts[randi() % opts.size()]
+			taken.append(actors[i])
+		actors_moved.emit(actors)
+	# El bloque del mapa es el rojo: textura y paleta block_tex.2 (del .nsbtp)
+	var blk := RomStore.get_model("/enemy/pata_block.nsbmd", 0, {"block_tex.1": "block_tex.2", "pal:block_tex.1_pl": "block_tex.2_pl"})
+	var shd := RomStore.get_model("/map/map_shadow.nsbmd", 0, {"@alpha": 1})
+	_blk_anim = RomStore.get_anim("/enemy/pata_block.nsbca")
+	_shd_anim = RomStore.get_anim("/map/map_shadow.nsbca")
+	for i in actors.size():
+		if actors[i] < 0 or blk == null:
+			_act_nodes.append(null)
+			continue
+		var root := Node3D.new()
+		var b: Skeleton3D = blk.build()
+		b.position.y = FLY_HEIGHT
+		root.add_child(b)
+		var br := []
+		for bo in blk.bones:
+			br.append(bo.rest)
+		var sh: Skeleton3D = shd.build() if shd else null
+		var sr := []
+		if sh:
+			sh.position.y = 0.5
+			root.add_child(sh)
+			for bo in shd.bones:
+				sr.append(bo.rest)
+		root.position = _pos[_act_from[i]]
+		_sv.add_child(root)
+		_act_nodes.append([root, b, br, sh, sr])
+
+
+func _actors_step() -> void:
+	_act_t += 1
+	var d34: float = (_pos[3] as Vector3).distance_to(_pos[4])
+	for i in _act_nodes.size():
+		var e = _act_nodes[i]
+		if e == null:
+			continue
+		var a: Vector3 = _pos[_act_from[i]]
+		var b: Vector3 = _pos[actors[i]]
+		var fdur := maxf(1.0, FLY_FRAMES_3_4 * a.distance_to(b) / maxf(d34, 1.0))
+		var k := clampf(float(_act_t - FLY_WAIT) / fdur, 0.0, 1.0)
+		# MEDIDO (capturas cada 8 f): ya en su casilla da vueltas alrededor de ella con la sombra
+		# debajo. APROXIMADO: radio 14 y una vuelta cada 96 f.
+		var orbit := Vector3(sin(_act_t * TAU / 96.0), 0, cos(_act_t * TAU / 96.0)) * 14.0 * clampf((_act_t - FLY_WAIT - fdur) / 20.0, 0.0, 1.0)
+		(e[0] as Node3D).position = a.lerp(b, k) + orbit
+		if b.x != a.x or b.z != a.z:
+			(e[1] as Node3D).rotation.y = atan2(b.x - a.x, b.z - a.z) if k > 0.0 and k < 1.0 else 0.0
+		if _blk_anim and _blk_anim.has("swing"):
+			var poses: Array = _blk_anim.sample("swing", _act_t % maxi(1, _blk_anim.frames("swing")), e[2])
+			for j in poses.size():
+				(e[1] as Skeleton3D).set_bone_pose(j, poses[j])
+		if e[3] and _shd_anim and _shd_anim.has("shadow"):
+			var sp: Array = _shd_anim.sample("shadow", _act_t % maxi(1, _shd_anim.frames("shadow")), e[4])
+			for j in sp.size():
+				(e[3] as Skeleton3D).set_bone_pose(j, sp[j])
+
+
 func _any_open_path(n: int) -> int:
 	for c in NODES[n][1]:
 		if revealed_paths().has(c[1]):
@@ -780,6 +891,7 @@ func _physics_process(_d: float) -> void:
 	if not _reveal.is_empty():
 		_reveal_step()
 	_fx_step()
+	_actors_step()
 	_dialog_step()
 	_sign_step()
 	if _entering >= 0:

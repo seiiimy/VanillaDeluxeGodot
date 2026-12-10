@@ -61,4 +61,7 @@ func _physics_process(_delta: float) -> void:
 func _give(player) -> void:
 	if _view:
 		_view.visible = false
+	# el del mapa ya se usó: al volver al mapa desaparece (Save::disableCurrentWorldmapActor)
+	var W = load("res://scripts/port/world_1_1.gd")
+	W.map_flying_block_used = true
 	super._give(player)

@@ -19,6 +19,9 @@ static var star_coins := [false, false, false]
 static var area := 1
 static var entry := -1
 static var carry_time := -1.0
+## Bloque ? volador del mapa en la casilla de este nivel (lo pone el mapa) y si ya se golpeó.
+static var map_flying_block := false
+static var map_flying_block_used := false
 static var reload_reason := ""  # "pipe" al cambiar de zona (lo usan las pruebas de repetición)
 static var carry_big := false
 ## Poder que Mario lleva al siguiente nivel o zona ("" ninguno; fire, ice, leaf, shell, hammer,
@@ -68,6 +71,7 @@ func _ready() -> void:
 		get_tree().change_scene_to_file.call_deferred("res://scenes/port/rom_loader.tscn")
 		return
 	await get_tree().process_frame
+	set_meta("map_flying_block", map_flying_block and not map_flying_block_used)
 	var builder := NsmbLevelBuilder.new(RomStore.get_file)
 	level_cfg = NsmbLevelBuilder.config_for("%s_%d" % [level, area])
 	if level_cfg.is_empty():

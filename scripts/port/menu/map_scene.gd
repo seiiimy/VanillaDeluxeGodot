@@ -38,6 +38,30 @@ func _ready() -> void:
 		if game and game.slot >= 0:
 			game.save_all())
 	map.node = int(sv.get("map_node", 0))
+	# Bloques ? voladores del mapa (MainSave.wmActors): al volver de un nivel se mueven; si se golpeó
+	# el de la casilla jugada, desaparece.
+	var acts: Array = sv.get("map_actors", PortWorldMap.FLYING_START.duplicate())
+	if PortWorldMap.returned and WorldScript.map_flying_block_used:
+		var k := acts.find(int(sv.get("map_node", -1)))
+		if k >= 0:
+			acts[k] = -1
+	# MainSave.actorRespawnWorld: cada 50000 puntos vuelven los bloques usados (APROXIMADO: a su
+	# casilla de partida).
+	var mark := int(sv.get("score", 0)) / 50000
+	if mark > int(sv.get("actors_mark", 0)):
+		for i in acts.size():
+			if int(acts[i]) < 0:
+				acts[i] = PortWorldMap.FLYING_START[i]
+		if game and game.slot >= 0:
+			game.saves[game.slot]["actors_mark"] = mark
+	map.actors = acts
+	map.move_actors = PortWorldMap.returned
+	PortWorldMap.returned = false
+	WorldScript.map_flying_block = false
+	WorldScript.map_flying_block_used = false
+	map.actors_moved.connect(func(a: Array):
+		if game and game.slot >= 0:
+			game.saves[game.slot]["map_actors"] = a)
 	map.lives = int(sv.get("lives", 5))
 	map.show_bottom = WorldScript.show_bottom
 	map.wide = not map.show_bottom and WorldScript.wii_hud   # como en los niveles
@@ -76,6 +100,9 @@ func _play(code: String) -> void:
 		game.saves[game.slot] = sv
 		game.save_all()
 	WorldScript.level = code
+	WorldScript.map_flying_block = map.actors.has(map.node)
+	WorldScript.map_flying_block_used = false
+	PortWorldMap.returned = true
 	WorldScript.area = 1
 	WorldScript.entry = -1
 	WorldScript.checkpoint = Vector2.ZERO
