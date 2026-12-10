@@ -723,7 +723,8 @@ func _load_dest(e: Dictionary) -> void:
 	await wipe.run(true)
 	for i in PIPE_BLACK:
 		await get_tree().physics_frame
-	area = e.dest_area
+	if e.dest_area > 0:   # 0 = la misma zona (puertas y tubería de la torre, A07_1)
+		area = e.dest_area
 	entry = e.dest_id
 	carry_time = time_left
 	carry_big = mario.size == PortMario.Size.BIG
