@@ -683,9 +683,10 @@ func _check_pipes() -> void:
 			mario.start_pipe(Vector2.LEFT, p.x - ex, 0, true)
 			_go_through(e)
 			return
-		# Minitubería (tipo 16, boca arriba, 1 casilla): solo Mario mini. APROXIMADO: como la de
-		# tipo 3 a escala (salida medida: sale en x + 8 y sube 18 px).
-		if e.type == 16 and mario.mini and Input.is_action_pressed("move_down") and absf(p.y - ey) < 2.0 and p.x >= ex + 2.0 and p.x <= ex + 14.0:
+		# Minitubería (tipo 16, boca arriba, 1 casilla): solo Mario mini. MEDIDO (A04_1, entrada 4 en
+		# 1024,464, Mario mini con el poder puesto en la RAM): entra pulsando abajo desde x − 2 hasta
+		# x + 12 (en x + 15 no), se centra a 1 px/f en x + 8 y baja 18 px a 0,75 px/f.
+		if e.type == 16 and mario.mini and Input.is_action_pressed("move_down") and absf(p.y - ey) < 2.0 and p.x >= ex - 2.0 and p.x <= ex + 14.0:
 			mario.start_pipe(Vector2.DOWN, 18.0, 1, false, ex + 8.0)
 			_go_through(e)
 			return
