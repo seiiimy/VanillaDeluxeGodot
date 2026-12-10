@@ -22,6 +22,7 @@ L=['load %s/map.state'%H,'press RIGHT 10','run 120','press A 6','run 420','poke 
 if x>=0:
  for f in range(20): L+=['poke %x %x'%(M,int(x*4096)&0xFFFFFFFF),'poke %x %x'%(M+4,int(-y*4096)&0xFFFFFFFF),'run 1']
 L+=['hold RIGHT']+sum([['press A 20','run 10'] for j in range(int(os.environ.get('NJ','0')))],[])+['run %s'%os.environ.get('HR','150'),'release RIGHT']
+L+=['run %s'%os.environ.get('SKIP','1')]
 for i in range(int(os.environ.get('NS','10'))): L+=['run %s'%os.environ.get('SP','300'),'shot /tmp/rv/s%03d.ppm'%i]
 L+=['dump %s/s.bin %x 400'%(t,S)]
 open(t+'/s.txt','w').write('\n'.join(L)+'\n')

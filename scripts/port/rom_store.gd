@@ -206,7 +206,7 @@ func _on_files_dropped(paths: PackedStringArray) -> void:
 
 
 ## Todo lo necesario para cargar cualquier nivel (≈2,6 MB): cursos, tilesets y fondos.
-const LEVEL_PREFIXES := ["/player/", "/map/", "/uiStudio/", "/course/", "/enemy/", "/obj/", "/polygon_unit/", "/BG_unt/", "/BG_ncg/", "/BG_ncl/", "/BG_nsc/", "/BG_pnl/", "/BG_chk/"]
+const LEVEL_PREFIXES := ["/player/", "/map/", "/uiStudio/", "/course/", "/enemy/", "/obj/", "/polygon_unit/", "/BG_unt/", "/BG_ncg/", "/BG_ncl/", "/BG_nsc/", "/BG_pnl/", "/BG_chk/", "/particle/"]
 ## Tablas del overlay 0 (USA A2DE) que convierten los números de tileset/fondo de cada zona en
 ## archivos (76 entradas de u32 = id de archivo − 131). Localizadas buscando las tablas que dan
 ## los archivos ya comprobados del 1-1 (índice 8) y de la sala subterránea (índice 35).

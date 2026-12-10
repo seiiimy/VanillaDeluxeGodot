@@ -124,12 +124,10 @@ func _ready() -> void:
 	var terrain := RomStore.get_model("/map/w1.nsbmd", 0, _ov)
 	if terrain:
 		_sv.add_child(terrain.build())
-	for r in _reveal:   # un modelo por camino nuevo, para que aparezcan de uno en uno
-		var one := RomStore.get_model("/map/w1.nsbmd", 0, {"~only_bones": ["move%02d" % r[0]], "@alpha": 1, "@texmtx": 1})
-		var pn: Node3D = one.build() if one else Node3D.new()
-		_set_fade(pn, 0.0)
-		_sv.add_child(pn)
-		_rv_mesh.append(pn)
+	var plan := _reveal
+	_reveal = []
+	for r in plan:   # un modelo por camino nuevo, para que aparezcan de uno en uno
+		_add_reveal(r)
 	_build_trees()
 	_compute_nodes()
 	_build_props()
@@ -387,6 +385,67 @@ var _rv_i := 0
 var _rv_t := -RV_WAIT
 var _zoom := 1.0
 var _focus = null          # Vector3 al que mira la cámara (null = Mario)
+var _fx: Array = []        # [nodo, edad, tipo]
+var _pop: Array = []       # [punto nuevo, edad]
+## MEDIDO (capturas cada 2 f): el punto rojo crece en ~6 f; un aro rosa plano sale de él y se
+## abre a ~2 veces mientras se apaga (~16 f); brillos rosas suben por la punta del camino.
+## Texturas de /particle/spl.spa: brillo rosa 45/46, aro 10 (teñido; el tinte es APROXIMADO).
+const SPA := "/particle/spl.spa"
+
+
+func _spark(at: Vector3) -> void:
+	var sp := Sprite3D.new()
+	sp.texture = SpaTexture.get_tex(SPA, 45)
+	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sp.pixel_size = 0.6
+	sp.shaded = false
+	sp.no_depth_test = true
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sp.position = at + Vector3(randf_range(-6, 6), randf_range(2, 8), randf_range(-4, 4))
+	_sv.add_child(sp)
+	_fx.append([sp, 0, "spark"])
+
+
+func _ring(at: Vector3) -> void:
+	var mi := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2.ONE
+	mi.mesh = pm
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = SpaTexture.get_tex(SPA, 10, Color(1.3, 0.75, 0.85, 1.8))
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.render_priority = -1
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	mi.material_override = mat
+	mi.position = at + Vector3(0, 0.5, 0)
+	_sv.add_child(mi)
+	_fx.append([mi, 0, "ring"])
+
+
+func _fx_step() -> void:
+	if not _pop.is_empty():
+		_pop[1] += 1
+		(_pop[0] as Node3D).scale = Vector3.ONE * minf(1.0, 0.3 + 0.7 * _pop[1] / 6.0)
+		if _pop[1] >= 6:
+			_pop = []
+	for e in _fx.duplicate():
+		e[1] += 1
+		var n: Node3D = e[0]
+		if e[2] == "spark":
+			n.position.y += 0.25
+			(n as Sprite3D).texture = SpaTexture.get_tex(SPA, 45 if e[1] < 8 else 46)
+			(n as Sprite3D).modulate.a = clampf((16 - e[1]) / 6.0, 0.0, 1.0)
+			if e[1] >= 16:
+				n.queue_free()
+				_fx.erase(e)
+		else:
+			var k: float = e[1] / 16.0
+			n.scale = Vector3.ONE * lerpf(30.0, 66.0, k)
+			((n as MeshInstance3D).material_override as StandardMaterial3D).albedo_color.a = 1.0 - k
+			if e[1] >= 16:
+				n.queue_free()
+				_fx.erase(e)
 
 
 func _plan_reveal(shown: Dictionary) -> void:
@@ -415,6 +474,16 @@ func _plan_reveal(shown: Dictionary) -> void:
 
 
 ## Alfa de los materiales (vale también en el renderizador de compatibilidad, sin transparency).
+func _add_reveal(r: Array) -> void:
+	var one := RomStore.get_model("/map/w1.nsbmd", 0, {"~only_bones": ["move%02d" % r[0]], "@alpha": 1, "@texmtx": 1})
+	var pn: Node3D = one.build() if one else Node3D.new()
+	_set_fade(pn, 0.0)
+	_sv.add_child(pn)
+	_rv_mesh.append(pn)
+	_reveal.append(r)
+	_rv_to[r[2]] = true
+
+
 func _set_fade(n: Node, a: float) -> void:
 	n.visible = a > 0.0
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
@@ -439,6 +508,9 @@ func _reveal_step() -> void:
 		_focus = null
 		if _rv_t >= 20:
 			_reveal = []
+			_rv_mesh = []
+			_rv_to.clear()
+			_rv_i = 0
 			paths_seen.emit(seen_paths)
 		return
 	var r: Array = _reveal[_rv_i]
@@ -452,9 +524,8 @@ func _reveal_step() -> void:
 		var head: Vector3 = pts[mini(pts.size() - 1, int(float(_rv_t) / RV_PAN * pts.size()))]
 		# MEDIDO (capturas): la cámara recorre ~la mitad del camino (Mario queda a la izquierda)
 		_focus = (pts[0] as Vector3).lerp(head, 0.5)
-		if _rv_t <= RV_PAN and _rv_t % 4 == 1:
-			var sp := _cam.unproject_position(head) / float(render_scale)
-			PortEffect.sparkle(self, sp)
+		if _rv_t <= RV_PAN and _rv_t % 3 == 1:
+			_spark(head)
 	_set_fade(_rv_mesh[_rv_i], minf(1.0, float(_rv_t) / RV_FADE))
 	if _rv_t == RV_PAN and _rv_point.has(r[2]):
 		PortSound.se("SE_SYS_NEW_POINT")
@@ -465,6 +536,10 @@ func _reveal_step() -> void:
 			rn.position = old.position
 			_sv.add_child(rn)
 			old.queue_free()
+			_pop = [rn, 0]
+			_ring(rn.position)
+			for k in 4:
+				_spark(rn.position + Vector3(0, 6, 0))
 	var last := _rv_i == _reveal.size() - 1
 	if _rv_t >= (RV_OUT if last else RV_FADE):
 		seen_paths.append(r[0])
@@ -532,7 +607,10 @@ func _open(_from: int, c: Array) -> bool:
 		signs.append(c[1])
 		sign_opened.emit(c[1])
 		_update_hud()
-		return true
+		# como en el original, el camino nuevo se enseña antes de poder andarlo
+		_add_reveal([c[1], _from, c[0], (c[2] & 0x40) != 0])
+		_rv_t = -1
+		return false
 	return false
 
 
@@ -550,6 +628,7 @@ func _physics_process(_d: float) -> void:
 	var name := "small_wait" if MARIO_MODEL == 1 else ("L_wait" if big_l else "wait")
 	if not _reveal.is_empty():
 		_reveal_step()
+	_fx_step()
 	if _entering >= 0:
 		# Entrar al nivel: animación course_in (índice 4 de la tabla WMAnimation, velocidad 1,0) y
 		# SE_SYS_COURSE_IN. MEDIDO (melonDS, capturas cada 8 f): se gira hacia la cámara en ~16 f y el

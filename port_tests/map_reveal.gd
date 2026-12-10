@@ -22,12 +22,24 @@ func _ready() -> void:
 	m.set("normal", nor)
 	m.set("secrets", sec)
 	m.set("seen_paths", seen)
+	m.set("star_coins", int(OS.get_environment("STARS")))
 	m.connect("paths_seen", func(l): print("VISTOS f ", f, " ", l))
 	add_child(m)
 	DirAccess.make_dir_recursive_absolute("/tmp/rvp")
 func _physics_process(_d: float) -> void:
 	f += 1
-	if f % 10 == 0:
-		(m.get("_sv") as SubViewport).get_texture().get_image().save_png("/tmp/rvp/%03d.png" % (f / 10))
+	if f == 30 and OS.get_environment("KEY") != "":
+		var e := InputEventAction.new(); e.action = OS.get_environment("KEY"); e.pressed = true
+		Input.parse_input_event(e)
+	if f == 34 and OS.get_environment("KEY") != "":
+		var u := InputEventAction.new(); u.action = OS.get_environment("KEY"); u.pressed = false
+		Input.parse_input_event(u)
+		print("tras cartel: casilla ", m.get("node"), " monedas ", m.get("star_coins"))
+	if f == int(OS.get_environment("FRAMES")) - 1:
+		print("fin: casilla ", m.get("node"), " vistos ", m.get("seen_paths"))
+	var ev := int(OS.get_environment("EVERY")) if OS.get_environment("EVERY") != "" else 10
+	var f0 := int(OS.get_environment("FROM"))
+	if f >= f0 and f % ev == 0:
+		(m.get("_sv") as SubViewport).get_texture().get_image().save_png("/tmp/rvp/%03d.png" % ((f - f0) / ev))
 	if f >= int(OS.get_environment("FRAMES")):
 		get_tree().quit()
