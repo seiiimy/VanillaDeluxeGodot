@@ -347,6 +347,11 @@ func level_cleared(level: String, stars: Array, lives: int, coins: int, score: i
 		now.append(bool(prev[i]) or (i < stars.size() and bool(stars[i])))
 	cleared[level] = now
 	s["cleared"] = cleared
+	if not secret:   # salidas normales hechas (la secreta sola no abre el camino normal)
+		var nor: Array = s.get("normal", cleared.keys().filter(func(k): return k != level and not (s.get("secret", []) as Array).has(k)))
+		if not nor.has(level):
+			nor.append(level)
+		s["normal"] = nor
 	if secret:   # salidas secretas hechas (abren otros caminos del mapa)
 		var sec: Array = s.get("secret", [])
 		if not sec.has(level):

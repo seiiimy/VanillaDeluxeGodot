@@ -223,7 +223,10 @@ func parse(d: PackedByteArray, model_index := 0) -> bool:
 	var world := _rest_world()
 	var hide: Array = name_override.get("~hide_bones", [])   # nodos que no se dibujan (p. ej. caminos del mapa sin abrir)
 	var hide_tex: Array = name_override.get("~hide_tex", [])   # dibujos que no se pintan por textura
+	var only: Array = name_override.get("~only_bones", [])   # solo estos nodos (p. ej. un camino que aparece)
 	for dr in draws:
+		if not only.is_empty() and (dr[2] >= bones.size() or not bones[dr[2]].name in only):
+			continue
 		if not hide.is_empty() and dr[2] < bones.size() and bones[dr[2]].name in hide:
 			continue
 		if not hide_tex.is_empty() and dr[1] >= 0 and dr[1] < mats.size() and String(mats[dr[1]].tex) in hide_tex:

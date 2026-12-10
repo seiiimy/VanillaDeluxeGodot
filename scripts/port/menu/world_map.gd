@@ -111,15 +111,25 @@ func _ready() -> void:
 	_moves = RomStore.get_anim("/map/w1_move.nsbca")
 	var hide := []
 	var shown := revealed_paths()
+	if seen_all:   # partida sin la lista: lo abierto ya se vio (se guarda para la próxima)
+		seen_paths = shown.keys()
+		paths_seen.emit.call_deferred(seen_paths)
 	for i in 23:
-		if not shown.has(i):
+		if not shown.has(i) or not seen_paths.has(i):
 			hide.append("move%02d" % i)
+	_plan_reveal(shown)
 	var _ov := {"~hide_bones": hide, "@alpha": 1}
 	_ov["@texmtx"] = 1   # MEDIDO (comparando con el original): sin la matriz/recorte de textura salían
 	                     # triángulos pálidos en el suelo y caminos que el original no muestra
 	var terrain := RomStore.get_model("/map/w1.nsbmd", 0, _ov)
 	if terrain:
 		_sv.add_child(terrain.build())
+	for r in _reveal:   # un modelo por camino nuevo, para que aparezcan de uno en uno
+		var one := RomStore.get_model("/map/w1.nsbmd", 0, {"~only_bones": ["move%02d" % r[0]], "@alpha": 1, "@texmtx": 1})
+		var pn: Node3D = one.build() if one else Node3D.new()
+		_set_fade(pn, 0.0)
+		_sv.add_child(pn)
+		_rv_mesh.append(pn)
 	_build_trees()
 	_compute_nodes()
 	_build_props()
@@ -235,17 +245,23 @@ func _cleared(i: int) -> bool:
 ## salida normal de cada nivel del mundo 1. Los de las casas Toad y el resto no se abren así
 ## (carteles de Monedas Estrella, salidas secretas…).
 const UNLOCKS := {1: [1], 2: [2], 3: [3, 4], 4: [5], 5: [6, 7], 6: [8, 9], 12: [9, 14, 16], 7: []}
-## Salidas secretas (mariowiki + conexiones de la tabla del original): 1-2 → casa roja (camino 10)
-## y atajo al cruce de la torre (22); torre → cañón (12). La casa azul (21) sale al acabar el juego.
-const SECRET_UNLOCKS := {2: [10, 22], 4: [12]}
+## MEDIDO (melonDS: meta secreta tocada con la casilla puesta, partida leída): la del 1-2 (A02_2
+## x 1344) abre 10, 22 y 4 (casa roja, atajo al cruce y a la torre); la de la torre (A07_3), el 12
+## (cañón). La casilla queda con banderas 0xC0 (la normal, 0xD0). La casa azul (21): al acabar el juego.
+const SECRET_UNLOCKS := {2: [10, 22, 4], 4: [12]}
 var secrets: Array = []
+var normal: Array = []   # niveles con la salida normal hecha
 var game_done := false
+## Caminos ya enseñados: los nuevos (recién abiertos) se revelan con la animación del original.
+var seen_paths: Array = []
+var seen_all := false
+signal paths_seen(paths: Array)
 
 
 func revealed_paths() -> Dictionary:
 	var out := {0: true}   # el camino de la salida al 1-1 se ve siempre (partida nueva)
 	for n in UNLOCKS:
-		if _cleared(n):
+		if normal.has(LEVELS.get(n, "")):
 			for pth in UNLOCKS[n]:
 				out[pth] = true
 	for n in SECRET_UNLOCKS:
@@ -325,7 +341,7 @@ func _build_props() -> void:
 			if i == 0:
 				ov = {"point_c5.1": "point_c5.4", "pal:point_c5.1": "point_c5.4.tga"}
 			elif not _cleared(i):
-				ov = {"point_c5.1": "point_c5.2" if reach.has(i) else "point_c5.3"}
+				ov = {"point_c5.1": "point_c5.2" if reach.has(i) and not _rv_to.has(i) else "point_c5.3"}
 		var m := RomStore.get_model(path, 0, ov)
 		if m == null:
 			continue
@@ -333,11 +349,15 @@ func _build_props() -> void:
 		n.position = _pos[i] - Vector3(0, 6, 0)   # MEDIDO: los puntos van en el suelo (y 0); las casillas (Mario) en y 6
 		if path.contains("kinoko_") or t == 13 or t == 14:
 			n.position += HOUSE_OFF if path.contains("kinoko_") else FORT_OFF
-			var pt := RomStore.get_model("/map/map_point.nsbmd", 0, {"point_c5.1": "point_c5.2" if reach.has(i) else "point_c5.3"})
+			var pt := RomStore.get_model("/map/map_point.nsbmd", 0, {"point_c5.1": "point_c5.2" if reach.has(i) and not _rv_to.has(i) else "point_c5.3"})
 			if pt:
 				var pn: Node3D = pt.build()
 				pn.position = _pos[i] - Vector3(0, 6, 0)
 				_sv.add_child(pn)
+				if _rv_to.has(i):
+					_rv_point[i] = pn
+		elif _rv_to.has(i):
+			_rv_point[i] = n
 		_sv.add_child(n)
 		# Casas Toad: el tejado de color va sobre la casa de madera (w1_kinoko_p), como en el original.
 		if path.contains("kinoko_"):
@@ -346,6 +366,112 @@ func _build_props() -> void:
 				var wn: Node3D = wood.build()
 				wn.position = n.position
 				_sv.add_child(wn)
+
+
+## --- Caminos nuevos al volver de un nivel ------------------------------------------------------
+## MEDIDO (melonDS, 1-2 terminado, capturas cada 10 f): tras el fundido (30 f) la cámara se acerca
+## (×1,3; SE_SYS_ZOOM_IN) y va por el camino nuevo hasta la casilla siguiente en ~80 f con un brillo
+## en la punta (SE_OBJ_NEW_ROAD); el camino aparece poco a poco (~140 f); al llegar, el punto negro
+## pasa a rojo (SE_SYS_NEW_POINT); a los ~160 f la cámara vuelve a Mario (~20 f, SE_SYS_ZOOM_OUT).
+## APROXIMADO: el aro del punto nuevo (no está hecho) y el brillo (el de los bloques, I_kirakira).
+const RV_WAIT := 30
+const RV_PAN := 80
+const RV_FADE := 140
+const RV_OUT := 160
+const RV_ZOOM := 1.0 / 1.3
+var _reveal: Array = []    # [camino, desde, hasta]
+var _rv_to := {}           # casillas que aparecen
+var _rv_point := {}        # casilla -> punto (para ponerlo rojo)
+var _rv_mesh: Array = []
+var _rv_i := 0
+var _rv_t := -RV_WAIT
+var _zoom := 1.0
+var _focus = null          # Vector3 al que mira la cámara (null = Mario)
+
+
+func _plan_reveal(shown: Dictionary) -> void:
+	var fresh := {}
+	for pth in shown:
+		if not seen_paths.has(pth):
+			fresh[pth] = true
+	if fresh.is_empty():
+		return
+	# por orden desde la casilla de Mario (BFS por caminos ya vistos y nuevos)
+	var seen := {node: true}
+	var todo := [node]
+	while not todo.is_empty():
+		var a: int = todo.pop_front()
+		for c in NODES[a][1]:
+			if seen.has(c[0]) or not shown.has(c[1]):
+				continue
+			seen[c[0]] = true
+			todo.append(c[0])
+			if fresh.has(c[1]):
+				_reveal.append([c[1], a, c[0], (c[2] & 0x40) != 0])
+				_rv_to[c[0]] = true
+				fresh.erase(c[1])
+	for pth in fresh:   # sin conexión con Mario: se dan por vistos sin animación
+		seen_paths.append(pth)
+
+
+## Alfa de los materiales (vale también en el renderizador de compatibilidad, sin transparency).
+func _set_fade(n: Node, a: float) -> void:
+	n.visible = a > 0.0
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = (mi as MeshInstance3D).mesh
+		for i in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(i) as StandardMaterial3D
+			if mat == null:
+				continue
+			if not mat.has_meta("a0"):
+				mat.set_meta("a0", mat.albedo_color.a)
+				mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.albedo_color.a = float(mat.get_meta("a0")) * a
+
+
+func _reveal_step() -> void:
+	_rv_t += 1
+	if _rv_t <= 0:
+		return
+	if _rv_i >= _reveal.size():   # vuelta a Mario
+		var k := float(_rv_t) / 20.0
+		_zoom = lerpf(RV_ZOOM, 1.0, minf(k, 1.0))
+		_focus = null
+		if _rv_t >= 20:
+			_reveal = []
+			paths_seen.emit(seen_paths)
+		return
+	var r: Array = _reveal[_rv_i]
+	if _rv_i == 0 and _rv_t == 1:
+		PortSound.se("SE_SYS_ZOOM_IN")
+	if _rv_t == 1:
+		PortSound.se("SE_OBJ_NEW_ROAD")
+	_zoom = lerpf(_zoom, RV_ZOOM, 0.3)
+	var pts := _path(r[0], r[3])
+	if not pts.is_empty():
+		var head: Vector3 = pts[mini(pts.size() - 1, int(float(_rv_t) / RV_PAN * pts.size()))]
+		# MEDIDO (capturas): la cámara recorre ~la mitad del camino (Mario queda a la izquierda)
+		_focus = (pts[0] as Vector3).lerp(head, 0.5)
+		if _rv_t <= RV_PAN and _rv_t % 4 == 1:
+			var sp := _cam.unproject_position(head) / float(render_scale)
+			PortEffect.sparkle(self, sp)
+	_set_fade(_rv_mesh[_rv_i], minf(1.0, float(_rv_t) / RV_FADE))
+	if _rv_t == RV_PAN and _rv_point.has(r[2]):
+		PortSound.se("SE_SYS_NEW_POINT")
+		var old: Node3D = _rv_point[r[2]]
+		var red := RomStore.get_model("/map/map_point.nsbmd", 0, {"point_c5.1": "point_c5.2"})
+		if red and not _cleared(r[2]):
+			var rn: Node3D = red.build()
+			rn.position = old.position
+			_sv.add_child(rn)
+			old.queue_free()
+	var last := _rv_i == _reveal.size() - 1
+	if _rv_t >= (RV_OUT if last else RV_FADE):
+		seen_paths.append(r[0])
+		_rv_i += 1
+		_rv_t = 0
+		if last:
+			PortSound.se("SE_SYS_ZOOM_OUT")
 
 
 func _build_mario() -> void:
@@ -387,10 +513,10 @@ const CAM_X := Vector2(-285, 544)
 
 
 func _update_cam(snap := false) -> void:
-	var c := _mario.position
+	var c: Vector3 = _mario.position if _focus == null else _focus
 	c.x = clampf(c.x, CAM_X.x, CAM_X.y)
 	c.y = CAM_Y
-	var want := c + CAM_OFF * (WIDE_ZOOM if wide else 1.0)
+	var want := c + CAM_OFF * (WIDE_ZOOM if wide else 1.0) * _zoom
 	_cam.position = want if snap else _cam.position.lerp(want, 0.15)
 	_cam.look_at(_cam.position - CAM_OFF, Vector3.UP)
 
@@ -422,6 +548,8 @@ func _physics_process(_d: float) -> void:
 	# pequeño: small_wait y walk (los mismos para Luigi); grande: wait/walk o L_wait/L_walk
 	var big_l := MARIO_MODEL == 0 and who == "luigi"
 	var name := "small_wait" if MARIO_MODEL == 1 else ("L_wait" if big_l else "wait")
+	if not _reveal.is_empty():
+		_reveal_step()
 	if _entering >= 0:
 		# Entrar al nivel: animación course_in (índice 4 de la tabla WMAnimation, velocidad 1,0) y
 		# SE_SYS_COURSE_IN. MEDIDO (melonDS, capturas cada 8 f): se gira hacia la cámara en ~16 f y el
@@ -465,7 +593,7 @@ func _physics_process(_d: float) -> void:
 
 
 func _unhandled_input(e: InputEvent) -> void:
-	if _entering >= 0:
+	if _entering >= 0 or not _reveal.is_empty():
 		return
 	if not _walk.is_empty():
 		return

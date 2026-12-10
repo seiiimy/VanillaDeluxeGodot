@@ -20,6 +20,13 @@ func _ready() -> void:
 	map.signs = sv.get("signs", [])
 	map.secrets = sv.get("secret", [])
 	map.game_done = bool(sv.get("game_done", false))
+	map.normal = sv.get("normal", (sv.get("cleared", {}) as Dictionary).keys())   # partidas viejas: todo normal
+	map.seen_paths = sv.get("seen_paths", [])
+	map.seen_all = not sv.has("seen_paths")   # partida vieja: no se reanima lo ya abierto
+	map.paths_seen.connect(func(l: Array):
+		if game and game.slot >= 0:
+			game.saves[game.slot]["seen_paths"] = l
+			game.save_all())
 	map.sign_opened.connect(func(pth: int):
 		if game and game.slot >= 0:
 			var s: Dictionary = game.saves[game.slot]
