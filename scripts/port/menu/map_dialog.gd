@@ -72,12 +72,47 @@ func setup(text: String, options: Array) -> void:
 ## esquinas, tinte (220,220,115); texto T_question_00 blanco con sombra T_questionS_00 (185,180,150)
 ## en (4,33)-(0,35); botones de 232×53 (verde (140,220,93)→(255,250,128)) en x ±126, y −118, marco
 ## W_button (im_graButton_*), texto T_yes_01/T_no_00 (de (17,45,17) a blanco). Lienzo de 608×456
-## escalado a la altura de la vista (216). APROXIMADO: el botón elegido (se oscurece el otro) y que
-## las animaciones del .brlan no se usan (crece como el de la DS).
+## escalado a la altura de la vista (216).
+## Animaciones de los .brlan del mismo .arc (curvas hermite de NW4R, ver WII_*):
+## - inWindow/inBG: la ventana crece de 0 a 0,997 y aparece en 10 f; el fondo oscuro, en 10 f.
+## - on/offYesNoButton: el botón elegido crece a 1,17 y queda en 1,13 (5 f) y su texto T_yes_00
+##   (verde (0,100,0), desplazado 4,3) sube a alfa 80; el otro vuelve a 1,0 en 3 f.
+## - hitYesNoButton: al pulsar, el elegido baja a 0,95 y vuelve a 1,13 en 6 f.
+## - outWindow/outBG: la ventana espera 10 f y desaparece encogiendo en otros 10.
+## Sin usar: P_shadow_* de hitYesNoButton (destello del botón) y N_save_00 (globo de guardar).
 const WII_ARC := "Layout/yesnoWindow/yesnoWindow.arc"
 const WII_FONT := "US/EngUS/Font/mj2d00_MessageFont_32_I4.brfnt"
 ## Iconos de botones del Wii: el carácter 0x22 es el botón A (comprobado dibujando la fuente).
 const WII_PICT := "US/EngUS/Font/mj2d00_PictureFont_32_RGBA8.brfnt"
+## Claves (fotograma, valor, pendiente) copiadas de los .brlan de yesnoWindow.arc.
+const WII_IN := [[0.0, 0.0, 0.0], [10.0, 0.997, 0.0]]
+const WII_OUT := [[10.0, 0.997, 0.0], [20.0, 0.0, 0.0]]
+const WII_BG_IN := [[0.0, 0.0, 0.0], [10.0, 1.0, 0.0]]
+const WII_BG_OUT := [[0.0, 1.0, 0.0], [10.0, 0.0, 0.0]]
+const WII_ON := [[0.0, 1.0, 0.2], [3.0, 1.17, -0.023], [5.0, 1.13, 0.0]]
+const WII_OFF := [[0.0, 1.13, 0.0], [3.0, 1.0, 0.0]]
+const WII_GLOW_ON := [[0.0, 0.0, 0.0], [5.0, 80.0, 0.0]]
+const WII_GLOW_OFF := [[0.0, 80.0, 0.0], [5.0, 0.0, 0.0]]
+const WII_HIT := [[0.0, 1.13, 0.0], [2.0, 0.95, -0.105], [2.0, 0.95, 0.056], [6.0, 1.13, 0.0]]
+var _btns: Array = []        # [{node, glow, x, on, t}]
+var _hit := -1
+
+
+## Curva hermite de NW4R (pendientes por fotograma); dos claves en el mismo fotograma = salto.
+static func hermite(keys: Array, f: float) -> float:
+	if f <= keys[0][0]:
+		return keys[0][1]
+	for i in range(keys.size() - 1):
+		var a: Array = keys[i]
+		var b: Array = keys[i + 1]
+		if f < b[0] and b[0] > a[0]:
+			var d: float = b[0] - a[0]
+			var t: float = (f - a[0]) / d
+			var t2 := t * t
+			var t3 := t2 * t
+			return (2 * t3 - 3 * t2 + 1) * a[1] + (-2 * t3 + 3 * t2) * b[1] \
+				+ ((t3 - 2 * t2 + t) * a[2] + (t3 - t2) * b[2]) * d
+	return keys[keys.size() - 1][1]
 var wii := false
 var _wii_base: Image
 var _dim: ColorRect
@@ -247,29 +282,43 @@ func _ready_wii() -> void:
 	_text.visible = false
 	add_child(_text)
 	_a_tex = Image.create(16, 16, false, Image.FORMAT_RGBA8)
-	_frame.texture = ImageTexture.create_from_image(_wii_base)
-	_frame.scale = Vector2.ONE * SCALES[0] * 216.0 / 456.0
+	_redraw_wii()
+	_dim.modulate.a = 0.0
+	_wii_anim()
 	PortSound.se("SE_SYS_WINDOW_OPEN")
 
 
-func _wii_button(img: Image, cx: int, label: String, on: bool) -> void:
-	var c := Vector2i(304 + cx, 228 + 118)
-	var k := 1.0 if on else 0.6
-	var top := Color8(140, 220, 93) * k
-	var bot := Color8(255, 250, 128) * k
-	top.a = 1.0
-	bot.a = 1.0
-	_grad(img, Rect2i(c - Vector2i(116, 26), Vector2i(232, 53)), top, bot)
+## Botón P_yesBase_00/P_noBase_00 como nodo propio (para escalarlo con los .brlan): degradado,
+## texto brillante T_yes_00 (alfa animado), texto T_yes_01 y marco W_button_00.
+func _wii_button(cx: int, label: String) -> Dictionary:
+	var n := Node2D.new()
+	n.position = Vector2(cx, 118)
+	var bg := Image.create(240, 66, false, Image.FORMAT_RGBA8)
+	var c := Vector2i(120, 33)
+	_grad(bg, Rect2i(c - Vector2i(116, 26), Vector2i(232, 53)), Color8(140, 220, 93), Color8(255, 250, 128))
+	var glow := Image.create(240, 66, false, Image.FORMAT_RGBA8)
+	_wii_text(glow, label, c.x + 4, c.y - 16 + 3, Color8(0, 100, 0), Color8(0, 100, 0))
+	var fg := Image.create(240, 66, false, Image.FORMAT_RGBA8)
+	_wii_text(fg, label, c.x, c.y - 16, Color8(17, 45, 17), Color.WHITE)
 	var up := _wii_img("im_graButton_up_24_00.tpl")
 	var upr := _wii_img("im_graButton_upRight_24_00.tpl")
 	var und := _wii_img("im_graButton_under_24_00.tpl")
 	var r := Rect2i(c - Vector2i(118, 31), Vector2i(237, 63))
 	# 4 marcos (NW4R): LT arriba e izq., RT derecha, RB abajo (volteado), LB izquierda abajo
-	_paint(img, up, Rect2i(r.position, Vector2i(r.size.x - 24, 24)), Color.BLACK, Color.WHITE)
-	_paint(img, upr, Rect2i(Vector2i(r.end.x - 24, r.position.y), Vector2i(24, r.size.y - 24)), Color.BLACK, Color.WHITE)
-	_paint(img, und, Rect2i(Vector2i(r.position.x + 24, r.end.y - 24), Vector2i(r.size.x - 24, 24)), Color.BLACK, Color.WHITE, true)
-	_paint(img, und, Rect2i(Vector2i(r.position.x, r.position.y + 24), Vector2i(24, r.size.y - 24)), Color.BLACK, Color.WHITE)
-	_wii_text(img, label, c.x, c.y - 16, Color8(17, 45, 17), Color.WHITE, 1.0 if on else 0.7)
+	_paint(fg, up, Rect2i(r.position, Vector2i(r.size.x - 24, 24)), Color.BLACK, Color.WHITE)
+	_paint(fg, upr, Rect2i(Vector2i(r.end.x - 24, r.position.y), Vector2i(24, r.size.y - 24)), Color.BLACK, Color.WHITE)
+	_paint(fg, und, Rect2i(Vector2i(r.position.x + 24, r.end.y - 24), Vector2i(r.size.x - 24, 24)), Color.BLACK, Color.WHITE, true)
+	_paint(fg, und, Rect2i(Vector2i(r.position.x, r.position.y + 24), Vector2i(24, r.size.y - 24)), Color.BLACK, Color.WHITE)
+	var gs := Sprite2D.new()
+	for im: Image in [bg, glow, fg]:
+		var sp := Sprite2D.new()
+		sp.texture = ImageTexture.create_from_image(im)
+		sp.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		n.add_child(sp)
+		if im == glow:
+			gs = sp
+	_frame.add_child(n)
+	return {"node": n, "glow": gs, "on": false, "t": 99}
 
 
 func _redraw_wii() -> void:
@@ -279,10 +328,18 @@ func _redraw_wii() -> void:
 	for i in n:
 		_wii_text(img, _lines[i], 304 + 4, y0 + 32 * i - 2, Color8(185, 180, 150), Color8(185, 180, 150), 225.0 / 255.0)
 		_wii_text(img, _lines[i], 304, y0 + 32 * i, Color.BLACK, Color.WHITE, 225.0 / 255.0)
-	if _options.size() > 1:
+	if _options.size() > 1 and _btns.is_empty():
 		# en el .brlyt el «sí» está a la derecha (x +126) y el «no» a la izquierda
-		_wii_button(img, 126, _options[0], _sel == 0)
-		_wii_button(img, -126, _options[1], _sel == 1)
+		_btns = [_wii_button(126, _options[0]), _wii_button(-126, _options[1])]
+	elif _options.size() <= 1 and not _btns.is_empty():
+		for bt in _btns:
+			bt.node.queue_free()
+		_btns = []
+	for i in _btns.size():
+		var on := i == _sel
+		if _btns[i].on != on:
+			_btns[i].on = on
+			_btns[i].t = 0 if _t > 0 else 99   # al abrir ya está en su sitio
 	if _a_icon:
 		# Mismo sitio que en la DS (207, 127 de 256×192), pasado al lienzo de 608×456.
 		var g := PortWiiAssets.font_glyph(WII_PICT, 0x22)
@@ -321,7 +378,7 @@ func _redraw() -> void:
 
 ## Entrada (la pasa el mapa): izquierda/derecha cambian, A acepta, B = No.
 func input(action: String) -> void:
-	if _t < SCALES.size() or _closing >= 0 or _saving >= 0:
+	if _t < (10 if wii else SCALES.size()) or _closing >= 0 or _saving >= 0:
 		return
 	if _a_icon:
 		if action == "ui_accept":
@@ -352,13 +409,63 @@ func input(action: String) -> void:
 		_close()
 
 
+func _wii_process() -> void:
+	if _hit >= 0:
+		_hit += 1
+	if _closing >= 0:
+		_closing += 1
+		_wii_anim()
+		if _closing >= 20:
+			closed.emit(0 if _a_icon else (_sel if _options.size() > 1 else 1))
+			queue_free()
+		return
+	if _saving > 0:
+		_saving -= 1
+		if _saving == 0:
+			_saving = -1
+			_lines = PackedStringArray([message(12)])
+			_a_icon = true
+			_redraw()
+	_t += 1
+	_wii_anim()
+
+
 func _close() -> void:
+	if wii:
+		_hit = 0 if _options.size() > 1 else -1
 	_closing = 0
 	_text.visible = false
 	PortSound.se("SE_SYS_WINDOW_CLOSE")
 
 
+## Aplica las curvas de los .brlan a la ventana, el fondo y los botones (Wii).
+func _wii_anim() -> void:
+	var k := 216.0 / 456.0
+	if _closing >= 0:
+		var sc := hermite(WII_OUT, _closing)
+		_frame.scale = Vector2.ONE * sc * k
+		_frame.modulate.a = sc / 0.997
+		_dim.modulate.a = hermite(WII_BG_OUT, maxf(0.0, _closing - 10.0))
+	else:
+		var sc := hermite(WII_IN, _t)
+		_frame.scale = Vector2.ONE * sc * k
+		_frame.modulate.a = sc / 0.997
+		_dim.modulate.a = hermite(WII_BG_IN, _t)
+	for i in _btns.size():
+		var bt: Dictionary = _btns[i]
+		var t := float(bt.t)
+		var s := hermite(WII_ON if bt.on else WII_OFF, t)
+		if bt.on and _hit >= 0:
+			s = hermite(WII_HIT, _hit)
+		bt.node.scale = Vector2.ONE * s
+		bt.glow.modulate.a = hermite(WII_GLOW_ON if bt.on else WII_GLOW_OFF, t) / 255.0
+		bt.t += 1
+
+
 func _physics_process(_d: float) -> void:
+	if wii:
+		_wii_process()
+		return
 	if _closing >= 0:
 		_closing += 1
 		var k: int = SCALES.size() - 1 - _closing
