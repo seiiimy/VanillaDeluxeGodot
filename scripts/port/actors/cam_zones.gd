@@ -94,6 +94,21 @@ func _setup_scroll(s: Dictionary, w: Node) -> void:
 	# Empieza cuando la cámara normal llega al primer nodo (así se ve el principio de la zona, con
 	# el cartel de A06_2; aproximado).
 	_scroll = {"nodes": nodes, "i": i, "x": nodes[i].pos.x, "on": false}
+	# MEDIDO (melonDS, A06_2 entrada 1): al llegar por una tubería a mitad de la zona el
+	# desplazamiento sigue desde donde está Mario (no lo arrastra al principio del camino).
+	var m = w.get("mario")
+	if w.get("entry") != null and int(w.entry) >= 0 and m and m.global_position.x > nodes[i].pos.x:
+		var x: float = m.global_position.x
+		if x >= nodes[nodes.size() - 1].pos.x:   # pasado el final del camino: ya no se desplaza
+			_scroll.i = nodes.size() - 1
+			_scroll.x = nodes[nodes.size() - 1].pos.x
+			_scroll.on = true
+		for k in range(i, nodes.size() - 1):
+			if nodes[k + 1].pos.x > x:
+				_scroll.i = k
+				_scroll.x = clampf(x, nodes[k].pos.x, nodes[k + 1].pos.x)
+				_scroll.on = true
+				break
 
 
 func _step_scroll(w: Node) -> void:

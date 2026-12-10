@@ -19,6 +19,9 @@ func _ready() -> void:
 	map.star_coins = int(sv.get("star_coins", 0)) - int(sv.get("star_spent", 0))
 	map.signs = sv.get("signs", [])
 	map.houses_done = sv.get("houses_done", [])
+	map.ask_save = bool(sv.get("ask_save", false))
+	if game and game.slot >= 0:
+		game.saves[game.slot].erase("ask_save")
 	map.secrets = sv.get("secret", [])
 	map.game_done = bool(sv.get("game_done", false))
 	map.normal = sv.get("normal", (sv.get("cleared", {}) as Dictionary).keys())   # partidas viejas: todo normal
@@ -100,14 +103,18 @@ func _play(code: String) -> void:
 		sv["map_node"] = map.node
 		game.saves[game.slot] = sv
 		game.save_all()
+	# Como en el original, el punto intermedio (y las Monedas Estrella de antes de él) se mantiene
+	# si se vuelve a entrar al mismo nivel tras perder una vida.
+	var same: bool = WorldScript.level == code and WorldScript.checkpoint != Vector2.ZERO
 	WorldScript.level = code
 	WorldScript.map_flying_block = map.actors.has(map.node)
 	WorldScript.map_flying_block_used = false
 	PortWorldMap.returned = true
 	WorldScript.area = 1
 	WorldScript.entry = -1
-	WorldScript.checkpoint = Vector2.ZERO
-	WorldScript.star_coins = [false, false, false]
+	if not same:
+		WorldScript.checkpoint = Vector2.ZERO
+		WorldScript.star_coins = [false, false, false]
 	# MEDIDO (melonDS): fundido a negro de ~24 f antes del nivel.
 	var cl := CanvasLayer.new()
 	cl.layer = 100

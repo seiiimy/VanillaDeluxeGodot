@@ -392,11 +392,14 @@ func _build_world() -> void:
 	if OS.get_environment("BGMLOG") != "" and arrive != null:
 		print("ENTRADA ", first, " tipo ", arrive.type, " ajustes ", arrive.flags)
 	if arrive != null:
-		mario.position = arrive.pos + (Vector2(16, 14) if arrive.type == 4 else Vector2(16, 34))
-		if not arrive.type in [3, 4, 5, 6]:
-			# Entradas que no son tuberías (destino de una salida especial, sprite 155): Mario aparece
-			# de pie en la entrada, sin animación de tubería (aproximado).
-			mario.position = arrive.pos + Vector2(8, 16)
+		# MEDIDO (melonDS, cada tipo de entrada del mundo 1 puesto como inicio de zona; pie de Mario
+		# respecto a la entrada): 3 tubería hacia arriba (16,34)→sube 34; 4 hacia abajo (16,14)→baja 22;
+		# 5 tubería lateral que sale a la izquierda (16,32)→24 px; 6 a la derecha (0,32)→24 px;
+		# 16 minitubería hacia arriba (8,18)→sube 18; 17 minitubería hacia abajo (8,14)→baja 22;
+		# 2 puerta (16,16); 1 (8,0) y cae; el resto (0, 8…) (8,16).
+		var offs := {3: Vector2(16, 34), 4: Vector2(16, 14), 5: Vector2(16, 32), 6: Vector2(0, 32),
+			16: Vector2(8, 18), 17: Vector2(8, 14), 2: Vector2(16, 16), 1: Vector2(8, 0)}
+		mario.position = arrive.pos + offs.get(arrive.type, Vector2(8, 16))
 	# Agua del nivel (sprites 316 y 231): solo física. Las zonas submarinas ya la dibujan con su fondo del
 	# ROM (`*_suichu_mizu`); el agua del 231 la dibuja PortLiquid.
 	mario.water_zones = data.get("water", [])
@@ -421,6 +424,12 @@ func _build_world() -> void:
 			mario._apply_hitbox()
 
 	var view: Rect2 = data.view
+	# MEDIDO (melonDS, A06_2 y A02_2): la cámara se limita a la vista (bloque 7) donde aparece Mario,
+	# no siempre a la primera (si no, en zonas con varias vistas lo deja en el borde de la primera).
+	for v: Rect2 in data.get("views", []):
+		if v.has_point(mario.position - Vector2(0, 1)):
+			view = v
+			break
 	camera.limit_left = 0  # en el original la cámara empieza en x = 0
 	camera.limit_right = int(view.end.x) if view.size.x > 0 else int(size_px.x)
 	camera.limit_top = 0
@@ -432,15 +441,17 @@ func _build_world() -> void:
 	camera.make_current()
 	if arrive != null and arrive.type == 21:
 		_arrive_on_vine(arrive)
-	if arrive != null and arrive.type in [3, 4, 5, 6]:
+	if arrive != null and arrive.type in [3, 4, 5, 6, 16, 17]:
 		_in_pipe = true
 		# Medido: tubería del techo (tipo 4) baja 22 px; tubería del suelo (tipo 3) sube 34 px.
 		# Al empezar el nivel no hay espera (medido, A02_2: el reloj se para solo lo que dura la salida).
 		var wait := PIPE_EXIT_WAIT if entry >= 0 else 0
-		if arrive.type == 4:
-			mario.start_pipe(Vector2.DOWN, 22.0, wait)
-		else:
-			mario.start_pipe(Vector2.UP, 34.0, wait)
+		match arrive.type:
+			4, 17: mario.start_pipe(Vector2.DOWN, 22.0, wait)
+			5: mario.start_pipe(Vector2.LEFT, 24.0, wait, true)
+			6: mario.start_pipe(Vector2.RIGHT, 24.0, wait, true)
+			16: mario.start_pipe(Vector2.UP, 18.0, wait)
+			_: mario.start_pipe(Vector2.UP, 34.0, wait)
 		await mario.pipe_done
 		mario.end_pipe()
 		_in_pipe = false
@@ -779,6 +790,16 @@ func _on_died() -> void:
 	lives -= 1
 	if lives <= 0:
 		await _game_over()
+		return
+	# MEDIDO (melonDS): en el original, al perder una vida se vuelve al mapa (con la casilla del
+	# nivel y el punto intermedio guardado para la próxima vez), no se repite el nivel.
+	var game = get_node_or_null("/root/PortGame")
+	if game and game.slot >= 0 and allow_reload and OS.get_environment("NOMAP") == "" and ResourceLoader.exists("res://scenes/port/world_map.tscn"):
+		var sv: Dictionary = game.saves[game.slot]
+		sv["lives"] = lives
+		sv["coins"] = coins
+		sv["score"] = score
+		get_tree().change_scene_to_file("res://scenes/port/world_map.tscn")
 		return
 	_reload()
 

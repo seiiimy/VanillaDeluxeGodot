@@ -152,7 +152,7 @@ func _physics_process(delta: float) -> void:
 			return
 	# Medido (partida 5): mientras Mario entra o sale de una tubería los enemigos no se mueven.
 	var wm = get_parent().get("mario") if get_parent() else null
-	if wm and is_instance_valid(wm) and wm.state == PortMario.State.PIPE:
+	if wm and is_instance_valid(wm) and wm.pipe_frozen():
 		return
 	_moved_frame = Engine.get_physics_frames()
 	if carried_by != null:

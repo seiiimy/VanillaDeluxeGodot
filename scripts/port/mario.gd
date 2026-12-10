@@ -1430,6 +1430,12 @@ func start_pipe(dir: Vector2, dist: float, wait: int = 0, walk := false, center_
 	_head.set_deferred("disabled", true)
 
 
+## Los enemigos se paran mientras Mario se mueve dentro de una tubería (medido, partida 5), pero no
+## durante la espera al empezar una zona saliendo de una tubería (medido, A01_3: los Goombas andan).
+func pipe_frozen() -> bool:
+	return state == State.PIPE and _pipe_wait <= 0
+
+
 func end_pipe() -> void:
 	state = State.NORMAL
 	z_index = 0

@@ -95,7 +95,7 @@ func _physics_process(_delta: float) -> void:
 				_on_activate()
 			return
 	var m := mario()
-	if m and m.state == PortMario.State.PIPE:
+	if m and m.pipe_frozen():
 		return
 	_moved_frame = Engine.get_physics_frames()
 	_step()

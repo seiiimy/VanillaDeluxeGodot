@@ -374,6 +374,9 @@ func level_cleared(level: String, stars: Array, lives: int, coins: int, score: i
 	# último con el interruptor del puente de Bowser). Abre la casa azul del mundo 1 (camino 21).
 	if level == FINAL_CASTLE:
 		s["game_done"] = true
+	# Torres y castillos (torre del mundo 1: A07, castillo: A08): el mapa pregunta "Save?".
+	if level in ["A07", "A08"]:
+		s["ask_save"] = true
 	s["last"] = level
 	var W = load("res://scripts/port/world_1_1.gd")
 	s["big"] = W.carry_big

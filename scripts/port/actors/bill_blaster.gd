@@ -34,7 +34,7 @@ func _physics_process(_delta: float) -> void:
 	var m = w.get("mario") if w else null
 	if m == null or not is_instance_valid(m):
 		return
-	if m.state == PortMario.State.PIPE:
+	if m.pipe_frozen():
 		return
 	_cool -= 1
 	if _cool > 0:

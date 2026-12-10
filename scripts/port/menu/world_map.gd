@@ -594,20 +594,13 @@ func _reveal_step() -> void:
 			_rv_to.clear()
 			_rv_i = 0
 			paths_seen.emit(seen_paths)
-			if _save_ask:   # tras abrir un cartel el original pregunta si guardar
+			_sign_zoomed = false
+			if _save_ask:   # tras abrir un cartel (o pasar torre/castillo) el original pregunta si guardar
 				_save_ask = false
-				_dialog = MapDialog.new()
-				_dialog.setup(MapDialog.message(7), [MapDialog.message(0), MapDialog.message(1)])
-				_dialog.save_mode = true
-				if wide:
-					_dialog.position = Vector2(WIDE - Vector2i(256, 192)) / 2.0
-					_dialog.wii = PortWiiAssets.available()
-				add_child(_dialog)
-				_dialog.saving.connect(func(): save_requested.emit())
-				_dialog.closed.connect(func(_choice: int): _dialog = null)
+				_ask_save()
 		return
 	var r: Array = _reveal[_rv_i]
-	if _rv_i == 0 and _rv_t == 1 and not _save_ask:
+	if _rv_i == 0 and _rv_t == 1 and not _sign_zoomed:
 		PortSound.se("SE_SYS_ZOOM_IN")
 	if _rv_t == 1:
 		PortSound.se("SE_OBJ_NEW_ROAD")
@@ -750,6 +743,23 @@ var _sign_anim: NitroAnim
 var _sign_rests := []
 var _sign_t := -1
 var _save_ask := false
+var _sign_zoomed := false
+## World flags TowerFinished/FortressFinished (NSMB-Code-Reference: «Triggers the save screen»):
+## al volver de pasar una torre o un castillo el mapa pregunta "Save?" (tras enseñar los caminos).
+var ask_save := false
+var _ask_t := 0
+
+
+func _ask_save() -> void:
+	_dialog = MapDialog.new()
+	_dialog.setup(MapDialog.message(7), [MapDialog.message(0), MapDialog.message(1)])
+	_dialog.save_mode = true
+	if wide:
+		_dialog.position = Vector2(WIDE - Vector2i(256, 192)) / 2.0
+		_dialog.wii = PortWiiAssets.available()
+	add_child(_dialog)
+	_dialog.saving.connect(func(): save_requested.emit())
+	_dialog.closed.connect(func(_choice: int): _dialog = null)
 signal save_requested
 
 
@@ -829,6 +839,7 @@ func _sign_step() -> void:
 	if fr == nf + 10:
 		_sign_t = -1
 		_save_ask = true
+		_sign_zoomed = true
 		_add_reveal(_dialog_path)
 		_rv_t = 0   # la cámara ya está cerca: sin espera ni segundo acercamiento
 
@@ -983,6 +994,14 @@ func _physics_process(_d: float) -> void:
 		_reveal_step()
 	_fx_step()
 	_actors_step()
+	if ask_save:
+		_ask_t += 1
+		if not _reveal.is_empty():
+			_save_ask = true   # se pregunta al acabar de enseñar los caminos
+			ask_save = false
+		elif _ask_t >= 40 and _dialog == null:
+			ask_save = false
+			_ask_save()
 	_dialog_step()
 	_sign_step()
 	if _entering >= 0:

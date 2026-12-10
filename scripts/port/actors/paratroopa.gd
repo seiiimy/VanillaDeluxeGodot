@@ -81,7 +81,7 @@ func _physics_process(delta: float) -> void:
 				dir = 1 if mm.global_position.x > global_position.x else -1
 		return
 	var wm = get_parent().get("mario") if get_parent() else null
-	if wm and is_instance_valid(wm) and wm.state == PortMario.State.PIPE:
+	if wm and is_instance_valid(wm) and wm.pipe_frozen():
 		return
 	_moved_frame = Engine.get_physics_frames()
 	if cam and cam.has_method("ds_left"):

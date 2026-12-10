@@ -13,6 +13,8 @@ func _ready() -> void:
 	W.area = int(OS.get_environment("AREA")) if OS.get_environment("AREA") != "" else 1
 	world = load("res://scenes/port/world_1_1.tscn").instantiate()
 	add_child(world)
+var last_x := 0.0
+var down_t := 0
 func _ray(a: Vector2, b: Vector2) -> bool:
 	var q := PhysicsRayQueryParameters2D.create(a, b, 1)
 	return not world.get_world_2d().direct_space_state.intersect_ray(q).is_empty()
@@ -56,6 +58,20 @@ func _physics_process(_d: float) -> void:
 			Input.action_press("jump")
 			jump_left = 34
 			cool = 12
+	if m.state == 4:
+		print("MUERE f ", f, " x ", m.global_position, " zona ", world.get("area"))
+		get_tree().quit()
+		return
+	# atascado: probar a bajar (tuberías hacia abajo)
+	if f % 150 == 0:
+		if absf(m.global_position.x - last_x) < 24.0:
+			Input.action_press("move_down")
+			down_t = 30
+		last_x = m.global_position.x
+	if down_t > 0:
+		down_t -= 1
+		if down_t == 0:
+			Input.action_release("move_down")
 	if m.state == 5:
 		if clear_f == 0: print("META f ", f, " secreta ", world.get("_goal_secret"))
 		clear_f += 1
