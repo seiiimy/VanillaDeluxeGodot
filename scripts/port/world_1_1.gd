@@ -664,13 +664,14 @@ func _check_pipes() -> void:
 		if e.type == 2 and Input.is_action_just_pressed("move_up") and absf(p.y - (ey + 16.0)) < 2.0 and absf(p.x - (ex + 8.0)) < 24.0:
 			enter_door(Vector2(ex + 8.0, ey + 16.0), _door_model(e), func(): _load_dest(e))
 			return
-		# Tubería del techo (tipo 4, boca abajo): se entra pulsando arriba con la cabeza en la boca.
-		# APROXIMADO (simétrico de la de tipo 3 y de la salida medida: Mario sale en x + 16 con los
-		# pies en y + 14 y baja 22 px).
-		if e.type == 4 and Input.is_action_pressed("move_up") and p.x >= ex + 4.0 and p.x <= ex + 28.0:
+		# Tubería del techo (tipo 4, boca abajo). MEDIDO (A07_1, entrada 8 en 1008,1936, saltando con
+		# arriba pulsado): entra al tocar la boca con la cabeza (boca en y + 16) si x está entre
+		# ~x + 10 y ~x + 34 (en x + 6 no entra); x se lleva a 1 px/f dentro de [x + 12, x + 20] y sube
+		# a 0,75 px/f hasta tener los pies en y + 14.
+		if e.type == 4 and Input.is_action_pressed("move_up") and p.x >= ex + 10.0 and p.x <= ex + 34.0:
 			var head := p.y - mario.height()
 			if head >= ey + 8.0 and head <= ey + 20.0:
-				mario.start_pipe(Vector2.UP, maxf(1.0, p.y - (ey + 14.0)), 0, false, ex + 16.0)
+				mario.start_pipe(Vector2.UP, maxf(1.0, p.y - (ey + 14.0)), 0, false, clampf(p.x, ex + 12.0, ex + 20.0))
 				_go_through(e)
 				return
 		# Tubería lateral con la boca a la derecha (tipo 6): andar a la izquierda contra ella.
