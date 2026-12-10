@@ -76,6 +76,8 @@ func setup(text: String, options: Array) -> void:
 ## las animaciones del .brlan no se usan (crece como el de la DS).
 const WII_ARC := "Layout/yesnoWindow/yesnoWindow.arc"
 const WII_FONT := "US/EngUS/Font/mj2d00_MessageFont_32_I4.brfnt"
+## Iconos de botones del Wii: el carácter 0x22 es el botón A (comprobado dibujando la fuente).
+const WII_PICT := "US/EngUS/Font/mj2d00_PictureFont_32_RGBA8.brfnt"
 var wii := false
 var _wii_base: Image
 var _dim: ColorRect
@@ -281,6 +283,14 @@ func _redraw_wii() -> void:
 		# en el .brlyt el «sí» está a la derecha (x +126) y el «no» a la izquierda
 		_wii_button(img, 126, _options[0], _sel == 0)
 		_wii_button(img, -126, _options[1], _sel == 1)
+	if _a_icon:
+		# Mismo sitio que en la DS (207, 127 de 256×192), pasado al lienzo de 608×456.
+		var g := PortWiiAssets.font_glyph(WII_PICT, 0x22)
+		if g.has("img"):
+			var im: Image = g.img
+			im.convert(Image.FORMAT_RGBA8)
+			var c := Vector2i(Vector2(215, 135) * 608.0 / 256.0)
+			img.blend_rect(im, Rect2i(Vector2i.ZERO, im.get_size()), c - im.get_size() / 2)
 	_frame.texture = ImageTexture.create_from_image(img)
 
 
