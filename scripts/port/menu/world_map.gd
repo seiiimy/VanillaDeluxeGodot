@@ -407,7 +407,8 @@ const SPA := "/particle/spl_coursesel.spa"
 
 ## Vista ancha: efectos del Wii (Effect/effect_wnmario_map.breft): brillo wmy_cs_anm_kira01-10,
 ## aro wmy_cs_ring02 (un cuarto reflejado), nube wmy_cs_anm_smoke01-09 (texturas de 64 px).
-## APROXIMADO: tamaño y color (se usan los de la DS).
+## Tamaño, color y tiempos: los medidos en la DS (decidido: el mapa es el de la DS y las medidas
+## del .breff del Wii son para la cámara de otro mapa; solo cambia el dibujo).
 const WII_FX := "Effect/effect_wnmario_map.breft"
 
 
