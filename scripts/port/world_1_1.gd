@@ -49,6 +49,7 @@ var _midway_y := 0.0
 var _midway_icon_t := -1
 var _castle_flag: Node2D
 var _goal_x := 0.0
+var _goal_secret := false
 var _goal_ground := 0.0
 var _goal_top := 0.0
 var _level_bottom := 512.0
@@ -457,6 +458,21 @@ func set_midway(s: Dictionary) -> void:
 
 
 func set_goal(s: Dictionary) -> void:
+	# MEDIDO (melonDS, A02_2): la zona final del 1-2 tiene dos metas; la de datos 0 (bandera negra en
+	# x 528) es la normal y bloquea a Mario con su base; la otra lleva el nybble 4 = 1 (salida
+	# secreta, aún sin hacer en el port). Se usa la normal aunque venga antes en la lista.
+	var secret := PortActors.nybble(PackedByteArray(s.get("data", [])), 4) == 1
+	if _goal_x > 0.0 and secret and not _goal_secret:
+		return
+	if _goal_x > 0.0 and not secret and not _goal_secret:
+		return
+	_goal_secret = secret
+	if _flag:
+		_flag.queue_free()
+		_flag = null
+	if _castle_flag:
+		_castle_flag.queue_free()
+		_castle_flag = null
 	_goal_x = s.cell.x * TILE
 	_goal_ground = (s.cell.y + 1) * TILE
 	_goal_top = _goal_ground - 9 * TILE
