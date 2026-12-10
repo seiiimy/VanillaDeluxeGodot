@@ -131,6 +131,7 @@ func _ready() -> void:
 	_build_trees()
 	_compute_nodes()
 	_build_props()
+	_build_signs()
 	_build_mario()
 	_cam.fov = 36.0 if not wide else rad_to_deg(2.0 * atan(tan(deg_to_rad(18.0)) * WIDE.y / 192.0))
 	_sv.add_child(_cam)
@@ -278,10 +279,11 @@ func revealed_paths() -> Dictionary:
 func _reachable() -> Dictionary:
 	var seen := {0: true}
 	var todo := [0]
+	var open := revealed_paths()   # sin _open(): ese abre el cartel
 	while not todo.is_empty():
 		var a: int = todo.pop_front()
 		for c in NODES[a][1]:
-			if _open(a, c) and not seen.has(c[0]):
+			if open.has(c[1]) and not seen.has(c[0]):
 				seen[c[0]] = true
 				todo.append(c[0])
 	return seen
@@ -394,9 +396,10 @@ var _pop: Array = []       # [punto nuevo, edad]
 const SPA := "/particle/spl_coursesel.spa"
 
 
-func _spark(at: Vector3) -> void:
+func _spark(at: Vector3, base := 20) -> void:
 	var sp := Sprite3D.new()
-	sp.texture = SpaTexture.get_tex(SPA, 20)
+	sp.texture = SpaTexture.get_tex(SPA, base)
+	sp.set_meta("base", base)
 	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	sp.pixel_size = 0.6
 	sp.shaded = false
@@ -435,9 +438,16 @@ func _fx_step() -> void:
 		var n: Node3D = e[0]
 		if e[2] == "spark":
 			n.position.y += 0.25
-			(n as Sprite3D).texture = SpaTexture.get_tex(SPA, 20 + mini(7, e[1] / 2))
+			var b0: int = n.get_meta("base", 20)
+			(n as Sprite3D).texture = SpaTexture.get_tex(SPA, b0 + mini(7 if b0 == 20 else 3, e[1] / 2))
 			(n as Sprite3D).modulate.a = clampf((16 - e[1]) / 6.0, 0.0, 1.0)
 			if e[1] >= 16:
+				n.queue_free()
+				_fx.erase(e)
+		elif e[2] == "puff":   # nube blanca (spl_coursesel 35-40), ~16 f
+			(n as Sprite3D).texture = SpaTexture.get_tex(SPA, 35 + mini(5, e[1] / 3))
+			(n as Sprite3D).modulate.a = clampf((18 - e[1]) / 6.0, 0.0, 1.0)
+			if e[1] >= 18:
 				n.queue_free()
 				_fx.erase(e)
 		else:
@@ -513,9 +523,20 @@ func _reveal_step() -> void:
 			_rv_to.clear()
 			_rv_i = 0
 			paths_seen.emit(seen_paths)
+			if _save_ask:   # tras abrir un cartel el original pregunta si guardar
+				_save_ask = false
+				_dialog = MapDialog.new()
+				_dialog.setup(MapDialog.message(7), [MapDialog.message(0), MapDialog.message(1)])
+				if wide:
+					_dialog.position = Vector2(WIDE - Vector2i(256, 192)) / 2.0
+				add_child(_dialog)
+				_dialog.closed.connect(func(choice: int):
+					_dialog = null
+					if choice == 0:
+						save_requested.emit())
 		return
 	var r: Array = _reveal[_rv_i]
-	if _rv_i == 0 and _rv_t == 1:
+	if _rv_i == 0 and _rv_t == 1 and not _save_ask:
 		PortSound.se("SE_SYS_ZOOM_IN")
 	if _rv_t == 1:
 		PortSound.se("SE_OBJ_NEW_ROAD")
@@ -621,6 +642,10 @@ func _dialog_step() -> void:
 	_dialog_wait -= 1
 	if _dialog_wait >= 0:
 		return
+	_open_dialog()
+
+
+func _open_dialog() -> void:
 	_dialog = MapDialog.new()
 	var enough := star_coins >= 5
 	_dialog.setup(MapDialog.message(6 if enough else 10), [MapDialog.message(0), MapDialog.message(1)] if enough else [])
@@ -630,13 +655,114 @@ func _dialog_step() -> void:
 	_dialog.closed.connect(func(choice: int):
 		_dialog = null
 		if choice == 0 and enough:
-			star_coins -= 5
-			signs.append(_dialog_path[0])
-			sign_opened.emit(_dialog_path[0])
-			PortSound.se("SE_SYS_STAR_COIN_DEC")
-			_update_hud()
-			_add_reveal(_dialog_path)
-			_rv_t = -1)
+			_sign_t = 0)
+
+
+## --- Cartel de Monedas Estrella (/map/map_dragon.nsbmd, animación "dragon") -------------------
+## MEDIDO (melonDS, capturas cada 4 f tras aceptar, camino 11): el cartel está sobre el camino a
+## ~15 unidades de la casilla 3 (comparado con captura: el tablero en y 69-82); a los ~12 f brillos y se pagan las
+## 5 monedas; a los ~68 f la cámara se acerca; a los ~76 f el cartel sale volando (animación del
+## .nsbca) y al acabar queda una nube; luego el camino se revela como siempre y, al volver la
+## cámara, el juego pregunta "Save?" (Yes/No).
+## APROXIMADO: el sitio de los carteles 13, 15 y 17 (misma regla que el 11) y el patrón de textura
+## (.nsbtp) del cartel, que no se aplica.
+const SIGN_DIST := 15.0
+var _sign_nodes := {}      # camino -> Skeleton3D del cartel
+var _sign_anim: NitroAnim
+var _sign_rests := []
+var _sign_t := -1
+var _save_ask := false
+signal save_requested
+
+
+func _build_signs() -> void:
+	var mdl := RomStore.get_model("/map/map_dragon.nsbmd")
+	_sign_anim = RomStore.get_anim("/map/map_dragon.nsbca")
+	if mdl == null:
+		return
+	_sign_rests = []
+	for b in mdl.bones:
+		_sign_rests.append(b.rest)
+	var open := revealed_paths()
+	for pth in SIGN_PATHS:
+		if open.has(pth):
+			continue
+		var ends := []
+		for i in NODES.size():
+			for c in NODES[i][1]:
+				if c[1] == pth:
+					ends.append(i)
+		if ends.is_empty():
+			continue
+		var from: int = ends.min()
+		var pts := _path(pth, false)
+		if pts.is_empty():
+			continue
+		if (pts[0] as Vector3).distance_to(_pos[from]) > (pts[-1] as Vector3).distance_to(_pos[from]):
+			pts.reverse()
+		var at: Vector3 = pts[-1]
+		var acc := 0.0
+		for k in range(1, pts.size()):
+			var seg := (pts[k] as Vector3).distance_to(pts[k - 1])
+			if acc + seg >= SIGN_DIST:
+				at = (pts[k - 1] as Vector3).lerp(pts[k], (SIGN_DIST - acc) / seg)
+				break
+			acc += seg
+		var n: Skeleton3D = mdl.build()
+		n.position = at
+		# MEDIDO (capturas): el cartel mira a la cámara (no se ve aplastado desde arriba)
+		n.basis = Basis(Vector3.RIGHT, -atan2(CAM_OFF.y, CAM_OFF.z))
+		_sv.add_child(n)
+		_sign_nodes[pth] = n
+
+
+func _sign_step() -> void:
+	if _sign_t < 0:
+		return
+	_sign_t += 1
+	var pth: int = _dialog_path[0]
+	var sg: Skeleton3D = _sign_nodes.get(pth)
+	var at: Vector3 = sg.position if sg else _pos[_dialog_path[1]]
+	if _sign_t == 12:
+		star_coins -= 5
+		signs.append(pth)
+		sign_opened.emit(pth)
+		PortSound.se("SE_SYS_STAR_COIN_DEC")
+		_update_hud()
+		for k in 6:
+			_spark(at + Vector3(0, 14, 0), 12 + k % 8)
+	if _sign_t == 68:
+		PortSound.se("SE_SYS_ZOOM_IN")
+	if _sign_t >= 68:
+		_zoom = lerpf(_zoom, RV_ZOOM, 0.3)
+		_focus = (_focus if _focus != null else _mario.position).lerp(at, 0.3)
+	var nf: int = int(_sign_anim.frames("dragon")) if _sign_anim and _sign_anim.has("dragon") else 60
+	var fr := _sign_t - 76
+	if sg and fr >= 0 and fr < nf and _sign_anim:
+		var poses: Array = _sign_anim.sample("dragon", fr, _sign_rests)
+		for i in poses.size():
+			sg.set_bone_pose(i, poses[i])
+	if fr == nf:
+		_puff(at)
+		if sg:
+			sg.queue_free()
+			_sign_nodes.erase(pth)
+	if fr == nf + 10:
+		_sign_t = -1
+		_save_ask = true
+		_add_reveal(_dialog_path)
+		_rv_t = 0   # la cámara ya está cerca: sin espera ni segundo acercamiento
+
+
+func _puff(at: Vector3) -> void:
+	var sp := Sprite3D.new()
+	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	sp.pixel_size = 0.6
+	sp.shaded = false
+	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+	sp.position = at + Vector3(0, 6, 0)
+	_sv.add_child(sp)
+	_fx.append([sp, 0, "puff"])
 
 
 func _any_open_path(n: int) -> int:
@@ -655,6 +781,7 @@ func _physics_process(_d: float) -> void:
 		_reveal_step()
 	_fx_step()
 	_dialog_step()
+	_sign_step()
 	if _entering >= 0:
 		# Entrar al nivel: animación course_in (índice 4 de la tabla WMAnimation, velocidad 1,0) y
 		# SE_SYS_COURSE_IN. MEDIDO (melonDS, capturas cada 8 f): se gira hacia la cámara en ~16 f y el
@@ -705,7 +832,7 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.is_action_pressed("jump"):
 			_dialog.input("ui_accept")
 		return
-	if _entering >= 0 or not _reveal.is_empty() or _dialog_wait >= 0:
+	if _entering >= 0 or not _reveal.is_empty() or _dialog_wait >= 0 or _sign_t >= 0:
 		return
 	if not _walk.is_empty():
 		return

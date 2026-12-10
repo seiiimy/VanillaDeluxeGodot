@@ -33,7 +33,9 @@ func _ready() -> void:
 			s["star_spent"] = int(s.get("star_spent", 0)) + 5
 			var l: Array = s.get("signs", [])
 			l.append(pth)
-			s["signs"] = l
+			s["signs"] = l)
+	map.save_requested.connect(func():   # "Save?" → Yes (el original no guarda solo)
+		if game and game.slot >= 0:
 			game.save_all())
 	map.node = int(sv.get("map_node", 0))
 	map.lives = int(sv.get("lives", 5))

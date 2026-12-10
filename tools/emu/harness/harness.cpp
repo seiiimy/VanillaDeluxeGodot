@@ -127,6 +127,14 @@ int main(int argc, char** argv) {
       if (b == 4) nds->ARM9Write32(ad, val); else if (b == 2) nds->ARM9Write16(ad, val); else nds->ARM9Write8(ad, val); }
     else if (c == "peek") { std::string a; int b = 4; ss >> a >> b; u32 ad = strtoul(a.c_str(), 0, 16);
       u32 v = b == 4 ? nds->ARM9Read32(ad) : b == 2 ? nds->ARM9Read16(ad) : nds->ARM9Read8(ad); fprintf(stderr, "%08x\n", v); }
+    else if (c == "polys") { std::string f; ss >> f; FILE* o = fopen(f.c_str(), "w");   // polígonos 3D: texparam, paleta y vértices en pantalla
+      auto& g3 = nds->GPU.GPU3D;
+      for (u32 i = 0; i < g3.RenderNumPolygons; i++) { auto* p = g3.RenderPolygonRAM[i]; fprintf(o, "%08x %08x", p->TexParam, p->TexPalette);
+        for (u32 v = 0; v < p->NumVertices; v++) fprintf(o, " %d,%d", p->Vertices[v]->FinalPosition[0], p->Vertices[v]->FinalPosition[1]); fprintf(o, "\n"); }
+      fclose(o); }
+    else if (c == "vram") { std::string f; ss >> f; FILE* o = fopen(f.c_str(), "wb");   // texturas 3D (512 KB) + paletas (128 KB)
+      for (u32 i = 0; i < 0x80000; i += 4) { u32 v = nds->GPU.ReadVRAMFlat_Texture<u32>(i); fwrite(&v, 4, 1, o); }
+      for (u32 i = 0; i < 0x20000; i += 4) { u32 v = nds->GPU.ReadVRAMFlat_TexPal<u32>(i); fwrite(&v, 4, 1, o); } fclose(o); }
     else if (c == "dump") { std::string f, a; u32 len; ss >> f >> a >> len; u32 ad = strtoul(a.c_str(), 0, 16); FILE* o = fopen(f.c_str(), "wb");
       for (u32 i = 0; i < len; i += 4) { u32 v = nds->ARM9Read32(ad + i); fwrite(&v, 4, 1, o); } fclose(o); }
     else if (c == "until") { std::string a, v; int mx = 5000; ss >> a >> v >> mx; u32 ad = strtoul(a.c_str(), 0, 16), val = strtoul(v.c_str(), 0, 16);
