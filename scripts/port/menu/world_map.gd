@@ -227,26 +227,24 @@ func _cleared(i: int) -> bool:
 
 ## Caminos que se ven: los que tocan un nivel terminado y, desde ahí, los que siguen por cruces
 ## (casillas que no son nivel ni salida). Los secretos y los de monedas estrella, sólo si se abren.
+## MEDIDO (melonDS: se marca cada nivel como superado y se lee la partida): caminos que abre la
+## salida normal de cada nivel del mundo 1. Los de las casas Toad y el resto no se abren así
+## (carteles de Monedas Estrella, salidas secretas…).
+const UNLOCKS := {1: [1], 2: [2], 3: [3, 4], 4: [5], 5: [6, 7], 6: [8, 9], 12: [9, 14, 16], 7: []}
+
+
 func revealed_paths() -> Dictionary:
 	var out := {0: true}   # el camino de la salida al 1-1 se ve siempre (partida nueva)
-	var cross := {}
-	var changed := true
-	while changed:
-		changed = false
+	for n in UNLOCKS:
+		if _cleared(n):
+			for pth in UNLOCKS[n]:
+				out[pth] = true
+	# Carteles de Monedas Estrella (APROXIMADO: con 5 monedas, si el cartel está junto a un camino abierto).
+	if star_coins >= 5:
 		for a in NODES.size():
 			for c in NODES[a][1]:
-				var b: int = c[0]
-				if out.has(c[1]) or c[0] == 17 or a == 17:
-					continue
-				if c[1] in SIGN_PATHS and star_coins < 5:
-					continue
-				var ok := (_is_level(a) and _cleared(a)) or (_is_level(b) and _cleared(b)) or cross.has(a) or cross.has(b)
-				if ok:
+				if c[1] in SIGN_PATHS and NODES[a][1].any(func(d): return out.has(d[1])):
 					out[c[1]] = true
-					changed = true
-					for n in [a, b]:
-						if not _is_level(n) and n != 0:
-							cross[n] = true
 	return out
 
 
@@ -385,17 +383,8 @@ func _update_cam(snap := false) -> void:
 	_cam.look_at(_cam.position - CAM_OFF, Vector3.UP)
 
 
-func _open(from: int, c: Array) -> bool:
-	if c[1] in SIGN_PATHS:
-		return star_coins >= 5
-	if c[0] == 17:
-		return false   # camino secreto (salida secreta): aún no
-	if (c[2] & 0x40) != 0:
-		return true    # volver atrás siempre
-	var t: int = NODES[from][0]
-	if t == 0 or t == 20:
-		return true
-	return cleared.has(LEVELS.get(from, "")) or not LEVELS.has(from)
+func _open(_from: int, c: Array) -> bool:
+	return revealed_paths().has(c[1])
 
 
 func _physics_process(_d: float) -> void:
