@@ -65,8 +65,27 @@ func setup(text: String, options: Array) -> void:
 	_sel = 1 if options.size() > 1 else 0
 
 
+## Vista ancha: la ventana Sí/No del Wii (Layout/yesnoWindow, panel N_yesnoWindow_00 de
+## yesnoWindow_11.brlyt) con su fuente (mj2d00_MessageFont_32_I4.brfnt). Datos del .brlyt:
+## fondo P_bg_00 528×322 en degradado de colores de vértice blanco→(220,200,100); P_stripe_00
+## (im_strip00, alfa 255→128); marco W_yesnoWindow_00 542×330 con im_kadomaruFlame en las 4
+## esquinas, tinte (220,220,115); texto T_question_00 blanco con sombra T_questionS_00 (185,180,150)
+## en (4,33)-(0,35); botones de 232×53 (verde (140,220,93)→(255,250,128)) en x ±126, y −118, marco
+## W_button (im_graButton_*), texto T_yes_01/T_no_00 (de (17,45,17) a blanco). Lienzo de 608×456
+## escalado a la altura de la vista (216). APROXIMADO: el botón elegido (se oscurece el otro) y que
+## las animaciones del .brlan no se usan (crece como el de la DS).
+const WII_ARC := "Layout/yesnoWindow/yesnoWindow.arc"
+const WII_FONT := "US/EngUS/Font/mj2d00_MessageFont_32_I4.brfnt"
+var wii := false
+var _wii_base: Image
+var _dim: ColorRect
+
+
 func _ready() -> void:
 	z_index = 50
+	if wii:
+		_ready_wii()
+		return
 	var ncg := RomStore.get_file(NCG)
 	ncg = NdsRom.lz77(ncg)
 	_frame = Sprite2D.new()
@@ -131,7 +150,144 @@ func _box_image(ncg: PackedByteArray) -> Image:
 	return img
 
 
+func _wii_img(tpl: String) -> Image:
+	var t := PortWiiAssets.texture(WII_ARC, "arc/timg/" + tpl)
+	if t == null:
+		return Image.create(8, 8, false, Image.FORMAT_RGBA8)
+	var im := t.get_image()
+	im.convert(Image.FORMAT_RGBA8)
+	return im
+
+
+static func _grad(img: Image, r: Rect2i, top: Color, bot: Color) -> void:
+	for y in r.size.y:
+		var c := top.lerp(bot, float(y) / maxf(1.0, r.size.y - 1))
+		img.fill_rect(Rect2i(r.position.x, r.position.y + y, r.size.x, 1), c)
+
+
+## Pinta `src` (intensidad del canal r, alfa a) estirada en `r` con color lerp(c0, c1, intensidad).
+static func _paint(img: Image, src: Image, r: Rect2i, c0: Color, c1: Color, fx := false, fy := false, alpha := 1.0) -> void:
+	if r.size.x <= 0 or r.size.y <= 0:
+		return
+	var sw := src.get_width()
+	var sh := src.get_height()
+	for y in r.size.y:
+		for x in r.size.x:
+			var sx := int(float(x) * sw / r.size.x)
+			var sy := int(float(y) * sh / r.size.y)
+			if fx:
+				sx = sw - 1 - sx
+			if fy:
+				sy = sh - 1 - sy
+			var t := src.get_pixel(sx, sy)
+			if t.a <= 0.0:
+				continue
+			var c := c0.lerp(c1, t.r)
+			c.a = t.a * alpha
+			var px := r.position + Vector2i(x, y)
+			if px.x < 0 or px.y < 0 or px.x >= img.get_width() or px.y >= img.get_height():
+				continue
+			img.set_pixelv(px, img.get_pixelv(px).blend(c))
+
+
+func _wii_text(img: Image, text: String, cx: int, y: int, c0: Color, c1: Color, alpha := 1.0) -> void:
+	var w := 0
+	var gl := []
+	for i in text.length():
+		var g := PortWiiAssets.font_glyph(WII_FONT, text.unicode_at(i))
+		gl.append(g)
+		w += int(g.get("adv", 16))
+	var x := cx - w / 2
+	for g in gl:
+		if g.has("img"):
+			var im: Image = g.img
+			im.convert(Image.FORMAT_RGBA8)
+			_paint(img, im, Rect2i(x + int(g.left), y, im.get_width(), im.get_height()), c0, c1, false, false, alpha)
+		x += int(g.get("adv", 16))
+
+
+func _ready_wii() -> void:
+	position = Vector2.ZERO
+	_dim = ColorRect.new()   # P_BG_00: negro al 50 %
+	_dim.color = Color(0, 0, 0, 128.0 / 255.0)
+	_dim.size = Vector2(384, 216)
+	add_child(_dim)
+	var img := Image.create(608, 456, false, Image.FORMAT_RGBA8)
+	var c := Vector2i(304, 228)
+	_grad(img, Rect2i(c - Vector2i(264, 161), Vector2i(528, 322)), Color.WHITE, Color8(220, 200, 100))
+	var strip := _wii_img("im_strip00.tpl")
+	var sr := Rect2i(c - Vector2i(265, 161), Vector2i(530, 322))
+	for y in sr.size.y:   # alfa de vértice 255 → 128 de arriba abajo
+		_paint(img, strip, Rect2i(sr.position.x, sr.position.y + y, sr.size.x, 1), Color.WHITE, Color.WHITE, false, false, lerpf(1.0, 0.5, float(y) / sr.size.y))
+	var fr := _wii_img("im_kadomaruFlame_00.tpl")
+	var fw := fr.get_width()
+	var fh := fr.get_height()
+	var wr := Rect2i(c - Vector2i(271, 165), Vector2i(542, 330))
+	var tint := Color8(220, 220, 115)
+	for k in 4:
+		var fx := k % 2 == 1
+		var fy := k >= 2
+		var p := wr.position + Vector2i(wr.size.x - fw if fx else 0, wr.size.y - fh if fy else 0)
+		_paint(img, fr, Rect2i(p, Vector2i(fw, fh)), Color.BLACK, tint, fx, fy)
+	var edge_h := fr.get_region(Rect2i(fw - 1, 0, 1, fh))
+	var edge_v := fr.get_region(Rect2i(0, fh - 1, fw, 1))
+	_paint(img, edge_h, Rect2i(wr.position.x + fw, wr.position.y, wr.size.x - 2 * fw, fh), Color.BLACK, tint)
+	_paint(img, edge_h, Rect2i(wr.position.x + fw, wr.end.y - fh, wr.size.x - 2 * fw, fh), Color.BLACK, tint, false, true)
+	_paint(img, edge_v, Rect2i(wr.position.x, wr.position.y + fh, fw, wr.size.y - 2 * fh), Color.BLACK, tint)
+	_paint(img, edge_v, Rect2i(wr.end.x - fw, wr.position.y + fh, fw, wr.size.y - 2 * fh), Color.BLACK, tint, true)
+	_wii_base = img
+	_frame = Sprite2D.new()
+	_frame.centered = true
+	_frame.position = Vector2(192, 108)
+	_frame.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	add_child(_frame)
+	_text = Sprite2D.new()   # sin uso en el Wii (todo va en _frame)
+	_text.visible = false
+	add_child(_text)
+	_a_tex = Image.create(16, 16, false, Image.FORMAT_RGBA8)
+	_frame.texture = ImageTexture.create_from_image(_wii_base)
+	_frame.scale = Vector2.ONE * SCALES[0] * 216.0 / 456.0
+	PortSound.se("SE_SYS_WINDOW_OPEN")
+
+
+func _wii_button(img: Image, cx: int, label: String, on: bool) -> void:
+	var c := Vector2i(304 + cx, 228 + 118)
+	var k := 1.0 if on else 0.6
+	var top := Color8(140, 220, 93) * k
+	var bot := Color8(255, 250, 128) * k
+	top.a = 1.0
+	bot.a = 1.0
+	_grad(img, Rect2i(c - Vector2i(116, 26), Vector2i(232, 53)), top, bot)
+	var up := _wii_img("im_graButton_up_24_00.tpl")
+	var upr := _wii_img("im_graButton_upRight_24_00.tpl")
+	var und := _wii_img("im_graButton_under_24_00.tpl")
+	var r := Rect2i(c - Vector2i(118, 31), Vector2i(237, 63))
+	# 4 marcos (NW4R): LT arriba e izq., RT derecha, RB abajo (volteado), LB izquierda abajo
+	_paint(img, up, Rect2i(r.position, Vector2i(r.size.x - 24, 24)), Color.BLACK, Color.WHITE)
+	_paint(img, upr, Rect2i(Vector2i(r.end.x - 24, r.position.y), Vector2i(24, r.size.y - 24)), Color.BLACK, Color.WHITE)
+	_paint(img, und, Rect2i(Vector2i(r.position.x + 24, r.end.y - 24), Vector2i(r.size.x - 24, 24)), Color.BLACK, Color.WHITE, true)
+	_paint(img, und, Rect2i(Vector2i(r.position.x, r.position.y + 24), Vector2i(24, r.size.y - 24)), Color.BLACK, Color.WHITE)
+	_wii_text(img, label, c.x, c.y - 16, Color8(17, 45, 17), Color.WHITE, 1.0 if on else 0.7)
+
+
+func _redraw_wii() -> void:
+	var img: Image = _wii_base.duplicate()
+	var n := _lines.size()
+	var y0 := 193 - n * 32 / 2
+	for i in n:
+		_wii_text(img, _lines[i], 304 + 4, y0 + 32 * i - 2, Color8(185, 180, 150), Color8(185, 180, 150), 225.0 / 255.0)
+		_wii_text(img, _lines[i], 304, y0 + 32 * i, Color.BLACK, Color.WHITE, 225.0 / 255.0)
+	if _options.size() > 1:
+		# en el .brlyt el «sí» está a la derecha (x +126) y el «no» a la izquierda
+		_wii_button(img, 126, _options[0], _sel == 0)
+		_wii_button(img, -126, _options[1], _sel == 1)
+	_frame.texture = ImageTexture.create_from_image(img)
+
+
 func _redraw() -> void:
+	if wii:
+		_redraw_wii()
+		return
 	var img := Image.create(256, 192, false, Image.FORMAT_RGBA8)
 	var f := NitroFont.shared()
 	if f:
@@ -172,7 +328,7 @@ func input(action: String) -> void:
 		saving.emit()
 		return
 	if action in ["ui_left", "ui_right"] and _options.size() > 1:
-		var n := 0 if action == "ui_left" else 1
+		var n := (0 if action == "ui_left" else 1) if not wii else (1 if action == "ui_left" else 0)
 		if n != _sel:
 			_sel = n
 			PortSound.se("SE_SYS_CURSOR")
@@ -200,7 +356,9 @@ func _physics_process(_d: float) -> void:
 			closed.emit(0 if _a_icon else (_sel if _options.size() > 1 else 1))
 			queue_free()
 			return
-		_frame.scale = Vector2.ONE * SCALES[k]
+		_frame.scale = Vector2.ONE * SCALES[k] * (216.0 / 456.0 if wii else 1.0)
+		if wii and k == SCALES.size() - 2:
+			_frame.texture = ImageTexture.create_from_image(_wii_base)   # sin texto al cerrar
 		return
 	if _saving > 0:
 		_saving -= 1
@@ -212,6 +370,8 @@ func _physics_process(_d: float) -> void:
 		return
 	_t += 1
 	if _t < SCALES.size():
-		_frame.scale = Vector2.ONE * SCALES[_t]
+		_frame.scale = Vector2.ONE * SCALES[_t] * (216.0 / 456.0 if wii else 1.0)
 	elif _t == SCALES.size():
-		_text.visible = true
+		_text.visible = not wii
+		if wii:
+			_redraw()

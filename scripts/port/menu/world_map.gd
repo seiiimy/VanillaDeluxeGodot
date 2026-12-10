@@ -405,12 +405,54 @@ var _pop: Array = []       # [punto nuevo, edad]
 const SPA := "/particle/spl_coursesel.spa"
 
 
+## Vista ancha: efectos del Wii (Effect/effect_wnmario_map.breft): brillo wmy_cs_anm_kira01-10,
+## aro wmy_cs_ring02 (un cuarto reflejado), nube wmy_cs_anm_smoke01-09 (texturas de 64 px).
+## APROXIMADO: tamaño y color (se usan los de la DS).
+const WII_FX := "Effect/effect_wnmario_map.breft"
+
+
+func _wii_fx() -> bool:
+	return wide and PortWiiAssets.available()
+
+
+static var _glow := {}
+## Las partículas del Wii se suman a la imagen (el borde negro de la textura no se ve): aquí se
+## pasa la intensidad al alfa para pintarlas con mezcla normal.
+static func _glowify(t: Texture2D) -> Texture2D:
+	if t == null:
+		return null
+	if _glow.has(t):
+		return _glow[t]
+	var im := t.get_image()
+	im.convert(Image.FORMAT_RGBA8)
+	for y in im.get_height():
+		for x in im.get_width():
+			var c := im.get_pixel(x, y)
+			im.set_pixel(x, y, Color(1, 1, 1, c.r * c.a))
+	var out := ImageTexture.create_from_image(im)
+	_glow[t] = out
+	return out
+
+
+func _fx_tex(kind: String, i: int) -> Texture2D:
+	if _wii_fx():
+		match kind:
+			"spark": return _glowify(PortWiiAssets.breft_tex(WII_FX, "wmy_cs_anm_kira%02d" % (1 + i % 10)))
+			"smoke": return _glowify(PortWiiAssets.breft_tex(WII_FX, "wmy_cs_anm_smoke%02d" % (1 + mini(i, 8))))
+	match kind:
+		"spark": return SpaTexture.get_tex(SPA, i)
+		"smoke": return SpaTexture.get_tex(SPA, 35 + i)
+	return null
+
+
 func _spark(at: Vector3, base := 20) -> void:
 	var sp := Sprite3D.new()
-	sp.texture = SpaTexture.get_tex(SPA, base)
+	sp.texture = _fx_tex("spark", base if not _wii_fx() else 0)
 	sp.set_meta("base", base)
+	if _wii_fx():
+		sp.modulate = Color8(248, 140, 190) if base == 20 else Color8(255, 240, 150)
 	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sp.pixel_size = 0.6
+	sp.pixel_size = 0.25 if _wii_fx() else 0.6
 	sp.shaded = false
 	sp.no_depth_test = true
 	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
@@ -426,6 +468,21 @@ func _ring(at: Vector3) -> void:
 	mi.mesh = pm
 	var mat := StandardMaterial3D.new()
 	mat.albedo_texture = SpaTexture.get_quad(SPA, 7)
+	if _wii_fx():   # aro del Wii: un cuarto reflejado a las 4 esquinas, rosado
+		var q := PortWiiAssets.breft_tex(WII_FX, "wmy_cs_ring02")
+		if q:
+			var qi := q.get_image()
+			qi.convert(Image.FORMAT_RGBA8)
+			var w := qi.get_width()
+			var full := Image.create(w * 2, w * 2, false, Image.FORMAT_RGBA8)
+			for y in w:
+				for x in w:
+					var c := qi.get_pixel(x, y) * Color(1.0, 0.7, 0.8)
+					full.set_pixel(x, y, c)
+					full.set_pixel(2 * w - 1 - x, y, c)
+					full.set_pixel(x, 2 * w - 1 - y, c)
+					full.set_pixel(2 * w - 1 - x, 2 * w - 1 - y, c)
+			mat.albedo_texture = ImageTexture.create_from_image(full)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.render_priority = -1
@@ -448,18 +505,18 @@ func _fx_step() -> void:
 		if e[2] == "spark":
 			n.position.y += 0.25
 			var b0: int = n.get_meta("base", 20)
-			(n as Sprite3D).texture = SpaTexture.get_tex(SPA, b0 + mini(7 if b0 == 20 else 3, e[1] / 2))
+			(n as Sprite3D).texture = _fx_tex("spark", e[1] / 2) if _wii_fx() else SpaTexture.get_tex(SPA, b0 + mini(7 if b0 == 20 else 3, e[1] / 2))
 			(n as Sprite3D).modulate.a = clampf((16 - e[1]) / 6.0, 0.0, 1.0)
 			if e[1] >= 16:
 				n.queue_free()
 				_fx.erase(e)
 		elif e[2] == "dust":
-			(n as Sprite3D).texture = SpaTexture.get_tex(SPA, 35 + mini(2, e[1] / 4))   # bola, aro, aro de puntos
+			(n as Sprite3D).texture = _fx_tex("smoke", e[1] * 3 / 4) if _wii_fx() else SpaTexture.get_tex(SPA, 35 + mini(2, e[1] / 4))   # bola, aro, aro de puntos
 			if e[1] >= 12:
 				n.queue_free()
 				_fx.erase(e)
 		elif e[2] == "puff":   # nube blanca (spl_coursesel 35-40), ~16 f
-			(n as Sprite3D).texture = SpaTexture.get_tex(SPA, 35 + mini(5, e[1] / 3))
+			(n as Sprite3D).texture = _fx_tex("smoke", e[1] / 2) if _wii_fx() else SpaTexture.get_tex(SPA, 35 + mini(5, e[1] / 3))
 			(n as Sprite3D).modulate.a = clampf((18 - e[1]) / 6.0, 0.0, 1.0)
 			if e[1] >= 18:
 				n.queue_free()
@@ -544,6 +601,7 @@ func _reveal_step() -> void:
 				_dialog.save_mode = true
 				if wide:
 					_dialog.position = Vector2(WIDE - Vector2i(256, 192)) / 2.0
+					_dialog.wii = PortWiiAssets.available()
 				add_child(_dialog)
 				_dialog.saving.connect(func(): save_requested.emit())
 				_dialog.closed.connect(func(_choice: int): _dialog = null)
@@ -669,6 +727,7 @@ func _open_dialog() -> void:
 	_dialog.setup(MapDialog.message(6 if enough else 10), [MapDialog.message(0), MapDialog.message(1)] if enough else [])
 	if wide:
 		_dialog.position = Vector2(WIDE - Vector2i(256, 192)) / 2.0
+		_dialog.wii = PortWiiAssets.available()   # vista ancha: la ventana del Wii
 	add_child(_dialog)
 	_dialog.closed.connect(func(choice: int):
 		_dialog = null
@@ -777,10 +836,10 @@ func _sign_step() -> void:
 func _dust(at: Vector3) -> void:
 	var sp := Sprite3D.new()
 	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sp.pixel_size = 0.55
+	sp.pixel_size = 0.275 if _wii_fx() else 0.55
 	sp.shaded = false
 	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	sp.texture = SpaTexture.get_tex(SPA, 35)
+	sp.texture = _fx_tex("smoke", 0)
 	sp.position = at
 	_sv.add_child(sp)
 	_fx.append([sp, 0, "dust"])
@@ -789,7 +848,7 @@ func _dust(at: Vector3) -> void:
 func _puff(at: Vector3) -> void:
 	var sp := Sprite3D.new()
 	sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	sp.pixel_size = 0.6
+	sp.pixel_size = 0.3 if _wii_fx() else 0.6
 	sp.shaded = false
 	sp.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
 	sp.position = at + Vector3(0, 6, 0)
