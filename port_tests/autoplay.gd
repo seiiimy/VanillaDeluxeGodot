@@ -57,7 +57,7 @@ func _physics_process(_d: float) -> void:
 			jump_left = 34
 			cool = 12
 	if m.state == 5:
-		if clear_f == 0: print("META f ", f)
+		if clear_f == 0: print("META f ", f, " secreta ", world.get("_goal_secret"))
 		clear_f += 1
 	if clear_f > 420 or f >= int(OS.get_environment("FRAMES")):
 		get_tree().quit()

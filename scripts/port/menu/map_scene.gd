@@ -18,6 +18,8 @@ func _ready() -> void:
 	map.cleared = sv.get("cleared", {})
 	map.star_coins = int(sv.get("star_coins", 0)) - int(sv.get("star_spent", 0))
 	map.signs = sv.get("signs", [])
+	map.secrets = sv.get("secret", [])
+	map.game_done = bool(sv.get("game_done", false))
 	map.sign_opened.connect(func(pth: int):
 		if game and game.slot >= 0:
 			var s: Dictionary = game.saves[game.slot]

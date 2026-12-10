@@ -50,6 +50,8 @@ var _midway_icon_t := -1
 var _castle_flag: Node2D
 var _goal_x := 0.0
 var _goals: Array = []   # todas las metas de la zona
+var _goal_secret := false   # meta tocada: salida secreta (bandera roja)
+var _setting_secret := false
 var _goal_ground := 0.0
 var _goal_top := 0.0
 var _level_bottom := 512.0
@@ -466,13 +468,16 @@ func set_goal(s: Dictionary) -> void:
 	_goal_top = _goal_ground - 9 * TILE
 	_flag = null
 	_castle_flag = null
+	# ROM: ajustes del sprite 32 con el nybble alto del byte 5 = 1 → salida secreta, bandera roja
+	# (`obj_goal_flagR`). En el mundo 1: A02_2 x 84 y A07_3 (mariowiki: 1-2 → casa roja, torre → cañón).
+	_setting_secret = s.data.size() > 5 and (int(s.data[5]) >> 4) & 1 == 1
 	_add_goal_flag()
 	_add_goal_base_edge()
-	_goals.append({"x": _goal_x, "ground": _goal_ground, "top": _goal_top, "flag": _flag, "castle": _castle_flag})
+	_goals.append({"x": _goal_x, "ground": _goal_ground, "top": _goal_top, "flag": _flag, "castle": _castle_flag, "secret": _setting_secret})
 
 
 func _add_goal_flag() -> void:
-	var m := RomStore.get_model("/enemy/obj_goal_flag.nsbmd", 0, {"@texmtx": 1})
+	var m := RomStore.get_model("/enemy/obj_goal_flagR.nsbmd" if _setting_secret else "/enemy/obj_goal_flag.nsbmd", 0, {"@texmtx": 1})
 	if m == null:
 		return
 	_flag = PortNitroSprite.new()
@@ -593,6 +598,7 @@ func _physics_process(delta: float) -> void:
 				_goal_top = g.top
 				_flag = g.flag
 				_castle_flag = g.castle
+				_goal_secret = g.secret
 				_reach_goal()
 				break
 	if mario.state == PortMario.State.GOAL:
@@ -882,7 +888,7 @@ func _end_level() -> void:
 	carry_big = mario.size == PortMario.Size.BIG   # el poder pasa al mapa y al siguiente nivel
 	carry_power = mario.power()
 	if game and game.slot >= 0:
-		game.level_cleared(level, star_coins, lives, coins, score)
+		game.level_cleared(level, star_coins, lives, coins, score, _goal_secret)
 		next = game.NEXT_LEVEL.get(level, "")
 	checkpoint = Vector2.ZERO
 	star_coins = [false, false, false]

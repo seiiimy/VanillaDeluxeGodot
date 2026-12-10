@@ -235,6 +235,11 @@ func _cleared(i: int) -> bool:
 ## salida normal de cada nivel del mundo 1. Los de las casas Toad y el resto no se abren así
 ## (carteles de Monedas Estrella, salidas secretas…).
 const UNLOCKS := {1: [1], 2: [2], 3: [3, 4], 4: [5], 5: [6, 7], 6: [8, 9], 12: [9, 14, 16], 7: []}
+## Salidas secretas (mariowiki + conexiones de la tabla del original): 1-2 → casa roja (camino 10)
+## y atajo al cruce de la torre (22); torre → cañón (12). La casa azul (21) sale al acabar el juego.
+const SECRET_UNLOCKS := {2: [10, 22], 4: [12]}
+var secrets: Array = []
+var game_done := false
 
 
 func revealed_paths() -> Dictionary:
@@ -243,6 +248,12 @@ func revealed_paths() -> Dictionary:
 		if _cleared(n):
 			for pth in UNLOCKS[n]:
 				out[pth] = true
+	for n in SECRET_UNLOCKS:
+		if secrets.has(LEVELS[n]):
+			for pth in SECRET_UNLOCKS[n]:
+				out[pth] = true
+	if game_done:
+		out[21] = true
 	# Carteles de Monedas Estrella ya pagados.
 	for pth in signs:
 		out[pth] = true

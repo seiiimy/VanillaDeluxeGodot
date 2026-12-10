@@ -336,7 +336,7 @@ func import_ds_save(path: String) -> int:
 	return n
 
 
-func level_cleared(level: String, stars: Array, lives: int, coins: int, score: int) -> void:
+func level_cleared(level: String, stars: Array, lives: int, coins: int, score: int, secret := false) -> void:
 	if slot < 0:
 		return
 	var s: Dictionary = saves[slot]
@@ -347,6 +347,11 @@ func level_cleared(level: String, stars: Array, lives: int, coins: int, score: i
 		now.append(bool(prev[i]) or (i < stars.size() and bool(stars[i])))
 	cleared[level] = now
 	s["cleared"] = cleared
+	if secret:   # salidas secretas hechas (abren otros caminos del mapa)
+		var sec: Array = s.get("secret", [])
+		if not sec.has(level):
+			sec.append(level)
+		s["secret"] = sec
 	var total := 0
 	for l in cleared:
 		for b in cleared[l]:
