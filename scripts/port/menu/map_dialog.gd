@@ -35,7 +35,12 @@ var _a_tex: Image
 
 
 static func message(index: int) -> String:
-	var d := RomStore.get_file("/script/course.bmg")
+	return bmg("/script/course.bmg", index, 5)
+
+
+## Texto de un .bmg del ROM; el código 1A de número (largo 6) se cambia por `number`.
+static func bmg(file: String, index: int, number: int) -> String:
+	var d := RomStore.get_file(file)
 	if d.size() < 64:
 		return ""
 	var inf := 32
@@ -48,10 +53,10 @@ static func message(index: int) -> String:
 		var c := NdsRom.u16(d, j)
 		if c == 0:
 			break
-		if c == 0x1A:   # código: 1A len tipo… (tipo 6 = número del juego: aquí siempre 5)
+		if c == 0x1A:   # código: 1A len tipo… (largo 6 = número del juego)
 			var ln: int = d[j + 2]
 			if ln == 6:
-				s += "5"
+				s += str(number)
 			j += ln
 			continue
 		s += char(c)

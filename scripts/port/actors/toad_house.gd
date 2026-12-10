@@ -143,6 +143,7 @@ func _physics_process(_d: float) -> void:
 		_item_step()
 	if type != 0:
 		_check_door()
+	_dialog_input()
 	if _done_t >= 0:
 		_done_t += 1
 		if _done_t == 60:
@@ -428,12 +429,64 @@ func _setup_blue() -> void:
 		(b as HouseBlock).set_question()
 
 
+## MEDIDO (melonDS, I04_1): cada bloque es un fondo de la pantalla de abajo que cuesta 20 Monedas
+## Estrella; al golpearlo sale el cuadro de mensajes (game.bmg 13 «Do you want to spend 20 Star
+## Coins?», o 14 «You don't have enough…» con el botón A). APROXIMADO: el dibujo de los bloques
+## (en el original son cuadros con el fondo y el precio; la captura del emulador sale corrupta).
+const BLUE_COST := 20
+var _dialog: MapDialog
+var _dialog_block: HouseBlock
+
+
 func blue_hit(b: HouseBlock) -> void:
 	var game := get_node_or_null("/root/PortGame")
+	var have := 0
 	if game and game.slot >= 0:
-		game.saves[game.slot]["bottom_theme"] = b.index
-	PortSound.se("SE_SYS_DECIDE")
-	_ended = true
+		var sv: Dictionary = game.saves[game.slot]
+		have = int(sv.get("star_coins", 0)) - int(sv.get("star_spent", 0))
+	var enough := have >= BLUE_COST
+	_dialog_block = b
+	_dialog = MapDialog.new()
+	_dialog.setup(MapDialog.bmg("/script/game.bmg", 13 if enough else 14, BLUE_COST),
+		[MapDialog.message(0), MapDialog.message(1)] if enough else [])
+	if not enough:
+		_dialog._a_icon = true
+	var layer := CanvasLayer.new()
+	layer.layer = 20
+	add_child(layer)
+	if PortCamera.GAME_SIZE.x > 256.0:
+		_dialog.position = (PortCamera.GAME_SIZE - Vector2(256, 192)) / 2.0
+		_dialog.wii = PortWiiAssets.available()
+	layer.add_child(_dialog)
+	world.mario.set_physics_process(false)
+	_dialog.closed.connect(func(choice: int):
+		world.mario.set_physics_process(true)
+		layer.queue_free()
+		_dialog = null
+		if enough and choice == 0 and game and game.slot >= 0:
+			var sv: Dictionary = game.saves[game.slot]
+			sv["star_spent"] = int(sv.get("star_spent", 0)) + BLUE_COST
+			sv["bottom_theme"] = b.index
+			PortSound.se("SE_SYS_DECIDE")
+		else:
+			# no se compra: el bloque vuelve a estar disponible
+			b.used = false
+			b.set_question())
+
+
+func _dialog_input() -> void:
+	if _dialog == null:
+		return
+	for a in ["ui_left", "ui_right", "ui_accept", "ui_cancel"]:
+		if Input.is_action_just_pressed(a):
+			_dialog.input(a)
+			return
+	if Input.is_action_just_pressed("move_left"):
+		_dialog.input("ui_left")
+	elif Input.is_action_just_pressed("move_right"):
+		_dialog.input("ui_right")
+	elif Input.is_action_just_pressed("jump"):
+		_dialog.input("ui_accept")
 
 
 func _exit() -> void:
