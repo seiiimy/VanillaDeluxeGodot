@@ -3,7 +3,7 @@ extends Node2D
 ## Muestra un modelo 3D de NSMB DS (del ROM del jugador) como sprite 2D animado.
 ## Se usa para enemigos y caparazones.
 
-const V := 96
+var V := 96   # tamaño de la vista 3D (las puertas usan más)
 
 var target_px := 16.0
 var yaw := -PI / 2.0 + 0.45

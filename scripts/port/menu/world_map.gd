@@ -40,9 +40,9 @@ const NODES := [
 ]
 ## Caminos con cartel de Monedas Estrella (en la tabla de caminos: 5 monedas, bandera 2).
 const SIGN_PATHS := [11, 13, 15, 17]
-## Casas Toad: tipo de casilla → curso (por el color de la sala: I01 verde, I02 naranja, I03 roja,
-## I04 azul).
-const HOUSE_CODES := {18: "I01", 17: "I03", 19: "I02", 23: "I04"}
+## Casas Toad: tipo de casilla → curso. NSMB-Code-Reference (StageNodes y Game::ToadHouses):
+## 18 verde = 1UP (I01), 17 roja = objeto (I02), 19 amarilla = Mega (I03), 23 azul = fondos (I04).
+const HOUSE_CODES := {18: "I01", 17: "I02", 19: "I03", 23: "I04"}
 var houses_done: Array = []
 var _house_code := ""
 const LEVELS := {1: "A01", 2: "A02", 3: "A03", 4: "A07", 5: "A04", 6: "A05", 7: "A08", 12: "A06"}

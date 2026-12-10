@@ -1,7 +1,8 @@
 class_name PortToadHouse
 extends Node2D
 ## Casas Toad (cursos I01-I04): sprite 301 = Toad y el juego de la casa (tipo en el byte 2 de sus
-## datos: 0 verde, 2 naranja (sala naranja), 3 roja (sala roja), 4 azul); sprite 302 = bloques de la casa (índice en el byte 2).
+## datos: 0 verde (I01), 2 roja = ruleta de objetos (I02), 3 amarilla = Mega (I03), 4 azul (I04));
+## sprite 302 = bloques de la casa (índice en el byte 2).
 ##
 ## MEDIDO (melonDS, casa verde del 1-3, capturas cada 4-6 f):
 ## - 6 bloques rojos (302) en fila cada 32 px; a los ~170 f salen de Toad las 6 cartas
@@ -15,7 +16,7 @@ extends Node2D
 ## «×3» = tiles 32-33 16×8 (hueco 0, en +8,+22), «×2» = tiles 34-41 32×16 (+1,+7), Bowser = 42-57.
 ## Bloque rojo = I_minigame_block tiles 4-7 (hueco 0).
 ## APROXIMADO: el orden de las cartas (al azar), las curvas del vuelo, cómo se dan las vidas al final
-## y las casas roja (ruleta gigante), naranja (bloque Mega) y azul (fondos), que no se han medido.
+## y la casa azul (fondos), sin medir.
 
 const BLK := "/obj/I_minigame_block_ncg.bin"
 const ITM := "/obj/I_minigame_item_ncg.bin"
@@ -135,21 +136,42 @@ func _card_slot(i: int) -> Vector2:
 
 func _physics_process(_d: float) -> void:
 	_t += 1
-	# MEDIDO (capturas): en la casa no hay reloj ni contadores arriba.
-	if world:
-		world.set("time_left", 999.0)
-		for k in ["hud", "wide_hud"]:
-			var h = world.get(k)
-			if h is CanvasItem:
-				(h as CanvasItem).visible = false
+	# MEDIDO (capturas de las cuatro casas): arriba se ven las monedas y el reloj, que baja.
 	if type == 0:
 		_green_step()
+	elif type in [2, 3]:
+		_item_step()
+	if type != 0:
+		_check_door()
 	if _done_t >= 0:
 		_done_t += 1
 		if _done_t == 60:
 			_award()
 		if _done_t == 60 + 10 * maxi(_won, 1) + 60:
 			_exit()
+
+
+## Puerta de salida de las casas de objeto y la azul (la verde no tiene: acaba sola).
+## MEDIDO (I02_1): la puerta es la segunda entrada (272, 480); se entra pulsando arriba con Mario
+## en el suelo entre x 272 y 303; anda a x 288. Modelo /enemy/W_tobira (ver PortDoor).
+var _leaving := false
+func _check_door() -> void:
+	if _leaving or world == null or world.data.entrances.size() < 2:
+		return
+	var m: PortMario = world.mario
+	if m == null or not m.is_on_floor() or m.state != PortMario.State.NORMAL:
+		return
+	var e: Dictionary = world.data.entrances[1]
+	var p := m.global_position
+	if Input.is_action_just_pressed("move_up") and p.x >= e.pos.x and p.x < e.pos.x + 32.0 and absf(p.y - (e.pos.y + 16.0)) < 2.0:
+		_leaving = true
+		world.enter_door(Vector2(e.pos.x + 16.0, e.pos.y + 16.0), "W_tobira", func(): _door_out())
+
+
+func _door_out() -> void:
+	world.wipe.visible = true
+	await world.wipe.run(true)
+	_exit()
 
 
 func _green_step() -> void:
@@ -256,39 +278,146 @@ func _award() -> void:
 				world._update_hud())
 
 
-# --- Casas roja y naranja (APROXIMADO) ------------------------------------------------------------
+# --- Casas de objeto: I02 (tipo 2, ruleta de objetos) e I03 (tipo 3, champiñón Mega) -----------
+## NSMB-Code-Reference (Game::ToadHouses): 1 = Item (casilla roja, I02), 2 = MegaMushroom
+## (casilla amarilla, I03). MEDIDO en melonDS (objs y OAM):
+## - A los 142 f de empezar sale el panel de Toad (Toad + (-24,-32)) y vuela en arco 32 f hasta
+##   (384,56; 432) (x a 2,5 px/f; sube ~46 px sobre la recta).
+## - I02: panel azul de 64×64 (W_kinoko tiles 144) con el objeto (32×32): champiñón (0) 32 f
+##   tras llegar y luego champiñón, flor (80), caparazón azul (96), minichampiñón (112), 8 y 10 f
+##   alternos. I03: «?» de oro girando (tiles 272, 336, 400, 464: 12, 8, 8, 8 f).
+## - Al golpearlo el panel pasa a rojo (208) y sale una tarjeta (tiles 16, 64×64) con el objeto,
+##   que sube 64 px (~18 f), espera hasta los 134 f y se va volando a la derecha (1,625 px/f,
+##   sube a 6,7 px/f con gravedad 0,625) hacia la reserva; la reserva se llena cuando sale.
+## - La casa no se acaba sola: se sale por la puerta (ver _check_door).
+## Paleta: I_enemy_ncl.bin hueco 3 (hallada comparando colores con la captura).
+const KIN := "/obj/W_kinoko_ncg.bin"
+const KIN_PAL := "/obj/I_enemy_ncl.bin"
+const T_PANEL := 142
+const PANEL_FLY := 32
+const PANEL_AT := Vector2(384.5625, 432.0)
+const ITEM_TILES := {"mushroom": 0, "flower": 80, "shell": 96, "mini": 112, "mega": 128}
+const ROULETTE := ["mushroom", "flower", "shell", "mini"]
+const SPIN := [[272, 12], [336, 8], [400, 8], [464, 8]]
+var _panel_spr: Sprite2D
+var _panel_icon: Sprite2D
+var _panel: PortBlock
+var _panel_t := -1
+var _card: Node2D
+var _card_t := -1
+var _card_v := Vector2.ZERO
+var _item := ""
+
+
+static func kin_tex(tile: int, size: int) -> Texture2D:
+	return RomStore.get_obj_sprite(KIN, tile, size / 8, size / 8, KIN_PAL, 3)
+
+
 func _setup_item_block() -> void:
-	var tex := PortPlatUtil.block_textures(get_parent())
-	var b: PortBlock
+	_panel_spr = Sprite2D.new()
+	_panel_spr.texture = kin_tex(144 if type == 2 else 272, 64)
+	_panel_spr.visible = false
+	_panel_spr.z_index = 2
+	_panel_icon = Sprite2D.new()
+	_panel_icon.texture = kin_tex(0, 32)
+	_panel_icon.visible = type == 2
+	_panel_spr.add_child(_panel_icon)
+	get_parent().add_child.call_deferred(_panel_spr)
+
+
+## Objeto que se ve ahora en el panel (ruleta) o el Mega.
+func _panel_item() -> String:
 	if type == 3:
-		var rb := HouseRoulette.new()
-		rb.house = self
-		b = rb
-		b.setup(PortBlock.Kind.QUESTION, "mushroom", tex)
-	else:
-		var hb := HouseBlock.new()
-		hb.house = self
-		hb.hittable = true
-		b = hb
-		b.setup(PortBlock.Kind.QUESTION, "mega", tex)
-	b.scale = Vector2(2, 2)
-	b.position = position + Vector2(-112, -64)
-	get_parent().add_child.call_deferred(b)
+		return "mega"
+	var t := _panel_t - PANEL_FLY - 32
+	if t < 0:
+		return "mushroom"
+	var cyc := t % 36   # 8, 10, 8, 10
+	var k := 0 if cyc < 8 else (1 if cyc < 18 else (2 if cyc < 26 else 3))
+	return ROULETTE[k]
 
 
-func _item_hit(b: PortBlock) -> void:
-	if _ended:
+func _item_step() -> void:
+	if _panel_spr == null:
 		return
-	var item := "mega" if type == 2 else (b as HouseRoulette).current()
+	if _panel_t < 0 and _t >= T_PANEL:
+		_panel_t = 0
+		_panel_spr.visible = true
+	if _panel_t >= 0:
+		_panel_t += 1
+		var start := position + Vector2(-24, -32)
+		if _panel_t <= PANEL_FLY:
+			var k := float(_panel_t) / PANEL_FLY
+			_panel_spr.position = start.lerp(PANEL_AT, k) - Vector2(0, 4.0 * 46.0 * k * (1.0 - k))
+		elif _panel == null:
+			_panel_spr.position = PANEL_AT
+			var tex := PortPlatUtil.block_textures(get_parent())
+			var hb := HouseBlock.new()
+			hb.house = self
+			hb.hittable = true
+			hb.item_panel = true
+			hb.setup(PortBlock.Kind.QUESTION, "mega", tex)
+			hb.scale = Vector2(2, 2)
+			hb.position = PANEL_AT - Vector2(16, 16)
+			get_parent().add_child(hb)
+			_panel = hb
+		if _item == "":
+			if type == 2:
+				_panel_icon.texture = kin_tex(ITEM_TILES[_panel_item()], 32)
+			else:
+				var t := (_panel_t + 6) % 36   # empieza a mitad del primer giro (medido)
+				var acc := 0
+				for f in SPIN:
+					acc += f[1]
+					if t < acc:
+						_panel_spr.texture = kin_tex(f[0], 64)
+						break
+	if _card_t >= 0:
+		_card_t += 1
+		if _card_t <= 18:
+			var k := float(_card_t) / 18.0
+			_card.position = PANEL_AT - Vector2(0, 64.0 * (1.0 - (1.0 - k) * (1.0 - k)))
+		elif _card_t >= 134:
+			if _card_t == 134:
+				_card_v = Vector2(1.625, -6.7)
+			_card_v.y = minf(_card_v.y + 0.625, 10.0)
+			_card.position += _card_v
+			_card.rotation += deg_to_rad(6.0)
+			if _card_t == 134 + 36:
+				_give_reserve()
+				return
+
+
+func _item_hit(_b: PortBlock) -> void:
+	if _item != "" or _panel_t <= PANEL_FLY:
+		return
+	_item = _panel_item()
+	_panel_spr.texture = kin_tex(208, 64)
+	_panel_icon.visible = false
+	_card = Node2D.new()
+	_card.z_index = 3
+	var c := Sprite2D.new()
+	c.texture = kin_tex(16, 64)
+	_card.add_child(c)
+	var ic := Sprite2D.new()
+	ic.texture = kin_tex(ITEM_TILES[_item], 32)
+	_card.add_child(ic)
+	_card.position = PANEL_AT
+	get_parent().add_child(_card)
+	_card_t = 0
+	PortSound.se("SE_OBJ_ITEM_APPEAR")
+
+
+func _give_reserve() -> void:
 	var W = load("res://scripts/port/world_1_1.gd")
-	const RANK := {"": 0, "mushroom": 1, "mini": 2, "flower": 2, "shell": 3, "mega": 4}
-	if type == 2 or int(RANK.get(item, 1)) > int(RANK.get(W.reserve, 1)):
-		W.reserve = item
-		PortSound.se("SE_SYS_STOCK_ITEM")
-	else:
-		W.score += 1000
-	_ended = true
-	_done_t = 0
+	W.reserve = _item
+	PortSound.se("SE_SYS_STOCK_ITEM")
+	if world and world.has_method("_update_hud"):
+		world._update_hud()
+	if _card:
+		_card.queue_free()
+		_card = null
+	_card_t = -1
 
 
 # --- Casa azul (APROXIMADO): cada bloque pone un fondo de la pantalla de abajo -------------------
@@ -305,7 +434,6 @@ func blue_hit(b: HouseBlock) -> void:
 		game.saves[game.slot]["bottom_theme"] = b.index
 	PortSound.se("SE_SYS_DECIDE")
 	_ended = true
-	_done_t = 0
 
 
 func _exit() -> void:
@@ -329,6 +457,7 @@ class HouseBlock extends PortBlock:
 	var house: PortToadHouse
 	var index := 0
 	var hittable := false
+	var item_panel := false   # bloque invisible bajo el panel de las casas de objeto
 	var home := Vector2.ZERO
 	var _red: Texture2D
 	var _q: Texture2D
@@ -340,7 +469,9 @@ class HouseBlock extends PortBlock:
 		var ncg := NdsRom.lz77(RomStore.get_file(BLK))
 		_red = PortToadHouse.obj8(ncg, PortToadHouse._pal(0), 4, 16, 16)
 		_q = PortToadHouse.obj8(ncg, PortToadHouse._pal(0), 0, 16, 16)   # «?» amarillo (tiles 0-3)
-		if not hittable:
+		if item_panel:
+			_sprite.visible = false
+		elif not hittable:
 			_sprite.texture = _red
 			used = true   # sin animación de «?» hasta que se le meta la carta
 
@@ -364,6 +495,9 @@ class HouseBlock extends PortBlock:
 		_bump = 0.15
 		PortSound.se("SE_PLY_HIT_BLOCK")
 		used = true
+		if item_panel:
+			house._item_hit(self)
+			return
 		_sprite.texture = _red
 		if house.type == 4:
 			house.blue_hit(self)
@@ -372,34 +506,3 @@ class HouseBlock extends PortBlock:
 
 	func hit_from_above(_player: PortMario) -> void:
 		pass
-
-
-## Ruleta gigante de la casa roja: champiñón, flor de fuego, caparazón azul y minichampiñón.
-class HouseRoulette extends PortRouletteBlock:
-	var house: PortToadHouse
-
-	func _ready() -> void:
-		data = PackedByteArray()
-		super._ready()
-		_items = ["mushroom", "flower", "shell", "mini"]
-		_icons = []
-		var ncl := "/BG_ncl/d_2d_A_J_jyotyu_ncl.bin"
-		_icons.append(RomStore.get_obj_sprite("/obj/I_item_ncg.bin", 0, 4, 4, ncl, 0))
-		_icons.append(RomStore.get_obj_sprite("/obj/I_item_ncg.bin", 20, 2, 2, ncl, 1))
-		_icons.append(PortModAssets.tex("blue_shell_item.png"))
-		_icons.append(PortModAssets.tex("mini_mushroom.png"))
-		for k in range(_items.size() - 1, -1, -1):   # sin recursos del mod: sin caparazón ni minichampiñón
-			if _icons[k] == null:
-				_items.remove_at(k)
-				_icons.remove_at(k)
-		_show()
-
-	func current() -> String:
-		return _items[_i]
-
-	func _give(_player) -> void:
-		used = true
-		_icon.visible = false
-		_sprite.visible = true
-		_sprite.texture = textures.used
-		house.block_hit(self)

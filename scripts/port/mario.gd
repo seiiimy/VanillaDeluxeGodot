@@ -96,6 +96,8 @@ var _pipe_vel := Vector2.ZERO
 var _pipe_left := 0.0
 var _pipe_wait := 0
 var _pipe_center := NAN
+var _pipe_center_speed := 1.0
+var _door := false               # entrando por una puerta (andar al centro y quieto)
 # Mega Mario (medido en el original, partida 4 con el Megachampiñón del 1-1):
 # - Al cogerlo, el juego se para 97 fotogramas: la escala del modelo pasa de 1 a 7 a 0,08813 por
 #   fotograma (empieza 2 fotogramas después) y se queda en 7; al acabar, +1000 puntos.
@@ -1413,10 +1415,13 @@ func _goal_step(_delta: float) -> void:
 
 
 ## Entra o sale de una tubería: espera `wait` fotogramas y luego se mueve `dist` px en `dir`.
-func start_pipe(dir: Vector2, dist: float, wait: int = 0, walk := false, center_x := NAN) -> void:
-	PortSound.se("SE_PLY_DOKAN_IN_OUT")
+func start_pipe(dir: Vector2, dist: float, wait: int = 0, walk := false, center_x := NAN, snd := true) -> void:
+	if snd:
+		PortSound.se("SE_PLY_DOKAN_IN_OUT")
 	state = State.PIPE
 	_pipe_center = center_x
+	_pipe_center_speed = 1.0
+	_door = false
 	velocity = Vector2.ZERO
 	crouching = false
 	_apply_hitbox()
@@ -1430,6 +1435,15 @@ func start_pipe(dir: Vector2, dist: float, wait: int = 0, walk := false, center_
 	_head.set_deferred("disabled", true)
 
 
+## Puerta: MEDIDO (melonDS, A08_1 e I02_1): al pulsar arriba se abre la puerta; a los 15 f Mario
+## anda al centro a 2 px/f y se queda allí (el mundo lo oscurece y lo esconde).
+func start_door(center_x: float) -> void:
+	start_pipe(Vector2.ZERO, 0.0, 15, false, center_x, false)
+	_pipe_center_speed = 2.0
+	_door = true
+	facing = 1 if center_x >= position.x else -1
+
+
 ## Los enemigos se paran mientras Mario se mueve dentro de una tubería (medido, partida 5), pero no
 ## durante la espera al empezar una zona saliendo de una tubería (medido, A01_3: los Goombas andan).
 func pipe_frozen() -> bool:
@@ -1438,6 +1452,7 @@ func pipe_frozen() -> bool:
 
 func end_pipe() -> void:
 	state = State.NORMAL
+	_door = false
 	z_index = 0
 	pipe_walk = false
 	_shape.set_deferred("disabled", false)
@@ -1450,8 +1465,11 @@ func _pipe_step() -> void:
 		_pipe_wait -= 1
 		return
 	if not is_nan(_pipe_center) and absf(position.x - _pipe_center) > 0.01:
-		position.x = move_toward(position.x, _pipe_center, 1.0)  # se centra a 1 px/f
+		position.x = move_toward(position.x, _pipe_center, _pipe_center_speed)  # se centra a 1 px/f
+		pipe_walk = _door
 		return
+	if _door:
+		pipe_walk = false
 	if _pipe_left <= 0.0:
 		return
 	var step := minf(_pipe_left, _pipe_vel.length())

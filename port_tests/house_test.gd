@@ -21,6 +21,21 @@ func _physics_process(_d):
 			if k < bl.size():
 				bl[k].hit_from_below(world.get("mario"))
 				print("golpe ", k)
+	if OS.get_environment("UPX") != "":   # UPX=f:x[:y] pone a Mario en x (e y) y pulsa arriba (puerta)
+		var kv := OS.get_environment("UPX").split(":")
+		var m = world.get("mario")
+		if f == int(kv[0]):
+			m.global_position.x = float(kv[1])
+			if kv.size() > 2:
+				m.global_position.y = float(kv[2])
+			var cam = world.get("camera")
+			if cam and cam.has_method("snap_to_target"):
+				cam.snap_to_target()
+		if f == int(kv[0]) + 2 or f == int(kv[0]) + 4:
+			var e := InputEventAction.new(); e.action = "move_up"; e.pressed = f == int(kv[0]) + 2
+			Input.parse_input_event(e)
+		if f > int(kv[0]) and f % 10 == 0:
+			print("puerta f ", f, " mario ", m.global_position, " vis ", m.visible, " mod ", m.modulate.r, " cortinilla ", world.wipe.visible)
 	if f % int(OS.get_environment("EVERY")) == 0:
 		get_viewport().get_texture().get_image().save_png("/tmp/hz/%04d.png" % f)
 	if f >= int(OS.get_environment("FRAMES")):

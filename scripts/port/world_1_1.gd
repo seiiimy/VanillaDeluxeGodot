@@ -658,6 +658,11 @@ func _check_pipes() -> void:
 			mario.start_pipe(Vector2.RIGHT, ex + 16.0 - p.x, 0, true)
 			_go_through(e)
 			return
+		# Puerta (tipo 2). MEDIDO (A08_1, entrada en 4272,416): se entra pulsando arriba en el suelo
+		# con Mario a menos de 24 px del centro (x + 8); el suelo está en y + 16.
+		if e.type == 2 and Input.is_action_just_pressed("move_up") and absf(p.y - (ey + 16.0)) < 2.0 and absf(p.x - (ex + 8.0)) < 24.0:
+			enter_door(Vector2(ex + 8.0, ey + 16.0), DOOR_MODELS.get(level, "W_tobira"), func(): _load_dest(e))
+			return
 
 
 func _go_through(e: Dictionary) -> void:
@@ -665,6 +670,29 @@ func _go_through(e: Dictionary) -> void:
 	await mario.pipe_done
 	for i in PIPE_PAUSE:
 		await get_tree().physics_frame
+	_load_dest(e)
+
+
+## Puertas: modelo por nivel (la del castillo es la roja doble). APROXIMADO para el resto.
+const DOOR_MODELS := {"A08": "W_tobira_k"}
+
+
+## Entra por una puerta (ver PortDoor) y, con la pantalla ya cortándose, llama a `then`.
+func enter_door(at: Vector2, model: String, then: Callable) -> void:
+	_in_pipe = true
+	var d := PortDoor.new()
+	d.model = model
+	d.position = at
+	add_child(d)
+	mario.start_door(at.x)
+	mario.z_index = 1
+	d.open_for(mario)
+	await d.wipe_now
+	then.call()
+
+
+func _load_dest(e: Dictionary) -> void:
+	_in_pipe = true
 	wipe.visible = true
 	await wipe.run(true)
 	for i in PIPE_BLACK:
