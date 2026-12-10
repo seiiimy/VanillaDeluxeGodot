@@ -8,12 +8,15 @@ extends Node2D
 ## (ver PortMario.start_door), se oscurece y desaparece (f15-45); la puerta se cierra (acaba
 ## hacia f81) y en f84 empieza la cortinilla (negro hacia f111).
 ## Modelos: W_tobira (puerta de la casa), W_tobira_k (puerta roja doble del castillo).
-## APROXIMADO: el momento exacto de los sonidos y del oscurecido de Mario.
+## APROXIMADO: el oscurecido de Mario y los sonidos de la puerta dorada (se suponen DOOR_OPEN/CLOSE).
 signal wipe_now
 
 const T_CLOSE := 51
 const T_WIPE := 84
-const SOUNDS := {"W_tobira": "DOOR", "W_tobira_k": "KPDOOR", "W_tobira_b": "BDOOR", "W_tobira_o": "DOOR"}
+## MEDIDO (sehook, puerta del jefe del castillo): SE_OBJ_BDOOR_OPEN al pulsar arriba y
+## SE_OBJ_BDOOR_CLOSE 76 f después.
+const T_CLOSE_SND := 76
+const SOUNDS := {"W_tobira": "DOOR", "W_tobira_k": "BDOOR", "W_tobira_b": "BDOOR", "W_tobira_o": "DOOR"}
 
 var model := "W_tobira"
 var mario: Node2D
@@ -68,6 +71,7 @@ func _physics_process(_d: float) -> void:
 		if _view:
 			_view.anim_name = ""
 			_view.play(_anim_name("B"), false)
+	if _t == T_CLOSE_SND:
 		PortSound.se("SE_OBJ_%s_CLOSE" % SOUNDS.get(model, "DOOR"))
 	if _t == T_WIPE:
 		wipe_now.emit()

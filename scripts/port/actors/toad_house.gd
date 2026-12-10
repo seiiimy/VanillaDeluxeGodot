@@ -24,8 +24,8 @@ const PAL := "/BG_ncl/d_2d_A_J_jyotyu_ncl.bin"
 const T_CARDS := 170
 const CARD_GAP := 8
 const CARD_FLY := 30
-const T_HOLD := 60
-const DROP_GAP := 10
+const T_HOLD := 13   # MEDIDO por sonido: la 1.ª carta entra en su bloque a los 265 f
+const DROP_GAP := 16   # MEDIDO: SE_OBJ_CARD_SET cada 16 f
 const DROP := 12
 const GATHER := 24
 const TOGETHER := 30
@@ -136,6 +136,12 @@ func _card_slot(i: int) -> Vector2:
 
 func _physics_process(_d: float) -> void:
 	_t += 1
+	# MEDIDO (sehook): a los 141 f Toad agita la varita (SE_OBJ_STICK); en las casas de objeto
+	# también SE_OBJ_BLOCK_SET al salir el panel.
+	if _t == 141:
+		PortSound.se("SE_OBJ_STICK")
+		if type in [2, 3]:
+			PortSound.se("SE_OBJ_BLOCK_SET")
 	# MEDIDO (capturas de las cuatro casas): arriba se ven las monedas y el reloj, que baja.
 	if type == 0:
 		_green_step()
@@ -179,7 +185,7 @@ func _green_step() -> void:
 	var n := _card_nodes.size()
 	var fly0 := T_CARDS
 	var drop0 := T_CARDS + (n - 1) * CARD_GAP + CARD_FLY + T_HOLD
-	var mix0 := drop0 + (n - 1) * DROP_GAP + DROP + 10
+	var mix0 := drop0 + (n - 1) * DROP_GAP + DROP + 20   # MEDIDO: barajar 20 f tras la última
 	for i in n:
 		var c: Node2D = _card_nodes[i]
 		var a := _t - (fly0 + i * CARD_GAP)
@@ -193,12 +199,14 @@ func _green_step() -> void:
 			if dd >= 0 and dd <= DROP and c.visible and i < _blocks.size():
 				c.position = _card_slot(i).lerp(_card_slot(i) + Vector2(0, 40), float(dd) / DROP)
 				if dd == DROP:
+					PortSound.se("SE_OBJ_CARD_SET")
 					c.visible = false
 					(_blocks[i] as HouseBlock).set_question()
 	if _t == fly0:
 		_phase = "show"
 	if _t >= mix0 and _phase == "show":
 		_phase = "mix"
+		PortSound.se("SE_OBJ_BLOCK_SHUFFLE")
 	if _phase == "mix":
 		var m := _t - mix0
 		var cx := 0.0
@@ -215,6 +223,8 @@ func _green_step() -> void:
 			else:
 				k = 1.0 - clampf(float(m - GATHER - TOGETHER) / GATHER, 0.0, 1.0)
 			hb.position.x = lerpf(hb.home.x, cx, k)
+		if m == 48:
+			PortSound.se("SE_OBJ_BLOCK_SET")   # MEDIDO: 48 f después de empezar a barajar
 		if m == GATHER + TOGETHER:
 			# barajadas: cada bloque se queda con otra carta (como las nuestras están boca abajo)
 			var order := range(_cards.size())
@@ -284,9 +294,9 @@ func _award() -> void:
 ## (casilla amarilla, I03). MEDIDO en melonDS (objs y OAM):
 ## - A los 142 f de empezar sale el panel de Toad (Toad + (-24,-32)) y vuela en arco 32 f hasta
 ##   (384,56; 432) (x a 2,5 px/f; sube ~46 px sobre la recta).
-## - I02: panel azul de 64×64 (W_kinoko tiles 144) con el objeto (32×32): champiñón (0) 32 f
-##   tras llegar y luego champiñón, flor (80), caparazón azul (96), minichampiñón (112), 8 y 10 f
-##   alternos. I03: «?» de oro girando (tiles 272, 336, 400, 464: 12, 8, 8, 8 f).
+## - I02: panel azul de 64×64 (W_kinoko tiles 144) con el objeto (32×32): champiñón (0) hasta
+##   los 238 f y luego champiñón, flor (80), caparazón azul (96), minichampiñón (112) cada 9 f
+##   (ver _panel_item). I03: «?» de oro girando (tiles 272, 336, 400, 464: 12, 8, 8, 8 f).
 ## - Al golpearlo el panel pasa a rojo (208) y sale una tarjeta (tiles 16, 64×64) con el objeto,
 ##   que sube 64 px (~18 f), espera hasta los 134 f y se va volando a la derecha (1,625 px/f,
 ##   sube a 6,7 px/f con gravedad 0,625) hacia la reserva; la reserva se llena cuando sale.
@@ -308,6 +318,8 @@ var _card: Node2D
 var _card_t := -1
 var _card_v := Vector2.ZERO
 var _item := ""
+var _last_item := ""
+var _card_wait := -1
 
 
 static func kin_tex(tile: int, size: int) -> Texture2D:
@@ -330,12 +342,12 @@ func _setup_item_block() -> void:
 func _panel_item() -> String:
 	if type == 3:
 		return "mega"
-	var t := _panel_t - PANEL_FLY - 32
+	# MEDIDO (sehook): SE_OBJ_ITEM_SLOT en cada cambio, el primero a los 238 f de empezar y luego
+	# cada 9 f exactos.
+	var t := _t - (238 - 9)
 	if t < 0:
 		return "mushroom"
-	var cyc := t % 36   # 8, 10, 8, 10
-	var k := 0 if cyc < 8 else (1 if cyc < 18 else (2 if cyc < 26 else 3))
-	return ROULETTE[k]
+	return ROULETTE[(t / 9) % 4]
 
 
 func _item_step() -> void:
@@ -364,7 +376,12 @@ func _item_step() -> void:
 			_panel = hb
 		if _item == "":
 			if type == 2:
-				_panel_icon.texture = kin_tex(ITEM_TILES[_panel_item()], 32)
+				var it := _panel_item()
+				if it != _last_item:
+					if _last_item != "":
+						PortSound.se("SE_OBJ_ITEM_SLOT")   # MEDIDO: cada cambio de la ruleta
+					_last_item = it
+				_panel_icon.texture = kin_tex(ITEM_TILES[it], 32)
 			else:
 				var t := (_panel_t + 6) % 36   # empieza a mitad del primer giro (medido)
 				var acc := 0
@@ -373,6 +390,10 @@ func _item_step() -> void:
 					if t < acc:
 						_panel_spr.texture = kin_tex(f[0], 64)
 						break
+	if _card_wait > 0:
+		_card_wait -= 1
+		if _card_wait == 0:
+			_spawn_card()
 	if _card_t >= 0:
 		_card_t += 1
 		if _card_t <= 18:
@@ -395,6 +416,10 @@ func _item_hit(_b: PortBlock) -> void:
 	_item = _panel_item()
 	_panel_spr.texture = kin_tex(208, 64)
 	_panel_icon.visible = false
+	_card_wait = 14   # MEDIDO: la tarjeta (y SE_OBJ_ITEM_APPEAR) sale 14 f después del golpe
+
+
+func _spawn_card() -> void:
 	_card = Node2D.new()
 	_card.z_index = 3
 	var c := Sprite2D.new()
