@@ -635,14 +635,15 @@ func _entrance(id: int):
 ## Entradas de tubería: tipo 3 = boca hacia arriba (pulsar abajo encima), tipo 5 = boca lateral
 ## a la izquierda (andar hacia la derecha contra ella). 0x80 en ajustes = solo salida.
 func _check_pipes() -> void:
-	if not mario.is_on_floor():
-		return
+	var ground := mario.is_on_floor()
 	var p := mario.global_position
 	for e in data.entrances:
 		if e.flags & 0x80:
 			continue
 		var ex: float = e.pos.x
 		var ey: float = e.pos.y
+		if not ground and e.type != 4:
+			continue
 		if e.type == 3 and Input.is_action_pressed("move_down") and absf(p.y - ey) < 2.0 and p.x >= ex + 4.0 and p.x <= ex + 28.0:
 			# Medido: se centra a 1 px/f en x = entrada + 12 y baja 34 px a 0,75 px/f. Partida 5: a
 			# 2,16 px del centro no se mueve en x y empieza a bajar 2 fotogramas después de pulsar.
@@ -661,7 +662,29 @@ func _check_pipes() -> void:
 		# Puerta (tipo 2). MEDIDO (A08_1, entrada en 4272,416): se entra pulsando arriba en el suelo
 		# con Mario a menos de 24 px del centro (x + 8); el suelo está en y + 16.
 		if e.type == 2 and Input.is_action_just_pressed("move_up") and absf(p.y - (ey + 16.0)) < 2.0 and absf(p.x - (ex + 8.0)) < 24.0:
-			enter_door(Vector2(ex + 8.0, ey + 16.0), DOOR_MODELS.get(level, "W_tobira"), func(): _load_dest(e))
+			enter_door(Vector2(ex + 8.0, ey + 16.0), _door_model(e), func(): _load_dest(e))
+			return
+		# Tubería del techo (tipo 4, boca abajo): se entra pulsando arriba con la cabeza en la boca.
+		# APROXIMADO (simétrico de la de tipo 3 y de la salida medida: Mario sale en x + 16 con los
+		# pies en y + 14 y baja 22 px).
+		if e.type == 4 and Input.is_action_pressed("move_up") and p.x >= ex + 4.0 and p.x <= ex + 28.0:
+			var head := p.y - mario.height()
+			if head >= ey + 8.0 and head <= ey + 20.0:
+				mario.start_pipe(Vector2.UP, maxf(1.0, p.y - (ey + 14.0)), 0, false, ex + 16.0)
+				_go_through(e)
+				return
+		# Tubería lateral con la boca a la derecha (tipo 6): andar a la izquierda contra ella.
+		# APROXIMADO: reflejo de la de tipo 5 (salida medida: sale en x y anda 24 px a la derecha).
+		if e.type == 6 and Input.is_action_pressed("move_left") and absf(p.y - (ey + 32.0)) < 2.0 and p.x > ex and p.x <= ex + 25.0:
+			mario.facing = -1
+			mario.start_pipe(Vector2.LEFT, p.x - ex, 0, true)
+			_go_through(e)
+			return
+		# Minitubería (tipo 16, boca arriba, 1 casilla): solo Mario mini. APROXIMADO: como la de
+		# tipo 3 a escala (salida medida: sale en x + 8 y sube 18 px).
+		if e.type == 16 and mario.mini and Input.is_action_pressed("move_down") and absf(p.y - ey) < 2.0 and p.x >= ex + 2.0 and p.x <= ex + 14.0:
+			mario.start_pipe(Vector2.DOWN, 18.0, 1, false, ex + 8.0)
+			_go_through(e)
 			return
 
 
@@ -673,8 +696,11 @@ func _go_through(e: Dictionary) -> void:
 	_load_dest(e)
 
 
-## Puertas: modelo por nivel (la del castillo es la roja doble). APROXIMADO para el resto.
-const DOOR_MODELS := {"A08": "W_tobira_k"}
+## Puertas: MEDIDO (capturas de A07_1 y A08_1): las que llevan a otra zona (la sala del jefe) son
+## la roja doble (W_tobira_k); las que llevan a la misma zona, la dorada (W_tobira). Regla deducida
+## de esos dos niveles.
+func _door_model(e: Dictionary) -> String:
+	return "W_tobira_k" if e.dest_area > 0 and e.dest_area != area else "W_tobira"
 
 
 ## Entra por una puerta (ver PortDoor) y, con la pantalla ya cortándose, llama a `then`.

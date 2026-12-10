@@ -7,7 +7,7 @@ func _ready():
 	RomStore.load_rom_bytes(FileAccess.get_file_as_bytes(OS.get_environment("FIXTURE")))
 	var W = load("res://scripts/port/world_1_1.gd")
 	W.level = OS.get_environment("LEVEL")
-	W.area = 1
+	W.area = int(OS.get_environment("AREA")) if OS.get_environment("AREA") != "" else 1
 	world = load("res://scenes/port/world_1_1.tscn").instantiate()
 	add_child(world)
 	DirAccess.make_dir_recursive_absolute("/tmp/hz")
@@ -31,8 +31,10 @@ func _physics_process(_d):
 			var cam = world.get("camera")
 			if cam and cam.has_method("snap_to_target"):
 				cam.snap_to_target()
-		if f == int(kv[0]) + 2 or f == int(kv[0]) + 4:
-			var e := InputEventAction.new(); e.action = "move_up"; e.pressed = f == int(kv[0]) + 2
+		var act := OS.get_environment("UPKEY") if OS.get_environment("UPKEY") != "" else "move_up"
+		var hold := int(OS.get_environment("UPHOLD")) if OS.get_environment("UPHOLD") != "" else 2
+		if f == int(kv[0]) + 2 or f == int(kv[0]) + 2 + hold:
+			var e := InputEventAction.new(); e.action = act; e.pressed = f == int(kv[0]) + 2
 			Input.parse_input_event(e)
 		if f > int(kv[0]) and f % 10 == 0:
 			print("puerta f ", f, " mario ", m.global_position, " vis ", m.visible, " mod ", m.modulate.r, " cortinilla ", world.wipe.visible)
