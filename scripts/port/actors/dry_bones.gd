@@ -139,6 +139,7 @@ func _stomped(m: PortMario) -> void:
 		_st = 0
 		PortSound.se("SE_EMY_KAME_FUMU")
 	else:
+		PortSound.se("SE_EMY_KURIBO_FUMU")  # medido en melonDS: FUMU + KALON
 		_collapse()
 
 
