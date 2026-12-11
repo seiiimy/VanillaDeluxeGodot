@@ -12,18 +12,26 @@ const APPEAR_DELAY := 14
 const EMERGE_SPEED := 0.3125
 const WALK := 1.0
 const GRAVITY := 0.1875
+const STAR_VX := 1.5
+const STAR_HOP := 4.0
 var _wait := APPEAR_DELAY
 ## Megachampiñón (medido, partida 4): aparece encima del bloque 14 fotogramas después del golpe,
 ## espera 102 fotogramas y luego va dando saltitos a 1 px/f (vy 2,0 al tocar suelo, gravedad 0,1875).
 const MEGA_HOLD := 102
 const MEGA_HOP := 2.0
 var _hold := MEGA_HOLD
+var _mega_taken := false
 var _first_hop := true
 var _emerge_left := 16.0
 var _vis: Node2D
 var _area := Area2D.new()
 ## Objeto soltado desde la reserva: cae desde arriba de la pantalla, sin salir de un bloque.
 var dropped := false
+## Caída desde el almacén como MovingPowerup del MMIM (base MvL 1.7): durante 1 s sigue al jugador
+## (x del jugador, y = centro de cámara + size·0,6 u hacia arriba, size 2,8 o 3,8 si vuela) y parpadea
+## (visible si contador·4 mód 2 > 1); después cae con su física.
+var follow: Node2D = null
+var _follow_t := 0.0
 
 
 func _ready() -> void:
@@ -59,12 +67,24 @@ func _ready() -> void:
 		fs.texture = RomStore.get_obj_sprite("/obj/I_item_ncg.bin", 20, 2, 2, "/BG_ncl/d_2d_A_J_jyotyu_ncl.bin", 1)
 		fs.position = Vector2(0, -8)
 		add_child(fs)
+	elif kind == "star":
+		# Superestrella: `obj/I_item_ncg.bin` teselas 16-19 (16×16), paleta 1 del tileset común.
+		var st := Sprite2D.new()
+		st.texture = RomStore.get_obj_sprite("/obj/I_item_ncg.bin", 16, 2, 2, "/BG_ncl/d_2d_A_J_jyotyu_ncl.bin", 1)
+		st.position = Vector2(0, -8)
+		add_child(st)
 	elif kind == "shell":
 		# Caparazón azul: sprite `Shell` de la hoja de objetos de Mario vs Luigi.
 		var ss := Sprite2D.new()
 		ss.texture = PortModAssets.tex("blue_shell_item.png")
 		ss.position = Vector2(0, -8)
 		add_child(ss)
+	elif kind == "mini" or kind == "hammer" or kind == "propeller":
+		_leaf_spr = Sprite2D.new()
+		var nm: String = {"mini": "mini_mushroom.png", "hammer": "hammer_suit.png", "propeller": "propeller_0.png"}[kind]
+		_leaf_spr.texture = PortModAssets.tex(nm)
+		_leaf_spr.position = Vector2(0, -8)
+		add_child(_leaf_spr)
 	elif kind == "ice" or kind == "leaf":
 		# Flor de hielo (Mario vs Luigi) y Super Hoja (MMIM): gráficos de la copia del jugador.
 		_leaf_spr = Sprite2D.new()
@@ -87,6 +107,21 @@ var _leaf_x0 := NAN
 func _physics_process(_delta: float) -> void:
 	if kind == "leaf" and (dropped or (_wait == 0 and _emerge_left <= 0.0)):
 		_leaf_fall()
+		return
+	if follow and is_instance_valid(follow):
+		_wait = 0
+		_emerge_left = 0.0
+		z_index = 1
+		var cam := get_viewport().get_camera_2d()
+		var size_u := 3.8 if follow.get("prop_flying") else 2.8
+		var cy: float = cam.get_screen_center_position().y if cam else follow.global_position.y - 96.0
+		global_position = Vector2(follow.global_position.x, cy - size_u * 0.6 * 32.0)
+		visible = fmod(_follow_t * 4.0, 2.0) > 1.0
+		_follow_t -= 1.0 / 60.0
+		if _follow_t < 0.0:
+			follow = null
+			visible = true
+			velocity = Vector2.ZERO
 		return
 	if dropped:
 		_wait = 0
@@ -132,7 +167,24 @@ func _physics_process(_delta: float) -> void:
 		move_and_slide()
 		if is_on_wall():
 			dir = -dir
-		if global_position.y > 700:
+		if PortActors.below_level(self):
+			queue_free()
+		return
+	if kind == "star":
+		# Superestrella: avanza y rebota en el suelo (valores provisionales, sin medir en el original:
+		# 1,5 px/f y salto de 4 px/f con la gravedad medida del champiñón).
+		velocity.x = dir * STAR_VX * F
+		var svy := velocity.y / F
+		if is_on_floor():
+			svy = -STAR_HOP
+		svy = minf(svy + GRAVITY, 4.0)
+		velocity.y = svy * F
+		move_and_slide()
+		if is_on_wall():
+			dir = -dir
+		if is_on_ceiling():
+			velocity.y = 0.0
+		if PortActors.below_level(self):
 			queue_free()
 		return
 	velocity.x = dir * WALK * F
@@ -140,7 +192,7 @@ func _physics_process(_delta: float) -> void:
 	move_and_slide()
 	if is_on_wall():
 		dir = -dir
-	if global_position.y > 700:
+	if PortActors.below_level(self):
 		queue_free()
 
 
@@ -148,20 +200,33 @@ func _on_body(body: Node) -> void:
 	if body is PortMario and _wait == 0 and _emerge_left <= 0.0:
 		var ws := get_parent()
 		if (kind == "mushroom" and body.size == PortMario.Size.BIG) or (kind == "flower" and body.fire) \
-				or (kind == "ice" and body.ice) or (kind == "leaf" and body.leaf) or (kind == "shell" and body.blue):
+				or (kind == "ice" and body.ice) or (kind == "leaf" and body.leaf) or (kind == "shell" and body.blue) \
+				or (kind == "hammer" and body.hammer) or (kind == "propeller" and body.propeller) or (kind == "mini" and body.mini):
 			# Ya tiene ese poder: el objeto va a la reserva (sigue dando sus 1000 puntos).
 			if ws and "reserve" in ws:
 				ws.reserve = kind
-				PortSound.se("SE_SYS_STOCK_ITEM")
+				if kind == "mini" or kind == "hammer" or kind == "propeller":
+					PortCatalog.sfx("reserva_guardar")
+				else:
+					PortSound.se("SE_SYS_STOCK_ITEM")
 			if ws and ws.has_method("add_score"):
 				ws.add_score(1000)
 			queue_free()
 			return
 		if kind == "mega":
-			body.mega()
-		elif kind == "flower":
-			body.get_flower()
-		elif kind == "ice" or kind == "leaf" or kind == "shell":
+			# Medido (partida 4): el original registra el contacto un fotograma después.
+			if _mega_taken:
+				return
+			_mega_taken = true
+			await get_tree().physics_frame
+			await get_tree().physics_frame
+			if is_instance_valid(body):
+				body.mega()
+			queue_free()
+			return
+		elif kind == "star":
+			body.star()  # 10 s de invencibilidad con la música BGM_MUTEKI
+		elif kind == "ice" or kind == "leaf" or kind == "shell" or kind == "mini" or kind == "hammer" or kind == "propeller":
 			body.get_power(kind)
 		elif kind == "1up":
 			var ww := get_parent()
@@ -198,5 +263,5 @@ func _leaf_fall() -> void:
 		# Hoja de MMIM al estilo NSMB: fotograma según hacia dónde se balancea (izquierda, centro, derecha).
 		var c := cos(ph)
 		_leaf_spr.texture = PortModAssets.tex("leaffall_%d.png" % (1 if absf(c) < 0.4 else (0 if c < 0.0 else 2)))
-	if global_position.y > 700:
+	if PortActors.below_level(self):
 		queue_free()

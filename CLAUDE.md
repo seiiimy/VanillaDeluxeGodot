@@ -10,6 +10,8 @@
   Un actor desconocido no se sustituye por otro: se marca.
 - Prioridad por amplitud: la cola `generated/priorities.csv` manda. Verificar a fondo solo sistemas
   base y actores frecuentes.
-- Antes de dar algo por hecho: ejecutarlo. Pruebas contra melonDS: `/home/claude/test/verify_all.sh`
-  (5 partidas del 1-1; deben seguir igual).
-- Comandos: ver PROGRESS.md. Commits pequeños. Respuestas cortas en español.
+- Antes de dar algo por hecho: ejecutarlo (`tools/regresion.sh` 14/14, `tools/niveles.sh N`).
+- Flujo y herramientas: GUIA_RAPIDA.md. Plan: PLAN_OPTIMIZACION.md. Código: INDICE.md.
+- Solo recursos dados por el usuario (ROM, MMIM, Wii, MvL); MMIM manda en animaciones.
+- `legado/`: prototipo anterior, Godot lo ignora; no usar.
+- Commits pequeños. Respuestas cortas en español.

@@ -1,0 +1,11 @@
+falling
+idle
+walking
+idle
+jump-invincible
+idle
+running
+runfast
+running
+walking
+idle

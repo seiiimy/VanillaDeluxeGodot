@@ -1,0 +1,6 @@
+falling
+idle
+walking
+[propeller_up|propeller_flail]*
+drill
+idle

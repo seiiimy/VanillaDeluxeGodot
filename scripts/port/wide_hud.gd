@@ -10,7 +10,7 @@ const M := 7.0          # margen
 const DIG_H := 12.0     # alto de los números
 const ADV := 0.70       # avance de cada número (proporción del ancho de celda)
 const ITEM_ICONS := {"mushroom": "im_kinoko_02.tpl", "flower": "im_fireFlower_02.tpl",
-	"mini": "im_mameKinoko_02.tpl", "star": "im_star_02.tpl", "ice": "im_iceFlower_02.tpl"}
+	"mini": "im_mameKinoko_02.tpl", "propeller": "im_propeller_02.tpl", "star": "im_star_02.tpl", "ice": "im_iceFlower_02.tpl"}
 ## Objetos que el Wii no tiene en la reserva: se hacen con recursos originales.
 ## - mega: el champiñón del Wii recoloreado con los colores del Mega Champiñón de la DS
 ##   (sombrero amarillo-naranja, manchas rojas).
@@ -19,6 +19,10 @@ static var _made := {}
 
 var _rows := {}
 var _stars: Array[Sprite2D] = []
+## Options: reloj y Monedas Estrella visibles.
+static var show_timer := true
+static var show_stars := true
+var _timer_icon: Sprite2D
 var _box := Node2D.new()
 var _box_icon := Sprite2D.new()
 var _coin_on: Texture2D
@@ -29,7 +33,8 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	# La maqueta alinea a la derecha incluyendo la sombra (4 px a 1536 = 1 px aquí).
 	var right: float = PortCamera.GAME_SIZE.x - 1.0
-	_icon(PortWiiAssets.texture(GS, "im_marioIcon_01.tpl"), Vector2(M, M), 14.5)
+	var face := "im_luijiIcon_01.tpl" if PortMarioView.character == "luigi" else "im_marioIcon_01.tpl"
+	_icon(PortWiiAssets.texture(GS, face), Vector2(M, M), 14.5)
 	_rows["lives"] = Vector2(M + 16.0, M + 3.5)
 	_icon(PortWiiAssets.texture(GS, "im_coin_01.tpl"), Vector2(M + 2.25, M + 17.0), 10.0)
 	_rows["coins"] = Vector2(M + 16.0, M + 19.0)
@@ -43,7 +48,7 @@ func _ready() -> void:
 	var tw := _text("time", "400", true)
 	var timer := PortWiiAssets.texture(GS, "im_timer_00.tpl")
 	var tiw := 10.0 * (timer.get_width() / float(timer.get_height())) if timer else 10.0
-	_icon(timer, Vector2(right - M - tw - 3.0 - tiw, M + 1.5), 10.0)
+	_timer_icon = _icon(timer, Vector2(right - M - tw - 3.0 - tiw, M + 1.5), 10.0)
 	_rows["score"] = Vector2(right - M - tw - 3.0 - tiw - 11.0, M + 2.5)
 	_rows["score_h"] = 11.0
 	_build_box(Vector2(right - M - 21.0, M + 17.5), 21.0)
@@ -168,14 +173,19 @@ func set_values(lives: int, coins: int, score: int, time_left: int, stars: Array
 	_text("lives", "x%d" % lives)
 	_text("coins", "x%02d" % coins)
 	_text("score", "%08d" % score, true)
-	_text("time", "%03d" % time_left, true)
+	_text("time", "%03d" % time_left if show_timer else "", true)
+	if _timer_icon:
+		_timer_icon.visible = show_timer
+		_timer_icon.get_meta("shadow").visible = show_timer
 	for i in 3:
 		var t: Texture2D = _coin_on if i < stars.size() and stars[i] else _coin_off
 		_stars[i].texture = _mip(t)
 		_stars[i].get_meta("shadow").texture = _stars[i].texture
+		_stars[i].visible = show_stars
+		_stars[i].get_meta("shadow").visible = show_stars
 	var icon_name: String = ITEM_ICONS.get(item, "")
 	_box.visible = true  # el recuadro de reserva se ve siempre (vacío si no hay objeto)
-	if icon_name != "" or item in ["mega", "shell", "leaf"]:
+	if icon_name != "" or item in ["mega", "shell", "leaf", "mini", "hammer", "propeller"]:
 		var t := _mip(item_icon(item))
 		_box_icon.texture = t
 		if t:
@@ -192,9 +202,16 @@ func item_icon(kind: String) -> Texture2D:
 		var wt := PortWiiAssets.texture(SI, ITEM_ICONS[kind])
 		if wt != null or kind != "ice":
 			return wt
-	if kind == "leaf" or kind == "ice":
+	if kind == "leaf" or kind == "ice" or kind == "mini" or kind == "hammer" or kind == "propeller":
 		if not _made.has(kind):
-			var src := PortModAssets.tex("reserve_leaf.png" if kind == "leaf" else "reserve_ice.png")
+			# Iconos de reserva del mod; si faltan, el sprite del objeto en el nivel (mismo estilo Wii).
+			var src: Texture2D = null
+			for nm in {"leaf": ["reserve_leaf.png", "leaffall_1.png"], "ice": ["reserve_ice.png", "ice_flower.png"],
+					"mini": ["reserve_mini.png", "mini_mushroom.png"], "hammer": ["reserve_hammer.png", "hammer_suit.png"],
+					"propeller": ["reserve_propeller.png", "propeller_0.png"]}[kind]:
+				src = PortModAssets.tex(nm)
+				if src:
+					break
 			_made[kind] = _wii_style(src.get_image()) if src else null
 		return _made[kind]
 	if _made.has(kind):

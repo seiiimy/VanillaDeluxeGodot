@@ -117,7 +117,16 @@ static func config_for(area: String) -> Dictionary:
 const TS0_COIN := [34]
 const TS0_SOLID := [25, 55, 56]
 const TS0_HIDDEN := [177, 178, 179, 180]
-const TS0_PIPE := [112, 113, 116, 132, 158, 159, 174, 175]
+const TS0_PIPE := [112, 113, 116, 132, 158, 159, 174, 175, 128, 129, 114, 115, 117, 130, 131, 133, 124, 125, 140, 141, 206, 207, 220, 221]
+## Textura de I_dokan.nsbtx para cada tile de tubería del tileset 0 (sacado de los objetos 53-59:
+## 53 vertical boca arriba, 54 boca abajo, 55 horizontal boca izquierda, 56 boca derecha, 59 cruce).
+## Los que no están aquí (158/159/174/175) siguen el cálculo por vecinos.
+const PIPE_TEX := {112: "I_do_lu", 113: "I_do_ru", 116: "I_do_ld", 132: "I_do_rd",
+	128: "I_do_d_ld", 129: "I_do_d_rd",
+	114: "I_do_yoko_lu", 130: "I_do_yoko_ld", 117: "I_do_yoko_u", 133: "I_do_yoko_d",
+	115: "I_do_yoko_ru", 131: "I_do_yoko_rd",
+	206: "I_do_ld", 207: "I_do_rd", 220: "I_do_d_ld", 221: "I_do_d_rd",  # objeto 112: boca abajo
+	124: "I_do_kousa_y_lu", 125: "I_do_kousa_y_ru", 140: "I_do_kousa_y_ld", 141: "I_do_kousa_y_rd"}
 const USED_BLOCK_MAP16 := 24  # bloque vacío (comprobado píxel a píxel con el original)
 const PIPE_TEXTURES := "/polygon_unit/I_dokan.nsbtx"
 const ANIM_TILES := "/BG_ncg/d_2d_TEN_A_J_jyotyu_ncg.bin"
@@ -131,8 +140,8 @@ const TILE_ANIMS := {
 # Contenido de bloques según el map16, comprobado golpeándolos en el juego original (melonDS):
 # 64 = Superchampiñón, 71 = moneda, 77 = Megachampiñón; ladrillos 84/85/86 = una moneda.
 # 81 = ladrillo con champiñón/flor (comprobado en melonDS, ladrillo (118,24) del 1-1). 83 = champiñón 1UP (ladrillo (105,13), comprobado).
-const QBLOCK_CONTENTS := {64: "mushroom", 71: "coin", 77: "mega"}
-const BRICK_CONTENTS := {80: "", 81: "mushroom", 83: "1up", 84: "coin", 85: "coin", 86: "coin"}
+const QBLOCK_CONTENTS := {64: "mushroom", 65: "star", 71: "coin", 77: "mega"}  # 65/82 = estrella (orden de contenidos de los objetos 30–43 y 44–52 del tileset común)
+const BRICK_CONTENTS := {80: "", 81: "mushroom", 82: "star", 83: "1up", 84: "coin", 85: "coin", 86: "coin"}
 
 var _get: Callable
 var _tiles := PackedByteArray()
@@ -186,11 +195,16 @@ func build(cfg: Dictionary = LEVEL_1_1) -> Dictionary:
 		var r := _render_object(ts, num, w, h)
 		for c in r.cells:
 			cells[Vector2i(x, y) + c] = r.cells[c]
+		if OS.get_environment("OBJDBG") != "" and ts == 0 and num >= int(OS.get_environment("OBJDBG")) and num < int(OS.get_environment("OBJDBG")) + 20:
+			print("objdbg ts%d obj%d (%d,%d): %s" % [ts, num, x, y, r.cells])
+		var obj_polys := []
 		for poly in r.slopes:
 			var moved := PackedVector2Array()
 			for p in poly:
 				moved.append((p + Vector2(x, y)) * TILE)
-			slopes.append(moved)
+			obj_polys.append(moved)
+		for mp in _merge_slope_chain(obj_polys):
+			slopes.append(_extend_top(mp))
 		for c in r.slope_cells:
 			slope_cells[Vector2i(x, y) + c] = true
 
@@ -203,14 +217,19 @@ func build(cfg: Dictionary = LEVEL_1_1) -> Dictionary:
 		"size_tiles": size, "terrain": null, "solid_rects": [], "cap_rects": [], "slopes": slopes,
 		"coins": [], "qblocks": [], "bricks": [], "hidden": [], "pipes": [], "pipe_groups": [],
 		"sprites": [], "entrances": [], "view": Rect2(), "time": 400,
-		"backgrounds": [], "textures": {},
+		"backgrounds": [], "textures": {}, "views": [], "zones": {}, "water": [],
 	}
 
 	var img := Image.create_empty(size.x * TILE, size.y * TILE, false, Image.FORMAT_RGBA8)
 	var solid := {}
+	if OS.get_environment("TILEDBG") != "":
+		var tb := OS.get_environment("TILEDBG").split(",")
+		_tiledbg = Rect2i(int(tb[0]), int(tb[1]), int(tb[2]) - int(tb[0]), int(tb[3]) - int(tb[1]))
 	for c in cells:
 		var id: int = cells[c]
 		var kind := _kind(id)
+		if _tiledbg.has_point(c):
+			print("TILE %s id %d kind %s beh %08x" % [c, id, kind, _behavior(id)])
 		match kind:
 			"coin":
 				result.coins.append(c)
@@ -226,15 +245,30 @@ func build(cfg: Dictionary = LEVEL_1_1) -> Dictionary:
 				continue
 			"pipe":
 				result.pipes.append(c)
+				_pipe_ids[c] = id
 				continue
 		# Tiles con comportamiento de pendiente fuera de un objeto pendiente (p. ej. la esquina donde
 		# la cuesta se une al llano): el original los pisa como suelo plano (medido en el 1-1).
 		if kind == "solid" and not slope_cells.has(c):
 			solid[c] = true
+		elif kind == "slope" and not slope_cells.has(c) and _tile_slope(id, c) != null:
+			# Pendiente suelta (p. ej. el borde redondeado de una plataforma seta, 1-3): el original
+			# la sigue según el tipo de pendiente del tile (CollisionMgr::SlopeType, medido en melonDS A03_1).
+			slopes.append(_tile_slope(id, c))
 		elif kind == "slope" and not slope_cells.has(c):
 			# Remate de cuesta: suelo plano, pero 1 px más estrecho del lado de la cuesta (medido: Mario
 			# no aterriza en él con el pie a 0,96 px dentro; el original sigue la cuesta por el centro).
 			var r := Rect2(Vector2(c) * TILE, Vector2(TILE, TILE))
+			# Si el remate queda bajo la superficie de una cuesta (escalones de relleno debajo de ella),
+			# no se pone: su esquina asomaba 1 px por encima de la cuesta y los enemigos chocaban ahí
+			# (trazas de melonDS, A04_1).
+			var under := false
+			for poly in slopes:
+				if Geometry2D.is_point_in_polygon(Vector2(c) * TILE + Vector2(TILE / 2.0, 1.0), poly):
+					under = true
+					break
+			if under:
+				continue
 			if slope_cells.has(c + Vector2i(-1, 0)):
 				r = r.grow_individual(-1, 0, 0, 0)
 			if slope_cells.has(c + Vector2i(1, 0)):
@@ -266,6 +300,7 @@ func build(cfg: Dictionary = LEVEL_1_1) -> Dictionary:
 	# Bloque 0: ajustes (tiempo en +4). Bloque 5: entradas. Bloque 6: sprites. Bloque 7: vistas.
 	if blocks[0].size() >= 6:
 		result.time = _u16(blocks[0], 4)
+		result.start_entrance = blocks[0][0]  # StageHeader::entrances[0] (NSMB-Code-Reference)
 	var en: PackedByteArray = blocks[5]
 	for k in range(0, en.size() - 19, 20):
 		# +8 número, +9 zona destino, +12 entrada destino, +14 tipo (3 tubería arriba, 4 abajo,
@@ -281,6 +316,51 @@ func build(cfg: Dictionary = LEVEL_1_1) -> Dictionary:
 	var vw: PackedByteArray = blocks[7]
 	if vw.size() >= 8:
 		result.view = Rect2(_u16(vw, 0), _u16(vw, 2), _u16(vw, 4), _u16(vw, 6))
+	# Vistas (bloque 7, 16 bytes cada una: x, y, ancho, alto en px) y agua: el sprite 316 marca la
+	# altura de la superficie (su Y) y el agua llena la vista que lo contiene desde ahí hasta abajo.
+	# Está en las 7 zonas submarinas (tileset W_M_suichu) y en 2 más; en las totalmente submarinas
+	# su Y coincide con el borde superior de la vista.
+	result.views = []
+	result.view_bgm = []  # StageView.bgmID (NSMB-Code-Reference: byte 10 de cada vista) = número de secuencia
+	for k in range(0, vw.size() - 15, 16):
+		result.views.append(Rect2(_u16(vw, k), _u16(vw, k + 2), _u16(vw, k + 4), _u16(vw, k + 6)))
+		result.view_bgm.append(vw[k + 10])
+	# Zonas (bloque 8, StageZone de NSMB-Code-Reference: x, y, ancho, alto en px, id): las usan el
+	# generador de Lakitu y otros sprites que se limitan a una zona.
+	result.zones = {}
+	if blocks.size() > 8:
+		var zb: PackedByteArray = blocks[8]
+		for k in range(0, zb.size() - 11, 12):
+			result.zones[int(zb[k + 8])] = Rect2(_u16(zb, k), _u16(zb, k + 2), _u16(zb, k + 4), _u16(zb, k + 6))
+	result.water = []
+	for s in result.sprites:
+		# 316 ("Water FG effect", zonas submarinas enteras) y 231 ("Water", agua real con superficie):
+		# los dos marcan la altura del agua con su Y y llenan la vista que los contiene hacia abajo.
+		if s.type != 316 and s.type != 231:
+			continue
+		var p := Vector2(s.cell) * TILE
+		var zone := Rect2()
+		for v: Rect2 in result.views:
+			if p.x >= v.position.x and p.x < v.end.x and p.y >= v.position.y and p.y < v.end.y:
+				zone = Rect2(v.position.x, p.y, v.size.x, v.end.y - p.y)
+				break
+		if zone.size == Vector2.ZERO:
+			zone = Rect2(0, p.y, size.x * TILE, size.y * TILE - p.y)
+		result.water.append(zone)
+
+	# Caminos (bloque 10: id, nodo inicial, nº de nodos; bloque 12: nodos de 16 bytes con x, y y
+	# velocidad en 1/4096 px/f). Los usa el autoscroll (sprite 218).
+	result.paths = {}
+	var ph: PackedByteArray = blocks[10]
+	var pn: PackedByteArray = blocks[12]
+	for k in range(0, ph.size() - 7, 8):
+		var nodes := []
+		for n in _u16(ph, k + 4):
+			var o := (_u16(ph, k + 2) + n) * 16
+			if o + 16 > pn.size():
+				break
+			nodes.append({"pos": Vector2(_u16(pn, o), _u16(pn, o + 2)), "speed": NdsRom.u32(pn, o + 4), "accel": _u16(pn, o + 8)})
+		result.paths[ph[k]] = nodes
 
 	for b in cfg.backgrounds:
 		result.backgrounds.append({"image": _render_background(b), "kx": b.kx, "c": b.c, "bands": b.get("bands", []), "first_once": b.get("first_once", false)})
@@ -355,6 +435,31 @@ func _m16_entry(id: int):
 		return null
 	return _map16[2][id - 1024] if id - 1024 < _map16[2].size() else null
 
+
+var _tiledbg := Rect2i()
+## Superficie de un tile con comportamiento de pendiente (TileType::Slope, tipo en el byte bajo):
+## alturas izquierda/derecha dentro del tile (0 = arriba). null si es plano (Edge) o no se
+## conoce (1x2, techo).
+func _tile_slope(id: int, c: Vector2i) -> Variant:
+	var b := _behavior(id)
+	if b & 0x400000:
+		return null
+	var t := b & 0xFF
+	var lr: Array
+	match t:
+		0: lr = [16, 0]
+		1: lr = [0, 16]
+		2: lr = [16, 8]
+		3: lr = [8, 0]
+		4: lr = [0, 8]
+		5: lr = [8, 16]
+		11, 12, 13, 14: lr = [16 - 4 * (t - 11), 12 - 4 * (t - 11)]
+		15, 16, 17, 18: lr = [4 * (t - 15), 4 * (t - 14)]
+		_: return null
+	var p := Vector2(c) * TILE
+	var drop := 3.0 * absf(float(lr[0] - lr[1])) / TILE  # igual que las pendientes de objeto
+	return PackedVector2Array([p + Vector2(0, minf(lr[0] + drop, TILE)), p + Vector2(TILE, minf(lr[1] + drop, TILE)),
+		p + Vector2(TILE, TILE), p + Vector2(0, TILE)])
 
 func _behavior(id: int) -> int:
 	if id >= 256 and id < 1024:
@@ -601,6 +706,81 @@ static func _merge_rects(solid: Dictionary) -> Array:
 
 ## Cada tubería (grupo de casillas de tubería conectadas) va aparte del terreno para que Mega Mario
 ## pueda romperla: rectángulo en casillas e imagen propia.
+var _pipe_ids := {}
+
+
+## Une los triángulos de una misma cuesta (uno por cada 2×1 casillas) en un solo polígono. Separados,
+## cada uno deja un borde vertical en la unión y los enemigos chocaban ahí y se daban la vuelta; en el
+## original la cuesta es continua (trazas de melonDS, A04_1). Solo une triángulos de suelo (ángulo
+## recto abajo) encadenados con la misma pendiente.
+## La cuesta se baja 3·pendiente px para el pie de ±3 px (ver _render_slope); arriba eso dejaba un
+## escalón de 3 px con el llano. Se prolonga la superficie 3 px hacia el lado alto (hasta la altura
+## del llano), como sigue el original la cuesta por el centro (melonDS, A01_3: el Goomba baja la
+## cuesta de 45° sin caer).
+func _extend_top(poly: PackedVector2Array) -> PackedVector2Array:
+	var hi_i := 0
+	for i in poly.size():
+		if poly[i].y < poly[hi_i].y:
+			hi_i = i
+	var hi := poly[hi_i]
+	var lo := Vector2.INF
+	for q in poly:
+		if not is_equal_approx(q.x, hi.x) and (lo == Vector2.INF or q.y < lo.y or (is_equal_approx(q.y, lo.y) and absf(q.x - hi.x) < absf(lo.x - hi.x))):
+			lo = q
+	if lo == Vector2.INF or is_equal_approx(lo.y, hi.y):
+		return poly
+	var sx := signf(hi.x - lo.x)
+	var k := absf(hi.y - lo.y) / absf(hi.x - lo.x)
+	var out := PackedVector2Array()
+	for i in poly.size():
+		var q := poly[i]
+		if i == hi_i:
+			out.append(Vector2(q.x + 3.0 * sx, q.y - 3.0 * k))
+		elif is_equal_approx(q.x, hi.x):
+			out.append(Vector2(q.x + 3.0 * sx, q.y))
+		else:
+			out.append(q)
+	return out
+
+
+func _merge_slope_chain(polys: Array) -> Array:
+	if polys.size() < 2:
+		return polys
+	var surf := []  # [inicio, fin] de la superficie de cada triángulo
+	for poly in polys:
+		if poly.size() != 3:
+			return polys
+		var ys := [poly[0].y, poly[1].y, poly[2].y]
+		var bottom: float = ys.max()
+		var top_pts := []
+		for q in poly:
+			if q.y < bottom or top_pts.is_empty():
+				top_pts.append(q)
+		var low := []
+		for q in poly:
+			if is_equal_approx(q.y, bottom):
+				low.append(q)
+		if low.size() != 2:
+			return polys
+		# superficie: el punto alto y el punto bajo que no está en la vertical del alto
+		var hi: Vector2 = poly[ys.find(ys.min())]
+		var lo: Vector2 = low[0] if not is_equal_approx(low[0].x, hi.x) else low[1]
+		surf.append([hi, lo] if hi.x < lo.x else [lo, hi])
+	surf.sort_custom(func(a, b): return a[0].x < b[0].x)
+	for i in range(1, surf.size()):
+		if not surf[i][0].is_equal_approx(surf[i - 1][1]):
+			return polys
+	var a0: Vector2 = surf[0][0]
+	var a1: Vector2 = surf[-1][1]
+	var bottom := maxf(a0.y, a1.y)
+	var out := PackedVector2Array([a0, a1])
+	if not is_equal_approx(a1.y, bottom):
+		out.append(Vector2(a1.x, bottom))
+	if not is_equal_approx(a0.y, bottom):
+		out.append(Vector2(a0.x, bottom))
+	return [out]
+
+
 func _pipe_groups(pipes: Array) -> Array:
 	var left := {}
 	for c in pipes:
@@ -623,16 +803,18 @@ func _pipe_groups(pipes: Array) -> Array:
 			r = r.merge(Rect2i(c, Vector2i.ONE))
 		var img := Image.create_empty(r.size.x * TILE, r.size.y * TILE, false, Image.FORMAT_RGBA8)
 		var local := []
+		var ids := {}
 		for c in cells:
 			local.append(c - r.position)
-		_paint_pipes(img, local)
+			ids[c - r.position] = _pipe_ids.get(c, 0)
+		_paint_pipes(img, local, ids)
 		groups.append({"rect": r, "image": img, "cells": cells})
 	return groups
 
 
 ## Las tuberías de NSMB DS no están en los tiles del nivel: el juego las dibuja como polígonos
 ## con las texturas de `polygon_unit/I_dokan.nsbtx` (I_do_lu/ru = boca, I_do_ld/rd = cuerpo).
-func _paint_pipes(img: Image, pipes: Array) -> void:
+func _paint_pipes(img: Image, pipes: Array, ids := {}) -> void:
 	var tex := NitroModel.new().parse_btx(NdsRom.lz77(_get.call(PIPE_TEXTURES)))
 	if tex.is_empty():
 		return
@@ -642,7 +824,7 @@ func _paint_pipes(img: Image, pipes: Array) -> void:
 	for c in pipes:
 		var is_top := not pipe_set.has(c + Vector2i(0, -1))
 		var is_left := not pipe_set.has(c + Vector2i(-1, 0))
-		var name := "I_do_%s%s" % ["l" if is_left else "r", "u" if is_top else "d"]
+		var name: String = PIPE_TEX.get(ids.get(c, 0), "I_do_%s%s" % ["l" if is_left else "r", "u" if is_top else "d"])
 		var t: Image = tex.get(name)
 		if t:
 			img.blend_rect(t, Rect2i(0, 0, TILE, TILE), c * TILE)
