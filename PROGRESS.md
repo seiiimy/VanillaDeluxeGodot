@@ -1,5 +1,43 @@
 # PROGRESS
 
+## Pendientes para el agente (11 dic 2026) — leer antes de empezar
+Reglas: CLAUDE.md. Medir siempre en melonDS antes de dar algo por hecho (GUIA_RAPIDA.md, sección
+«Comparar con el original»). Respuestas cortas: el usuario tiene poco uso semanal; ir directo, una
+tanda por sesión, pruebas (`tools/regresion.sh` 14/14, `tools/finales.sh` 9/9) solo al final.
+
+Arreglar, en este orden (de más barato a más caro):
+1. **Torre (A07) en vista ancha**: franja gris en el borde izquierdo (el fondo no llega a x < 0 de la
+   vista). Extender el fondo o limitar la cámara como en el original. Se ve en autoplay LEVEL=A07.
+2. **1-1, banderín**: al llegar a la meta hay una textura con fallo (lo vio el usuario en el vídeo,
+   justo después de agarrar el banderín: bandera, castillo o cartel «Course Clear»). Capturar con
+   autoplay LEVEL=A01 (META en f 1516) y comparar con el original.
+3. **1-A (A06_2) en vista ancha**: banda rara de agua en la parte de abajo (efecto de agua FG,
+   sprites 316/317). Revisar con autoplay LEVEL=A06.
+4. **Pantalla de título**: el logo sale cortado arriba en el primer segundo (al caer). Comprobar
+   contra el original si es la animación o un recorte del port.
+5. **Animación de textura .nsbta** (no se lee): llamarada de Bowser (`koopafire1`), quizá otros
+   modelos. Añadir el lector y usarlo en PortNitroSprite.
+6. **Escenas del castillo**: Bowser Jr. antes del combate (en el original: KPJR_LAUGH, salta, rompe
+   bloques y se va; luego Bowser aparece) y Bowser esqueleto al final. Medir con el castillo cargado
+   de verdad (`reghook 0201f53c 1 7 2 2`, ver GUIA_RAPIDA) — sin eso la escena se cuelga.
+7. Menores: Bowser se adelanta ~1 f al encadenar dos `kp_walk`; generador de Sushi midió una vez
+   181 f en vez de 241; Sushi movimiento 0 y Super Dry Bones (BIG_DOWN_TIME) sin medir (no salen
+   en el mundo 1).
+8. Ya anotados en GUIA_RAPIDA (mundo 1): saltito de Goomba/Koopa en uniones de cuesta (A04_1),
+   Paratroopa vertical, balancín con peso de enemigos, caídas de Goomba/Koopa en A02_1.
+
+Hecho en la sesión del 10-11 dic: sonidos medidos (Mini Mario, puertas, pisotones), Huesitos y
+Cheep Cheep a 0,5, Sushi y generador medidos (1-A), Bowser medido (entrada, acciones en orden,
+saltos, llamaradas; el orden es el mismo en cada partida), intro en vista ancha.
+
+### Grabar vídeos para el usuario (1080p real, sin textos)
+- `override.cfg` temporal en la raíz (NO subirlo): viewport 384×216, ventana 1920×1080,
+  `window/stretch/mode="canvas_items"`, `scale_mode="fractional"`; xvfb con `-s "-screen 0 1920x1080x24"`.
+- `--write-movie salida.avi --fixed-fps 60` con `WIDE=1`, WII_DIR y MOD_ASSETS.
+- Menú → partida nueva → intro → mapa: `port_tests/menu_map_video.tscn` con `MENU_TEST=1 MENU_SAVE='{}'`.
+- Nivel: `port_tests/autoplay.tscn` (LEVEL, POWER, FRAMES). Cortar antes del fallo del punto 2.
+- Montar con ffmpeg (fundidos de 0,25 s, crf 17, 60 fps). Borrar los temporales al terminar.
+
 ## Plan para las próximas sesiones (8 dic 2026)
 Reglas de trabajo: modo ancho primero (DS después), tandas pequeñas, comprobar con números
 (diferencias de píxeles, `regresion.sh` 14/14, `niveles.sh N`), capturas/vídeo solo al final de cada tanda.
