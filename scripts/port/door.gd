@@ -8,7 +8,8 @@ extends Node2D
 ## (ver PortMario.start_door), se oscurece y desaparece (f15-45); la puerta se cierra (acaba
 ## hacia f81) y en f84 empieza la cortinilla (negro hacia f111).
 ## Modelos: W_tobira (puerta de la casa), W_tobira_k (puerta roja doble del castillo).
-## APROXIMADO: el oscurecido de Mario y los sonidos de la puerta dorada (se suponen DOOR_OPEN/CLOSE).
+## La dorada (casa I02) también: SE_OBJ_DOOR_OPEN al pulsar y SE_OBJ_DOOR_CLOSE 76 f después.
+## APROXIMADO: el oscurecido de Mario.
 signal wipe_now
 
 const T_CLOSE := 51

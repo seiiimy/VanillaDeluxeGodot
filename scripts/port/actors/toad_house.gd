@@ -163,7 +163,8 @@ func _physics_process(_d: float) -> void:
 ## en el suelo entre x 272 y 303; anda a x 288. Modelo /enemy/W_tobira (ver PortDoor).
 var _leaving := false
 func _check_door() -> void:
-	if _leaving or world == null or world.data.entrances.size() < 2:
+	# MEDIDO: a los 116 f la puerta aún no abre; a los ~450 sí. Se permite desde que Toad agita la varita.
+	if _leaving or world == null or world.data.entrances.size() < 2 or _t < 141:
 		return
 	var m: PortMario = world.mario
 	if m == null or not m.is_on_floor() or m.state != PortMario.State.NORMAL:
