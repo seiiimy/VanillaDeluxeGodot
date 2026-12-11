@@ -1,19 +1,35 @@
 class_name PortSushi
 extends PortEnemy
 ## Sushi, el tiburón (sprite 67), y su generador (sprite 247, clase interna Spawner).
-## Modelo `enemy/hojiro.nsbmd`, animación `swim` (hojiro.nsbca).
-## Datos (spritedb de NSMBHD): nibble 11 (byte 2 bajo) = movimiento: 0 ida y vuelta, 2 el del
-## generador, 3 el del nivel; nibble 8 (byte 3 alto) = velocidad.
-## Movimiento (APROXIMADO, no medido):
-## - 0: ida y vuelta ±64 px alrededor de su punto a 0,5 px/f.
-## - 2: cruza la pantalla en línea recta hacia el lado de Mario a 1,25 px/f y desaparece al salir.
-## - 3: va hacia Mario a 1 px/f acercándose a su altura (0,25 px/f); si se pasa 96 px, da la vuelta.
+## Modelo `enemy/hojiro.nsbmd`, animación `swim` (hojiro.nsbca, 51 cuadros).
+## Datos (spritedb de NSMBHD): nibble 11 (byte 2 bajo) = movimiento; nibble 8 (byte 3 alto) = velocidad.
+## MEDIDO en melonDS (1-A, A06_2; objs, contador de animación +0x488 y cámara 0x2085AB4):
+## - Movimiento 3 (los del nivel): se activa cuando el borde izquierdo de la cámara llega a 368 px
+##   antes de su casilla; entonces aparece por la izquierda (cámara − 32) en un carril fijo:
+##   vista + 240 si Mario está por encima de vista + 163, si no vista + 112. Nunca cambia de altura.
+## - Todos los Sushi hacen lo mismo: se deslizan frenando 1/32 px/f desde v0 hasta pararse, esperan,
+##   se preparan 7 f (animación a 3) y embisten a vd frenando 1/32 hasta vc. Animación a 2 al
+##   deslizarse y parado; en la embestida empieza en 3 y baja 1/16 por fotograma hasta 1.
+##   Tipos (v0, vd, vc, fotograma de la embestida): del nivel 2,5 / 1,5 / 1,5 / 105;
+##   generador rápido 2 / 3 / 2 / 81; generador lento 1 / 2 / 1 / 57.
+## - Desaparecen al pasar cámara + 399 (hacia la derecha) o cámara − 146 (hacia la izquierda).
+## - Movimiento 0 (ida y vuelta ±64 px a 0,5 px/f): APROXIMADO, no aparece en el mundo 1.
 ## No se puede pisar; lo derriban los proyectiles, la estrella y Mega Mario (+200).
+
+const DECEL := 1.0 / 32.0
+const WINDUP := 7
 
 var movement := 3
 var speed_sel := 0
-var _vx := 0.0
 var _center := 0.0
+## Parámetros de la embestida (ver arriba); los fija setup() o el generador.
+var v0 := 2.5
+var vd := 1.5
+var vc := 1.5
+var t_dash := 105
+var _lt := -1
+var _v := 0.0
+var _launched := false
 
 
 func setup(data: PackedByteArray) -> void:
@@ -26,6 +42,20 @@ func _setup() -> void:
 	hit_box = Rect2(-22, -16, 44, 14)
 	_center = position.x
 	view = add_model("/enemy/hojiro.nsbmd", "/enemy/hojiro.nsbca", "swim")
+	if movement == 3:
+		uses_spawn_window = false
+		visible = false
+
+
+## Borde superior de la vista del nivel donde está (los carriles se miden desde ahí).
+func _view_top() -> float:
+	var w := world()
+	var d = w.get("data") if w else null
+	if d is Dictionary:
+		for v: Rect2 in d.get("views", []):
+			if v.has_point(position):
+				return v.position.y
+	return position.y - 128.0
 
 
 func _face() -> void:
@@ -37,33 +67,57 @@ func _on_activate() -> void:
 	_face()
 
 
-func _speed() -> float:
-	var base := 1.25 if movement == 2 else (0.5 if movement == 0 else 1.0)
-	return base * (1.0 + 0.25 * speed_sel)
+func current_hit_box() -> Rect2:
+	return hit_box if _launched or movement == 0 else Rect2()
+
+
+func _vulnerable() -> bool:
+	return _launched or movement == 0
+
+
+## Lanza un Sushi del generador o del nivel: aparece en `at` mirando hacia `d`.
+func launch(at: Vector2, d: int) -> void:
+	position = at
+	dir = d
+	_lt = 0
+	_v = v0
+	_launched = true
+	visible = true
+	_face()
+	if view:
+		view.speed = 2.0
 
 
 func _step() -> void:
-	var m := mario()
-	match movement:
-		0:
-			position.x += dir * _speed()
-			if absf(position.x - _center) > 64.0:
-				dir = -dir
-				_face()
-		2:
-			position.x += dir * _speed()
-			if not on_screen(64.0):
-				queue_free()
-		_:
-			if m:
-				if (m.global_position.x - global_position.x) * dir < -96.0:
-					dir = -dir
-					_face()
-				position.y = move_toward(position.y, m.global_position.y - 2.0, 0.25)
-			position.x += dir * _speed()
-			if not on_screen(200.0):
-				position = _spawn_pos
-				active = false
+	if movement == 0:
+		position.x += dir * 0.5 * (1.0 + 0.25 * speed_sel)
+		if absf(position.x - _center) > 64.0:
+			dir = -dir
+			_face()
+		return
+	var l := cam_left()
+	if not _launched:
+		# Del nivel: espera a que la cámara llegue (borde izquierdo = casilla − 368).
+		if l >= _center - 8.0 - 368.0:
+			var m := mario()
+			var top := _view_top()
+			var lane := 240.0 if m and m.global_position.y < top + 163.0 else 112.0
+			launch(Vector2(l - 32.0, top + lane), 1)
+		return
+	_lt += 1
+	if _lt < t_dash:
+		_v = maxf(_v - DECEL, 0.0)
+		if view:
+			view.speed = 3.0 if _lt >= t_dash - WINDUP else 2.0
+	elif _lt == t_dash:
+		_v = vd
+	else:
+		_v = maxf(_v - DECEL, vc)
+	if _lt >= t_dash and view:
+		view.speed = maxf(3.0 - (_lt - t_dash + 1) / 16.0, 1.0)
+	position.x += dir * _v
+	if (dir > 0 and position.x - l >= 399.0) or (dir < 0 and position.x - l <= -146.0):
+		queue_free()
 
 
 func _on_defeat() -> void:
@@ -74,36 +128,53 @@ func debug_state() -> String:
 	return "Sushi(m%d %s d%d)" % [movement, global_position.round(), dir]
 
 
-## Generador de Sushi (sprite 247): con Mario en su zona (nibble 8-9 = byte 3, la zona del nivel)
-## lanza un Sushi (movimiento 2) desde el borde de la pantalla a la altura de Mario.
-## APROXIMADO: las zonas del nivel no están en los datos del port, así que se activa mientras Mario
-## está a menos de una pantalla en horizontal del generador; uno cada 240 f, como mucho 1 a la vez.
+## Generador de Sushi (sprite 247; byte 3 = zona del nivel). MEDIDO en melonDS (1-A, A06_2):
+## mientras la vista toca su zona, cada 241 f lanza una pareja desde la derecha (hacia la izquierda):
+## uno rápido en cámara + 320 y uno lento en cámara + 304, en uno de tres pares de carriles
+## (zona + 96/192, 144/240, 224/128). El primero sale al entrar la vista en la zona.
+## (Una vez se midió un intervalo de 181 f; se usa 241.)
 class Spawner extends Node2D:
-	const EVERY := 240
-	var _t := 120
-	var _last: Node = null
+	const EVERY := 241
+	const LANES := [[96.0, 192.0], [144.0, 240.0], [224.0, 128.0]]
+	var zone_id := 0
+	var _zone := Rect2()
+	var _t := EVERY
+
+	func _ready() -> void:
+		var w := get_parent()
+		var d = w.get("data") if w else null
+		if d is Dictionary and d.get("zones", {}).has(zone_id):
+			_zone = d.zones[zone_id]
+		else:
+			_zone = Rect2(global_position.x - 256.0, -100000, 512.0, 200000)
 
 	func _physics_process(_d: float) -> void:
 		var w := get_parent()
 		var m = w.get("mario") if w else null
 		if m == null or not is_instance_valid(m) or m.state == PortMario.State.DEAD:
 			return
-		if absf(m.global_position.x - global_position.x) > 256.0:
+		var cam := get_viewport().get_camera_2d()
+		if cam == null or not cam.has_method("ds_left"):
 			return
-		if _last and is_instance_valid(_last):
+		var l: float = cam.ds_left()
+		if l + 256.0 < _zone.position.x or l > _zone.end.x:
+			_t = EVERY
 			return
 		_t += 1
 		if _t < EVERY:
 			return
 		_t = 0
-		var cam := get_viewport().get_camera_2d()
-		var l: float = cam.ds_left() if cam and cam.has_method("ds_left") else m.global_position.x - 128.0
-		var from_right: bool = m.velocity.x >= 0.0
+		var pair: Array = LANES[randi() % LANES.size()]
+		_spawn(w, Vector2(l + 320.0, _zone.position.y + pair[0]), 2.0, 3.0, 2.0, 81)
+		_spawn(w, Vector2(l + 304.0, _zone.position.y + pair[1]), 1.0, 2.0, 1.0, 57)
+
+	func _spawn(w: Node, at: Vector2, a: float, b: float, c: float, td: int) -> void:
 		var s := PortSushi.new()
 		s.movement = 2
-		s.dir = -1 if from_right else 1
-		s.position = Vector2(l + 256.0 + 40.0 if from_right else l - 40.0, m.global_position.y - 4.0)
 		s.uses_spawn_window = false
+		s.v0 = a
+		s.vd = b
+		s.vc = c
+		s.t_dash = td
 		w.add_child(s)
-		s._face()
-		_last = s
+		s.launch(at, -1)

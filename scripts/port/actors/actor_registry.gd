@@ -366,7 +366,9 @@ static func _enemy(world: Node, s: Dictionary, kind: String, p: Dictionary, pos:
 			su.setup(s.data)
 			n = su
 		"sushi_spawner":
-			n = PortSushi.Spawner.new()
+			var ssp := PortSushi.Spawner.new()
+			ssp.zone_id = s.data[3]
+			n = ssp
 		"pipe_generator":
 			var g := PortPipeGenerator.new()
 			g.setup(s.data, world.data.get("pipe_groups", []), cell)
