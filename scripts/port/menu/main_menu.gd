@@ -1537,9 +1537,13 @@ func _play_intro() -> void:
 	it.set("who", PortMarioView.character)
 	var vs := get_viewport().get_visible_rect().size
 	var k := floorf(minf(vs.x / 256.0, vs.y / 192.0))
-	it.set("render_scale", clampi(int(k), 1, 4))   # 3D a la resolución de la ventana
-	it.scale = Vector2.ONE * maxf(1.0, k)
-	it.position = ((vs - Vector2(256, 192) * it.scale) / 2.0).floor()
+	# Vista ancha (sin pantalla inferior): la intro en 16:9 llenando la altura.
+	var wide: bool = not load("res://scripts/port/world_1_1.gd").show_bottom
+	var iw := 342.0 if wide else 256.0
+	it.set("wide", wide)
+	it.set("render_scale", clampi(int(ceilf(vs.y / 192.0)), 1, 4))   # 3D a la resolución de la ventana
+	it.scale = Vector2.ONE * (vs.y / 192.0 if wide else maxf(1.0, k))
+	it.position = ((vs - Vector2(iw, 192) * it.scale) / 2.0).floor()
 	layer.add_child(it)
 	_fade.color.a = 0.0
 	await it.finished

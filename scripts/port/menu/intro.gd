@@ -54,6 +54,10 @@ var _done := false
 var who := "mario"
 ## Resolución interna (×N): el 3D y los planos se dibujan a la escala de la ventana.
 var render_scale := 1
+## Vista ancha (16:9): se ve 43 px más del escenario a cada lado (342×192).
+var wide := false
+var EX := 0
+var W := 256
 
 
 static func load_track() -> Dictionary:
@@ -67,7 +71,9 @@ static func load_track() -> Dictionary:
 func _ready() -> void:
 	T = load_track()
 	LENGTH = int(T.get("length", LENGTH))
-	_sv.size = Vector2i(256, 192) * render_scale
+	EX = 43 if wide else 0
+	W = 256 + 2 * EX
+	_sv.size = Vector2i(W, 192) * render_scale
 	_sv.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	_sv.own_world_3d = true
 	_sv.transparent_bg = true
@@ -109,10 +115,10 @@ func _ready() -> void:
 	_sv.add_child(front)
 	front.add_child(_ground)
 	_flash.color = Color(1, 1, 1, 0)
-	_flash.size = Vector2(256, 192)
+	_flash.size = Vector2(W, 192)
 	add_child(_flash)
 	_black.color = Color(0, 0, 0, 1)
-	_black.size = Vector2(256, 192)
+	_black.size = Vector2(W, 192)
 	add_child(_black)
 	if PortSound.instance == null:
 		add_child(PortSound.new())
@@ -129,6 +135,7 @@ func _build_bg() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = -1
 	layer.scale = Vector2.ONE * render_scale
+	layer.offset = Vector2(EX * render_scale, 0)
 	_sv.add_child(layer)
 	var maxpan := _pan_max()
 	if Ls.get("back") != null:
@@ -136,7 +143,7 @@ func _build_bg() -> void:
 		for b in [[0, 64], [64, 104], [104, 192]]:
 			var strip := back.get_region(Rect2i(0, 288 + b[0], back.get_width(), b[1] - b[0]))
 			var tex := ImageTexture.create_from_image(strip)
-			for rep in 2:
+			for rep in 3:
 				var tr := TextureRect.new()
 				tr.texture = tex
 				tr.position = Vector2(rep * back.get_width(), b[0])
@@ -146,10 +153,10 @@ func _build_bg() -> void:
 		var L: Image = Ls.get(n[0])
 		if L == null:
 			continue
-		var wd := 256 + int(ceil(maxpan * float(n[2]))) + 1
+		var wd := W + int(ceil(maxpan * float(n[2]))) + 1
 		var reg := Image.create(wd, 192, false, L.get_format())
 		for x in wd:
-			reg.blit_rect(L, Rect2i(posmod(x + int(n[1]), L.get_width()), 288, 1, 192), Vector2i(x, 0))
+			reg.blit_rect(L, Rect2i(posmod(x - EX + int(n[1]), L.get_width()), 288, 1, 192), Vector2i(x, 0))
 		var tr := TextureRect.new()
 		tr.texture = ImageTexture.create_from_image(reg)
 		tr.set_meta("k", n[2])
@@ -196,6 +203,7 @@ func _build_cloud() -> void:
 	var layer := CanvasLayer.new()
 	layer.layer = -1
 	layer.scale = Vector2.ONE * render_scale
+	layer.offset = Vector2(EX * render_scale, 0)
 	_sv.add_child(layer)
 	layer.add_child(_cloud)
 	for o in [[-12, -2, 1.0], [0, -6, 1.0], [12, -3, 1.0], [4, 4, 0.9], [-28, 2, 0.45], [-36, 3, 0.35]]:
@@ -315,13 +323,13 @@ func _physics_process(_d: float) -> void:
 	var pan: float = pp[0] if not pp.is_empty() else 0.0
 	# cielo: franjas a 0,25 / 0,125 / 0 px por fotograma (como el título) más PAN_BACK del escenario
 	for i in _bg_back.size():
-		var band := i / 2
+		var band := i / 3
 		var w := _bg_back[i].texture.get_width()
 		var sp: float = [0.25, 0.125, 0.0][band]
-		_bg_back[i].position.x = -fposmod(floorf(f * sp + pan * PAN_BACK), w) + (i % 2) * w
+		_bg_back[i].position.x = -fposmod(floorf(f * sp + pan * PAN_BACK), w) + (i % 3 - 1) * w
 	for tr in _bg_front:
-		tr.position.x = -floorf(pan * float(tr.get_meta("k")))
-	_ground.position.x = -floorf(pan)
+		tr.position.x = -floorf(pan * float(tr.get_meta("k"))) - EX
+	_ground.position.x = -floorf(pan) - EX
 	for fl in _flowers:
 		(fl.pivot as Node3D).position = Vector3(fl.x - pan, 192.0 - fl.y, -50.0)
 		if _flower_anim != null and _flower_anim.anims.has("h1_breeze") and fl.skel is Skeleton3D:
