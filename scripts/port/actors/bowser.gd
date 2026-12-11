@@ -7,25 +7,39 @@ extends PortEnemy
 ## (kp_wait, kp_walk, kp_fire1, kp_jump_st/ed, kp_roar, kp_death1/2); fuego `enemy/koopafire1.nsbmd`
 ## (sin su animación de textura .nsbta, que el port aún no lee); interruptor 2D `obj/I_switch_ncg.bin`
 ## (teselas 42, 32×32, y 58, 32×16 pulsado; paleta 2 de `obj/I_enemy_ncl.bin`); SE_EMY_OLKP_*.
-## Combate (versión básica jugable, APROXIMADA: patrón y tiempos no medidos en el original):
-## - Cuando Mario se acerca (< 200 px): ruge (`kp_roar`) y empieza BGM_BOSS.
-## - Se pasea ±40 px por el puente mirando a Mario (0,5 px/f); cada ~2,5 s escupe una llamarada que
-##   va hacia Mario a 1,5 px/f acercándose a su altura; de vez en cuando salta (vy −4).
+## MEDIDO en melonDS (A08_3 cargado como castillo con `reghook 0201f53c`; objs, contador de
+## animación +0x488, efectos de sonido). Todas sus animaciones van a 0,5 cuadros por fotograma.
+## - Entrada: aparece en su sitio, por encima del puente (SE_EMY_OLKP_APP), y cae con g 0,1875 sin tope;
+##   al aterrizar SE_EMY_OLKP_LAND y `kp_roar` (234 f, SE_EMY_OLKP_BARK a los 55 f).
+## - Luego encadena acciones (el original las elige al azar; no dependen de dónde esté Mario):
+##   · andar hacia delante: un ciclo de `kp_walk` (82 f) a 11/32 px/f, SE_EMY_OLKP_FOOT a 39 y 79 f;
+##   · retroceder: `kp_walk` al revés desde donde quedó la animación anterior hasta el cuadro 0;
+##   · fuego alto: `kp_fire2` (111 f), llamarada a los 70 f desde (±40,5, −68,8); SE LAND a los 92 f;
+##   · fuego bajo: `kp_fire1` (76 f), llamarada a los 50 f desde (±46,3, −23,5);
+##   · esperar: `kp_wait` 32-53 f;
+##   · saltar: `kp_jump_st` agachado 70 f, salto vy −6,25 y ±0,5 px/f hacia el centro de su tramo,
+##     SE LAND al caer y `kp_jump_ed` 35 f.
+##   Se mueve entre su punto de partida y 88 px por delante.
+## - Llamarada: recta a 1,25 px/f a altura fija; SE_EMY_OLKP_FIRE mientras vuela; desaparece
+##   52 px fuera de la pantalla.
 ## - No se le puede pisar ni dañar (tocarlo o su fuego hace daño a Mario); se vence pulsando el
 ##   interruptor de calavera: el puente se rompe casilla a casilla (de derecha a izquierda, una cada
 ##   4 f) y Bowser cae (kp_death1/2, SE_EMY_OLKP_FALL_DOWN, SE_EMY_OLKP_IN_LAVA). Luego
 ##   BGM_BOSS_CLEAR y fin del nivel. Sin la escena posterior (Bowser esqueleto) del original.
 
 const GRAV := 0.1875
-const WALK := 0.5
-const ROAM := 40.0
-const FIRE_EVERY := 150
+const WALK := 11.0 / 32.0
+const RANGE := 88.0
+const RATE := 0.5
+enum Act { WALK_F, WALK_B, FIRE_H, FIRE_L, WAIT, JUMP }
 var home_x := 0.0
-var _state := 0  # 0 espera, 1 ruge, 2 combate, 3 fuego, 4 cae
+var _state := 0  # 0 espera, 5 cae al entrar, 1 ruge, 2 combate, 4 cae a la lava
 var _st := 0
-var _fire_t := 0
-var _jump_t := 0
-var _walk_dir := -1
+var _act := Act.WAIT
+var _len := 0
+var _jvx := 0.0
+var _air := false
+var _anim_end := 0.0   # cuadro en el que acabó la animación anterior (para retroceder)
 var _shape := CollisionShape2D.new()
 
 
@@ -62,60 +76,52 @@ func _face_mario() -> void:
 				view.set_facing(dir)
 
 
+func _play(anim: String, loop := false, rate := RATE) -> void:
+	if view == null:
+		return
+	if view.anim_name == anim and not loop:
+		view.set("_frame", 0.0)
+	view.play(anim, loop, rate)
+	view.speed = rate
+
+
 func _step() -> void:
 	_st += 1
 	var m := mario()
 	velocity.x = 0.0
 	match _state:
 		0:
-			# MEDIDO (melonDS, A08_3 con Mario en el aire): no empieza hasta que Mario pisa el suelo.
+			visible = false
 			if m and absf(m.global_position.x - global_position.x) < 200.0 and m.is_on_floor():
-				_state = 1
+				_state = 5
 				_st = 0
+				visible = true
+				velocity.y = 0.0
 				_face_mario()
-				if view:
-					view.play("kp_roar", false)
-				PortSound.se("SE_EMY_OLKP_BARK")
+				_play("kp_jump_st")
+				PortSound.se("SE_EMY_OLKP_APP")
 				var w := world()
 				if w and w.get("sound"):
 					w.sound.play_bgm("BGM_BOSS")
+			return
+		5:
+			velocity.y += GRAV * F
+			move_and_slide()
+			if is_on_floor():
+				velocity.y = 0.0
+				_state = 1
+				_st = 0
+				PortSound.se("SE_EMY_OLKP_LAND")
+				_play("kp_roar")
+			return
 		1:
-			if _st >= 117:
+			if _st == 55:
+				PortSound.se("SE_EMY_OLKP_BARK")
+			if _st >= 234:
 				_state = 2
-				_st = 0
-				if view:
-					view.play("kp_walk")
+				_start(Act.WALK_F)
 		2:
-			_face_mario()
-			_fire_t += 1
-			_jump_t += 1
-			if absf(global_position.x - home_x) > ROAM:
-				_walk_dir = -1 if global_position.x > home_x else 1
-			velocity.x = _walk_dir * WALK * F
-			if _st % 90 == 0:
-				_walk_dir = -_walk_dir
-			if is_on_floor() and _st % 40 == 0:
-				PortSound.se("SE_EMY_OLKP_FOOT")
-			if _fire_t >= FIRE_EVERY and is_on_floor():
-				_fire_t = 0
-				_state = 3
-				_st = 0
-				if view:
-					view.play("kp_fire1", false)
-				PortSound.se("SE_EMY_OLKP_FIRE")
-			elif _jump_t >= 300 and is_on_floor():
-				_jump_t = 0
-				velocity.y = -4.0 * F
-				if view:
-					view.play("kp_jump_st", false)
-		3:
-			if _st == 25:
-				_spit()
-			if _st >= 38:
-				_state = 2
-				_st = 0
-				if view:
-					view.play("kp_walk")
+			_act_step()
 		4:
 			if _st == 14 and view:
 				view.play("kp_death2", false)
@@ -126,17 +132,117 @@ func _step() -> void:
 				PortEnemy.finish_boss_level(world())
 			if global_position.y > _fall_floor + 400.0:
 				set_physics_process(false)
-			if _state == 4:
-				velocity.y = minf(velocity.y + GRAV * F, 4.0 * F)
-				position.y += velocity.y / F
-				return
+			velocity.y = minf(velocity.y + GRAV * F, 4.0 * F)
+			position.y += velocity.y / F
+			return
+	velocity.y += GRAV * F
 	var was_floor := is_on_floor()
-	velocity.y = minf(velocity.y + GRAV * F, 4.0 * F)
 	move_and_slide()
-	if not was_floor and is_on_floor() and _state == 2:
+	if _air and not was_floor and is_on_floor():
+		_air = false
 		PortSound.se("SE_EMY_OLKP_LAND")
-		if view:
-			view.play("kp_walk")
+		_act = Act.WAIT
+		_st = 0
+		_len = 35
+		_play("kp_jump_ed")
+		_anim_end = 19.0
+
+
+## Cuánto ha avanzado (px) desde su punto de partida hacia donde mira.
+func _ahead() -> float:
+	return (global_position.x - home_x) * dir
+
+
+func _start(a: int) -> void:
+	_face_mario()
+	_act = a
+	_st = 0
+	match a:
+		Act.WALK_F:
+			_len = 82
+			_play("kp_walk", true)
+		Act.WALK_B:
+			_len = maxi(2, int(round(_anim_end * 2.0)))
+			_play("kp_walk", true, -RATE)
+			if view:
+				view.set("_frame", _anim_end)
+		Act.FIRE_H:
+			_len = 111
+			_play("kp_fire2")
+		Act.FIRE_L:
+			_len = 76
+			_play("kp_fire1")
+		Act.WAIT:
+			_len = randi_range(32, 53)
+			_play("kp_wait", true)
+		Act.JUMP:
+			_len = 70
+			_jvx = 0.5 if _ahead() > RANGE / 2.0 else -0.5
+			_jvx *= -dir
+			_play("kp_jump_st")
+
+
+func _act_step() -> void:
+	match _act:
+		Act.WALK_F:
+			velocity.x = dir * WALK * F
+			if _st == 39 or _st == 79:
+				PortSound.se("SE_EMY_OLKP_FOOT")
+		Act.WALK_B:
+			velocity.x = -dir * WALK * F
+			if _st % 40 == 39:
+				PortSound.se("SE_EMY_OLKP_FOOT")
+		Act.FIRE_H:
+			if _st == 70:
+				_spit(Vector2(40.5, -68.8))
+			if _st == 92:
+				PortSound.se("SE_EMY_OLKP_LAND")
+		Act.FIRE_L:
+			if _st == 50:
+				_spit(Vector2(46.3, -23.5))
+		Act.JUMP:
+			if _air:
+				velocity.x = _jvx * F
+				return
+			if _st == _len:
+				_air = true
+				velocity.y = -6.25 * F
+				velocity.x = _jvx * F
+			return
+	if _st < _len:
+		return
+	_anim_end = fmod(_st * RATE, 42.0) if _act != Act.WALK_B else 0.0
+	if _act == Act.FIRE_H:
+		_anim_end = 11.5
+	elif _act == Act.FIRE_L:
+		_anim_end = 37.0
+	elif _act == Act.WAIT:
+		_anim_end = fmod(_st * RATE, 48.0)
+	_start(_next())
+
+
+## Siguiente acción: al azar entre las vistas en el original, sin salirse de su tramo.
+func _next() -> int:
+	var ahead := _ahead()
+	var opts: Array = []
+	match _act:
+		Act.WALK_F:
+			opts = [Act.FIRE_H, Act.WAIT, Act.JUMP]
+			if ahead + 28.0 <= RANGE:
+				opts.append(Act.WALK_F)
+		Act.WALK_B:
+			opts = [Act.FIRE_L, Act.FIRE_H, Act.JUMP]
+		Act.FIRE_H, Act.WAIT:
+			opts = [Act.WALK_B] if ahead > 8.0 else [Act.WALK_F]
+			if ahead + 28.0 <= RANGE:
+				opts.append(Act.WALK_F)
+		Act.FIRE_L:
+			opts = [Act.WALK_B] if ahead > 8.0 else [Act.WALK_F]
+		_:
+			opts = [Act.WALK_B, Act.WALK_F] if ahead > 8.0 else [Act.WALK_F]
+	if _act == Act.WALK_B and ahead <= 8.0:
+		opts = [Act.WALK_F, Act.FIRE_H]
+	return opts[randi() % opts.size()]
 
 
 var _fall_floor := 0.0
@@ -158,14 +264,13 @@ func fall() -> void:
 		view.play("kp_death1", false)
 
 
-func _spit() -> void:
+func _spit(off: Vector2) -> void:
 	var f := Fire.new()
 	f.dir = dir
-	f.position = global_position + Vector2(dir * 34.0, -34.0)
-	var m := mario()
-	f.target_y = m.global_position.y - 10.0 if m else f.position.y
+	f.position = global_position + Vector2(dir * off.x, off.y)
 	world().add_child(f)
 	PortSound.se("SE_EMY_OLKP_FIRE_SHOT")
+	PortSound.se("SE_EMY_OLKP_FIRE")
 
 
 ## Estrella o Mega Mario: Bowser no se inmuta (APROXIMADO) y tampoco hace daño.
@@ -177,10 +282,9 @@ func debug_state() -> String:
 	return "Bowser(st%d %s)" % [_state, global_position.round()]
 
 
-## Llamarada de Bowser: va recta hacia donde mira y se acerca a la altura de Mario.
+## Llamarada de Bowser (medida): recta a 1,25 px/f y a altura fija; se va 52 px fuera de la pantalla.
 class Fire extends Node2D:
 	var dir := -1
-	var target_y := 0.0
 	var _t := 0
 	var _v: PortNitroSprite
 
@@ -197,8 +301,7 @@ class Fire extends Node2D:
 
 	func _physics_process(_d: float) -> void:
 		_t += 1
-		position.x += dir * 1.5
-		position.y = move_toward(position.y, target_y, 0.5)
+		position.x += dir * 1.25
 		var w := get_parent()
 		var m = w.get("mario") if w else null
 		if m and is_instance_valid(m) and m.state != PortMario.State.DEAD:
@@ -206,7 +309,11 @@ class Fire extends Node2D:
 			var mr := Rect2(m.global_position.x - 5.0, m.global_position.y - h, 10.0, h)
 			if mr.intersects(Rect2(global_position.x - 12.0, global_position.y - 5.0, 24.0, 10.0)):
 				m.damage()
-		if _t > 600:
+		var cam := get_viewport().get_camera_2d()
+		var l: float = cam.ds_left() if cam and cam.has_method("ds_left") else position.x
+		if position.x < l - 52.0 or position.x > l + 256.0 + 52.0 or _t > 900:
+			if PortSound.instance:
+				PortSound.instance.stop_se("SE_EMY_OLKP_FIRE")
 			queue_free()
 
 

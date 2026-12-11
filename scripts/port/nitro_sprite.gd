@@ -110,7 +110,7 @@ func _process(delta: float) -> void:
 		return
 	_frame += delta * 60.0 * speed
 	var total := anim.frames(anim_name)
-	var f := int(_frame) % total if loop else mini(int(_frame), total - 1)
+	var f := posmod(int(floor(_frame)), total) if loop else clampi(int(_frame), 0, total - 1)
 	if f == _last_frame:
 		return
 	_last_frame = f

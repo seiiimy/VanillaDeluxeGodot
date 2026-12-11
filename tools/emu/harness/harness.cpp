@@ -24,6 +24,10 @@
 using namespace melonDS;
 namespace melonDS { extern u32 HookAddr9; extern void (*HookFn9)(ARM*); }
 static FILE* g_sefile = nullptr; static long* g_frame = nullptr;
+static int g_rh_reg = -1, g_rh_reg2 = -1; static u32 g_rh_val = 0, g_rh_val2 = 0;
+// reghook: al pasar por la dirección, escribe un registro (o solo lo anota si REG = -1)
+static void reg_hook(ARM* a) { fprintf(stderr, "H %ld %08x %08x %08x %08x\n", g_frame ? *g_frame : -1, a->R[0], a->R[1], a->R[2], a->R[3]);
+  if (g_rh_reg >= 0) a->R[g_rh_reg] = g_rh_val; if (g_rh_reg2 >= 0) a->R[g_rh_reg2] = g_rh_val2; }
 static void se_hook(ARM* a) { if (g_sefile) fprintf(g_sefile, "%ld %d %d\n", *g_frame, (int)a->R[0], (int)a->R[1]); }
 namespace melonDS::Platform {
 struct FileHandle { FILE* f; };
@@ -164,6 +168,8 @@ int main(int argc, char** argv) {
         fclose(o); } else fprintf(stderr, "sin framebuffer\n"); }
     else if (c == "save") { std::string f; ss >> f; Savestate st; nds->DoSavestate(&st); FILE* o = fopen(f.c_str(), "wb"); fwrite(st.Buffer(), 1, st.Length(), o); fclose(o); }
     else if (c == "load") { std::string f; ss >> f; std::ifstream i(f, std::ios::binary); std::vector<char> d((std::istreambuf_iterator<char>(i)), {}); Savestate st(d.data(), d.size(), false); nds->DoSavestate(&st); }
+    else if (c == "reghook") { // reghook DIRECCIÓN REG VALOR [REG2 VALOR2] (hex): fuerza registros al pasar por DIRECCIÓN; REG -1 = solo anota
+      std::string a, v, v2; g_rh_reg2 = -1; ss >> a >> g_rh_reg >> v; if (ss >> g_rh_reg2 >> v2) g_rh_val2 = strtoul(v2.c_str(), 0, 16); else g_rh_reg2 = -1; HookAddr9 = strtoul(a.c_str(), 0, 16); g_rh_val = strtoul(v.c_str(), 0, 16); g_frame = &frame; HookFn9 = reg_hook; }
     else if (c == "sehook") { // sehook fichero : cada efecto de sonido (playSFX interno 0204E2F8) -> "fotograma r0 r1"
       std::string f; ss >> f; g_sefile = fopen(f.c_str(), "a"); g_frame = &frame; HookAddr9 = 0x0204E2F8; HookFn9 = se_hook; }
     else if (c == "log") { // log fichero hexaddr nwords nframes : una línea por fotograma con n palabras

@@ -56,6 +56,12 @@ Nybbles con la numeración de la Sprite DB de NSMBHD: bytes 1,0,5,4,3,2 → `Por
 ## Comparar con el original (melonDS)
 - Arnés: `tools/emu/harness/harness.cpp` (comando `objs` = todos los objetos del juego). Compilar con el
   núcleo de melonDS (ver README del arnés); estado del mapa en /home/claude/tools_dl/harness/map.state.
+- Cargar un nivel de verdad (con sus recursos y escenas, p. ej. Bowser): desde el mapa,
+  `reghook 0201f53c 1 <nivel> 2 <zona-1>` antes de `press A` (fuerza Stage::getAreaID; castillo 1 = 7 2)
+  y `poke 2085a14 <nivel>` tras cargar. Con la ROM parcheada (zona en lugar de A01_1) la escena de
+  Bowser se queda parada. `objs` da la dirección del objeto al final de la línea; `sehook` anota sonidos.
+- Pruebas del port contra estas medidas: `port_tests/sushi_test.tscn` (MY, FRAMES) y
+  `port_tests/bowser_test.tscn` (MX, FRAMES).
 - `python3 tools/emu/trazar.py ZONA` recorre la zona con Mario forzado en el aire en el original y en
   el port (~20-60 s). `python3 tools/emu/comparar.py ZONA` da una línea por sprite que no coincide
   (recorrido, velocidad, periodo). Un actor del port puede definir `trace_pos()` si su posición no
