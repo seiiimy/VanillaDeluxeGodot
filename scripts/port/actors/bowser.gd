@@ -11,7 +11,7 @@ extends PortEnemy
 ## animación +0x488, efectos de sonido). Todas sus animaciones van a 0,5 cuadros por fotograma.
 ## - Entrada: aparece en su sitio, por encima del puente (SE_EMY_OLKP_APP), y cae con g 0,1875 sin tope;
 ##   al aterrizar SE_EMY_OLKP_LAND y `kp_roar` (234 f, SE_EMY_OLKP_BARK a los 55 f).
-## - Luego encadena acciones (el original las elige al azar; no dependen de dónde esté Mario):
+## - Luego encadena acciones en el orden medido (SEQ; no depende de dónde esté Mario):
 ##   · andar hacia delante: un ciclo de `kp_walk` (82 f) a 11/32 px/f, SE_EMY_OLKP_FOOT a 39 y 79 f;
 ##   · retroceder: `kp_walk` al revés desde donde quedó la animación anterior hasta el cuadro 0;
 ##   · fuego alto: `kp_fire2` (111 f), llamarada a los 70 f desde (±40,5, −68,8); SE LAND a los 92 f;
@@ -19,7 +19,6 @@ extends PortEnemy
 ##   · esperar: `kp_wait` 32-53 f;
 ##   · saltar: `kp_jump_st` agachado 70 f, salto vy −6,25 y ±0,5 px/f hacia el centro de su tramo,
 ##     SE LAND al caer y `kp_jump_ed` 35 f.
-##   Se mueve entre su punto de partida y 88 px por delante.
 ## - Llamarada: recta a 1,25 px/f a altura fija; SE_EMY_OLKP_FIRE mientras vuela; desaparece
 ##   52 px fuera de la pantalla.
 ## - No se le puede pisar ni dañar (tocarlo o su fuego hace daño a Mario); se vence pulsando el
@@ -32,6 +31,14 @@ const WALK := 11.0 / 32.0
 const RANGE := 88.0
 const RATE := 0.5
 enum Act { WALK_F, WALK_B, FIRE_H, FIRE_L, WAIT, JUMP }
+## Orden de acciones medido en melonDS tras el rugido ([acción, fotogramas] para esperar y
+## retroceder); se repite al acabar.
+const SEQ := [[Act.WALK_F, 0], [Act.FIRE_H, 0], [Act.WALK_F, 0], [Act.WALK_F, 0], [Act.WAIT, 43],
+	[Act.WALK_B, 10], [Act.FIRE_L, 0], [Act.WALK_B, 74], [Act.JUMP, 0], [Act.WALK_B, 38],
+	[Act.FIRE_H, 0], [Act.WALK_B, 19], [Act.WAIT, 53], [Act.WALK_F, 0], [Act.JUMP, 0],
+	[Act.WALK_B, 37], [Act.FIRE_L, 0], [Act.WALK_B, 73], [Act.JUMP, 0], [Act.WALK_F, 0],
+	[Act.WAIT, 31], [Act.WALK_B, 9], [Act.FIRE_L, 0], [Act.WALK_B, 74]]
+var _seq_i := 0
 var home_x := 0.0
 var _state := 0  # 0 espera, 5 cae al entrar, 1 ruge, 2 combate, 4 cae a la lava
 var _st := 0
@@ -119,7 +126,8 @@ func _step() -> void:
 				PortSound.se("SE_EMY_OLKP_BARK")
 			if _st >= 234:
 				_state = 2
-				_start(Act.WALK_F)
+				_seq_i = 0
+				_start_seq()
 		2:
 			_act_step()
 		4:
@@ -165,15 +173,15 @@ func _start(a: int) -> void:
 			_len = maxi(2, int(round(_anim_end * 2.0)))
 			_play("kp_walk", true, -RATE)
 			if view:
-				view.set("_frame", _anim_end)
+				view.set("_frame", _len * RATE)
 		Act.FIRE_H:
 			_len = 111
 			_play("kp_fire2")
 		Act.FIRE_L:
-			_len = 76
+			_len = 75
 			_play("kp_fire1")
 		Act.WAIT:
-			_len = randi_range(32, 53)
+			_len = int(_anim_end)
 			_play("kp_wait", true)
 		Act.JUMP:
 			_len = 70
@@ -183,6 +191,10 @@ func _start(a: int) -> void:
 
 
 func _act_step() -> void:
+	# Medido: entre una acción y la siguiente pasa un fotograma quieto.
+	if _st > _len and not (_act == Act.JUMP):
+		_start_seq()
+		return
 	match _act:
 		Act.WALK_F:
 			velocity.x = dir * WALK * F
@@ -209,40 +221,17 @@ func _act_step() -> void:
 				velocity.y = -6.25 * F
 				velocity.x = _jvx * F
 			return
-	if _st < _len:
-		return
-	_anim_end = fmod(_st * RATE, 42.0) if _act != Act.WALK_B else 0.0
-	if _act == Act.FIRE_H:
-		_anim_end = 11.5
-	elif _act == Act.FIRE_L:
-		_anim_end = 37.0
-	elif _act == Act.WAIT:
-		_anim_end = fmod(_st * RATE, 48.0)
-	_start(_next())
 
 
-## Siguiente acción: al azar entre las vistas en el original, sin salirse de su tramo.
-func _next() -> int:
-	var ahead := _ahead()
-	var opts: Array = []
-	match _act:
-		Act.WALK_F:
-			opts = [Act.FIRE_H, Act.WAIT, Act.JUMP]
-			if ahead + 28.0 <= RANGE:
-				opts.append(Act.WALK_F)
-		Act.WALK_B:
-			opts = [Act.FIRE_L, Act.FIRE_H, Act.JUMP]
-		Act.FIRE_H, Act.WAIT:
-			opts = [Act.WALK_B] if ahead > 8.0 else [Act.WALK_F]
-			if ahead + 28.0 <= RANGE:
-				opts.append(Act.WALK_F)
-		Act.FIRE_L:
-			opts = [Act.WALK_B] if ahead > 8.0 else [Act.WALK_F]
-		_:
-			opts = [Act.WALK_B, Act.WALK_F] if ahead > 8.0 else [Act.WALK_F]
-	if _act == Act.WALK_B and ahead <= 8.0:
-		opts = [Act.WALK_F, Act.FIRE_H]
-	return opts[randi() % opts.size()]
+## Siguiente acción del orden medido (SEQ). `_anim_end` lleva la duración de esperar o retroceder.
+func _start_seq() -> void:
+	var e: Array = SEQ[_seq_i % SEQ.size()]
+	_seq_i += 1
+	if e[0] == Act.WALK_B:
+		_anim_end = e[1] / 2.0
+	elif e[0] == Act.WAIT:
+		_anim_end = e[1]
+	_start(e[0])
 
 
 var _fall_floor := 0.0
