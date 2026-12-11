@@ -153,8 +153,8 @@ int main(int argc, char** argv) {
         s32 x = (s32)nds->ARM9Read32(a + 0x60), y = (s32)nds->ARM9Read32(a + 0x64);
         // +0x3F4: función de estado actual (updateFunction de los StageEntity, ver NSMB-Code-Reference)
         // +0xA0/+0xA4: rotación (S16Vec3 x,y | z,pad) — StageEntity::rotation (0x9C real)
-        fprintf(stderr, "O %ld %u %u %08x %.3f %.3f %08x %08x %08x\n", frame, nds->ARM9Read32(a + 4), nds->ARM9Read32(a + 0xc) & 0xffff,
-                nds->ARM9Read32(a + 8), x / 4096.0, -y / 4096.0, nds->ARM9Read32(a + 0x3f4), nds->ARM9Read32(a + 0xa0), nds->ARM9Read32(a + 0xa4));
+        fprintf(stderr, "O %ld %u %u %08x %.3f %.3f %08x %08x %08x %08x\n", frame, nds->ARM9Read32(a + 4), nds->ARM9Read32(a + 0xc) & 0xffff,
+                nds->ARM9Read32(a + 8), x / 4096.0, -y / 4096.0, nds->ARM9Read32(a + 0x3f4), nds->ARM9Read32(a + 0xa0), nds->ARM9Read32(a + 0xa4), a);
       }
     }
     else if (c == "frame") { fprintf(stderr, "%ld\n", frame); }

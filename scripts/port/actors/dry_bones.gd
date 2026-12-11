@@ -15,9 +15,11 @@ extends PortEnemy
 
 const WALK := 0.5
 const GRAV := 0.1875
-const DOWN_TIME := 240
+const DOWN_TIME := 231  # medido en melonDS: pisotón → SE_EMY_KALON_REVIVAL
 const BIG_DOWN_TIME := 300
 const STUN_TIME := 60
+## Medido en melonDS (contador de animación del actor, +0x488): todas sus animaciones avanzan 0,5 cuadros por fotograma.
+const ANIM_RATE := 0.5
 var big := false
 var _state := 0  # 0 andar, 1 desmoronado, 2 rearmándose, 3 aturdido (grande)
 var _st := 0
@@ -42,6 +44,7 @@ func _setup() -> void:
 		[["/enemy/karon_head.nsbmd", "head"]], 8.0, true)
 	if view:
 		view.position.y = 0.0
+		view.speed = ANIM_RATE
 
 
 func _on_activate() -> void:
@@ -71,17 +74,17 @@ func _step() -> void:
 				_st = 0
 				PortSound.se("SE_EMY_KALON_REVIVAL")
 				if view:
-					view.play("karon_revive", false)
+					view.play("karon_revive", false, ANIM_RATE)
 		2:
 			velocity.x = 0.0
-			if _st >= 70:
+			if _st >= 140:  # medido: karon_revive dura 140 f (70 cuadros a 0,5)
 				_state = 0
 				_st = 0
 				var m := mario()
 				if m:
 					dir = 1 if m.global_position.x > global_position.x else -1
 				if view:
-					view.play("karon_walk")
+					view.play("karon_walk", true, ANIM_RATE)
 					view.set_facing(dir)
 		3:
 			velocity.x = 0.0
@@ -125,7 +128,7 @@ func _collapse() -> void:
 	_st = 0
 	PortSound.se("SE_EMY_KALON")
 	if view:
-		view.play("karon_down", false)
+		view.play("karon_down", false, ANIM_RATE)
 		view.position.x = 0.0
 
 

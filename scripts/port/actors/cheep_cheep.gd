@@ -27,6 +27,7 @@ func _setup() -> void:
 	view = add_model("/enemy/pukupuku.nsbmd", "/enemy/pukupuku.nsbca", "swim")
 	if view:
 		view.position.y = -1.0
+		view.speed = 0.5  # medido en melonDS (contador +0x488): 0,5 cuadros por fotograma
 
 
 func _on_activate() -> void:
