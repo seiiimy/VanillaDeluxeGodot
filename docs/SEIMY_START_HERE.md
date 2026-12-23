@@ -11,16 +11,10 @@ A complete decompilation of the DS game exists, and we have permission to use it
 
 The core is meant to replace that work. Everything you built for reading the ROM, drawing, sound, menus and saves stays.
 
-## Work on this instead
-Open issues marked `seimy`, in this order. Each one says which files to touch and how to know it is done.
-1. One-screen widescreen HUD
-2. Vanilla / Deluxe choice
-3. Menus that work with only the DS ROM
-4. Texture animations (`.nsbta`)
-5. Particles
-6. Widescreen visual bugs
+## You do not have to do anything
+Hero is taking all the open tasks, including the ones that were marked `seimy`. Pull whenever you want to see progress in `docs/STATUS.md`.
 
-None of these depend on the core, so you do not have to wait for me.
+If you would like to help anyway, comment on an issue first so we never do the same thing twice. The best help later is playing the builds and saying what feels different from the DS.
 
 ## Set up
 1. `git pull` on `avances-limpio`.
@@ -34,4 +28,4 @@ None of these depend on the core, so you do not have to wait for me.
 - To pick up my work, use branch `core-source-port`. I push it after every step that works.
 
 ## Message for your agent
-> Read `docs/SEIMY_START_HERE.md`, `docs/PLAN.md`, `docs/STATUS.md` and `docs/CORE_INTERFACE.md`. Do not tune physics and do not add enemies by hand. Take the first open issue marked `seimy` that nobody has claimed, comment on it, and work on it in its own branch. Follow the "done when" list in the issue. Never commit anything taken from a ROM or another game. Open a small pull request into `avances-limpio`.
+> Read `docs/STATUS.md` and `docs/PLAN.md`. Do not tune physics, do not add enemies by hand, and do not start any issue unless I ask you to. Tell me what changed since last time and how to try it.

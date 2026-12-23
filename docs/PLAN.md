@@ -35,12 +35,7 @@ The core is built as 32-bit, because the original code expects that. The game wi
 Nothing old is deleted until the core does the same job better.
 
 ## Who does what
-| | Hero | Seimy |
-|---|---|---|
-| Owns | `core/`, comparison tests, controller input, unlocked FPS | `scripts/port/` display, menus, HUD, Deluxe |
-| Now | Build the core and prove it on 1-1 | The open issues marked `seimy` |
-| Next | Worlds 1 to 8, bosses, map | Draw what the core sends, world by world |
-| Later | Co-op in the core | Deluxe power-ups on top of the core |
+Hero is doing all of it for now: the core, graphics, sound, controllers, menus and HUD. Seimy decides how Deluxe should be and tests the builds. Anyone who wants to help comments on an issue first.
 
 ## Steps
 1. Baseline: Godot 4.8, export fix, clear names for the tests.
