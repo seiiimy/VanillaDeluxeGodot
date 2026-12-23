@@ -1,6 +1,6 @@
 # Status
 
-_Updated 2026-12-22, 20:00 (US Arizona)_
+_Updated 2026-12-22, 20:23 (US Arizona)_
 
 The code is on branch `core-source-port`, draft pull request 8.
 
@@ -9,13 +9,13 @@ The code is on branch `core-source-port`, draft pull request 8.
 | Decompilation checked against measured values | Done |
 | Whole game compiles and links for PC | **Done.** One 5 MB program, 32-bit |
 | Game starts and shows the title | **Done.** Title, file select, opening, map and level 1-1 run |
-| 1-1 matches the original frame by frame | **Done.** Eight recorded runs, 13,633 frames: position, speed, score, coins and the other compared values are the same on every frame. One known picture bug: the checkpoint flag on the lower screen |
+| 1-1 matches the original frame by frame | **Done.** Eight recorded runs, 13,633 frames, no differences |
 | 2D graphics | **Done.** Identical to 19 recorded frames, both screens |
 | 3D graphics | **Done.** Identical to the same 19 frames |
 | Sound | **Done on its own.** Identical to the original sound driver for all 52 songs and 450 effects. Not checked inside the full game yet |
-| Recordings of the original | 1-1 done. Rest of World 1 and sound in progress |
-| World 1 | In progress |
-| Worlds 2 to 8 | Next. The code is in, every level needs testing |
+| Recordings of the original | World 1 and sound done. Worlds 2 to 8 being recorded now |
+| World 1 | **Done.** 1-2 to 1-5, 1-A, tower and castle also match with no differences: player, every object, score, camera. Each was compared for about 1,620 frames with one scripted run, so boss fights and other routes still need testing |
+| Worlds 2 to 8 | In progress. Every area is being started and tested for crashes |
 | Inside Godot 4.8 | Runs. Now moving to a 64-bit display with the core in its own small process |
 | Controllers | Written, not tested with real ones yet |
 | Unlocked frame rate and fast response | In progress |
@@ -23,7 +23,8 @@ The code is on branch `core-source-port`, draft pull request 8.
 | Widescreen | In progress |
 | Classic graphics | Exact DS look done, good upscaling in progress |
 | Deluxe graphics (full 3D remake) | Started with 1-1 |
-| Co-op, Deluxe power-ups | After the original game works |
+| Online play, peer to peer with rollback | Started |
+| Co-op, Deluxe power-ups | Mario vs. Luigi and co-op started. Deluxe power-ups later |
 
 The comparisons use a DS emulator (melonDS) as the original. Nobody has played it by hand yet.
 
