@@ -1,6 +1,6 @@
 # Status
 
-_Updated 2026-12-22, 19:40 (US Arizona)_
+_Updated 2026-12-22, 19:55 (US Arizona)_
 
 The code is on branch `core-source-port`, draft pull request 8.
 
@@ -8,15 +8,15 @@ The code is on branch `core-source-port`, draft pull request 8.
 |---|---|
 | Decompilation checked against measured values | Done |
 | Whole game compiles and links for PC | **Done.** One 5 MB program, 32-bit |
-| Game starts and shows the title | Working on it now |
+| Game starts and shows the title | **Done.** Title, file select and the whole opening run. It stops when the opening ends, being fixed now |
 | 2D graphics | **Done.** Identical to 19 recorded frames of the original, both screens |
-| 3D graphics | In progress |
+| 3D graphics | **Done.** Identical to the same 19 frames |
 | Sound | **Done.** Identical to the original sound driver for all 52 songs and 450 effects |
 | Recordings of the original | 1-1 done (8 runs). Rest of World 1 and sound in progress |
 | Godot 4.8, controllers, unlocked frame rate | In progress |
 | Menus, options, one-screen HUD, Vanilla / Deluxe choice | In progress |
 | Widescreen | Started |
-| 1-1 matches the original frame by frame | Not started, needs the game to start |
+| 1-1 matches the original frame by frame | Next |
 | World 1 | Not started |
 | Worlds 2 to 8 | Not started |
 | Co-op, Deluxe power-ups | After the original game works |
