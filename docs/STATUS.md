@@ -1,8 +1,8 @@
 # Status
 
-_Updated 2026-12-22, 20:23 (US Arizona)_
+_Updated 2026-12-23, 00:42 (US Arizona)_
 
-The code is on branch `core-source-port`, draft pull request 8.
+The code is on branch `core-source-port`, draft pull request 8. Newest pictures and all style choices: https://vanilla-deluxe-look.pages.dev/new
 
 | Part | State |
 |---|---|
@@ -15,14 +15,14 @@ The code is on branch `core-source-port`, draft pull request 8.
 | Sound | **Done on its own.** Identical to the original sound driver for all 52 songs and 450 effects. Not checked inside the full game yet |
 | Recordings of the original | World 1 and sound done. Worlds 2 to 8 being recorded now |
 | World 1 | **Done.** 1-2 to 1-5, 1-A, tower and castle also match with no differences: player, every object, score, camera. Each was compared for about 1,620 frames with one scripted run, so boss fights and other routes still need testing |
-| Worlds 2 to 8 | In progress. Every area is being started and tested for crashes |
-| Inside Godot 4.8 | Runs. Now moving to a 64-bit display with the core in its own small process |
+| Worlds 2 to 8 | In progress. Crash testing of every area is running. Minigames now start, and leaving 1-2 no longer crashes |
+| Inside Godot 4.8 | **Runs.** The core is its own small process beside the 64-bit display. 1-1 can be reached from the new menus |
 | Controllers | Written, not tested with real ones yet |
-| Unlocked frame rate and fast response | In progress |
-| Menus, options, one-screen HUD, Vanilla / Deluxe choice | In progress, based on Seimy's Wii-style menu |
+| Unlocked frame rate and fast response | Works in tests: run-ahead shows a jump about 4.5 ms after the press inside the game (screen and driver not included), with the same physics as the original |
+| Menus, options, one-screen HUD, Vanilla / Deluxe choice | **First version in.** Seimy's Wii-style layout, sharp at any size. Online screens, Star Coins and the stored item in the HUD are next |
 | Widescreen | In progress |
 | Classic graphics | Exact DS look done, good upscaling in progress |
-| Deluxe graphics (full 3D remake) | Started with 1-1 |
+| Deluxe graphics (full 3D remake) | 1-1, underground, underwater, tower and castle of World 1 exist. Ten styles, Golden evening is the default, all stay as options. 1-3, the cloud room and bonus rooms are not done. Characters are the DS models |
 | Online play, peer to peer with rollback | Started |
 | Co-op, Deluxe power-ups | Mario vs. Luigi and co-op started. Deluxe power-ups later |
 
