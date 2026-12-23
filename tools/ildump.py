@@ -22,7 +22,8 @@ TDR=cx([2,1,0x1b],2)
 schema={0:[2,S,G,G,G],1:[cx([0,0x1a,0x23,1],2),S,S],2:[4,S,S,TDR,ix(4),ix(6)],3:[ix(4)],4:[2,S,B],5:[ix(6)],
  6:[4,2,2,S,B,ix(8)],7:[ix(8)],8:[2,2,S],9:[ix(2),TDR],10:[cx([2,1,0x1a,6,0x1b],3),S,B]}
 tabs={}
-for t in range(11):
+schema[11]=[2,cx([4,8,0x17],2),B]
+for t in range(12):
   if t not in rows: continue
   sz=schema[t]; out=[]
   for _ in range(rows[t]):
@@ -64,6 +65,8 @@ for b in range(0x2b,0x38): N1[b]=1
 for b in range(0x38,0x45): N1[b]=4
 N2={6:4,7:4,9:2,0xa:2,0xb:2,0xc:2,0xd:2,0xe:2,0x12:1,0x15:4,0x16:4,0x19:1,0x1c:4}
 NAMES={0x22:'ldc.r4',0x23:'ldc.r8',0x20:'ldc.i4',0x1f:'ldc.i4.s',0x28:'call',0x6f:'callvirt',0x73:'newobj',0x7b:'ldfld',0x7d:'stfld',0x7e:'ldsfld',0x80:'stsfld',0x72:'ldstr',0x7c:'ldflda'}
+import os
+FULL=os.environ.get('ILFULL')!=None
 def dis(rva):
   o=off(rva); h=d[o]
   if h&3==2: n=h>>2; o+=1
@@ -72,12 +75,29 @@ def dis(rva):
   while i<len(c):
     op=c[i]; i+=1
     if op==0xfe:
-      op2=c[i]; i+=1; i+=N2.get(op2,0); continue
+      op2=c[i]; i+=1; i+=N2.get(op2,0)
+      if FULL: out.append('@%d:%s'%(i-2,{1:'ceq',2:'cgt',3:'cgt.un',4:'clt',5:'clt.un'}.get(op2,'fe%02x'%op2)))
+      continue
     if 0x16<=op<=0x1e: out.append('i%d'%(op-0x16)); continue
     k=N1.get(op,0)
-    if k==-1: n2=struct.unpack_from('<I',c,i)[0]; i+=4+4*n2; continue
+    if k==-1:
+      n2=struct.unpack_from('<I',c,i)[0]; tg=[struct.unpack_from('<i',c,i+4+4*q)[0] for q in range(n2)]; base=i+4+4*n2
+      if FULL: out.append('@%d:switch%s'%(i-1,[base+x for x in tg]))
+      i+=4+4*n2; continue
     a=c[i:i+k]; i+=k
     nm=NAMES.get(op)
+    if FULL and not nm:
+      ON={0x00:'nop',0x02:'ldarg0',0x03:'ldarg1',0x04:'ldarg2',0x05:'ldarg3',0x06:'ldloc0',0x07:'ldloc1',0x08:'ldloc2',0x09:'ldloc3',0x0a:'stloc0',0x0b:'stloc1',0x0c:'stloc2',0x0d:'stloc3',
+       0x11:'ldloc.s',0x13:'stloc.s',0x12:'ldloca.s',0x14:'ldnull',0x25:'dup',0x26:'pop',0x2a:'ret',0x58:'add',0x59:'sub',0x5a:'mul',0x5b:'div',0x5f:'and',0x60:'or',0x61:'xor',0x65:'neg',0x66:'not',
+       0x69:'conv.i4',0x6b:'conv.r4',0x6c:'conv.r8',0x76:'conv.r.un'}
+      BR={0x2b:'br',0x2c:'brfalse',0x2d:'brtrue',0x2e:'beq',0x2f:'bge',0x30:'bgt',0x31:'ble',0x32:'blt',0x33:'bne',0x34:'bge.un',0x35:'bgt.un',0x36:'ble.un',0x37:'blt.un'}
+      if op in BR or (0x38<=op<=0x44):
+        bo=op if op<0x38 else op-0x0d
+        dlt=struct.unpack('<b',a)[0] if k==1 else struct.unpack('<i',a)[0]
+        out.append('@%d:%s->%d'%(i-k-1,BR.get(bo,'br?'),i+dlt)); continue
+      if op in ON: out.append('@%d:%s%s'%(i-k-1,ON[op],(' %d'%a[0]) if k==1 else '')); continue
+      out.append('@%d:op%02x'%(i-k-1,op)); continue
+    if FULL: out.append('@%d:'%(i-k-1))
     if not nm: continue
     if op==0x22: out.append('%gf'%struct.unpack('<f',a)[0])
     elif op==0x23: out.append('%gd'%struct.unpack('<d',a)[0])
@@ -99,3 +119,48 @@ if len(sys.argv)>3 and sys.argv[3]=='--fields':
     if s(r[1])!=want: continue
     nxt=TD[k+1][4] if k+1<len(TD) else len(F)+1
     print([s(F[i-1][1]) for i in range(r[4],nxt)])
+
+if len(sys.argv)>3 and sys.argv[3]=='--ftypes':
+  def blob(i):
+    o=st['#Blob'][0]+i; n=d[o]; o+=1
+    if n&0x80: n=((n&0x3f)<<8)|d[o]; o+=1
+    return d[o:o+n]
+  def cdec(b,o):
+    x=b[o]
+    if x&0x80==0: return x,o+1
+    if x&0xc0==0x80: return ((x&0x3f)<<8)|b[o+1],o+2
+    return ((x&0x1f)<<24)|(b[o+1]<<16)|(b[o+2]<<8)|b[o+3],o+4
+  PR={2:'bool',4:'i1',5:'u1',6:'i2',7:'u2',8:'int',9:'uint',0xa:'long',0xc:'float',0xd:'double',0xe:'string'}
+  def ty(b,o):
+    t=b[o]; o+=1
+    if t in PR: return PR[t],o
+    if t==0x1d:
+      x,o=ty(b,o); return x+'[]',o
+    if t in(0x11,0x12):
+      tk,o=cdec(b,o); tb=tk&3; ix=tk>>2
+      nm=s(TD[ix-1][1]) if tb==0 else (s(tabs[1][ix-1][1]) if tb==1 else '?')
+      return nm,o
+    if t==0x15:
+      x,o=ty(b,o); n,o=cdec(b,o); args=[]
+      for _ in range(n):
+        a,o=ty(b,o); args.append(a)
+      return x+'<'+','.join(args)+'>',o
+    return 'T%02x'%t,o
+  for k,r in enumerate(TD):
+    if s(r[1])!=want: continue
+    nxt=TD[k+1][4] if k+1<len(TD) else len(F)+1
+    for i in range(r[4],nxt):
+      f=F[i-1]; b=blob(f[2])
+      print(s(f[1]), ty(b,1)[0], 'static' if f[0]&0x10 else '', 'pub' if (f[0]&7)==6 else 'priv', 'ns' if f[0]&0x80 else '')
+
+if len(sys.argv)>3 and sys.argv[3]=='--enum':
+  cons={}
+  for r in tabs.get(11,[]):
+    par=r[1]
+    if par&3==0:
+      o=st['#Blob'][0]+r[2]; n=d[o]; cons[par>>2]=int.from_bytes(d[o+1:o+1+n],'little',signed=True)
+  for k,r in enumerate(TD):
+    if s(r[1])!=want: continue
+    nxt=TD[k+1][4] if k+1<len(TD) else len(F)+1
+    for i in range(r[4],nxt):
+      if i in cons: print(cons[i], s(F[i-1][1]))

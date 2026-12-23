@@ -1,0 +1,14 @@
+falling
+idle
+Underwater
+HoldPaddle
+Underwater
+Paddle
+Underwater
+HoldPaddle
+Underwater
+Paddle
+[Underwater|HoldPaddle]*
+Underwater
+Paddle
+Underwater

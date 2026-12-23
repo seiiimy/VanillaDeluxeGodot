@@ -3,7 +3,7 @@ extends Node2D
 ## Muestra un modelo 3D de NSMB DS (del ROM del jugador) como sprite 2D animado.
 ## Se usa para enemigos y caparazones.
 
-const V := 96
+var V := 96   # tamaño de la vista 3D (las puertas usan más)
 
 var target_px := 16.0
 var yaw := -PI / 2.0 + 0.45
@@ -50,6 +50,8 @@ func setup(model: NitroModel, animation: NitroAnim, px: float = 0.0, pose_anim :
 func play(name: String, looped := true, rate := 1.0) -> void:
 	if name == anim_name:
 		return
+	if anim and name != "" and not anim.has(name) and OS.get_environment("ANIMWARN") != "":
+		print("ANIMWARN ", get_parent().get_script().get_global_name() if get_parent() and get_parent().get_script() else get_parent(), " sin animación '", name, "' (hay ", anim.anims.keys(), ")")
 	anim_name = name
 	loop = looped
 	speed = rate
@@ -108,7 +110,7 @@ func _process(delta: float) -> void:
 		return
 	_frame += delta * 60.0 * speed
 	var total := anim.frames(anim_name)
-	var f := int(_frame) % total if loop else mini(int(_frame), total - 1)
+	var f := posmod(int(floor(_frame)), total) if loop else clampi(int(_frame), 0, total - 1)
 	if f == _last_frame:
 		return
 	_last_frame = f

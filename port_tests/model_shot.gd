@@ -9,9 +9,10 @@ func _ready() -> void:
 		RomStore.load_rom_bytes(FileAccess.get_file_as_bytes(OS.get_environment("FIXTURE")))
 	var path := OS.get_environment("MODEL")
 	var ovr := {}
-	if OS.get_environment("OVR") != "":  # OVR=viejo=nuevo
-		var kv := OS.get_environment("OVR").split("=")
-		ovr[kv[0]] = kv[1]
+	if OS.get_environment("OVR") != "":  # OVR=viejo=nuevo[;viejo2=nuevo2]
+		for item in OS.get_environment("OVR").split(";"):
+			var kv := item.split("=")
+			ovr[kv[0]] = kv[1]
 	model = RomStore.get_model(path, int(OS.get_environment("IDX")), ovr)
 	skel = model.build()
 	add_child(skel)

@@ -48,6 +48,11 @@ func touch_test(m: PortMario) -> void:
 	if h > 16.0:
 		# Mario grande (medido en la partida 2): cabeza a 27 px de los pies y sensores laterales a 18 px.
 		pts = [p, p + Vector2(0, -27), p + Vector2(-7, -18), p + Vector2(7, -18), p + Vector2(-8, -8), p + Vector2(8, -8)]
+	if m.is_mega() or m.state == PortMario.State.MEGA_GROW:
+		if Rect2(p.x - 20.0, p.y - PortMario.MEGA_H, 40.0, PortMario.MEGA_H).intersects(tile):
+			collected.emit()
+			queue_free()
+			return
 	for q in pts:
 		if tile.has_point(q):
 			collected.emit()

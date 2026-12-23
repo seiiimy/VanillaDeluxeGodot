@@ -11,6 +11,8 @@ const SCALE := 1.0
 var _digits := []
 var _coin_digits := []
 var _time_digits := []
+static var show_timer := true   # Options → Show Timer
+var _clock: Sprite2D
 
 
 static func obj4(g: PackedByteArray, p: PackedByteArray, offset: int, w: int, h: int, pal: int) -> ImageTexture:
@@ -43,8 +45,8 @@ func _ready() -> void:
 	_add(obj4(g, p, 0x500, 16, 16, 0), Vector2(26, 0))     # ×
 	for i in 2:
 		_coin_digits.append(_add(_digits[0], Vector2(42 + i * 8, 0)))
-	var right := get_viewport_rect().size.x / SCALE - 256.0
-	_add(obj4(g, p, 0x600, 16, 16, 6), Vector2(right + 202, 0))  # reloj
+	var right := PortCamera.GAME_SIZE.x / SCALE - 256.0  # ancho del juego (la ventana puede venir del menú)
+	_clock = _add(obj4(g, p, 0x600, 16, 16, 6), Vector2(right + 202, 0))  # reloj
 	for i in 3:
 		_time_digits.append(_add(_digits[0], Vector2(right + 218 + i * 8, 0)))
 
@@ -67,3 +69,6 @@ func set_values(coins: int, time_left: int) -> void:
 	var t := "%03d" % clampi(time_left, 0, 999)
 	for i in 3:
 		_time_digits[i].texture = _digits[int(t[i])]
+		_time_digits[i].visible = show_timer
+	if _clock:
+		_clock.visible = show_timer

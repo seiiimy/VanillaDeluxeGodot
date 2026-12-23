@@ -124,6 +124,29 @@ func get_overlay(id: int) -> PackedByteArray:
 	return PackedByteArray()
 
 
+## Fuente de los textos (NFTR, guardada con LZ77 dentro del ARM9). El ARM9 viene con BLZ hasta el
+## final que marcan sus parámetros de módulo (justo antes de la firma 0x2106C0DE).
+func get_font() -> PackedByteArray:
+	var a9 := data.slice(u32(data, 0x20), u32(data, 0x20) + u32(data, 0x2C))
+	var ram := u32(data, 0x28)
+	var k := -1
+	for i in range(0, mini(a9.size(), 0x8000) - 4, 4):
+		if u32(a9, i) == 0x2106C0DE:
+			k = i
+			break
+	if k < 0:
+		return PackedByteArray()
+	var end := u32(a9, k - 0x1C + 16) - ram
+	if end <= 0 or end > a9.size():
+		return PackedByteArray()
+	var d := blz(a9.slice(0, end))
+	for i in range(0, d.size() - 13, 4):
+		if d[i] == 0x4C and d[i + 1] == 0x5A and d[i + 2] == 0x37 and d[i + 3] == 0x37 \
+				and d[i + 9] == 0x52 and d[i + 10] == 0x54 and d[i + 11] == 0x46 and d[i + 12] == 0x4E:
+			return lz77(d.slice(i + 4, i + 4 + 0x8000))
+	return PackedByteArray()
+
+
 ## Descompresión "backward LZ" de los binarios de DS (overlays/ARM9).
 static func blz(d: PackedByteArray) -> PackedByteArray:
 	if d.size() < 8:

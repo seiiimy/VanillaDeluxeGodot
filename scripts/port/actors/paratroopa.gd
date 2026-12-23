@@ -28,6 +28,7 @@ const HEAD_TILE := 210
 var fly_mode := 0
 var winged := true
 var _center := Vector2.ZERO
+## MEDIDO (melonDS, A05_1): el volador vertical aparece ya a la velocidad máxima hacia arriba.
 var _fv := 0.0
 var _fd := -1
 var _fp := 0.0
@@ -43,6 +44,8 @@ var _wframes := []
 func setup(data: PackedByteArray) -> void:
 	var b := data[2]
 	fly_mode = b >> 4
+	if fly_mode >= 2:
+		_fv = -FLY_MAX
 	stays_on_ledges = (b & 15) == 1
 	species = "koopa"
 
@@ -78,7 +81,7 @@ func _physics_process(delta: float) -> void:
 				dir = 1 if mm.global_position.x > global_position.x else -1
 		return
 	var wm = get_parent().get("mario") if get_parent() else null
-	if wm and is_instance_valid(wm) and wm.state == PortMario.State.PIPE:
+	if wm and is_instance_valid(wm) and wm.pipe_frozen():
 		return
 	_moved_frame = Engine.get_physics_frames()
 	if cam and cam.has_method("ds_left"):
@@ -91,9 +94,10 @@ func _physics_process(delta: float) -> void:
 			return
 	match fly_mode:
 		0:
-			_hvy = minf(_hvy + HOP_G, 4.0)
+			# Medido (traza de melonDS, A04_1): se mueve con la vy actual y después suma la gravedad.
 			velocity = Vector2(dir * HOP_VX, _hvy) * F
 			move_and_slide()
+			_hvy = minf(_hvy + HOP_G, 4.0)
 			if is_on_floor():
 				_hvy = HOP_VY
 			if is_on_wall():
@@ -118,7 +122,7 @@ func _physics_process(delta: float) -> void:
 				if mm and is_instance_valid(mm):
 					dir = 1 if mm.global_position.x > global_position.x else -1
 			velocity = Vector2.ZERO
-	if global_position.y > 700:
+	if PortActors.below_level(self):
 		queue_free()
 	_update_views(delta)
 
@@ -178,7 +182,7 @@ func _respawn_reset() -> void:
 	winged = true
 	collision_mask = 0 if fly_mode != 0 else 1
 	position = _center
-	_fv = 0.0
+	_fv = -FLY_MAX if fly_mode >= 2 else 0.0
 	_fd = -1
 	_fp = 0.0
 	_bob = 0.0

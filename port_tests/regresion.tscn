@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://port_tests/regresion.gd" id="1"]
+
+[node name="Regresion" type="Node"]
+script = ExtResource("1")

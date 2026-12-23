@@ -1,20 +1,28 @@
 class_name PortIceball
 extends CharacterBody2D
-## Bola de hielo (flor de hielo de Mario vs Luigi; gráficos de la copia del jugador). Movimiento de su
-## `IceballProjectile` comparado con su `FireballProjectile`: velocidad 4,25 frente a 6,5, gravedad la
-## mitad, el mismo bote y se rompe al segundo bote. Se aplica esa proporción a la bola de fuego medida
-## del original. Congela al enemigo que toca en un bloque de hielo (PortIceBlock).
+## Bola de hielo del MMIM (prefab `IceBall`, script FireballMover; gráficos iceball_0..3 de la copia del
+## jugador, clip `iceballirl` de 0,333 s). Rigidbody2D: gravedad 9,81·2,2 u/s², paso 1/60, 1 u = 32 px.
+## Start: speed = 4,25 + |vx de Mario|/3; velocidad (speed·dir, −speed).
+## FixedUpdate: vx = speed·dir; vy = max(vy, −6,25).
+## HandleCollision: en el suelo sin breakOnImpact → vy = bounceHeight (6); en el aire con vy > 1,5 →
+## breakOnImpact. Se destruye contra pared o techo, o al tocar el suelo con breakOnImpact.
+## Caja de mundo 0,11·2,75 u desplazada 0,055·2,75 u hacia arriba.
 
-const F := 60.0
-const VX := PortFireball.VX * 4.25 / 6.5
-const G := PortFireball.G * 0.5
-const MAX_FALL := PortFireball.MAX_FALL
-const BOUNCE := PortFireball.BOUNCE
+const U := 32.0
+const DT := 1.0 / 60.0
+const SPEED := 4.25
+const G := 9.81 * 2.2
+const BOUNCE := 6.0
+const TERMINAL := 6.25
+const BOX := 0.11 * 2.75 * U
+const BOX_DY := 0.055 * 2.75 * U
 
 var dir := 1
-var vy := 2.5625
+var speed := SPEED   # u/s
+var v_up := -SPEED   # u/s, positivo hacia arriba
 var _t := 0
-var _bounces := 0
+var _break := false
+var _on_ground := false
 var _spr := Sprite2D.new()
 var _frames := []
 
@@ -24,42 +32,53 @@ func _ready() -> void:
 	collision_mask = 1
 	var cs := CollisionShape2D.new()
 	var r := RectangleShape2D.new()
-	r.size = Vector2(6, 6)
+	r.size = Vector2(BOX, BOX)
 	cs.shape = r
-	cs.position = Vector2(0, -3)
+	cs.position = Vector2(0, -BOX_DY)
 	add_child(cs)
 	for i in 4:
 		var t := PortModAssets.tex("iceball_%d.png" % i)
 		if t:
 			_frames.append(t)
-	_spr.position = Vector2(0, -4)
+	_spr.position = Vector2(0, -BOX_DY)
 	_spr.flip_h = dir < 0
 	if not _frames.is_empty():
 		_spr.texture = _frames[0]
 	add_child(_spr)
 	add_to_group("iceballs")
+	v_up = -speed
 
 
 func _physics_process(_delta: float) -> void:
 	_t += 1
-	if OS.get_environment("IBLOG") != "": print("IB ", _t, " ", global_position, " vy ", vy, " b ", _bounces)
+	if OS.get_environment("IBLOG") != "": print("IB ", _t, " ", global_position, " v ", v_up, " b ", _break)
 	if not _frames.is_empty():
-		_spr.texture = _frames[(_t / 3) % _frames.size()]
-	vy = minf(vy + G, MAX_FALL)
-	var hit := move_and_collide(Vector2(dir * VX, 0))
+		# iceballirl: 4 fotogramas en 0,333 s → 5 fotogramas de juego cada uno.
+		_spr.texture = _frames[(_t / 5) % _frames.size()]
+	# HandleCollision (contactos del paso anterior).
+	if _on_ground and not _break:
+		v_up = BOUNCE
+	elif v_up > 1.5:
+		_break = true
+	if _on_ground and _break:
+		_die()
+		return
+	# FixedUpdate y luego el paso de Rigidbody2D.
+	v_up = maxf(v_up, -TERMINAL)
+	v_up -= G * DT
+	_on_ground = false
+	var hit := move_and_collide(Vector2(dir * speed * U * DT, 0))
 	if hit:
 		_die()
 		return
-	hit = move_and_collide(Vector2(0, vy))
-	if hit and vy > 0.0:
-		_bounces += 1
-		if _bounces >= 2:  # DestroyOnSecondBounce
+	hit = move_and_collide(Vector2(0, -v_up * U * DT))
+	if hit:
+		if v_up < 0.0:
+			_on_ground = true
+			v_up = 0.0
+		else:
 			_die()
 			return
-		vy = BOUNCE
-	elif hit:
-		_die()
-		return
 	if _enemy_hit():
 		return
 	var cam := get_viewport().get_camera_2d()
@@ -70,7 +89,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _enemy_hit() -> bool:
-	var me := Rect2(global_position.x - 4.0, global_position.y - 8.0, 8.0, 8.0)
+	var me := Rect2(global_position.x - BOX / 2.0, global_position.y - BOX_DY - BOX / 2.0, BOX, BOX)
 	for e in get_tree().get_nodes_in_group("enemies"):
 		if not (e is PortWalker) or not e.active or e.mode == PortWalker.Mode.DEAD:
 			continue
@@ -84,25 +103,5 @@ func _enemy_hit() -> bool:
 
 func _die(sound := true) -> void:
 	if sound:
-		PortSound.mod_se("iceball_break", "SE_OBJ_FIREBALL_DISAPP")
-	var p := get_parent()
-	if p:
-		for k in 3:  # trocitos de hielo
-			var b := Bit.new()
-			b.texture = PortModAssets.tex("iceball_bit_%d.png" % (4 + k))
-			b.position = global_position + Vector2(0, -4)
-			b.v = Vector2((k - 1) * 0.8, -1.5 - k * 0.3)
-			p.add_child(b)
+		PortCatalog.sfx("bola_hielo_romper")
 	queue_free()
-
-
-class Bit extends Sprite2D:
-	var v := Vector2.ZERO
-	var _t := 0
-	func _physics_process(_d: float) -> void:
-		_t += 1
-		position += v
-		v.y += 0.2
-		modulate.a = 1.0 - _t / 20.0
-		if _t >= 20:
-			queue_free()

@@ -1,7 +1,7 @@
 class_name PortWiiAssets
 ## Lee recursos de la copia del jugador de New Super Mario Bros. Wii (carpeta extraída con Dolphin:
 ## .../DATA/files). Nada de esto va en el proyecto: se carga en tiempo de ejecución, igual que la ROM.
-## Ruta: variable de entorno WII_DIR, o el archivo user://wii_dir.txt (una línea con la ruta).
+## Ruta: variable de entorno WII_DIR, el archivo user://wii_dir.txt (una línea con la ruta), o la carpeta wii_files/ junto al proyecto.
 ## Formatos: U8 (.arc), TPL (I4, I8, IA4, IA8, RGB565, RGB5A3, RGBA8, CMPR) y BRFNT (hojas IA4).
 
 static var _arcs := {}
@@ -13,6 +13,13 @@ static func root() -> String:
 	var d := OS.get_environment("WII_DIR")
 	if d == "" and FileAccess.file_exists("user://wii_dir.txt"):
 		d = FileAccess.get_file_as_string("user://wii_dir.txt").strip_edges()
+	if d == "":
+		# Carpeta local del proyecto: copia aquí Layout/ y US/ (o todo DATA/files) y se usa sola.
+		for c in ["res://wii_files", "res://../wii_files", "res://../Archivos nsmbwii/DATA/files",
+				"res://../../New Super Mario Bros. Wii (USA) (En,Fr,Es) (Rev 2)/Archivos nsmbwii/DATA/files"]:
+			var a := ProjectSettings.globalize_path(c)
+			if FileAccess.file_exists(a.path_join("Layout/gameScene/gameScene.arc")):
+				return a
 	return d
 
 
@@ -168,6 +175,102 @@ static func glyph(ch: String) -> Texture2D:
 			t = ImageTexture.create_from_image(img.get_region(Rect2i((k % cols) * (cw + 1), (k / cols) * (chh + 1), cw, chh)))
 	_font[ch] = t
 	return t
+
+
+## Textura de un .breft (efectos del Wii, p. ej. Effect/effect_wnmario_map.breft): cabecera de
+## 0x20 bytes (ancho y alto en +4, formato GX en +12) y luego los datos.
+static func breft_tex(rel: String, tex_name: String) -> Texture2D:
+	var key := rel + "#" + tex_name
+	if _tex.has(key):
+		return _tex[key]
+	var d := FileAccess.get_file_as_bytes(root().path_join(rel))
+	var t: Texture2D = null
+	if d.size() > 0x40:
+		var base := 0x18
+		var tb := base + _u32(d, base)
+		var cnt := _u16(d, tb + 4)
+		var p := tb + 8
+		for i in cnt:
+			var nl := _u16(d, p)
+			var nm := d.slice(p + 2, p + 2 + nl).get_string_from_ascii()
+			p += 2 + nl
+			var off := _u32(d, p)
+			p += 8
+			if nm == tex_name:
+				var hd := tb + off
+				t = ImageTexture.create_from_image(decode(d, hd + 0x20, _u16(d, hd + 4), _u16(d, hd + 6), d[hd + 12]))
+				break
+	_tex[key] = t
+	return t
+
+
+## Glifo de cualquier fuente BRFNT (ruta relativa a la carpeta del Wii): {tex, left, adv, w, h}.
+static var _fonts := {}
+static func font_glyph(rel: String, code: int) -> Dictionary:
+	if not _fonts.has(rel):
+		var fd := FileAccess.get_file_as_bytes(root().path_join(rel))
+		var f := {"d": fd, "cm": {}, "w": {}, "sheets": {}, "g": {}}
+		var j := 0
+		while fd.size() > 0:
+			j = _find_from(fd, "CMAP", j)
+			if j < 0:
+				break
+			var a := _u16(fd, j + 8)
+			var b := _u16(fd, j + 10)
+			var meth := _u16(fd, j + 12)
+			if meth == 0:
+				for c in range(a, b + 1):
+					f.cm[c] = _u16(fd, j + 20) + c - a
+			elif meth == 1:
+				for c in range(a, b + 1):
+					var g := _u16(fd, j + 20 + 2 * (c - a))
+					if g != 0xFFFF:
+						f.cm[c] = g
+			elif meth == 2:
+				for k in _u16(fd, j + 20):
+					f.cm[_u16(fd, j + 22 + 4 * k)] = _u16(fd, j + 24 + 4 * k)
+			j += 4
+		j = 0
+		while fd.size() > 0:
+			j = _find_from(fd, "CWDH", j)
+			if j < 0:
+				break
+			var a2 := _u16(fd, j + 8)
+			var b2 := _u16(fd, j + 10)
+			for g in range(a2, b2 + 1):
+				var e := j + 16 + 3 * (g - a2)
+				var l: int = fd[e]
+				f.w[g] = [l - 256 if l > 127 else l, fd[e + 1], fd[e + 2]]
+			j += 4
+		_fonts[rel] = f
+	var F: Dictionary = _fonts[rel]
+	if F.g.has(code):
+		return F.g[code]
+	var d: PackedByteArray = F.d
+	var out := {}
+	var i := _find(d, "TGLP")
+	var g := int(F.cm.get(code, -1))
+	if i >= 0 and g >= 0:
+		var cw := d[i + 8]
+		var chh := d[i + 9]
+		var sheet_size := _u32(d, i + 12)
+		var fmt := _u16(d, i + 18)
+		var cols := _u16(d, i + 20)
+		var rows := _u16(d, i + 22)
+		var sw := _u16(d, i + 24)
+		var sh := _u16(d, i + 26)
+		var off := _u32(d, i + 28)
+		var per := cols * rows
+		var s := g / per
+		var k := g % per
+		if not F.sheets.has(s):
+			F.sheets[s] = decode(d, off + s * sheet_size, sw, sh, fmt)
+		var img: Image = F.sheets[s]
+		var wd: Array = F.w.get(g, [0, cw, cw])
+		out = {"img": img.get_region(Rect2i((k % cols) * (cw + 1), (k / cols) * (chh + 1), cw, chh)),
+			"left": wd[0], "w": wd[1], "adv": wd[2], "h": chh}
+	F.g[code] = out
+	return out
 
 
 static func _find(d: PackedByteArray, tag: String) -> int:

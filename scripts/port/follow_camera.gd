@@ -11,6 +11,8 @@ extends Camera2D
 
 var target: Node2D
 var view_bottom := 496.0
+## Ancho del panel lateral (pantalla de abajo al lado), 0 sin él.
+var panel_w := 0.0
 var _x := 0.0
 var _y := 0.0
 var _lead := 96.0 / 256.0
@@ -25,7 +27,19 @@ var _left_speed := 0.0
 var _left_x := 0.0
 ## Zona de juego (pantalla superior). Si debajo está la pantalla inferior de la DS, la ventana es más
 ## alta y la cámara se desplaza para que el nivel ocupe solo la parte de arriba.
-const GAME_SIZE := Vector2(384, 216)       # borde izquierdo mínimo de la cámara de la DS (vista del curso)
+const GAME_SIZE := Vector2(384, 216)
+## Controladores de cámara del nivel (los instala PortCamZones a partir de los sprites):
+## stops: {x, dir (0 = no pasa a la derecha, 1 = a la izquierda), y0, y1} (sprite 276)
+## air_stops: {x0, x1, type (0 inferior, 1 superior), line} (sprites 198/199)
+## sticks: {x0, x1, type, line, death} (sprites 195/196)
+## offsets: {x, y0, y1, full, px} (sprite 280)
+var stops: Array = []
+var air_stops: Array = []
+var sticks: Array = []
+var offsets: Array = []
+## Autoscroll (sprite 218): centro de la pantalla de la DS impuesto (NAN = sin autoscroll).
+var autoscroll_x := NAN
+var _off := 0.0       # borde izquierdo mínimo de la cámara de la DS (vista del curso)
 
 
 ## Borde izquierdo que tendría la cámara de la DS (pantalla de 256 px) en este momento.
@@ -33,6 +47,11 @@ const GAME_SIZE := Vector2(384, 216)       # borde izquierdo mínimo de la cáma
 ## que en el original, aunque aquí la vista sea más ancha.
 func ds_left() -> float:
 	return _ds
+
+
+## Borde superior de la pantalla de la DS (192 px, alineada abajo con la vista del juego).
+func ds_top() -> float:
+	return round(_y) + GAME_SIZE.y / 2.0 - 192.0
 
 
 func _ready() -> void:
@@ -107,7 +126,10 @@ func _physics_process(_delta: float) -> void:
 		return
 	var size := GAME_SIZE
 	var extra := get_viewport_rect().size.y - GAME_SIZE.y
-	offset = Vector2(0, extra / 2.0)
+	# Con la pantalla de abajo al lado, la vista de juego es la parte izquierda (384 px): la cámara se
+	# corre medio panel y no la recortan los límites de Godot (ya se acota aquí mismo).
+	offset = Vector2(panel_w / 2.0, extra / 2.0)
+	limit_enabled = panel_w <= 0.0
 	limit_bottom = int(view_bottom + extra)
 	var m := target as PortMario
 	var speed := absf(m.velocity.x) / PortMario.F if m else 0.0
@@ -145,23 +167,83 @@ func _physics_process(_delta: float) -> void:
 			_left_x = _ds
 		_locked = false
 		_catching = false
-	_ds = clampf(_ds, ds_min, float(limit_right) - DS_WIDTH)
-	_x = clampf(floorf(_ds) + DS_WIDTH / 2.0, limit_left + size.x / 2.0, limit_right - size.x / 2.0)
+	if not is_nan(autoscroll_x):
+		_ds = autoscroll_x - DS_WIDTH / 2.0
+		_locked = false
+		_catching = false
+	# Desplazamiento horizontal (sprite 280): pasado el sprite, la cámara se corre `px` a la izquierda
+	# poco a poco (a lo largo de `full` px de avance de Mario). Aquí se acerca a 1 px/f.
+	var off_want := 0.0
+	var my: float = target.global_position.y
+	for o in offsets:
+		if mx > o.x and my >= o.y0 and my <= o.y1:
+			off_want = o.px * clampf((mx - o.x) / maxf(o.full, 1.0), 0.0, 1.0)
+	_off = move_toward(_off, off_want, 1.0)
+	_ds -= _off
+	var lo := float(limit_left) + size.x / 2.0
+	var hi := float(limit_right) - size.x / 2.0
+	var ds_lo := ds_min
+	var ds_hi := float(limit_right) - DS_WIDTH
+	# Topes laterales (sprite 276): la cámara y Mario no pasan de la x del sprite por ese lado.
+	for st in stops:
+		if my < st.y0 or my > st.y1:
+			continue
+		if st.dir == 0 and mx < st.x:
+			ds_hi = minf(ds_hi, st.x - DS_WIDTH)
+			hi = minf(hi, st.x - size.x / 2.0)
+			if m and m.global_position.x > st.x - 8.0:
+				m.global_position.x = st.x - 8.0
+				m.velocity.x = minf(m.velocity.x, 0.0)
+		elif st.dir == 1 and mx >= st.x:
+			ds_lo = maxf(ds_lo, st.x)
+			lo = maxf(lo, st.x + size.x / 2.0)
+			if m and m.global_position.x < st.x + 8.0:
+				m.global_position.x = st.x + 8.0
+				m.velocity.x = maxf(m.velocity.x, 0.0)
+	_ds = clampf(_ds, ds_lo, ds_hi)
+	_x = clampf(floorf(_ds) + DS_WIDTH / 2.0, lo, hi)
+	_ds += _off
 	# Vertical
 	var hh := size.y / 2.0
 	var rest := view_bottom - hh
 	var ty: float = target.global_position.y
 	var top_margin := 40.0
+	# Parada del scroll vertical en el aire (sprites 198/199): entre la pareja, mientras Mario está
+	# en el aire, la cámara no sube (tipo 1, salvo que Mario pase por encima de la línea) o no baja
+	# (tipo 0).
+	var no_up := false
+	var no_down := false
+	var airborne := m != null and not m.is_on_floor() and not m.in_water
+	for a in air_stops:
+		if airborne and mx >= a.x0 and mx < a.x1:
+			if a.type == 1 and ty >= a.line:
+				no_up = true
+			elif a.type == 0:
+				no_down = true
 	if ty - (_y - hh) < top_margin:
-		_y = ty - top_margin + hh
-	elif _y < rest and ty > _y:
+		if not no_up:
+			_y = ty - top_margin + hh
+	elif _y < rest and ty > _y and not no_down:
 		_y = minf(rest, _y + maxf(1.0, (ty - _y) * 0.1))
 	_y = minf(_y, rest)
+	# Límite pegado al fondo (sprites 195/196): entre la pareja, el borde superior de la pantalla de
+	# la DS (192 px, alineada abajo con esta vista) no baja de la línea (tipo 0) ni sube de ella
+	# (tipo 1). Con "muerte bajo el límite", Mario muere al salir por debajo de esa pantalla.
+	for k in sticks:
+		if mx < k.x0 or mx >= k.x1:
+			continue
+		var ds_top_off := 192.0 - hh  # _y − borde superior de la pantalla de la DS
+		if k.type == 0:
+			_y = minf(_y, k.line + ds_top_off)
+			if k.death and m and ty > k.line + 192.0 + 54.0:
+				m.kill_pit()
+		else:
+			_y = maxf(_y, k.line + ds_top_off)
 	global_position = Vector2(round(_x), round(_y))
-	base_center = global_position + Vector2(0, extra / 2.0)
+	base_center = global_position + Vector2(panel_w / 2.0, extra / 2.0)
 	var k := goal_zoom / 4096.0
 	zoom = Vector2.ONE / k
-	offset = Vector2(0, extra / 2.0 * k)
+	offset = Vector2(panel_w / 2.0, extra / 2.0) * k
 	if goal_zoom != 4096:
 		var anchor := Vector2(floorf(_ds), round(_y) + hh)
 		global_position = anchor + (global_position - anchor) * k

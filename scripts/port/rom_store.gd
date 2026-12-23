@@ -8,7 +8,7 @@ signal rom_failed(message: String)
 signal status(message: String)
 
 const CACHE_PATH := "user://nsmb_ds_cache.bin"
-const CACHE_VERSION := 25
+const CACHE_VERSION := 30
 const EXPECTED_CODE := "A2DE"
 const EXPECTED_SHA1 := "a22713711b5cd58dfbafc9688dadea66c59888ce"
 
@@ -63,8 +63,12 @@ const REQUIRED_FILES := [
 	"/uiStudio/UI_O_1P_game_in_d_ncg.bin", "/uiStudio/d_2d_UI_O_1P_game_in_b_d_ncg.bin",
 	"/uiStudio/d_2d_UI_O_1P_game_in_b_d_ncl.bin", "/uiStudio/d_2d_UI_O_1P_game_in_d_nsc.bin",
 	"/uiStudio/d_2d_UI_O_1P_game_in_kabe01_d_nsc.bin", "/uiStudio/d_2d_UI_O_1P_coursemap_d_nsc.bin",
+	"/uiStudio/UI_O_2P_game_in_d_ncg.bin", "/uiStudio/d_2d_UI_O_2P_game_in_o_ud_ncl.bin",
 	"/enemy/obj_big_kinoko.nsbmd", "/enemy/obj_big_kinoko.nsbca",
 	"/obj/A_text_marioclear_ncg.bin",
+	# Menú: Luigi (modelo y animaciones) y el logo del título
+	"/player/luigi_model_LZ.bin", "/player/luigi_head_cap_LZ.bin", "/player/pl_luigi_LZ.bin",
+	"/uiStudio/UI_O_menu_title_logo_o_u_ncg.bin", "/uiStudio/d_2d_UI_O_menu_title_logo_o_u_ncl.bin",
 ]
 
 var files := {}
@@ -202,7 +206,9 @@ func _on_files_dropped(paths: PackedStringArray) -> void:
 
 
 ## Todo lo necesario para cargar cualquier nivel (≈2,6 MB): cursos, tilesets y fondos.
-const LEVEL_PREFIXES := ["/course/", "/enemy/", "/obj/", "/polygon_unit/", "/BG_unt/", "/BG_ncg/", "/BG_ncl/", "/BG_nsc/", "/BG_pnl/", "/BG_chk/"]
+## Fuente de los textos del juego (sale del ARM9 al cargar la ROM).
+const FONT_FILE := "/@font.nftr"
+const LEVEL_PREFIXES := ["/player/", "/map/", "/uiStudio/", "/course/", "/enemy/", "/obj/", "/polygon_unit/", "/BG_unt/", "/BG_ncg/", "/BG_ncl/", "/BG_nsc/", "/BG_pnl/", "/BG_chk/", "/particle/", "/script/"]
 ## Tablas del overlay 0 (USA A2DE) que convierten los números de tileset/fondo de cada zona en
 ## archivos (76 entradas de u32 = id de archivo − 131). Localizadas buscando las tablas que dan
 ## los archivos ya comprobados del 1-1 (índice 8) y de la sala subterránea (índice 35).
@@ -254,6 +260,7 @@ func load_rom_bytes(bytes: PackedByteArray) -> void:
 		for p in rom.list_dir(pre):
 			extracted[p] = rom.get_file(p)
 	extracted[TABLE_FILE] = JSON.stringify(_level_tables(rom)).to_utf8_buffer()
+	extracted[FONT_FILE] = rom.get_font()
 	files = extracted
 	save_cache()
 	rom_loaded.emit()

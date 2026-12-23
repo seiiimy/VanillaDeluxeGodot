@@ -1,0 +1,11 @@
+falling
+idle
+[vine-climbing-wait|vine-climbing]*
+jump
+falling
+idle
+walking
+idle
+falling
+deadstart
+deadtwist
