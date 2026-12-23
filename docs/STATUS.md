@@ -1,33 +1,35 @@
 # Status
 
-_Updated 2026-12-23, 02:12 (US Arizona)_
+_Updated 2026-12-23, 10:00 (US Arizona)_
 
-The code is on branch `core-source-port`, draft pull request 8. Newest pictures and all style choices: https://vanilla-deluxe-look.pages.dev/new
+**The whole game runs, all eight worlds. Version 0.9.0 is on the Releases page of this repository.** Unzip it, start it, choose your own USA game file. How to play, the Wii U models and playing together: `docs/PLAYING.md` on branch `core-source-port`.
+
+The code is on branch `core-source-port`, pull request 8. Newest pictures: https://vanilla-deluxe-look.pages.dev
 
 | Part | State |
 |---|---|
-| Decompilation checked against measured values | Done |
-| Whole game compiles and links for PC | **Done.** One 5 MB program, 32-bit |
-| Game starts and shows the title | **Done.** Title, file select, opening, map and level 1-1 run |
-| 1-1 matches the original frame by frame | **Done.** Eight recorded runs, 13,633 frames, no differences |
-| 2D graphics | **Done.** Identical to 19 recorded frames, both screens |
-| 3D graphics | **Done.** Identical to the same 19 frames |
-| Sound | **Done on its own.** Identical to the original sound driver for all 52 songs and 450 effects. Not checked inside the full game yet |
-| Recordings of the original | World 1 and sound done. Worlds 2 to 8 being recorded now |
-| World 1 | All recorded runs of 1-1 to 1-5, 1-A, tower and castle match with no differences. That covers 11 of the 21 areas; the other ten are being recorded. Beating the bosses is not compared yet |
-| Worlds 2 to 8 | **World 2:** all 23 areas match the original with no differences. The castle boss fight matches to the end. Reaching the goals, secret exits and the tower boss is not compared yet. All 185 areas of the game ran without a crash in one test pattern. Worlds 3 to 8 are not compared yet |
-| Inside Godot 4.8 | **Runs.** The core is its own small process beside the 64-bit display. 1-1 can be reached from the new menus |
-| Controllers | Written, not tested with real ones yet |
-| Unlocked frame rate and fast response | Works in tests: run-ahead shows a jump about 4.5 ms after the press inside the game (screen and driver not included), with the same physics as the original |
-| Menus, options, one-screen HUD, Vanilla / Deluxe choice | **First version in.** Seimy's Wii-style layout, sharp at any size. Online screens, Star Coins and the stored item in the HUD are next |
-| Widescreen | In progress |
-| Classic graphics | Exact DS look done, good upscaling in progress |
-| Deluxe graphics (full 3D remake) | 1-1, underground, underwater, tower and castle of World 1 exist. Ten styles, Golden evening is the default, all stay as options. 1-3, the cloud room and bonus rooms are not done. Characters are the DS models |
-| Online play, peer to peer with rollback | Started |
-| Co-op, Deluxe power-ups | Mario vs. Luigi and co-op started. Deluxe power-ups later |
+| Original game | **Done.** World 1 to 8 with goals and secret exits compared with recordings of the DS, turn by turn. The recordings that still differ depend on the clock or the music of the original, with the same start values they are equal |
+| Crashes | 740 runs through all 185 areas, 264 runs in the Deluxe mode, 88 areas in co-op: none |
+| Minigames, ending | Run without a crash. Not compared with the DS |
+| Sound | Same sounds at the same moment as the DS in the full game. The effects start 31 ms sooner |
+| Classic graphics | The exact DS picture, now wide. Two smoother looks to choose from |
+| Deluxe graphics | Own scenery for every world, all eight world maps, boss arenas. 13 styles, Golden evening is the default. The others were not looked at in Worlds 2 to 8 |
+| Characters and enemies | From your own Wii U files, or the DS ones. About 35 enemies and the bosses checked next to the DS |
+| Vanilla and Deluxe mode | Deluxe adds the Ice Flower, the Propeller Mushroom and the Super Acorn. Own save files |
+| Co-op | Campaign for two, on one PC or online. Pick up and throw each other |
+| Mario vs. Luigi | On one PC or online, Big Stars in the HUD |
+| Online | Direct, with rollback. 48 kinds of connection and 30 matches in a row between two copies on one PC, no difference between the two sides |
+| Menus, HUD, import of the game files | Done |
+| Controllers | Every button can be changed. Tested with simulated devices only |
 
-The comparisons use a DS emulator (melonDS) as the original. Nobody has played it by hand yet.
+## Needs you
+1. **Play it.** Nobody has played it from start to finish by hand yet. Send the newest file from `%APPDATA%\VanillaDeluxe\reports` when something goes wrong.
+2. **The first online match with Hero.** `docs/FIRST_ONLINE_TEST.md`, about 20 minutes. Two real homes are the one thing that cannot be tested here.
+3. **A real controller**, best a GameCube adapter, an Xbox and a Switch Pro one.
+4. Delete the old branch `avances-2026-12-07`: it still holds pictures and memory recordings of the game.
 
-## Known about the older tests
-- `tools/regresion.sh` compares animation names with the port's own earlier output. It does not check physics.
-- `tools/finales.sh` moves Mario next to the goal and triggers the boss hits. It checks that endings work, not that a level can be played through.
+## Known
+- Four players on one PC are not possible yet, two are.
+- DLSS works in our own builds and is not in the download: its licence has to be decided first.
+- Some decoration has no 3D shape of its own yet and is the original picture: birch trees, the front of the haunted house, sign doors, rails.
+- The first start with Deluxe graphics takes longer, because the graphics driver prepares everything once.
