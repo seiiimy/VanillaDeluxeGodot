@@ -40,8 +40,16 @@ bool vk_hook_install(const wchar_t *folder) {
     wchar_t dll[1024], json[1024], temp[1024];
     if (swprintf(dll, 1024, L"%ls\\%ls", folder, LAYER_FILE) < 0 || GetFileAttributesW(dll) == INVALID_FILE_ATTRIBUTES) return false;
     // The loader wants a small text file that names the DLL. It goes to the temporary folder, not beside the program.
-    const DWORD n = GetTempPathW(700, temp);
-    if (!n || n > 700) return false;
+    // With a launcher that keeps everything in the game's own folder it goes there.
+    DWORD n = GetEnvironmentVariableW(L"RECOMPLAUNCHER_DATA", temp, 700);
+    if (n && n < 700) {
+        wcscat(temp, L"\\cache");
+        CreateDirectoryW(temp, nullptr);
+        wcscat(temp, L"\\");
+    } else {
+        n = GetTempPathW(700, temp);
+        if (!n || n > 700) return false;
+    }
     wcscat(temp, L"nsmb_vk_layer");
     CreateDirectoryW(temp, nullptr);
     swprintf(json, 1024, L"%ls\\VkLayer_nsmb_hook.json", temp);

@@ -102,8 +102,24 @@ const gd::ClassDef classes[] = {
     {"NsmbVkHook", make_nothing, free_nothing, hook_methods, COUNT(hook_methods)},
 };
 
+// A launcher can keep the player's files with the game: RecompLauncher names the folder in RECOMPLAUNCHER_DATA. The engine asks for
+// APPDATA each time it needs the place of user://, so from here on that folder counts, also for the core process. Without the
+// variable nothing changes.
+void use_launcher_folder() {
+    static wchar_t data[4096], old[4096];
+    const DWORD n = GetEnvironmentVariableW(L"RECOMPLAUNCHER_DATA", data, 4000), m = GetEnvironmentVariableW(L"APPDATA", old, 4000);
+    if (n == 0 || n >= 4000 || !SetEnvironmentVariableW(L"APPDATA", data)) return;
+    if (m == 0 || m >= 4000 || !_wcsicmp(data, old)) return;
+    // The engine has just made its folder in the usual place. The new place needs it too, the old one goes away only when it is empty.
+    wcscat(data, L"\\VanillaDeluxe");
+    CreateDirectoryW(data, nullptr);
+    wcscat(old, L"\\VanillaDeluxe");
+    RemoveDirectoryW(old);
+}
+
 void initialize(void *, GDExtensionInitializationLevel level) {
     if (level == GDEXTENSION_INITIALIZATION_CORE) {  // the engine has no Vulkan instance yet: the only time for the layer
+        use_launcher_folder();
         wchar_t folder[1024];
         HMODULE self = nullptr;
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR) &initialize, &self);

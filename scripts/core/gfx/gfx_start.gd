@@ -7,6 +7,8 @@ extends RefCounted
 ## The engine reads this only when it starts, from the file below (project.godot, application/config/project_settings_override).
 ## So on built-in graphics the file is written once and counts from the next normal start. The program never starts again by
 ## itself: in the first session it offers it.
+## Under a launcher that keeps the player's files with the game (RECOMPLAUNCHER_DATA, core/ext/nv/nv_ext.cpp) the engine reads that
+## file too early to find it there. It always reads override.cfg beside the program, so then it is that one.
 ##
 ##   GfxStart.settle()          once, when the program starts
 ##   GfxStart.would_help()      the next start will draw faster: offer it
@@ -18,6 +20,12 @@ const FULL := "forward_plus"
 
 static var test_card := -1               # tests: another PC's kind of graphics (RenderingDevice.DeviceType)
 static var _changed := false
+
+
+static func file() -> String:
+	if OS.has_feature("template") and OS.get_environment("RECOMPLAUNCHER_DATA") != "":
+		return OS.get_executable_path().get_base_dir().path_join("override.cfg")
+	return FILE
 
 
 static func card() -> int:
@@ -38,11 +46,11 @@ static func settle() -> void:
 	if wanted == now:
 		return
 	if wanted == FULL:                   # the project's own way: another graphics card is in the PC now
-		_changed = FileAccess.file_exists(FILE) and DirAccess.remove_absolute(FILE) == OK
+		_changed = FileAccess.file_exists(file()) and DirAccess.remove_absolute(file()) == OK
 		return
-	if FileAccess.file_exists(FILE):     # it is there and did not count: chosen by hand at the start, or not possible here
+	if FileAccess.file_exists(file()):     # it is there and did not count: chosen by hand at the start, or not possible here
 		return
-	var f := FileAccess.open(FILE, FileAccess.WRITE)
+	var f := FileAccess.open(file(), FileAccess.WRITE)
 	_changed = f != null and f.store_string("[rendering]\n\nrenderer/rendering_method=\"%s\"\n" % wanted)
 
 
