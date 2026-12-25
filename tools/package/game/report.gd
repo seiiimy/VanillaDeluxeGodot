@@ -71,6 +71,9 @@ var sink := Sink.new()
 
 
 func _enter_tree() -> void:
+	if "--prepare" in OS.get_cmdline_args():     # set-up without a window (scripts/ui/launch_setup.gd) is not a session
+		set_process(false)
+		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_learn_private_words()
 	DirAccess.make_dir_recursive_absolute(FOLDER)
@@ -92,6 +95,8 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
+	if "--prepare" in OS.get_cmdline_args():
+		return
 	var by_force := not _empty_queue()
 	sink.add("ended by force after %d s, waiting for jobs of the worker threads (shaders or scenery still being made)" % (LONGEST_END / 1000) if by_force else "closed normally after %d drawn frames, %d of them slow" % [frames, slow_frames])
 	OS.remove_logger(sink)
