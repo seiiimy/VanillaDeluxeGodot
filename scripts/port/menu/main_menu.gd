@@ -848,6 +848,8 @@ func _rows_of(c: int) -> Array[Dictionary]:
 				out[-1].words[out[-1].value] = MenuLook.word(CoreOptions.deluxe_style())
 			add_row.call("mix", [UiText.t("opt.open")], deluxe, func(): _go(S.LOOK, 0))
 			add_row.call("quality", t.call(["opt.quality.0", "opt.quality.1", "opt.quality.2", "opt.quality.3"]), UiSettings.num("graphics") == 1)
+			# DLSS chooses the size itself
+			add_row.call("render", UiSettings.SHARES.map(func(s: int): return UiText.t("opt.render.0") if s == 0 else "%d %%" % s), deluxe and CoreOptions.upscale() == 0)
 			# Only what this PC can really do. Nothing is said about features the card or the build does not have.
 			# The one exception: a card that could, with a newer driver.
 			var no_dlss := GfxUpscale.why_not()

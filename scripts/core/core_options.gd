@@ -25,10 +25,11 @@ const DEFAULTS := {
 	"fps_mode": Fps.MONITOR, "fps_cap": 240, "vsync": true, "layout": Layout.MAIN, "sharp": true, "volume": 1.0, "music": 10, "effects": 10, "direct_sound": false,
 	"late_input": false, "low_delay": 1, "run_ahead": 2, "share_adapter": true, "adapter": true, "rom_path": "",
 	"graphics": Graphics.CLASSIC, "deluxe_quality": 2, "deluxe_style": "golden", "classic_look": 0, "classic_wide": true, "upscale": 0, "rays": 0, "neural": 0,
-	"asked": 1, "fits_itself": true, "deluxe_share": 100,
+	"asked": 1, "fits_itself": true, "deluxe_share": 100, "own_share": false,
 }
 ## Who changes one of these chose the graphics himself: GfxFit leaves them alone from then on.
-## Switching to Deluxe is no such choice: that is when a small PC needs it.
+## Switching to Deluxe is no such choice: that is when a small PC needs it. Low is none either: it asks for a faster picture, and
+## GfxFit can then only change the size.
 const CHOSEN: Array[String] = ["deluxe_quality", "upscale", "rays", "neural"]
 
 
@@ -92,9 +93,17 @@ static func deluxe_quality() -> int: return _read("deluxe_quality")
 static func set_deluxe_quality(value: int) -> void: _write("deluxe_quality", clampi(value, 0, QUALITY_NAMES.size() - 1))
 ## GfxFit may still make Deluxe easier for this PC. false: the player chose.
 static func fits_itself() -> bool: return _read("fits_itself")
-## Size of the 3D picture in percent, below 100 only when GfxFit found this PC too slow for the full one. Menus and counters
-## are always drawn in full size.
+## Size of the 3D picture in percent, below 100 when GfxFit found this PC too slow for the full one, or when the player chose it.
+## Menus and counters are always drawn in full size.
 static func deluxe_share() -> int: return _read("deluxe_share")
+## The player's own size. GfxFit leaves the graphics alone from then on, until the player gives them back to it.
+static func set_deluxe_share(percent: int) -> void:
+	_write("own_share", true)
+	_write("fits_itself", false)
+	_write("deluxe_share", clampi(percent, GfxFit.LEAST, 100))
+static func let_it_fit() -> void:
+	_write("own_share", false)
+	_write("fits_itself", true)
 ## For GfxFit alone.
 static func fit(values: Dictionary) -> void:
 	for key: String in values: _write(key, values[key], false)
@@ -238,9 +247,12 @@ static func _write(key: String, value: Variant, chosen := true) -> void:
 	if _read(key) == value:
 		return
 	_values[key] = value
-	if chosen and key in CHOSEN:
-		_values.fits_itself = false
-		_values.deluxe_share = 100
+	if chosen and key in CHOSEN and not _values.own_share:
+		if key == "deluxe_quality" and value == 0:
+			_values.fits_itself = _values.upscale == 0 and _values.rays == 0
+		else:
+			_values.fits_itself = false
+			_values.deluxe_share = 100
 	_save()
 	changed().emit(key)
 
