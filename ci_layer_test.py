@@ -25,8 +25,8 @@ h = k.GetModuleHandleW("nsmb_vk_layer.dll"); print("layer loaded by the loader:"
 lib = C.CDLL(dll, handle=h); lib.nsmb_vk_hook_table.restype = C.POINTER(Table); t = lib.nsmb_vk_hook_table().contents
 d = C.CFUNCTYPE(P)(t.device)(); print("table", t.version, bool(d)); assert d
 # the part with thread_local: a placeholder's constants, then its dispatch, on two threads
-src = open("core/ext/nv/vk_hook.h", encoding="utf-8").read(); import re
-magic = int(re.search(r"VK_HOOK_MAGIC\D*?(0x[0-9A-Fa-f]+|\d+)", src)[1], 0); print("magic", hex(magic))
+
+magic = 0x4d42534e; print("magic", hex(magic))
 class Pool(C.Structure): _fields_ = [("s", U), ("n", P), ("f", U), ("fam", U)]
 class All(C.Structure): _fields_ = [("s", U), ("n", P), ("pool", Q), ("level", U), ("c", U)]
 class Beg(C.Structure): _fields_ = [("s", U), ("n", P), ("f", U), ("i", P)]
