@@ -22,9 +22,24 @@ jobs:
         shell: pwsh
         run: |
           python -m pip install ninja numpy pefile
-          gh release download "llvmorg-$env:LLVM" -R llvm/llvm-project -p "LLVM-$env:LLVM-win64.exe" -D $env:RUNNER_TEMP
-          Start-Process "$env:RUNNER_TEMP\LLVM-$env:LLVM-win64.exe" -ArgumentList "/S","/D=C:\LLVM23" -Wait
+          $found = $null
+          foreach ($v in "23.1.8","23.1.7","23.1.6","23.1.5","23.1.4","23.1.3","23.1.2","23.1.1","23.1.0") {
+            $names = @(gh release view "llvmorg-$v" -R llvm/llvm-project --json assets --jq ".assets[].name")
+            "$v : $($names -join ' ')"
+            $found = $names | Where-Object { $_ -match "^clang\+llvm-.*x86_64-pc-windows-msvc\.tar\.(xz|zst|gz)$" -or $_ -match "^LLVM-.*(win64|x86_64|x64).*\.exe$" } | Sort-Object { $_ -notmatch "exe$" } | Select-Object -First 1
+            if ($found) { break }
+          }
+          if (-not $found) { "no LLVM for Windows"; exit 1 }
+          "using $found of $v"
+          gh release download "llvmorg-$v" -R llvm/llvm-project -p $found -D $env:RUNNER_TEMP
+          if ($found -match "exe$") {
+            Start-Process "$env:RUNNER_TEMP\$found" -ArgumentList "/S","/D=C:\LLVM23" -Wait
+          } else {
+            New-Item -ItemType Directory C:\LLVM23 | Out-Null
+            & C:\Windows\System32\tar.exe -xf "$env:RUNNER_TEMP\$found" -C C:\LLVM23 --strip-components 1
+          }
           C:\LLVM23\bin\clang++.exe --version
+          if ($LASTEXITCODE) { exit 1 }
           "CORE_CLANG=C:\LLVM23\bin" >> $env:GITHUB_ENV
           "C:\LLVM23\bin" >> $env:GITHUB_PATH
       - name: Native files
