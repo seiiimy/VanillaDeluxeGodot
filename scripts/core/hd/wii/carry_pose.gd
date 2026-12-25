@@ -7,9 +7,7 @@ const Clip := preload("clip.gd")
 const Library := preload("library.gd")
 const ARCHIVE := "P_rcha"
 const CLIPS := ["carryP_start", "carryP_wait", "carryP_walk", "carryP_throw"]
-const GLIDE := "M_glide"         # Super Acorn: arms and legs stretched, the skin of the suit open
-const FLAP := "M_flutter"       # and the push up in the air
-const SPIN := "PL_spin_jump"    # Propeller Mushroom
+const SUITS := ["M_glide", "M_flutter", "M_run", "M_b_dash", "star_roll", "PL_spin_jump"]     # Super Acorn and Propeller Mushroom
 const LIFT := 11                 # steps of carryP_start, as in core/coop/coop_player.cpp
 const THROW := 22                # so long the throw is seen, then the game's own walking goes on
 const MODEL := 12
@@ -38,7 +36,7 @@ func prepare(library: Library) -> void:
 			for n in CLIPS:
 				if all.has(n): found[n] = r.clip(n, all[n])
 			if found.size() < CLIPS.size(): continue
-			for n in [GLIDE, FLAP, SPIN]:
+			for n: String in SUITS:
 				if all.has(n): found[n] = r.clip(n, all[n])
 			(func() -> void: clips = found).call_deferred())
 
@@ -89,14 +87,28 @@ func apply(l: Dictionary, names: PackedStringArray, clip_id: Callable) -> void:
 	l.d3_bone_f = b
 
 
-# [turn of the game, clip, its frame, share one step ago, share now, height of that step] per object
-var _moves := {}
+# What a player in a suit does (core/deluxe/deluxe.h, ExtraMove) -> the original's animation. The drill is the one of the DS.
+enum Move { NONE, FLY, FLOAT, DRILL, GLIDE, PUSH, ROLL, SAIL, CLING }
+const SUIT_CLIPS := {Move.FLY: "PL_spin_jump", Move.FLOAT: "PL_spin_jump", Move.GLIDE: "M_glide", Move.PUSH: "M_glide", Move.ROLL: "star_roll", Move.SAIL: "M_flutter"}
+const SUIT_RUNS := {"run": "M_run", "b_dash": "M_b_dash", "b_dash2": "M_b_dash"}       # the acorn runs with the skin open
+const LEAN := 48.0               # degrees the acorn leans forward at full speed, and pixels per step of that
+const LEAN_AT := 3.0
+const LEAN_STEP := 1.6           # degrees per step
+const ROLL_FROM := 8.3           # picture in which he sits upright. One turn from there, then he stays like that
+const ROLL_TURN := 10.0
+const BLEND := 0.25              # share per step
 
-## The movements of the suits, out of the player's own files. suits: object -> suit (2 propeller, 3 acorn).
-## Propeller: the spin up with both arms out. Acorn: who holds jump falls 1.25 pixels per step, step after step (deluxe_powers.cpp:
-## GLIDE_FALL and one step of weight), who presses run in the air is pushed up once more and flaps.
+var _moves := {}                 # object -> {turn, clip, frame, share, lean, and the last three of the step before}
+
+
+## The movements of the suits, out of the player's own files, one picture of the animation per step as in the original.
+## suits: object -> suit (2 propeller, 3 acorn).
 func suit_moves(l: Dictionary, names: PackedStringArray, clip_id: Callable, suits: Dictionary) -> void:
-	if not clips.has(GLIDE): return
+	if not clips.has("M_glide"): return
+	var moves := {}
+	var rows: PackedInt32Array = l.get("deluxe", PackedInt32Array())
+	for i in range(0, rows.size() - 2, 3):
+		if rows[i] == 3: moves[rows[i + 1]] = [rows[i + 2] & 15, rows[i + 2] >> 8]
 	var m: PackedInt32Array = l.d3_model
 	var f: PackedFloat32Array = l.d3_model_f
 	var turn := int(l.get("state", PackedInt32Array([0]))[0])
@@ -104,38 +116,45 @@ func suit_moves(l: Dictionary, names: PackedStringArray, clip_id: Callable, suit
 		var id := m[k * MODEL + 2]
 		var suit: int = suits.get(id, 0)
 		if suit < 2 or not names[k].contains("\t" + ROOT): continue
-		var had: Array = _moves.get(id, [turn - 1, GLIDE, 0.0, 0.0, 0.0, 0.0])
-		if turn != had[0]:
-			var up := f[k * 24 + 10] - f[k * 24 + 22]
-			var a := k * 6 * 4
-			var anim := ""
-			if l.d3_anim.size() > a + 3 and l.d3_anim[a + 3] > 0 and clip_id.is_valid():
-				var n: Array = clip_id.call(l.d3_anim[a + 1], l.d3_anim[a + 2])
-				anim = n[1] if n.size() > 1 else ""
-			var air := not ("run" in anim or "walk" in anim or "wait" in anim or "slip" in anim)
-			var want := ""
-			if suit == 2 and "spin" in anim and absf(up) > 0.01: want = SPIN
-			elif suit == 3 and air:
-				if absf(up + 1.25) < 0.02 and absf(had[5] + 1.25) < 0.02: want = GLIDE
-				elif up > 2.0 and had[5] < 1.0 and had[5] != 0.0 or had[1] == FLAP and had[4] > 0.0 and up > 0.0: want = FLAP
-			if want != "" and not clips.has(want): want = ""
-			var frame: float = had[2] + (1.0 if had[1] == FLAP else 0.5) if want == "" or want == had[1] else 0.0
-			had = [turn, want if want != "" else had[1], frame, had[4], move_toward(had[4], 1.0 if want != "" else 0.0, 0.2), up]
-			_moves[id] = had
-		if had[3] <= 0.0 and had[4] <= 0.0: continue
-		var c: Clip = clips[had[1]]
+		var s: Dictionary = _moves.get_or_add(id, {"turn": turn - 1, "clip": "M_glide", "frame": 0.0, "share": 0.0, "lean": 0.0, "last": 0.0, "share_last": 0.0, "lean_last": 0.0})
+		if turn != s.turn:
+			var move: Array = moves.get(id, [Move.NONE, 0])
+			var want: String = SUIT_CLIPS.get(move[0], "")
+			var frame := float(move[1]) + (100.0 if move[0] == Move.FLOAT else 0.0)      # goes on where the flight up ended
+			if move[0] == Move.ROLL: frame = ROLL_FROM + minf(frame, ROLL_TURN)
+			if want == "" and suit == 3 and move[0] == Move.NONE:
+				var a := k * 6 * 4
+				if l.d3_anim.size() > a + 3 and l.d3_anim[a + 3] > 0 and clip_id.is_valid():
+					var n: Array = clip_id.call(l.d3_anim[a + 1], l.d3_anim[a + 2])
+					want = SUIT_RUNS.get(n[1] if n.size() > 1 else "", "")
+					if clips.has(want): frame = l.d3_anim_f[k * 6 * 3] / float(l.d3_anim[a + 3]) * clips[want].frames
+			if not clips.has(want): want = ""
+			var same: bool = want == s.clip and turn == s.turn + 1
+			s.turn = turn
+			s.share_last = s.share; s.lean_last = s.lean
+			s.share = move_toward(s.share, 1.0 if want != "" else 0.0, BLEND)
+			if want != "":
+				s.last = s.frame if same else frame
+				s.frame = frame
+				s.clip = want
+			else: s.last = s.frame
+			var fast := absf(f[k * 24 + 9] - f[k * 24 + 21])
+			var lean := LEAN * minf(fast / LEAN_AT, 1.0) if move[0] in [Move.GLIDE, Move.PUSH] else 0.0
+			s.lean = move_toward(s.lean, lean, LEAN_STEP if lean > 0.0 else LEAN_STEP * 4.0)
+		if s.share <= 0.0 and s.share_last <= 0.0: continue
+		var c: Clip = clips[s.clip]
 		var b: PackedFloat32Array = l.d3_bone_f
 		var node := names[k].split("\t").slice(1)
 		var first := m[k * MODEL + 6]
 		for t in 2:                       # 0 = now, 1 = one step ago
 			var at := t * 12
-			var share: float = had[4 - t]
+			var share: float = s.share if t == 0 else s.share_last
 			if share <= 0.0: continue
 			var neck: int = (first + node.find("face_1")) * 24 + at
 			var before := _read(b, neck)
-			var frame := maxf(had[2] - t * (1.0 if had[1] == FLAP else 0.5), 0.0)
-			frame = minf(frame, c.frames) if had[1] == SPIN else fposmod(frame, c.frames)
-			_pose(b, l.d3_bone, first, node, at, c, frame, false, LEGS, 0.0, share)
+			var frame: float = s.frame if t == 0 else s.last
+			frame = fposmod(frame, c.frames) if c.loop else minf(frame, c.frames)
+			_pose(b, l.d3_bone, first, node, at, c, frame, false, LEGS, 0.0, share, _stance(suit, s.clip, _read(f, k * 24 + at).basis, s.lean if t == 0 else s.lean_last))
 			if not node.has("face_1"): continue
 			var change := _read(b, neck) * before.affine_inverse()
 			for o in m.size() / MODEL:     # head and cap sit on the neck
@@ -144,6 +163,18 @@ func suit_moves(l: Dictionary, names: PackedStringArray, clip_id: Callable, suit
 					var x := (m[o * MODEL + 6] + j) * 24 + at
 					_write(b, x, change * _read(b, x))
 		l.d3_bone_f = b
+
+
+# The DS turns its figures 22 degrees towards the viewer. In the air the acorn of the original looks almost straight to the side, leans forward
+# that way, and only its animation turns the chest a little (TURNED) to the viewer, to the left just like to the right.
+const SIDE := 78.0
+const TURNED := 20.0
+func _stance(suit: int, clip: String, place: Basis, lean: float) -> Basis:
+	if suit != 3 or clip in SUIT_RUNS.values(): return Basis.IDENTITY
+	var looks := rad_to_deg(atan2(place.z.x, place.z.z))
+	var right := looks >= 0.0
+	var out := Basis(Vector3.UP, deg_to_rad((SIDE if right else -SIDE) - looks)) * Basis(Vector3.RIGHT, deg_to_rad(lean))
+	return out if right or not clip.begins_with("M_") else out * Basis(Vector3.UP, deg_to_rad(TURNED * 2.0))
 
 
 # [clip, frame, only the upper body, frames per step]
@@ -160,7 +191,7 @@ func _pick(who: PackedInt32Array, i: int, anim: String, phase: float) -> Array:
 	return ["carryP_wait", idle, false, 1.0]
 
 
-func _pose(b: PackedFloat32Array, parents: PackedInt32Array, first: int, node: PackedStringArray, at: int, c: Clip, frame: float, upper: bool, legs: float, reach: float, share := 1.0) -> void:
+func _pose(b: PackedFloat32Array, parents: PackedInt32Array, first: int, node: PackedStringArray, at: int, c: Clip, frame: float, upper: bool, legs: float, reach: float, share := 1.0, stance := Basis.IDENTITY) -> void:
 	var was: Array[Transform3D] = []
 	for i in node.size(): was.append(_read(b, (first + i) * 24 + at))
 	var now := was.duplicate()
@@ -180,6 +211,7 @@ func _pose(b: PackedFloat32Array, parents: PackedInt32Array, first: int, node: P
 			if APART.has(n): own.basis = Basis(Vector3.UP, deg_to_rad(APART[n] * reach)) * own.basis
 			if REACH.has(n): own.origin *= lerpf(1.0, REACH[n], reach)
 			if n == ROOT: own.origin = Vector3(Clip.sample(v[6], frame), Clip.sample(v[7], frame), Clip.sample(v[8], frame)) * legs
+			if n == ROOT: own.basis = stance * own.basis
 			if share < 1.0: own = Transform3D(game.basis.orthonormalized().slerp(own.basis.orthonormalized(), share), game.origin.lerp(own.origin, share))
 		if mine or moved.has(p):
 			now[i] = now[p] * own

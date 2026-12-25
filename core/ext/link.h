@@ -60,7 +60,7 @@ typedef struct LinkCommand {
     uint32_t type;
     uint32_t want;
     int32_t wide_width;      // DS pixels to prepare, 0 = the original 256
-    uint32_t muted;          // bit 0: no sound. Bits 8..15 and 16..23: how much music and effects are turned down, 0..10
+    uint32_t muted;          // bit 0: no sound. Bit 1: the display plays the sounds of the Deluxe suits. Bits 8..15 and 16..23: how much music and effects are turned down, 0..10
     int32_t arg[8];
     LinkInput input;
 } LinkCommand;

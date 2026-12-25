@@ -722,6 +722,7 @@ void SlotPlayer::StartPowerChangeSound() {
             soundId = 0x16a;
         }
     } else {
+        if (mRequestedPower == SLOT_PLAYER_STATE_POWER_PROJECTILE && deluxe_wear_sound(mOwnerSlot)) return;  // PORT: Deluxe mode
         soundId = 0x163;
     }
     StartSoundStacked(soundId, &mPos);
@@ -8567,7 +8568,7 @@ BOOL SlotPlayer::AdvanceAddProjectile(s32 unusedArgument) {
                 } else {
                     direction = mProjectileFacing;
                 }
-                StartSoundStacked(0x168, &mPos);
+                if (!deluxe_throw_sound(mOwnerSlot)) StartSoundStacked(0x168, &mPos);  // PORT: Deluxe mode
                 AddSlotProjectile(mOwnerSlot, &projectilePosition, direction);
             }
             if ((u32) GetAnimationFrame() >= 5) {

@@ -313,6 +313,7 @@ int main(int argc, char **argv) {
         else if (a == "--grab") sGrabSeed = strtoul(next(), nullptr, 0);
         else if (a == "--no-carry") r.no_carry = 1;
         else if (a == "--deluxe") r.deluxe = 1, sWear = atoi(next());  // both wear this ExtraPower, put on again every 5 seconds
+        else if (a == "--quiet") deluxe_quiet = 1;  // like a PC with the original sounds: the same game must come out
         else if (a == "--flowers") r.deluxe = 1, sFlowers = true;  // picks up, swaps, stores, gets hurt, uses the box
         else if (a == "--watch") watch = true;
         else if (a == "--hold") hold = atoi(next());

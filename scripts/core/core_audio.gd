@@ -21,6 +21,9 @@ const PATIENCE := 180     # steps without a device before the engine's way is tr
 const GAPS_MAX := 12      # so many gaps within GAPS_STEPS: this device does not get along with the direct way
 const GAPS_STEPS := 900
 
+const SuitVoice := preload("suit_voice.gd")
+
+var suits := SuitVoice.new()   # original sounds of the Deluxe suits, from the player's own files
 var direct := false       # the direct way is in use
 var last_frames := 0      # for tests
 var refills := 0          # times the buffer ran dry
@@ -38,8 +41,12 @@ static func set_levels(core: RefCounted) -> void:
 		core.set_sound_levels(CoreOptions.music(), CoreOptions.effects())
 
 
+func _ready() -> void: add_child(suits)
+
+
 func begin(core: RefCounted) -> void:
 	core.set_muted(muted)
+	suits.begin(core, muted)
 	set_levels(core)
 	if muted:
 		return
@@ -69,6 +76,7 @@ func _begin_engine() -> void:
 
 
 func end() -> void:
+	suits.end()
 	if direct:
 		_core.close_sound()
 		direct = false
@@ -78,6 +86,7 @@ func end() -> void:
 
 ## Once per game step.
 func feed(core: RefCounted) -> void:
+	suits.step(core, CoreOptions.volume() * CoreOptions.effects() / 10.0)
 	if direct:
 		_watch(core)
 		return

@@ -107,6 +107,7 @@ class Gate extends RefCounted:
 	func net_status() -> String: return core.net_status()
 	func set_muted(on: bool) -> void: core.set_muted(on)
 	func set_sound_levels(music: int, effects: int) -> void: core.set_sound_levels(music, effects)
+	func set_suit_sounds(on: bool) -> void: core.set_suit_sounds(on)
 
 
 const SCENE := "res://scenes/core/core_player.tscn"

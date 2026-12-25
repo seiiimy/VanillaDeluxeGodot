@@ -16,6 +16,8 @@ const COPY := "user://wiiu"
 const PART := "user://wiiu_part"          # until everything is there
 const ACTORS := "content/Common/actor"
 const LEVELS := "content/Common/course_res_pack"
+const SOUND_FILE := "content/CAFE/sound/cafe_redpro_sound.bfsar"
+const SOUNDS := "res://scripts/core/hd/wii/suit_sounds.gd"
 const LIBRARY := "res://scripts/core/hd/wii/library.gd"
 const ZIP := "res://scripts/core/hd/wii/big_zip.gd"
 const LOCKED := ["app", "h3", "tmd", "tik", "wud", "wux", "wua", "wuhb", "nsp", "xci"]
@@ -111,15 +113,24 @@ static func _import(path: String) -> Dictionary:
 	if good.is_empty(): return _answer(bad if bad != "" else "none")
 	var fault := _try(PART)
 	if fault != "": return _answer(fault)
+	_make_sounds(from, zip)
 	_clear(COPY)
 	DirAccess.remove_absolute(mark)
 	if DirAccess.rename_absolute(PART, COPY) != OK or not _note(COPY): return _answer("space")
 	return _count(good, COPY)
 
 
+# The sounds of the new suits. Not every copy of the files has them: then the DS sounds stay.
+static func _make_sounds(from: Dictionary, zip: RefCounted) -> void:
+	if from.sounds == "" or not ResourceLoader.exists(SOUNDS): return
+	var s: GDScript = load(SOUNDS)
+	var d: PackedByteArray = zip.read(from.sounds) if zip else FileAccess.get_file_as_bytes(from.sounds)
+	if d.size(): s.make(d, PART.path_join(s.PACK))
+
+
 # Where the game is: {key, zip (path or ""), files (full names), root}. Changes nothing.
 static func _source(path: String) -> Dictionary:
-	var out := {"key": "none", "zip": "", "files": [], "root": ""}
+	var out := {"key": "none", "zip": "", "files": [], "root": "", "sounds": ""}
 	if FileAccess.file_exists(path):
 		if path.get_extension().to_lower() == "zip": return _in_zip(path)
 		if path.get_extension().to_lower() in LOCKED:
@@ -133,6 +144,7 @@ static func _source(path: String) -> Dictionary:
 			if not DirAccess.dir_exists_absolute(at.path_join(d)): continue
 			for f in DirAccess.get_files_at(at.path_join(d)): out.files.append(at.path_join(d).path_join(f))
 		out.key = ""; out.root = at
+		if FileAccess.file_exists(at.path_join(SOUND_FILE)): out.sounds = at.path_join(SOUND_FILE)
 		return out
 	for f in DirAccess.get_files_at(path):    # a folder with the zip in it
 		if f.get_extension().to_lower() == "zip":
@@ -144,7 +156,7 @@ static func _source(path: String) -> Dictionary:
 
 
 static func _in_zip(path: String) -> Dictionary:
-	var out := {"key": "none", "zip": path, "files": [], "root": path}
+	var out := {"key": "none", "zip": path, "files": [], "root": path, "sounds": ""}
 	var z = load(ZIP).new()
 	if not z.open(path):
 		out.key = "broken"
@@ -156,6 +168,7 @@ static func _in_zip(path: String) -> Dictionary:
 		if f.ends_with("/"): continue
 		if low.contains(here): out.files.append(f); found = true
 		elif low.contains(levels): out.files.append(f)
+		elif low.ends_with("/" + SOUND_FILE.to_lower()): out.sounds = f
 		elif f.get_extension().to_lower() in LOCKED: out.key = "locked"
 	if found: out.key = ""
 	return out

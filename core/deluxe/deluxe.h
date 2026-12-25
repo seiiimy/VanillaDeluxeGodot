@@ -16,6 +16,25 @@ typedef enum {
     EXTRA_KINDS = 4,
 } ExtraPower;
 
+// What a player in one of the new suits does right now. The display moves and sounds like the Wii U game by it.
+typedef enum {
+    MOVE_NONE = 0,
+    MOVE_FLY,             // propeller, up
+    MOVE_FLOAT,           // propeller, down with jump held
+    MOVE_DRILL,           // propeller, straight down
+    MOVE_GLIDE,           // acorn, jump held
+    MOVE_PUSH,            // acorn, the push up in the air
+    MOVE_ROLL,            // acorn, the somersault at the top of the push
+    MOVE_SAIL,            // acorn, after the push: down with flapping arms, jump held
+    MOVE_CLING,           // acorn, holds on to a wall
+} ExtraMove;
+
+// Sounds of the new suits. The DS has none of them: it plays the nearest one it has, unless the display has the real ones.
+typedef enum {
+    SOUND_THROW_ICE = 1, SOUND_FREEZE, SOUND_ICE_BREAKS, SOUND_THAW, SOUND_WEAR, SOUND_WALL_JUMP,
+} ExtraSound;
+
+extern int deluxe_quiet;            // per PC, not part of the game: the display plays the real sounds, the DS ones stay away
 extern int deluxe_on;               // set before the game starts
 void deluxe_reset(int on);          // new game
 int deluxe_power(int slot);         // ExtraPower the player wears now
@@ -24,6 +43,8 @@ void deluxe_step(int slot);         // after a player's step
 // Hooks. All do nothing when deluxe_on is 0.
 int deluxe_air_move(void *player);              // in place of throwing a ball. 1 = a new movement began
 int deluxe_box(int slot);                       // ExtraPower of the flower in the reserve box
+int deluxe_throw_sound(int slot);               // a ball flies. 1 = no DS sound for it
+int deluxe_wear_sound(int slot);                // the suit is put on. 1 = no DS sound for it
 int deluxe_throws(int slot);                    // 0 = this power has no ball
 void deluxe_item_created(void *item, int from_box, int slot);
 int deluxe_item(const void *item);              // ExtraPower of a flower
@@ -40,6 +61,7 @@ void deluxe_drop(int slot, int power);           // for tests: a flower on the p
 void deluxe_hurt(int slot);                      // for tests
 
 // For the picture: rows of 3 numbers: what (0 player, 1 item, 2 frozen thing), its object id, ExtraPower or steps left.
+// 3: a player's move: object id, ExtraMove | slot << 4 | steps since it began << 8. 4: a sound: ExtraSound | ExtraPower << 8 | slot << 16, steps ago.
 int deluxe_list(int32_t *out, int max);
 #ifdef __cplusplus
 }

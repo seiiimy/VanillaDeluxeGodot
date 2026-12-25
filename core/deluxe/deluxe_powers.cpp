@@ -17,14 +17,25 @@ enum {
     FROZEN_STEPS = 420,       // 7 seconds, it trembles in the last one
     FLY_SPEED = 0x3e00,       // about 8 blocks high
     FLOAT_FALL = -0x1400,     // propeller, jump held
-    GLIDE_FALL = -0x1000,     // acorn, jump held
-    ACORN_PUSH = 0x4400,
+    // The acorn moves as in New Super Mario Bros. U, measured there picture by picture (a block is 16 pixels in both):
+    // it glides down 0.66 pixels per step, is pushed up 113 pixels in 46 steps at half its speed, and falls 1.4 after that.
+    WEIGHT = 0x400,           // what one step of falling adds after these limits
+    GLIDE_FALL = -0xa90 + WEIGHT,
+    SAIL_FALL = -0x1660 + WEIGHT,
+    ACORN_PUSH = 0x3c00,
+    PUSH_FULL = 16,           // steps at full speed, then 0x200 less each step
+    PUSH_SPEED = 0x1800,      // sideways, it grows a little until the top
+    ROLL_STEPS = 18,
+    CLING_STEPS = 90,         // so long the acorn holds on to a wall
+    SOUNDS = 8,
     THINGS = 24,
     SLOTS = 4,
 };
 
 static struct Extra {
-    struct { s32 power, box, used, wore; } player[SLOTS];   // used: the push of this jump is gone
+    struct { s32 power, box, used, wore, move, since, cling, wall_x; } player[SLOTS];   // used: the push of this jump is gone
+    struct { s32 what; u32 step; } sound[SOUNDS];
+    s32 next_sound;
     struct { u32 id; s32 power; } item[THINGS];
     struct { ReactiveObject *thing; u32 id; s32 left; u32 seen; } frozen[THINGS];
     s32 next_item;
@@ -35,6 +46,23 @@ void deluxe_reset(int on) {
     s = Extra();
     deluxe_on = on;
 }
+
+// The real sound goes to the display. 1 = the DS one stays away.
+static int sound(s32 what, int slot, s32 power) {
+    s.sound[s.next_sound].what = what | power << 8 | slot << 16;
+    s.sound[s.next_sound].step = s.steps;
+    s.next_sound = (s.next_sound + 1) % SOUNDS;
+    return deluxe_quiet;
+}
+
+static void begin(int slot, s32 move) {
+    if (s.player[slot].move == move) return;
+    s.player[slot].move = move;
+    s.player[slot].since = (s32) s.steps;
+}
+
+int deluxe_throw_sound(int slot) { return deluxe_power(slot) == EXTRA_ICE && sound(SOUND_THROW_ICE, slot, EXTRA_ICE); }
+int deluxe_wear_sound(int slot) { return deluxe_power(slot) != EXTRA_NONE && sound(SOUND_WEAR, slot, deluxe_power(slot)); }
 
 int deluxe_power(int slot) { return deluxe_on && slot >= 0 && slot < SLOTS ? s.player[slot].power : EXTRA_NONE; }
 int deluxe_box(int slot) { return deluxe_on && slot >= 0 && slot < SLOTS && GetSlotStoredPower(slot) == SLOT_PLAYER_STATE_POWER_PROJECTILE ? s.player[slot].box : EXTRA_NONE; }
@@ -70,7 +98,7 @@ int deluxe_item_take(void *item, void *player) {
     }
     if (s.player[slot].power == power) return 0;
     s.player[slot].power = power;       // from one suit to another at once
-    StartSoundId(SE_PLY_CHANGE_BIG, &p->mPos);
+    if (power == EXTRA_NONE || !sound(SOUND_WEAR, slot, power)) StartSoundId(SE_PLY_CHANGE_BIG, &p->mPos);
     return 1;
 }
 
@@ -96,21 +124,25 @@ int deluxe_air_move(void *player) {
             SpinJumpStartParams record;
             record.mJumpSpeed = FLY_SPEED;
             record.mSpinAnglePerCall = 0x1200;
-            record.mWithSound = 1;
+            record.mWithSound = !deluxe_quiet;
             p->mJumpStage = 0;
-            StartSoundIdStacked(SE_PLY_JUMPDAI, &p->mPos);
+            if (!deluxe_quiet) StartSoundIdStacked(SE_PLY_JUMPDAI, &p->mPos);
+            begin(p->mOwnerSlot, MOVE_FLY);
             return TryEnterSpinJumpWithParams(p, &record);
         }
         if (spins && e.used && p->IsJumpKeyDown() && (p->mActionFlags & PLAYER_FLAG_SPIN_JUMP_DIVING) == 0 && p->mVelocity.y < FLOAT_FALL)
             p->mVelocity.y = FLOAT_FALL;
         return 0;
     }
+    if (e.move == MOVE_PUSH || e.move == MOVE_ROLL) return 0;
     if (!e.used && p->mVelocity.y < 0x1000 && p->IsProjectileKeyPressed()) {
         e.used = 1;
         p->mVelocity.y = ACORN_PUSH;
-        StartSoundIdStacked(SE_PLY_SWIM, &p->mPos);
-    } else if (p->IsJumpKeyDown() && p->mVelocity.y < GLIDE_FALL) {
-        p->mVelocity.y = GLIDE_FALL;
+        if (!deluxe_quiet) StartSoundIdStacked(SE_PLY_SWIM, &p->mPos);
+        begin(p->mOwnerSlot, MOVE_PUSH);
+    } else if (p->IsJumpKeyDown() && p->mVelocity.y < (e.used ? SAIL_FALL : GLIDE_FALL)) {
+        p->mVelocity.y = e.used ? SAIL_FALL : GLIDE_FALL;
+        begin(p->mOwnerSlot, e.used ? MOVE_SAIL : MOVE_GLIDE);
     }
     return 0;
 }
@@ -138,7 +170,7 @@ int deluxe_freeze(void *thing) {
     s.frozen[place].left = FROZEN_STEPS;
     s.frozen[place].seen = s.steps;
     o->mCollider.mDisabledBits |= COLLIDER_DISABLED_ACTIONS_BLOCKED;
-    StartSoundId(SE_PLY_ICE_SLIP, &o->mPos);
+    if (!sound(SOUND_FREEZE, o->mOwnerSlot, EXTRA_ICE)) StartSoundId(SE_PLY_ICE_SLIP, &o->mPos);
     return 1;
 }
 
@@ -165,12 +197,13 @@ int deluxe_frozen(void *thing) {
             o->mContactSide = dx > 0;
             o->SetOwnerSlot(slot);
             if (dy > c.mParams.mHalfHeight && p->mVelocity.y < 0) p->mVelocity.y = 0x3000;  // a small hop off the ice
-            StartSoundId(SE_OBJ_BLOCK_BREAK, &o->mPos);  // the ice breaks
+            if (!sound(SOUND_ICE_BREAKS, slot, EXTRA_ICE)) StartSoundId(SE_OBJ_BLOCK_BREAK, &o->mPos);  // the ice breaks
             o->ReactToProjectile();
             return 0;
         }
         if (--s.frozen[i].left == 0) {
             free_thing(i);
+            sound(SOUND_THAW, 0, EXTRA_ICE);
             return 0;
         }
         return 1;
@@ -179,6 +212,57 @@ int deluxe_frozen(void *thing) {
 }
 
 // ---------------------------------------------------------------- every step
+// Ends a move that is over, and holds the acorn to a wall: whoever pushes against it falls hardly at all, for a while.
+static void watch_move(SlotPlayer *p, int slot) {
+    auto &e = s.player[slot];
+    const BOOL ground = (p->mContactFlags & (SLOT_PLAYER_CONTACT_NEGATIVE_Y_BLOCKED | SLOT_PLAYER_CONTACT_CENTER_UNDER_SURFACE)) != 0;
+    if (ground) e.cling = 0;
+    if (e.power == EXTRA_ACORN && p->mCurrentFunc == &SlotPlayer::AdvanceWallSlide) {
+        const BOOL pushes = p->mFacing == FACING_RIGHT ? p->IsRightKeyDown() : p->IsLeftKeyDown();
+        // He leans on the wall a little: where it is gone, he moves, and falls.
+        const s32 lean = p->mFacing == FACING_RIGHT ? 0x800 : -0x800, moved = p->mPos.x - e.wall_x;
+        const BOOL gone = e.move == MOVE_CLING && (lean > 0 ? moved >= 0x700 : moved <= -0x700);
+        if (pushes && !gone && e.cling < CLING_STEPS) {
+            e.cling++;
+            e.used = 0;                 // from a wall there is a new push
+            p->mVelocity.y = -1;        // still falling for the game: 0 would let go of the wall
+            p->mVerticalAcceleration = 0;
+            p->mMoveSpeed = lean;
+            e.wall_x = p->mPos.x;
+            (lean > 0 ? p->mWallJumpRightTimer : p->mWallJumpLeftTimer) = SLOT_PLAYER_WALL_JUMP_FRAMES;
+            begin(slot, MOVE_CLING);
+            return;
+        }
+        if (e.move == MOVE_CLING) p->mVerticalAcceleration = *p->mVerticalAccelerationTable;  // now it slides
+    }
+    if (e.move == MOVE_CLING && p->mCurrentFunc == &SlotPlayer::AdvanceWallJump) {
+        e.cling = 0;
+        sound(SOUND_WALL_JUMP, slot, EXTRA_ACORN);
+    }
+    if (e.power == EXTRA_ACORN && (e.move == MOVE_PUSH || e.move == MOVE_ROLL) && p->mCurrentFunc == &SlotPlayer::AdvanceFall && !ground) {
+        const s32 steps = (s32) s.steps - e.since, limit = PUSH_SPEED + steps * 0x1c;
+        if (steps < 60 && p->mMoveSpeed > limit) p->mMoveSpeed = limit;
+        if (steps < 60 && p->mMoveSpeed < -limit) p->mMoveSpeed = -limit;
+        if (e.move == MOVE_ROLL) {
+            if (steps >= ROLL_STEPS && p->IsJumpKeyDown()) begin(slot, MOVE_NONE);  // else he stays rolled up until he lands
+            return;
+        }
+        const s32 up = steps < PUSH_FULL ? ACORN_PUSH : ACORN_PUSH - (steps - PUSH_FULL) * 0x200;
+        if (up <= 0 || (p->mContactFlags & SLOT_PLAYER_CONTACT_POSITIVE_Y_BLOCKED) != 0) begin(slot, MOVE_ROLL);
+        else p->mVelocity.y = up;
+        return;
+    }
+    const BOOL spins = (p->mMotionFlags & PLAYER_FLAG_SPIN_JUMP) != 0, falls = p->mCurrentFunc == &SlotPlayer::AdvanceFall;
+    if (e.power == EXTRA_PROPELLER && spins && e.used && !ground) {
+        if ((p->mActionFlags & PLAYER_FLAG_SPIN_JUMP_DIVING) != 0) begin(slot, MOVE_DRILL);
+        else if (p->mVelocity.y > 0) begin(slot, MOVE_FLY);
+        else begin(slot, MOVE_FLOAT);
+    } else if (e.power == EXTRA_ACORN && falls && !ground && (e.move == MOVE_GLIDE || e.move == MOVE_SAIL) && p->IsJumpKeyDown() && p->mVelocity.y <= 0) {
+    } else {
+        begin(slot, MOVE_NONE);
+    }
+}
+
 void deluxe_step(int slot) {
     if (!deluxe_on) return;
     if (slot == 0) s.steps++;
@@ -192,6 +276,8 @@ void deluxe_step(int slot) {
             e.used = 0;
         }
         e.wore = wears;
+        if (wears) watch_move(p, slot);
+        else begin(slot, MOVE_NONE);
     }
 }
 
@@ -234,6 +320,12 @@ int deluxe_list(int32_t *out, int max) {
     };
     for (s32 slot = 0; slot < 2; slot++)
         if (SlotPlayer *p = GetObjectBySlot(slot)) row(0, (s32) p->mId, p->mPower == SLOT_PLAYER_STATE_POWER_PROJECTILE ? s.player[slot].power : 0);
+    for (s32 slot = 0; slot < 2; slot++) {
+        SlotPlayer *p = GetObjectBySlot(slot);
+        if (p != NULL && s.player[slot].move != MOVE_NONE) row(3, (s32) p->mId, s.player[slot].move | slot << 4 | (s32) (s.steps - (u32) s.player[slot].since) << 8);
+    }
+    for (s32 i = 0; i < SOUNDS; i++)
+        if (s.sound[i].what != 0 && s.steps - s.sound[i].step < 30) row(4, s.sound[i].what, (s32) (s.steps - s.sound[i].step));
     for (s32 i = 0; i < THINGS; i++)
         if (s.item[i].id != 0) row(1, (s32) s.item[i].id, s.item[i].power);
     for (s32 i = 0; i < THINGS; i++)

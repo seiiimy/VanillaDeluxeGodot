@@ -8,6 +8,8 @@
 #include "host_sound.h"
 
 extern "C" int sound_owner(const void *record);
+extern "C" int deluxe_quiet;
+int deluxe_quiet;  // see deluxe.h. Here because it is not in the game's saves
 
 // What the second driver plays lies in the game's memory, which is part of this program's image.
 extern "C" const uint8_t __ImageBase[];

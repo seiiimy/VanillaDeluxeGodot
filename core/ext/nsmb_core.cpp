@@ -524,11 +524,13 @@ void core_net_command(void *, const void *const *args, Var &ret) {
 void core_net_status(void *, const void *const *, Var &ret) { ret = Var::text(link_net_status()); }
 
 void core_set_muted(void *, const void *const *args, Var &) { game.wish.muted = (game.wish.muted & ~1u) | (gd::to_bool(args[0]) ? 1 : 0); }
+// true: the display plays the sounds of the Deluxe suits itself (list "deluxe"), the core leaves its own away
+void core_set_suit_sounds(void *, const void *const *args, Var &) { game.wish.muted = (game.wish.muted & ~2u) | (gd::to_bool(args[0]) ? 2 : 0); }
 // set_sound_levels(music, effects): 0..10
 void core_set_sound_levels(void *, const void *const *args, Var &) {
     const int64_t music = gd::to_int(args[0]), effects = gd::to_int(args[1]);
     const uint32_t m = music < 0 ? 10 : music > 10 ? 0 : (uint32_t) (10 - music), e = effects < 0 ? 10 : effects > 10 ? 0 : (uint32_t) (10 - effects);
-    game.wish.muted = (game.wish.muted & 1) | m << 8 | e << 16;
+    game.wish.muted = (game.wish.muted & 3) | m << 8 | e << 16;
 }
 
 // Also after a crash: then it is the save data of the last finished step.
@@ -594,6 +596,7 @@ const gd::MethodDef core_methods[] = {
     {"net_command", core_net_command, 1, {STRING}, INT},
     {"net_status", core_net_status, 0, {}, STRING},     // text, about 10 times per second a new one
     {"set_muted", core_set_muted, 1, {BOOL}, NIL},
+    {"set_suit_sounds", core_set_suit_sounds, 1, {BOOL}, NIL},
     {"set_sound_levels", core_set_sound_levels, 2, {INT, INT}, NIL},
     {"open_sound", core_open_sound, 0, {}, BOOL},      // after load_rom
     {"close_sound", core_close_sound, 0, {}, NIL},
