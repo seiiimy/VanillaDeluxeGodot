@@ -213,8 +213,10 @@ func _end_wait(key) -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_PREDELETE:
-		for key in _waiting.keys(): _end_wait(key)
+	if what == NOTIFICATION_PREDELETE:      # own functions cannot be called any more here
+		for w: Array in _waiting.values():
+			WorkerThreadPool.wait_for_group_task_completion(w[1])
+			if is_instance_valid(w[0]): w[0].queue_free()
 
 
 ## A new character, or null while it is not read yet (wait = true waits for it).
