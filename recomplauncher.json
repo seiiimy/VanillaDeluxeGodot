@@ -6,14 +6,14 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Your New Super Mario Bros. for Nintendo DS, USA version (.nds, or a zip with it)",
+      "label": "Your New Super Mario Bros. for Nintendo DS, USA version (.nds or .zip)",
       "role": "game",
       "formats": [{ "type": "file", "extensions": ["nds", "zip"] }],
       "check": { "ids": ["A2DE"] }
     },
     {
       "id": "wiiu",
-      "label": "Your New Super Mario Bros. U for Wii U (extracted folder, or a zip of it)",
+      "label": "Your New Super Mario Bros. U for Wii U (extracted folder or .zip)",
       "help": "Not needed. Deluxe graphics use its character models. It has to be an extracted dump, with the folders code, content and meta.",
       "role": "other",
       "optional": true,
