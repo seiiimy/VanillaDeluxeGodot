@@ -1,0 +1,56 @@
+name: Layer test
+on: {push: {branches: [ci-layer]}}
+permissions: {contents: read}
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env: {MESA: "26.3.3", GH_TOKEN: "${{ github.token }}"}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Build
+        shell: pwsh
+        run: |
+          python -m pip install pefile
+          $f = "clang+llvm-23.1.7-x86_64-pc-windows-msvc.tar.xz"
+          gh release download llvmorg-23.1.7 -R llvm/llvm-project -p $f -D $env:RUNNER_TEMP
+          New-Item -ItemType Directory C:\LLVM23 | Out-Null
+          & C:\Windows\System32\tar.exe -xf "$env:RUNNER_TEMP\$f" -C C:\LLVM23 --strip-components 1
+          $env:CORE_CLANG = "C:\LLVM23\bin"
+          python -c "import sys; sys.path.insert(0,'tools/package'); import package as p; e=p.load(p.CORE/'ext'/'build.py','ext_build'); e.BUILD=p.WORK/'ext'; e.BUILD.mkdir(parents=True); e.FLAGS += ['-ffile-prefix-map=%s=core' % p.CORE, '-Wno-unused-command-line-argument', '-Wl,/pdbaltpath:%_PDB%', '-Wl,/Brepro']; p.build_graphics(e)"
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory out | Out-Null
+          Copy-Item core/build/package/ext/nsmb_vk_layer.dll out
+          python -c "import pefile,hashlib; f='out/nsmb_vk_layer.dll'; p=pefile.PE(f); b=open(f,'rb').read(); print('RESULT', len(b), hashlib.sha256(b).hexdigest()); [print('RESULT', d.dll, [i.name for i in d.imports]) for d in p.DIRECTORY_ENTRY_IMPORT]"
+      - name: Test
+        shell: pwsh
+        run: |
+          gh release download "$env:MESA" -R pal1000/mesa-dist-win -p "mesa3d-$env:MESA-release-msvc.7z" -D $env:RUNNER_TEMP
+          7z x "$env:RUNNER_TEMP\mesa3d-$env:MESA-release-msvc.7z" "-o$env:RUNNER_TEMP\mesa" -y | Out-Null
+          $env:VK_DRIVER_FILES = (Get-ChildItem "$env:RUNNER_TEMP\mesa" -Recurse -Filter "lvp_icd*.json" | Where-Object FullName -match "x64" | Select-Object -First 1).FullName
+          if (-not (Test-Path C:\Windows\System32\vulkan-1.dll)) {
+            Invoke-WebRequest https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-runtime-components.zip -OutFile "$env:RUNNER_TEMP\vk.zip"
+            Expand-Archive "$env:RUNNER_TEMP\vk.zip" "$env:RUNNER_TEMP\vk"
+            Copy-Item (Get-ChildItem "$env:RUNNER_TEMP\vk" -Recurse -Filter vulkan-1.dll | Where-Object FullName -match "x64" | Select-Object -First 1).FullName C:\Windows\System32\vulkan-1.dll
+          }
+          $env:VK_ADD_LAYER_PATH = "$pwd\out"; $env:VK_INSTANCE_LAYERS = "VK_LAYER_TEST_nsmb"
+          python ci_layer_test.py out
+          if ($LASTEXITCODE) { "exit $LASTEXITCODE"; exit 1 }
+          Remove-Item out\l.json
+      - uses: actions/upload-artifact@v4
+        with: {name: layer, path: out, retention-days: 7}
+  # The test DLL on the temporary branch ci-test-files, for VirusTotal. Approved by Seimy.
+  files:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions: {contents: write}
+    steps:
+      - uses: actions/checkout@v4
+        with: {ref: ci-test-files}
+      - uses: actions/download-artifact@v4
+        with: {name: layer, path: new}
+      - run: |
+          mv new/nsmb_vk_layer.dll nsmb_vk_layer_small.dll && rm -r new && git add nsmb_vk_layer_small.dll
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Test file for a virus check, not a release" && git push -q
