@@ -543,6 +543,7 @@ def main():
     for f in NATIVE + GRAPHICS:
         shutil.copyfile(WORK / "ext" / f, new / f)
     (new / "Read me.txt").write_text(read_me(o.version, build), encoding="utf-8-sig", newline="\r\n")
+    shutil.copyfile(ROOT / "recomplauncher.json", new / "recomplauncher.json")      # tells launchers how to set the game up
     write_licenses(godot, new / "Licenses")
     theirs = ()
     if o.dlss:
