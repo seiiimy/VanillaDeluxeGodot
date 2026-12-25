@@ -91,7 +91,7 @@ func apply(l: Dictionary, names: PackedStringArray, clip_id: Callable) -> void:
 enum Move { NONE, FLY, FLOAT, DRILL, GLIDE, PUSH, ROLL, SAIL, CLING }
 const SUIT_CLIPS := {Move.FLY: "PL_spin_jump", Move.FLOAT: "PL_spin_jump", Move.GLIDE: "M_glide", Move.PUSH: "M_glide", Move.ROLL: "star_roll", Move.SAIL: "M_flutter"}
 const SUIT_RUNS := {"run": "M_run", "b_dash": "M_b_dash", "b_dash2": "M_b_dash"}       # the acorn runs with the skin open
-const LEAN := 48.0               # degrees the acorn leans forward at full speed, and pixels per step of that
+const LEAN := 50.0               # degrees the acorn leans forward at full speed, and pixels per step of that
 const LEAN_AT := 3.0
 const LEAN_STEP := 1.6           # degrees per step
 const ROLL_FROM := 8.3           # picture in which he sits upright. One turn from there, then he stays like that
@@ -165,9 +165,9 @@ func suit_moves(l: Dictionary, names: PackedStringArray, clip_id: Callable, suit
 		l.d3_bone_f = b
 
 
-# The DS turns its figures 22 degrees towards the viewer. In the air the acorn of the original looks almost straight to the side, leans forward
-# that way, and only its animation turns the chest a little (TURNED) to the viewer, to the left just like to the right.
-const SIDE := 78.0
+# How the acorn of the original stands in the air, compared picture by picture: turned this much from the viewer to the side, leaning
+# forward that way, and its animation turns the chest a little (TURNED) to the viewer, to the left just like to the right.
+const SIDE := 66.0
 const TURNED := 20.0
 func _stance(suit: int, clip: String, place: Basis, lean: float) -> Basis:
 	if suit != 3 or clip in SUIT_RUNS.values(): return Basis.IDENTITY
