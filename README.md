@@ -2,6 +2,8 @@
 
 By **Seimy** and **Hero88go**.
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 A native PC version of **New Super Mario Bros. DS**, with an **unlocked frame rate**, **rollback online play** and an
 optional **3D look in 13 styles**. All 8 worlds, alone or with a friend.
 
