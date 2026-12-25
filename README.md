@@ -150,8 +150,6 @@ The first version of this project, a remake of World 1-1 by Seimy with its own p
 - `scripts/`: menus, graphics and sound around it. `scripts/port/` is the first version (World 1-1).
 - `tools/`: ROM reader, mod asset importer, FSB5 Vorbis decoder and a small .NET IL dumper.
 - `docs/`: how to play, status, co-op, online, plan. Start here.
-- `HANDOFF_HERO_EN.md`, `GUIA_RAPIDA.md`: notes and guide of the first version.
-- `legado/`: old prototype and its notes, not used by the game.
 
 ## Credits
 - **[tylzars/nsmbds](https://github.com/tylzars/nsmbds)** by Tyler Zars: the decompilation of New Super Mario Bros. DS that this port is built on. Used with permission.
@@ -161,6 +159,3 @@ The first version of this project, a remake of World 1-1 by Seimy with its own p
 ## License
 Our own code is released under the MIT License (see `LICENSE`). The decompiled game source in `core/game/` is **not** under that license: it is used
 with permission from its author. The game's assets belong to their respective owners.
-
-The largest melonDS traces (full memory dumps per frame) are not included. Record them again with
-melonDS before running the comparisons that use them.
