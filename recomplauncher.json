@@ -1,0 +1,175 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Vanilla Deluxe",
+  "repo": "seiiimy/VanillaDeluxeGodot",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your New Super Mario Bros. for Nintendo DS, USA version (.nds, or a zip with it)",
+      "role": "game",
+      "formats": [{ "type": "file", "extensions": ["nds", "zip"] }],
+      "check": { "ids": ["A2DE"] }
+    },
+    {
+      "id": "wiiu",
+      "label": "Your New Super Mario Bros. U for Wii U (extracted folder, or a zip of it)",
+      "help": "Not needed. Deluxe graphics use its character models. It has to be an extracted dump, with the folders code, content and meta.",
+      "role": "other",
+      "optional": true,
+      "formats": [{ "type": "folder" }, { "type": "file", "extensions": ["zip"] }]
+    }
+  ],
+  "prepare": {
+    "program": ["Vanilla Deluxe.exe"],
+    "args": ["--headless", "--prepare", "--game={input:game}", "--wiiu={input:wiiu}"],
+    "label": "Getting your game ready",
+    "done": ["{data}/VanillaDeluxe/rom/nsmb.nds", "{data}/VanillaDeluxe/nsmb_ds_cache.bin"],
+    "keeps_copy": true
+  },
+  "start": {
+    "program": ["Vanilla Deluxe.exe"],
+    "opens": "game"
+  },
+  "saves": [
+    "{data}/VanillaDeluxe/saves",
+    "{data}/VanillaDeluxe/settings.json",
+    "{data}/VanillaDeluxe/core/options.cfg",
+    "{data}/VanillaDeluxe/core/controls"
+  ],
+  "folders": {
+    "game": [{ "path": "{data}/VanillaDeluxe/rom" }],
+    "logs": [{ "path": "{data}/VanillaDeluxe/core" }],
+    "reports": [{ "path": "{data}/VanillaDeluxe/reports" }]
+  },
+  "actions": [
+    { "id": "reports", "label": "Open Crash Notes and Log", "open": "reports" }
+  ],
+  "exit_codes": {
+    "77": "The graphics driver was still busy when the game closed, so the game ended itself. Your save is on disk."
+  },
+  "system": {
+    "windows": { "version": "10" },
+    "minimum": {
+      "os": "Windows 10 or 11 (64-bit)"
+    },
+    "notes": "You do not need a big graphics card. Video memory the game used in World 1-1 at 1080p, measured on an RTX 5070: Classic about 0.1 GB, Deluxe on Low about 0.25 GB, Deluxe on Ultra about 0.6 GB. Windows and the driver need some on top.\nRay tracing and DLSS are optional extras and off by default. DLSS needs an NVIDIA RTX card.\nDeluxe can still be slow without a graphics card of its own."
+  },
+  "config": [
+    { "id": "main", "format": "ini", "file": [{ "path": "{data}/VanillaDeluxe/core/options.cfg" }] },
+    { "id": "menu", "format": "json", "file": [{ "path": "{data}/VanillaDeluxe/settings.json" }] }
+  ],
+  "settings": [
+    {
+      "id": "graphics", "label": "Graphics", "group": "Picture",
+      "help": "Classic is the exact DS picture. Deluxe is the same game redrawn in 3D. F8 switches at any time.",
+      "choices": [
+        { "label": "Classic", "set": { "core/graphics": "0", "core/asked": "1" } },
+        { "label": "Deluxe", "set": { "core/graphics": "1", "core/asked": "1" } }
+      ],
+      "defaults": { "core/graphics": "0", "core/asked": "1" }
+    },
+    {
+      "id": "window", "label": "Display", "group": "Picture", "in": "menu",
+      "help": "Fullscreen, a window without a frame, or a normal window.",
+      "choices": [
+        { "label": "Fullscreen", "set": { "window": "0" } },
+        { "label": "Borderless", "set": { "window": "1" } },
+        { "label": "Window", "set": { "window": "2" } }
+      ],
+      "defaults": { "window": "0" }
+    },
+    {
+      "id": "fps", "label": "Frame Rate", "group": "Picture",
+      "help": "How often the picture is drawn. The game itself always runs at its original speed.",
+      "choices": [
+        { "label": "Monitor", "set": { "core/fps_mode": "1" } },
+        { "label": "Unlimited", "set": { "core/fps_mode": "0" } },
+        { "label": "60 FPS", "set": { "core/fps_mode": "2", "core/fps_cap": "60" } },
+        { "label": "120 FPS", "set": { "core/fps_mode": "2", "core/fps_cap": "120" } },
+        { "label": "144 FPS", "set": { "core/fps_mode": "2", "core/fps_cap": "144" } },
+        { "label": "165 FPS", "set": { "core/fps_mode": "2", "core/fps_cap": "165" } },
+        { "label": "240 FPS", "set": { "core/fps_mode": "2", "core/fps_cap": "240" } }
+      ],
+      "defaults": { "core/fps_mode": "1", "core/fps_cap": "240" }
+    },
+    {
+      "id": "vsync", "label": "V-Sync", "group": "Picture",
+      "help": "On removes tearing, but shows each picture a little later. Off reacts fastest.",
+      "choices": [
+        { "label": "On", "set": { "core/vsync": "true" } },
+        { "label": "Off", "set": { "core/vsync": "false" } }
+      ],
+      "defaults": { "core/vsync": "true" }
+    },
+    {
+      "id": "response", "label": "Response", "group": "Picture",
+      "help": "Run-Ahead shows a press in the next picture. Early suits slow screens. Smooth adds one step of delay.",
+      "choices": [
+        { "label": "Smooth", "set": { "core/run_ahead": "0" } },
+        { "label": "As on the DS", "set": { "core/run_ahead": "1" } },
+        { "label": "Run-Ahead", "set": { "core/run_ahead": "2" } },
+        { "label": "Early", "set": { "core/run_ahead": "3" } }
+      ],
+      "defaults": { "core/run_ahead": "2" }
+    },
+    {
+      "id": "classic", "label": "Classic Look", "group": "Classic Graphics",
+      "help": "Original Pixels is the exact DS picture. The others draw the same picture in clean lines.",
+      "choices": [
+        { "label": "Original Pixels", "set": { "core/classic_look": "0" } },
+        { "label": "Smooth", "set": { "core/classic_look": "1" } },
+        { "label": "Redrawn", "set": { "core/classic_look": "2" } }
+      ],
+      "defaults": { "core/classic_look": "0" }
+    },
+    {
+      "id": "picture", "label": "Classic Picture", "group": "Classic Graphics",
+      "help": "Wide shows more of the level at the sides. DS (4:3) is the original picture.",
+      "choices": [
+        { "label": "Wide", "set": { "core/classic_wide": "true" } },
+        { "label": "DS (4:3)", "set": { "core/classic_wide": "false" } }
+      ],
+      "defaults": { "core/classic_wide": "true" }
+    },
+    {
+      "id": "quality", "label": "Deluxe Quality", "group": "Deluxe Graphics",
+      "help": "Shadows, smooth edges and lighting of the Deluxe graphics. Until you choose, it adapts to your PC.",
+      "choices": [
+        { "label": "Adapts to your PC", "set": { "core/fits_itself": "true" } },
+        { "label": "Low", "set": { "core/deluxe_quality": "0", "core/fits_itself": "false", "core/deluxe_share": "100" } },
+        { "label": "Medium", "set": { "core/deluxe_quality": "1", "core/fits_itself": "false", "core/deluxe_share": "100" } },
+        { "label": "High", "set": { "core/deluxe_quality": "2", "core/fits_itself": "false", "core/deluxe_share": "100" } },
+        { "label": "Ultra", "set": { "core/deluxe_quality": "3", "core/fits_itself": "false", "core/deluxe_share": "100" } }
+      ],
+      "defaults": { "core/fits_itself": "true", "core/deluxe_quality": "2", "core/deluxe_share": "100" }
+    },
+    {
+      "id": "dlss", "label": "NVIDIA DLSS", "group": "Deluxe Graphics",
+      "help": "Needs an NVIDIA RTX card. DLAA smooths edges at full size. The others draw a smaller picture and enlarge it.",
+      "choices": [
+        { "label": "Off", "set": { "core/upscale": "0" } },
+        { "label": "DLAA", "set": { "core/upscale": "1", "core/fits_itself": "false", "core/deluxe_share": "100" } },
+        { "label": "Quality", "set": { "core/upscale": "2", "core/fits_itself": "false", "core/deluxe_share": "100" } },
+        { "label": "Balanced", "set": { "core/upscale": "3", "core/fits_itself": "false", "core/deluxe_share": "100" } },
+        { "label": "Performance", "set": { "core/upscale": "4", "core/fits_itself": "false", "core/deluxe_share": "100" } }
+      ],
+      "defaults": { "core/upscale": "0", "core/fits_itself": "true", "core/deluxe_share": "100" }
+    },
+    {
+      "id": "volume", "label": "Volume", "group": "Sound",
+      "slider": { "key": "core/volume", "min": 0, "max": 1, "step": 0.1, "format": "%.1f" },
+      "defaults": { "core/volume": "1.0" }
+    },
+    {
+      "id": "music", "label": "Music", "group": "Sound",
+      "slider": { "key": "core/music", "min": 0, "max": 10, "step": 1, "format": "%d" },
+      "defaults": { "core/music": "10" }
+    },
+    {
+      "id": "effects", "label": "Effects", "group": "Sound",
+      "slider": { "key": "core/effects", "min": 0, "max": 10, "step": 1, "format": "%d" },
+      "defaults": { "core/effects": "10" }
+    }
+  ]
+}
