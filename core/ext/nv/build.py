@@ -32,7 +32,9 @@ ext.build(out / "nsmb_gfx.windows.x86_64.dll", ext.DISPLAY, [HERE / "nv_ext.cpp"
           ("dxguid", "advapi32", "user32"), [f"-I{headers}"] if headers.exists() else ())
 if headers.exists():
     vulkan = [f"-I{headers}", "-Wno-missing-field-initializers"]
-    ext.build(out / "nsmb_vk_layer.dll", ext.DISPLAY, [HERE / "layer" / "vk_layer.cpp"], (), vulkan)
+    # Without the C runtime, see vk_layer.cpp
+    small = ["-fno-builtin", "-nostdlib", "-Wl,/nodefaultlib", "-Wl,/entry:layer_start", "-Wl,/include:_tls_used"]
+    ext.build(out / "nsmb_vk_layer.dll", ext.DISPLAY, [HERE / "layer" / "vk_layer.cpp"], ("kernel32",), [*vulkan, *small])
     if (ngx / "include").exists():
         # rtx agent: C++ files in core/ext/rtx/ngx/ are built into the same DLL
         sources = sorted((HERE / "ngx").glob("*.cpp")) + sorted((HERE.parent / "rtx" / "ngx").glob("*.cpp"))

@@ -12,9 +12,41 @@
 #include <windows.h>
 #include <vulkan/vulkan.h>
 #include <vulkan/vk_layer.h>
-#include <stdlib.h>
 #include <string.h>
 #include "../vk_hook.h"
+
+// This file is linked without the C runtime (core/ext/nv/build.py). It needs three small functions of it, and the runtime would
+// bring a lot that has no business here: files, console, a check for debuggers. Virus scanners take that for a bad sign.
+extern "C" {
+void *memset(void *to, int value, size_t n) {
+    for (volatile unsigned char *p = (volatile unsigned char *) to; n; n--) *p++ = (unsigned char) value;
+    return to;
+}
+void *memcpy(void *to, const void *from, size_t n) {
+    const unsigned char *q = (const unsigned char *) from;
+    for (volatile unsigned char *p = (volatile unsigned char *) to; n; n--) *p++ = *q++;
+    return to;
+}
+int strcmp(const char *a, const char *b) {
+    while (*a && *a == *b) a++, b++;
+    return (unsigned char) *a - (unsigned char) *b;
+}
+
+// What __thread needs: the linker finds _tls_used, Windows fills in _tls_index.
+#pragma section(".tls", read, write)
+#pragma section(".tls$ZZZ", read, write)
+#pragma section(".rdata$T", read)
+unsigned long _tls_index = 0;
+__declspec(allocate(".tls")) char _tls_start = 0;
+__declspec(allocate(".tls$ZZZ")) char _tls_end = 0;
+extern const IMAGE_TLS_DIRECTORY64 _tls_used;
+__declspec(allocate(".rdata$T")) const IMAGE_TLS_DIRECTORY64 _tls_used = {(ULONGLONG) &_tls_start, (ULONGLONG) &_tls_end, (ULONGLONG) &_tls_index, 0, 0, {0}};
+
+BOOL WINAPI layer_start(HINSTANCE self, DWORD reason, void *) {
+    if (reason == DLL_PROCESS_ATTACH) DisableThreadLibraryCalls(self);
+    return TRUE;
+}
+}
 
 namespace {
 
@@ -47,7 +79,7 @@ VkHookPresent present_call;
 void *present_user;
 
 // Set by the push constants of a placeholder, used by the dispatch that follows on the same thread.
-thread_local struct { VkCommandBuffer cmd; uint32_t slot; int32_t values; } waiting;
+__thread struct { VkCommandBuffer cmd; uint32_t slot; int32_t values; } waiting;
 
 template <class T> const T *find(const void *chain, VkStructureType type) {
     for (const VkBaseInStructure *p = (const VkBaseInStructure *) chain; p; p = p->pNext)
