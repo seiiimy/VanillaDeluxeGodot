@@ -78,7 +78,10 @@ jobs:
             $dll = (Get-ChildItem "$env:RUNNER_TEMP\vk" -Recurse -Filter vulkan-1.dll | Where-Object FullName -match "x64" | Select-Object -First 1).FullName
             Copy-Item $dll C:\Windows\System32\vulkan-1.dll
           }
-          python tools/package/package.py --keep-core --name VanillaDeluxe-1.0.2-test
+          # the machine has no sound card, and the engine takes that for an error
+          Set-Content "$env:RUNNER_TEMP/quiet.py" "import subprocess, sys; sys.exit(subprocess.run([sys.argv[1], '--audio-driver', 'Dummy', *sys.argv[2:]]).returncode)"
+          $quiet = "$env:RUNNER_TEMP/quiet.py".Replace("\", "/")
+          python tools/package/package.py --keep-core --name VanillaDeluxe-1.0.2-test --screen "python $quiet"
           if ($LASTEXITCODE) { exit 1 }
           Get-FileHash core/build/package/out/*.zip | Format-List
       - uses: actions/upload-artifact@v4
@@ -88,3 +91,20 @@ jobs:
           path: core/build/package/out/*.zip
           if-no-files-found: ignore
           retention-days: 7
+  # Puts only the test DLLs on the temporary branch ci-test-files, for the check on VirusTotal. Approved by Seimy.
+  files:
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-test
+          path: files
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd files && rm -f *.exe && sha256sum *
+          git init -q -b ci-test-files && git add . && git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Test files for a virus check, not a release"
+          git push -q "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY" ci-test-files
