@@ -36,6 +36,11 @@ jobs:
             Copy-Item (Get-ChildItem "$env:RUNNER_TEMP\vk" -Recurse -Filter vulkan-1.dll | Where-Object FullName -match "x64" | Select-Object -First 1).FullName C:\Windows\System32\vulkan-1.dll
           }
           $env:VK_ADD_LAYER_PATH = "$pwd\out"; $env:VK_INSTANCE_LAYERS = "VK_LAYER_TEST_nsmb"
+          # The loader ignores those variables for an administrator, which this machine is. The registry counts always.
+          New-Item -Force HKLM:\SOFTWARE\Khronos\Vulkan\Drivers, HKLM:\SOFTWARE\Khronos\Vulkan\ExplicitLayers | Out-Null
+          New-ItemProperty HKLM:\SOFTWARE\Khronos\Vulkan\Drivers -Name $env:VK_DRIVER_FILES -PropertyType DWord -Value 0 | Out-Null
+          New-ItemProperty HKLM:\SOFTWARE\Khronos\Vulkan\ExplicitLayers -Name "$pwd\out\l.json" -PropertyType DWord -Value 0 | Out-Null
+          $env:VK_LOADER_DEBUG = "error,warn,layer"
           python ci_layer_test.py out
           if ($LASTEXITCODE) { "exit $LASTEXITCODE"; exit 1 }
           Remove-Item out\l.json
