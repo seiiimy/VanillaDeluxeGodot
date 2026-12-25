@@ -32,7 +32,7 @@ int strcmp(const char *a, const char *b) {
     return (unsigned char) *a - (unsigned char) *b;
 }
 
-// What __declspec(thread) needs: the linker finds _tls_used, Windows fills in _tls_index.
+// What __thread needs: the linker finds _tls_used, Windows fills in _tls_index.
 #pragma section(".tls", read, write)
 #pragma section(".tls$ZZZ", read, write)
 #pragma section(".rdata$T", read)
@@ -79,7 +79,7 @@ VkHookPresent present_call;
 void *present_user;
 
 // Set by the push constants of a placeholder, used by the dispatch that follows on the same thread.
-__declspec(thread) struct { VkCommandBuffer cmd; uint32_t slot; int32_t values; } waiting;
+__thread struct { VkCommandBuffer cmd; uint32_t slot; int32_t values; } waiting;
 
 template <class T> const T *find(const void *chain, VkStructureType type) {
     for (const VkBaseInStructure *p = (const VkBaseInStructure *) chain; p; p = p->pNext)
