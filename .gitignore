@@ -8,10 +8,11 @@ __pycache__/
 .godot/
 *.avi
 
-# Material del juego o de mods: no va al repositorio público
-pruebas_melonds/rep_*.png
-pruebas_melonds/*.txt.gz
-legado/datos_mods/
+# Old notes, tests and prototype. Copies on your own PC stay out of the repository
+/CLAUDE.md
+/INDICE.md
+/legado/
+/pruebas_melonds/
 
 # Native core build output
 core/build/
