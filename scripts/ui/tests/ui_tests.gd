@@ -1783,7 +1783,7 @@ func _wiiu_flow() -> void:
 	await _make(Vector2i(1920, 1080))
 	var before := FileAccess.get_file_as_string(WiiUFiles.NOTE) if FileAccess.file_exists(WiiUFiles.NOTE) else ""
 	WiiUFiles.forget()
-	var base := UiSettings.path.get_base_dir() + "/wiiu"
+	var base := UiSettings.path.get_base_dir().replace("\\", "/") + "/wiiu"
 	var actors := base + "/game/" + WiiUFiles.ACTORS
 	DirAccess.make_dir_recursive_absolute(actors)
 	DirAccess.make_dir_recursive_absolute(base + "/empty")
