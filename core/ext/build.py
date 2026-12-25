@@ -65,7 +65,7 @@ def build(out, target, sources, libs=(), extra=()):
     """Links in core/build/link and moves the result when it is complete, so a failed build keeps the old file."""
     (BUILD / "link").mkdir(exist_ok=True)
     new = BUILD / "link" / out.name
-    kind = ["-shared"] if out.suffix == ".dll" else []
+    kind = ["-shared", version_file(out.name)] if out.suffix == ".dll" else []
     run([tool("clang++"), *target, *FLAGS, *kind, "-fuse-ld=lld", *sources, *extra, *[f"-l{l}" for l in libs], "-o", new])
     make_room(out)
     new.replace(out)
@@ -76,12 +76,13 @@ HOST = [EXT / "host" / f for f in ("core_host.cpp", "host_step.cpp", "host_lists
 QUIET = ["-Wl,/subsystem:windows", "-Wl,/entry:mainCRTStartup"]  # a program that never gets a console window
 
 
-def version_file():
-    """What Windows shows about nsmb_core.exe, for example when the firewall asks whether it may use the network."""
+def version_file(name):
+    """What Windows shows about one of our files: who made it and which version it is. The firewall shows it for nsmb_core.exe.
+    Virus scanners look at it too, and files without it are taken for something bad more often."""
     from version_info import version_resource
     version = (CORE.parent / "tools/package/VERSION").read_text(encoding="utf-8").strip()
-    out = BUILD / "link" / "nsmb_core.res"
-    out.write_bytes(version_resource("Vanilla Deluxe", "nsmb_core.exe", version))
+    out = BUILD / "link" / (name + ".res")
+    out.write_bytes(version_resource("Vanilla Deluxe", name, version, dll=name.endswith(".dll")))
     return out
 
 
@@ -111,7 +112,7 @@ def build_game(lib):
         names = [n for n in names if Path(n).stem not in ("gfx2d", "gfx3d", "wide")]
     listing = BUILD / "link" / "nsmb_core.rsp"
     listing.write_text("\n".join(f'"{folder / n}"' for n in names))
-    build(BUILD / "nsmb_core.exe", GAME, [*HOST, EXT / "host" / "host_ahead.cpp", EXT / "host" / "host_partner.cpp", EXT / "host" / "classic_feed.cpp", *fresh, version_file()], ("dbghelp", "oldnames", "ws2_32", "bcrypt", "iphlpapi", "user32"), [f"-Wl,@{listing}", "-Wl,/debug", *QUIET,
+    build(BUILD / "nsmb_core.exe", GAME, [*HOST, EXT / "host" / "host_ahead.cpp", EXT / "host" / "host_partner.cpp", EXT / "host" / "classic_feed.cpp", *fresh, version_file("nsmb_core.exe")], ("dbghelp", "oldnames", "ws2_32", "bcrypt", "iphlpapi", "user32"), [f"-Wl,@{listing}", "-Wl,/debug", *QUIET,
           "-Wl,/base:0x10000000", "-Wl,/dynamicbase:no", "-Wl,/largeaddressaware:no", "-Wl,/safeseh:no", "-Wl,/opt:noref",
           "-Wl,/opt:noicf"])
 

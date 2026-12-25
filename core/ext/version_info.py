@@ -1,4 +1,4 @@
-"""Writes a small .res file with the version information of a program: name and version that Windows shows, for example when the
+"""Writes a small .res file with the version information of a program or library: name and version that Windows shows, for example when the
 firewall asks. No resource compiler is needed."""
 import struct
 
@@ -15,10 +15,10 @@ def _block(key, value=b"", children=(), text=False):
     return struct.pack("<HHH", len(body) + 6, len(value) // 2 if text else len(value), text) + body
 
 
-def version_resource(name, file, version):
+def version_resource(name, file, version, dll=False):
     n = ([int(x) for x in version.split(".") if x.isdigit()] + [0] * 4)[:4]
     ms, ls = n[0] << 16 | n[1], n[2] << 16 | n[3]
-    fixed = struct.pack("<13I", 0xFEEF04BD, 0x10000, ms, ls, ms, ls, 0x3F, 0, 0x40004, 1, 0, 0, 0)
+    fixed = struct.pack("<13I", 0xFEEF04BD, 0x10000, ms, ls, ms, ls, 0x3F, 0, 0x40004, 2 if dll else 1, 0, 0, 0)
     strings = [_block(k, v.encode("utf-16-le") + b"\0\0", text=True) for k, v in (
         ("CompanyName", "Seimy and Hero88go"), ("FileDescription", name), ("FileVersion", version), ("InternalName", file), ("OriginalFilename", file),
         ("ProductName", name), ("ProductVersion", version))]
