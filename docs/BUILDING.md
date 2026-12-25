@@ -12,7 +12,7 @@ The result is one folder and one zip in `core/build/package/out/`. The first tim
 | Tool | How to get it |
 |---|---|
 | Windows 10 or 11, 64-bit | |
-| Python 3.11 or newer with `ninja` and `numpy` | `py -m pip install ninja numpy` |
+| Python 3.11 or newer with `ninja` and `numpy` | `py -3.12 -m pip install ninja numpy` |
 | LLVM 23 or newer | `winget install LLVM.LLVM` |
 | Visual Studio Build Tools | "Desktop development with C++": the x86 and x64 libraries and the Windows SDK |
 | 1.5 GB of free disk space and an internet connection | For the engine, only the first time |
@@ -28,6 +28,8 @@ The command says what is missing. It downloads the engine and its export templat
 | `--start res://...` | Any other scene |
 | `--test-build` | For our own testers, see "Open point" |
 | `--out FOLDER`, `--name NAME` | Where the result goes and what it is called |
+| `--dlss FOLDER` | Adds NVIDIA DLSS. Run `py -3.12 core/ext/nv/fetch.py --accept-nvidia-licence` first (needs 7-Zip), then the folder is `core/build/third_party` |
+| `--dlss5` | Also adds DLSS 5, needs `--dlss` |
 | `--keep-core` | Does not compile the native parts again |
 | `--forbid WORD` | One more word that must not be in any file, for example your real name |
 

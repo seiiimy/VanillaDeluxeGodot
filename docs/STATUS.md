@@ -1,10 +1,10 @@
 # Status
 
-_Updated 2026-12-24 (US Arizona). Only what was checked is written as done._
+_Updated 2026-12-25 (US Arizona), version 1.0.3. Only what was checked is written as done._
 
 **The whole game runs, all eight worlds, from the first screen to the credits.** Versions to download are on the Releases page of this repository. How to play: `docs/PLAYING.md`.
 
-The code is on branch `core-source-port`. Pictures and live progress: https://vanilla-deluxe-look.pages.dev
+The code is on branch `core-source-port`. Website: https://vanilla-deluxe-look.pages.dev
 
 | Part | State |
 |---|---|
@@ -16,7 +16,7 @@ The code is on branch `core-source-port`. Pictures and live progress: https://va
 | Minigames | All 18 for one player equal to the DS. 26 for 2 to 4 players, on one PC, online, or mixed |
 | Sound | Same sounds at the same moment as the DS |
 | Classic graphics | The exact DS picture, now wide. This is the default. Two smoother looks to choose from |
-| Deluxe graphics | Still in work, the last part to be finished. Own scenery for every world, 13 styles. Slow on small computers |
+| Deluxe graphics | Done: own scenery for every world, 13 styles. Can be slow on small computers |
 | Characters and enemies | From your own Wii U files, or the DS ones |
 | Vanilla and Deluxe mode | Deluxe adds the Ice Flower, the Propeller Mushroom and the Super Acorn. Own save files |
 | Co-op | Campaign for two, on one PC or online. 80 of 80 levels, all towers and castles and the ending won by two simulated players |

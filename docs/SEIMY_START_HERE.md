@@ -1,37 +1,97 @@
 # Seimy: start here
 
-Read this, then `docs/PLAN.md`. `docs/STATUS.md` always has the latest progress.
+The handoff for Vanilla Deluxe. State: version 1.0.3, 25 December 2026. This page replaces every older handoff. You can work on every part of the project.
 
-## What changed
-A complete decompilation of the DS game exists, and we have permission to use it. The plan is to run the original game code inside Godot, so physics, enemies, bosses and all 8 worlds come from the real code.
+## Where things are
+| What | Where |
+|---|---|
+| Newest code | branch `core-source-port`. `main` is the same after every release |
+| Downloads | [newest release](https://github.com/seiiimy/VanillaDeluxeGodot/releases/latest) |
+| Website | https://vanilla-deluxe-look.pages.dev (Hero publishes it, its files are not in this repo) |
+| Old branches | `avances-limpio`, `avances-2026-12-07`: do not start new work there |
 
-## Please stop
-- Adjusting Mario or enemy physics to match recordings.
-- Adding enemies, platforms or bosses by hand for worlds 2 to 8.
+## Set up once
+1. `git clone -b core-source-port https://github.com/seiiimy/VanillaDeluxeGodot`
+2. Install Python 3.12, then `py -3.12 -m pip install ninja numpy`
+3. `winget install LLVM.LLVM` (version 23 or newer)
+4. Visual Studio Build Tools with "Desktop development with C++"
+5. Your own `.nds` file (USA)
 
-The core is meant to replace that work. Everything you built for reading the ROM, drawing, sound, menus and saves stays.
+For looks, menus and models, Godot 4.8 and the `scripts/` folder are enough. The C++ tools build the game itself.
 
-## Work on this instead
-Open issues marked `seimy`, in this order. Each one says which files to touch and how to know it is done.
-1. One-screen widescreen HUD
-2. Vanilla / Deluxe choice
-3. Menus that work with only the DS ROM
-4. Texture animations (`.nsbta`)
-5. Particles
-6. Widescreen visual bugs
+## Which file for which change
+| You want to change | Look here |
+|---|---|
+| Deluxe scenery, shapes, Peach's castle | `scripts/core/hd/world/hd_shapes.gd`, `hd_background.gd` |
+| One art style | `scripts/core/hd/world/themes/style_NAME.json` for colours and light. Miniature, Clay, Papercraft, Storybook, Wool and Anime Sky also have `scripts/core/hd/world/style_LETTER_name.gd` |
+| Look of a surface | `scripts/core/hd/world/shaders/` |
+| Characters from the Wii U files | `scripts/core/hd/wii/`. `table.gd` says which model and animation is used for what |
+| How the power-ups move on screen | `scripts/core/hd/wii/carry_pose.gd` |
+| What the power-ups do | `core/deluxe/deluxe_powers.cpp`, explained in `docs/DELUXE_MODE.md` |
+| Original power-up sounds | `scripts/core/hd/wii/suit_sounds.gd` makes them from the player's own files, `scripts/core/suit_voice.gd` plays them |
+| Classic picture | `scripts/core/classic/` |
+| Menus and texts | `scripts/port/menu/`, `scripts/ui/`, texts in `scripts/ui/ui_text.gd` |
+| Online | `scripts/net/`, `core/net/`, `docs/ONLINE.md` |
+| Low delay and DLSS | `scripts/core/gfx/`, `core/ext/nv/` |
 
-None of these depend on the core, so you do not have to wait for me.
+`core/game/` is the original game. Leave it alone unless you fix a difference to the DS.
 
-## Set up
-1. `git pull` on `avances-limpio`.
-2. Use **Godot 4.8 stable**. Get the normal version for editing. The 32-bit version (`win32`) is needed once the core lands.
-3. Open the project once so Godot rebuilds its cache.
+## Making an update
+1. New branch: `git checkout -b my-fix core-source-port`
+2. Make one small change.
+3. Look at it in the game: 1-1, one cave, one castle and a second art style. `SCRIPT ERROR` or `SHADER ERROR` in the Godot output means something is broken, even when the picture looks almost right.
+4. Raise the number in `tools/package/VERSION`.
+5. Build and test. Put your new number where `VERSION` stands:
+   ```
+   py -3.12 tools/package/package.py --rom "your game.nds"
+   py -3.12 tools/package/try_out.py "core/build/package/out/VanillaDeluxe-VERSION.zip" --rom "your game.nds" --work C:\vdtest --headless
+   ```
+   The last line must be `OK`. `--headless` runs the tests that need no picture. Hero runs the ones with pictures.
+6. Open a pull request into `core-source-port`.
 
-## Working together
-- Comment on an issue before starting it, so we never do the same thing twice.
-- One branch per issue, small pull requests into `avances-limpio`.
-- `core/` is mine, `scripts/port/` is yours. If you need something from the other side, open an issue.
-- To pick up my work, use branch `core-source-port`. I push it after every step that works.
+## Release
+The public downloads have DLSS in them, so they are built like this:
+```
+py -3.12 core/ext/nv/fetch.py --accept-nvidia-licence
+py -3.12 tools/package/package.py --rom "your game.nds" --dlss core/build/third_party
+py -3.12 tools/package/package.py --rom "your game.nds" --dlss core/build/third_party --dlss5 --keep-core --name VanillaDeluxe-VERSION-DLSS5
+```
+The first line accepts NVIDIA's licence, and it needs 7-Zip.
 
-## Message for your agent
-> Read `docs/SEIMY_START_HERE.md`, `docs/PLAN.md`, `docs/STATUS.md` and `docs/CORE_INTERFACE.md`. Do not tune physics and do not add enemies by hand. Take the first open issue marked `seimy` that nobody has claimed, comment on it, and work on it in its own branch. Follow the "done when" list in the issue. Never commit anything taken from a ROM or another game. Open a small pull request into `avances-limpio`.
+Hero has the big test set and an RTX 5070. Ask him before a public release: he runs the tests, uploads both zips, moves `main` and changes the download button on the website.
+
+## Rules
+- Never commit a ROM, Wii U files, or anything taken out of them.
+- Online, both players need the same version.
+- Credit is always "Seimy and Hero88go".
+
+## What the last versions brought
+- **1.0.3:** against false virus alarms. All of our DLLs show name, author and version, and `nsmb_vk_layer.dll` went from 120 KB to 11 KB (pull requests 11 and 12).
+- **1.0.2:** the Super Acorn moves like in the Wii U game, original sounds for the three extra power-ups, castle roof closed. Players choose their Wii U files once more to get the sounds.
+- **1.0.1:** full styles in 1-1, calmer backgrounds, sky when flying high, lighter faces and hair.
+
+Tested for 1.0.3: both downloads with the package tests, online between two copies on one PC, and on an RTX 5070 low delay, all DLSS modes, DLSS 5, window sizes, full screen and F8.
+
+## Open
+**Virus alarms**
+- Check both 1.0.3 zips and the four `nsmb_` DLLs on VirusTotal. `nsmb_ngx.windows.x86_64.dll` is the important one.
+- Send the reports to Cynet and DeepInstinct. Seimy has the text.
+
+**Players asked for**
+- [Issue 13](https://github.com/seiiimy/VanillaDeluxeGodot/issues/13): a portable version that keeps its files beside the program
+- [Issue 10](https://github.com/seiiimy/VanillaDeluxeGodot/issues/10): in co-op both players reach the flag and use pipes, and a camera for each
+
+Issues 2 to 7 are from before the port was finished. Check them against 1.0.3 and close what is done.
+
+**Not tested by a person yet**
+- The whole game from start to finish
+- Online between two real homes (`docs/FIRST_ONLINE_TEST.md`)
+- Real controllers, only simulated ones
+
+**Known**
+- Deluxe can be slow without a graphics card of its own. Classic is the safe choice there.
+- The first start of DLSS can take a minute or more on a busy PC.
+- The pump in 2-6 has not been compared with the DS yet.
+
+## Text for your AI helper
+> Read `docs/SEIMY_START_HERE.md`, `docs/BUILDING.md`, `docs/CORE_INTERFACE.md` and `docs/DELUXE_MODE.md`. Work in a new branch from `core-source-port`. Make one small change at a time and check the Godot output for SCRIPT ERROR and SHADER ERROR. Do not change `core/game/`. Never commit a ROM, Wii U files or anything taken out of them. Open a pull request, and do not publish a release without asking.
