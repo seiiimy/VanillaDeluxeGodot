@@ -375,6 +375,9 @@ func test_options() -> void:
 		check(GfxFit.values_for(RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, "forward_plus", 8 << 30, screen[0]) == {"deluxe_quality": 0, "deluxe_share": screen[1]},
 			"built-in graphics start with Low, in a size that fits the screen %s" % screen[0])
 	check(GfxStart.is_small(RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU) and not GfxStart.is_small(RenderingDevice.DEVICE_TYPE_DISCRETE_GPU), "only built-in graphics get the small way to draw")
+	check(GfxStart._override_path(true, "", true, "C:/Vanilla Deluxe/Vanilla Deluxe.exe") == "C:/Vanilla Deluxe/override.cfg", "portable renderer setting is visible before startup")
+	check(GfxStart._override_path(true, "C:/Launcher/data", false, "C:/Vanilla Deluxe/Vanilla Deluxe.exe") == "C:/Vanilla Deluxe/override.cfg", "launcher renderer setting is visible before startup")
+	check(GfxStart._override_path(true, "", false, "C:/Vanilla Deluxe/Vanilla Deluxe.exe") == GfxStart.FILE, "ordinary installs keep the normal renderer setting")
 	var fit := GfxFit.new()
 	CoreOptions.reset()
 	check(fit._easier(20.0) == "Deluxe Quality is now Medium, for a smooth picture." and CoreOptions.deluxe_quality() == 1, "a little too slow: one quality less")
