@@ -537,6 +537,12 @@ func _castle() -> ArrayMesh:
 		m.add_round_box(Vector3(12, 1.2, 2.0), 0.4, 2)
 		m.xf.origin = Vector3.ZERO
 		m.tint = _c("roof")
+	# the roof goes on behind the gable, the high tower stands on it
+	var mid := m.v.size()
+	for x: float in [-6.0, 6.0]:
+		for q in [[30.0, -8.0], [20.0, 7.5]]:
+			m.vert(Vector3(x, q[0], q[1]), Vector3(0, 0.84, 0.54), Vector2(1, 0))
+	m.grid(mid, 2, 2, true)
 	# gable with the coloured window
 	m.tint = _c("wall")
 	m.xf.origin = Vector3(0, 0, 6.2)
