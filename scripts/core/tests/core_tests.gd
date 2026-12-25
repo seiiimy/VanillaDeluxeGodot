@@ -356,7 +356,7 @@ func _click(view: CoreView, at: Vector2, down: bool) -> void:
 # ---------------------------------------------------------------- options and profiles
 func test_options() -> void:
 	CoreOptions.read_file()
-	check(CoreOptions.vsync() and CoreOptions.layout() == CoreOptions.Layout.MAIN, "defaults")
+	check(CoreOptions.vsync() and CoreOptions.layout() == CoreOptions.Layout.MAIN and CoreOptions.deluxe_style() == "clean", "defaults include the Clean Deluxe style")
 	var seen := []
 	var note := func(key: String) -> void: seen.append(key)
 	CoreOptions.changed().connect(note)
@@ -375,6 +375,17 @@ func test_options() -> void:
 		check(GfxFit.values_for(RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU, "forward_plus", 8 << 30, screen[0]) == {"deluxe_quality": 0, "deluxe_share": screen[1]},
 			"built-in graphics start with Low, in a size that fits the screen %s" % screen[0])
 	check(GfxStart.is_small(RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU) and not GfxStart.is_small(RenderingDevice.DEVICE_TYPE_DISCRETE_GPU), "only built-in graphics get the small way to draw")
+	var saved_settings := CoreOptions.settings_file
+	CoreOptions.settings_file = saved_settings.get_base_dir() + "/saved-style.cfg"
+	var saved_style := ConfigFile.new()
+	saved_style.set_value("core", "asked", 1)
+	saved_style.set_value("core", "deluxe_style", "golden")
+	saved_style.save(CoreOptions.settings_file)
+	CoreOptions.read_file()
+	check(CoreOptions.deluxe_style() == "golden", "an existing chosen Deluxe style is preserved")
+	DirAccess.remove_absolute(CoreOptions.settings_file)
+	CoreOptions.settings_file = saved_settings
+	CoreOptions.read_file()
 	var fit := GfxFit.new()
 	CoreOptions.reset()
 	check(fit._easier(20.0) == "Deluxe Quality is now Medium, for a smooth picture." and CoreOptions.deluxe_quality() == 1, "a little too slow: one quality less")
