@@ -24,7 +24,7 @@ const FPS_MAX := 1000
 const DEFAULTS := {
 	"fps_mode": Fps.MONITOR, "fps_cap": 240, "vsync": true, "layout": Layout.MAIN, "sharp": true, "volume": 1.0, "music": 10, "effects": 10, "direct_sound": false,
 	"late_input": false, "low_delay": 1, "run_ahead": 2, "share_adapter": true, "adapter": true, "rom_path": "",
-	"graphics": Graphics.CLASSIC, "deluxe_quality": 2, "deluxe_style": "golden", "classic_look": 0, "classic_wide": true, "upscale": 0, "rays": 0, "neural": 0,
+	"graphics": Graphics.CLASSIC, "deluxe_quality": 2, "deluxe_style": "clean", "classic_look": 0, "classic_wide": true, "upscale": 0, "rays": 0, "neural": 0,
 	"asked": 1, "fits_itself": true, "deluxe_share": 100,
 }
 ## Who changes one of these chose the graphics himself: GfxFit leaves them alone from then on.
@@ -98,7 +98,7 @@ static func deluxe_share() -> int: return _read("deluxe_share")
 ## For GfxFit alone.
 static func fit(values: Dictionary) -> void:
 	for key: String in values: _write(key, values[key], false)
-## Look of the Deluxe scenery: "golden" (evening sun, the normal one), "natural", ... or a mix like "golden, sky=meadow".
+## Look of the Deluxe scenery: "clean" (clear, close to the original), "golden", ... or a mix like "clean, sky=meadow".
 ## Can be changed while the game runs. deluxe_styles() lists the names, the two favourites first.
 static func deluxe_style() -> String: return _read("deluxe_style")
 static func set_deluxe_style(value: String) -> void: _write("deluxe_style", value)
