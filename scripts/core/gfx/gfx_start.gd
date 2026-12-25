@@ -20,6 +20,17 @@ static var test_card := -1               # tests: another PC's kind of graphics 
 static var _changed := false
 
 
+static func settings_file() -> String:
+	var executable := OS.get_executable_path()
+	var portable := OS.has_feature("template") and FileAccess.file_exists(executable.get_base_dir().path_join("portable.txt"))
+	return _override_path(OS.has_feature("template"), OS.get_environment("RECOMPLAUNCHER_DATA"), portable, executable)
+
+
+static func _override_path(packaged: bool, launcher_data: String, portable: bool, executable: String) -> String:
+	if packaged and (launcher_data != "" or portable): return executable.get_base_dir().path_join("override.cfg")
+	return FILE
+
+
 static func card() -> int:
 	return test_card if test_card >= 0 else RenderingServer.get_video_adapter_type()
 
@@ -31,6 +42,7 @@ static func is_small(kind := card()) -> bool:
 
 static func settle() -> void:
 	_changed = false
+	var path := settings_file()
 	var now := RenderingServer.get_current_rendering_method()
 	if DisplayServer.get_name() == "headless" or now not in [SMALL, FULL]:
 		return
@@ -38,11 +50,11 @@ static func settle() -> void:
 	if wanted == now:
 		return
 	if wanted == FULL:                   # the project's own way: another graphics card is in the PC now
-		_changed = FileAccess.file_exists(FILE) and DirAccess.remove_absolute(FILE) == OK
+		_changed = FileAccess.file_exists(path) and DirAccess.remove_absolute(path) == OK
 		return
-	if FileAccess.file_exists(FILE):     # it is there and did not count: chosen by hand at the start, or not possible here
+	if FileAccess.file_exists(path):     # it is there and did not count: chosen by hand at the start, or not possible here
 		return
-	var f := FileAccess.open(FILE, FileAccess.WRITE)
+	var f := FileAccess.open(path, FileAccess.WRITE)
 	_changed = f != null and f.store_string("[rendering]\n\nrenderer/rendering_method=\"%s\"\n" % wanted)
 
 
