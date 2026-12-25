@@ -102,8 +102,30 @@ const gd::ClassDef classes[] = {
     {"NsmbVkHook", make_nothing, free_nothing, hook_methods, COUNT(hook_methods)},
 };
 
+// If portable.txt is beside the program, keep Godot's user:// data under data/ beside it.
+// A launcher-provided data folder takes precedence. Existing AppData files are never moved or removed.
+void use_portable_folder() {
+    if (GetEnvironmentVariableW(L"RECOMPLAUNCHER_DATA", nullptr, 0) != 0) return;
+    wchar_t folder[32768], marker[32768], data[32768];
+    const DWORD n = GetModuleFileNameW(nullptr, folder, (DWORD) (sizeof(folder) / sizeof(*folder)));
+    if (n == 0 || n >= sizeof(folder) / sizeof(*folder)) return;
+    wchar_t *slash = wcsrchr(folder, L'\\');
+    if (!slash) slash = wcsrchr(folder, L'/');
+    if (!slash) return;
+    *slash = 0;
+    if (swprintf(marker, sizeof(marker) / sizeof(*marker), L"%ls\\portable.txt", folder) < 0) return;
+    const DWORD attributes = GetFileAttributesW(marker);
+    if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY)) return;
+    if (swprintf(data, sizeof(data) / sizeof(*data), L"%ls\\data", folder) < 0) return;
+    if (!CreateDirectoryW(data, nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return;
+    const DWORD data_attributes = GetFileAttributesW(data);
+    if (data_attributes == INVALID_FILE_ATTRIBUTES || !(data_attributes & FILE_ATTRIBUTE_DIRECTORY)) return;
+    SetEnvironmentVariableW(L"APPDATA", data);
+}
+
 void initialize(void *, GDExtensionInitializationLevel level) {
     if (level == GDEXTENSION_INITIALIZATION_CORE) {  // the engine has no Vulkan instance yet: the only time for the layer
+        use_portable_folder();
         wchar_t folder[1024];
         HMODULE self = nullptr;
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR) &initialize, &self);
