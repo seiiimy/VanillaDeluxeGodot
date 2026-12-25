@@ -1,0 +1,75 @@
+# Test build on GitHub's Windows machine. Only for this branch. No ROM and no NVIDIA SDK: not a release.
+name: Test build
+on:
+  push:
+    branches: [ci-test-build]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      LLVM: "23.1.8"
+      MESA: "26.3.3"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Tools
+        shell: pwsh
+        run: |
+          python -m pip install ninja numpy pefile
+          gh release download "llvmorg-$env:LLVM" -R llvm/llvm-project -p "LLVM-$env:LLVM-win64.exe" -D $env:RUNNER_TEMP
+          Start-Process "$env:RUNNER_TEMP\LLVM-$env:LLVM-win64.exe" -ArgumentList "/S","/D=C:\LLVM23" -Wait
+          C:\LLVM23\bin\clang++.exe --version
+          "CORE_CLANG=C:\LLVM23\bin" >> $env:GITHUB_ENV
+          "C:\LLVM23\bin" >> $env:GITHUB_PATH
+      - name: Native files
+        shell: pwsh
+        run: |
+          python -c "import sys; sys.path.insert(0, 'tools/package'); import package as p; p.WORK.mkdir(parents=True, exist_ok=True); p.build_native(4)"
+          if ($LASTEXITCODE) { exit 1 }
+          New-Item -ItemType Directory native | Out-Null
+          foreach ($f in "nsmb_core.exe","nsmb_core.windows.x86_64.dll","nsmb_gfx.windows.x86_64.dll","nsmb_vk_layer.dll") { Copy-Item "core/build/package/ext/$f" native }
+      - name: Name, author and version
+        shell: python
+        run: |
+          import glob, hashlib, pefile
+          for f in sorted(glob.glob("native/*")):
+              p = pefile.PE(f)
+              s = {k.decode(): v.decode() for i in getattr(p, "FileInfo", []) for a in i if a.Key == b"StringFileInfo" for t in a.StringTable for k, v in t.entries.items()}
+              print("RESULT", f, hashlib.sha256(open(f, "rb").read()).hexdigest(), s.get("CompanyName"), s.get("FileVersion"))
+              assert s.get("CompanyName") == "Seimy and Hero88go", f
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-test
+          path: native
+          retention-days: 7
+      - name: Whole game (software Vulkan)
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          gh release download "$env:MESA" -R pal1000/mesa-dist-win -p "mesa3d-$env:MESA-release-msvc.7z" -D $env:RUNNER_TEMP
+          7z x "$env:RUNNER_TEMP\mesa3d-$env:MESA-release-msvc.7z" "-o$env:RUNNER_TEMP\mesa" -y | Out-Null
+          $icd = (Get-ChildItem "$env:RUNNER_TEMP\mesa" -Recurse -Filter "lvp_icd*.json" | Where-Object FullName -match "x64" | Select-Object -First 1).FullName
+          "driver: $icd"
+          $env:VK_DRIVER_FILES = $icd
+          if (-not (Test-Path C:\Windows\System32\vulkan-1.dll)) {
+            Invoke-WebRequest https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-runtime-components.zip -OutFile "$env:RUNNER_TEMP\vk.zip"
+            Expand-Archive "$env:RUNNER_TEMP\vk.zip" "$env:RUNNER_TEMP\vk"
+            $dll = (Get-ChildItem "$env:RUNNER_TEMP\vk" -Recurse -Filter vulkan-1.dll | Where-Object FullName -match "x64" | Select-Object -First 1).FullName
+            Copy-Item $dll C:\Windows\System32\vulkan-1.dll
+          }
+          python tools/package/package.py --keep-core --name VanillaDeluxe-1.0.2-test
+          if ($LASTEXITCODE) { exit 1 }
+          Get-FileHash core/build/package/out/*.zip | Format-List
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: game-test
+          path: core/build/package/out/*.zip
+          if-no-files-found: ignore
+          retention-days: 7
