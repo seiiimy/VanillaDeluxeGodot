@@ -32,14 +32,14 @@ class All(C.Structure): _fields_ = [("s", U), ("n", P), ("pool", Q), ("level", U
 class Beg(C.Structure): _fields_ = [("s", U), ("n", P), ("f", U), ("i", P)]
 class Ran(C.Structure): _fields_ = [("st", U), ("o", U), ("z", U)]
 class Lay(C.Structure): _fields_ = [("s", U), ("n", P), ("f", U), ("sc", U), ("sl", P), ("rc", U), ("r", P)]
-ran = Ran(0x20, 0, 16); lay = Q(); assert fn(b"vkCreatePipelineLayout", P, P, P, P, res=C.c_int)(dev, C.addressof(Lay(30, None, 0, 0, None, 1, C.addressof(ran))), None, C.addressof(lay)) == 0
+ran = Ran(0x20, 0, 16); lay = Q(); assert fn(b"vkCreatePipelineLayout", P, P, P, P, res=C.c_int)(dev, C.byref(Lay(30, None, 0, 0, None, 1, C.addressof(ran))), None, C.addressof(lay)) == 0
 calls = []; CALL = C.CFUNCTYPE(None, Q, C.c_int32, P); cb = CALL(lambda c, v, u: calls.append((c, v))); C.CFUNCTYPE(None, U, CALL, P)(t.slot)(1, cb, None)
 def work(value):
-    pool = Q(); assert fn(b"vkCreateCommandPool", P, P, P, P, res=C.c_int)(dev, C.addressof(Pool(39, None, 0, 0)), None, C.addressof(pool)) == 0
-    cmd = P(); assert fn(b"vkAllocateCommandBuffers", P, P, P, res=C.c_int)(dev, C.addressof(All(40, None, pool.value, 0, 1)), C.addressof(cmd)) == 0
-    assert fn(b"vkBeginCommandBuffer", P, P, res=C.c_int)(cmd, C.addressof(Beg(42, None, 1, None))) == 0
+    pool = Q(); assert fn(b"vkCreateCommandPool", P, P, P, P, res=C.c_int)(dev, C.byref(Pool(39, None, 0, 0)), None, C.addressof(pool)) == 0
+    cmd = P(); assert fn(b"vkAllocateCommandBuffers", P, P, P, res=C.c_int)(dev, C.byref(All(40, None, pool.value, 0, 1)), C.addressof(cmd)) == 0
+    assert fn(b"vkBeginCommandBuffer", P, P, res=C.c_int)(cmd, C.byref(Beg(42, None, 1, None))) == 0
     for i in range(200):
-        fn(b"vkCmdPushConstants", P, Q, U, U, U, P)(cmd, lay, 0x20, 0, 16, C.addressof((U * 4)(magic, 1, value, 0)))
+        fn(b"vkCmdPushConstants", P, Q, U, U, U, P)(cmd, lay, 0x20, 0, 16, C.byref((U * 4)(magic, 1, value, 0)))
         fn(b"vkCmdDispatch", P, U, U, U)(cmd, 1, 1, 1)
 ts = [threading.Thread(target=work, args=(v,)) for v in (11, 22)]; [x.start() for x in ts]; [x.join() for x in ts]
 print("calls", len(calls), sorted({v for _, v in calls})); assert len(calls) == 400 and {v for _, v in calls} == {11, 22}
