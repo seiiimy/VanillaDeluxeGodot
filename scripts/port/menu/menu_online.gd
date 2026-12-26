@@ -21,6 +21,7 @@ var p: NetProvider
 var page := Page.HOME
 var game := 1                 # co-op first
 var file := 0                 # co-op: the file of the host that is played, 0 to 2
+var own_camera := false
 var deluxe := false           # co-op: the Deluxe mode with its own files
 var typed := ""
 var cell := Vector2i(0, 1)
@@ -104,6 +105,8 @@ func _settings() -> Dictionary:
 	if game == 2:
 		s.luck = randi() & 0x3fffffff
 	if game == 1:
+		if own_camera:
+			s.own_camera = true
 		s.file = SaveVault.file_text("deluxe" if deluxe else "vanilla", file)
 		if deluxe:
 			s.deluxe = true
@@ -199,6 +202,8 @@ func _home() -> void:
 		var label: String = UiText.t(b[0])
 		if i == 2:
 			label = UiText.t("online." + GAMES[game]) + ("" if game != 1 else ", " + UiText.t("mode.deluxe" if deluxe else "mode.vanilla") + " %d" % (file + 1))
+			if game == 1 and own_camera:
+				label += " " + UiText.t("online.own")
 		elif i == 3:
 			label = p.title()
 		var usable := i > 1 or (why == "" and not working())
@@ -211,7 +216,7 @@ func _home() -> void:
 	var x: float = m.V.x - m.M - 640
 	m._p(Rect2(x, BAND - 4, 640, 276), 2, "pop", _picture, Callable(), Callable(), "online%d" % game).live = true
 	var help: String = ["online.create.help", "online.join.help", "online.%s.help" % GAMES[game], "online.service.help"][mini(m.sel, 3)]
-	var words := UiText.t(help)
+	var words := UiText.t("online.own.help" if game == 1 and own_camera and m.sel == 2 else help)
 	if problem != "":
 		words = problem
 	elif working():
@@ -527,11 +532,13 @@ func _change(i: int, step: int) -> void:
 		return
 	problem = ""
 	if i == 2:
-		# Mario vs. Luigi, then co-op with file 1, 2, 3 of Vanilla and of Deluxe, then the minigames
-		var pick := posmod((0 if game == 0 else 7 if game == 2 else 1 + file + (3 if deluxe else 0)) + step, 8)
-		game = 2 if pick == 7 else mini(pick, 1)
+		# Versus, six shared views, six individual views, minigames.
+		var current := 0 if game == 0 else 13 if game == 2 else 1 + file + (3 if deluxe else 0) + (6 if own_camera else 0)
+		var pick := posmod(current + step, 14)
+		game = 2 if pick == 13 else mini(pick, 1)
 		file = maxi(pick - 1, 0) % 3
-		deluxe = game == 1 and pick > 3
+		deluxe = game == 1 and (pick - 1) % 6 >= 3
+		own_camera = game == 1 and pick > 6
 	else:
 		_use(posmod(list.find(p) + step, list.size()))
 	m._moved()
