@@ -1,6 +1,6 @@
 # Seimy: start here
 
-The handoff for Vanilla Deluxe. State: version 1.0.5, 25 December 2026. This page replaces every older handoff. You can work on every part of the project.
+The handoff for Vanilla Deluxe. State: version 1.0.6, 26 December 2026. This page replaces every older handoff. You can work on every part of the project.
 
 ## Where things are
 | What | Where |
@@ -25,7 +25,7 @@ For looks, menus and models, Godot 4.8 and the `scripts/` folder are enough. The
 | Deluxe scenery, shapes, Peach's castle | `scripts/core/hd/world/hd_shapes.gd`, `hd_background.gd` |
 | One art style | `scripts/core/hd/world/themes/style_NAME.json` for colours and light. Miniature, Clay, Papercraft, Storybook, Wool and Anime Sky also have `scripts/core/hd/world/style_LETTER_name.gd` |
 | Look of a surface | `scripts/core/hd/world/shaders/` |
-| The four styles | `scripts/ui/data/ui_styles.gd`, how the menus are drawn: `scripts/port/menu/menu_skin_ds.gd` and `menu_skin_wiiu.gd` |
+| The five styles | `scripts/ui/data/ui_styles.gd`, how the menus are drawn: `scripts/port/menu/menu_skin_ds.gd` and `menu_skin_wiiu.gd` |
 | Wii U scenery | `scripts/core/hd/wii/wiiu_ground.gd`, `wiiu_distance.gd` |
 | Other versions of the DS game | `scripts/ui/data/rom_versions.gd` |
 | Characters from the Wii U files | `scripts/core/hd/wii/`. `table.gd` says which model and animation is used for what |
@@ -33,7 +33,10 @@ For looks, menus and models, Godot 4.8 and the `scripts/` folder are enough. The
 | What the power-ups do | `core/deluxe/deluxe_powers.cpp`, explained in `docs/DELUXE_MODE.md` |
 | Original power-up sounds | `scripts/core/hd/wii/suit_sounds.gd` makes them from the player's own files, `scripts/core/suit_voice.gd` plays them |
 | Classic picture | `scripts/core/classic/` |
-| Menus and texts | `scripts/port/menu/`, `scripts/ui/`, texts in `scripts/ui/ui_text.gd` |
+| Menus and texts | `scripts/port/menu/`, `scripts/ui/`, texts in `scripts/ui/ui_text.gd`, Chinese in `scripts/ui/ui_text_zh.gd` (every new text needs both) |
+| DS pictures over the 3D styles (goal text, Mega bar) | `scripts/ui/play/hud_over.gd` |
+| Pictures of the new items in the DS look | `core/deluxe/deluxe_pictures.cpp` |
+| Flag and pipes in co-op | `core/coop/coop_goal.cpp` |
 | Online | `scripts/net/`, `core/net/`, `docs/ONLINE.md` |
 | Low delay and DLSS | `scripts/core/gfx/`, `core/ext/nv/` |
 
@@ -69,6 +72,7 @@ Hero has the big test set and an RTX 5070. Ask him before a public release: he r
 - Credit is always "Seimy and Hero88go".
 
 ## What the last versions brought
+- **1.0.6:** see the [release notes](https://github.com/seiiimy/VanillaDeluxeGodot/releases/tag/v1.0.6).
 - **1.0.5:** the style Original Widescreen (scripts/ui/play/hud_ds.gd, scripts/port/menu/menu_ds_parts.gd), a page of styles with real pictures (style_preview.gd, style_picture.gd), menu pictures made of the graphics of each style, and a world map of its own for the Wii U style. The Wii U style also has the display of the Wii U game (scripts/ui/play/hud_wiiu.gd) and the right ground tiles (scripts/core/hd/wii/wiiu_ground.gd). The adventure for up to 4 players, on one PC and online (docs/COOP.md). A message that explains Windows error 4551. RecompLauncher can install, set up and start the game (pull request 14). `recomplauncher.json` tells it how: keep its settings in step with the options.
 - **1.0.4:** four styles (Original as the first choice, Original + New UI, Wii U, Deluxe), the Chinese version (iQue), a crash with ray tracing fixed, knocked Goombas, shorter options, easier invitations, portable data, and pull requests 15 and 17 to 22.
 - **1.0.3:** against false virus alarms. All of our DLLs show name, author and version, and `nsmb_vk_layer.dll` went from 120 KB to 11 KB (pull requests 11 and 12).
@@ -84,7 +88,7 @@ Tested for 1.0.5: both downloads with the package tests, online between two copi
 - Send the reports to Cynet and DeepInstinct. Seimy has the text.
 
 **Players asked for**
-- [Issue 10](https://github.com/seiiimy/VanillaDeluxeGodot/issues/10): in co-op both players reach the flag and use pipes, and a camera for each
+- Versions for Linux and Steam Deck, Mac and phones
 
 Issues 2 to 7 are from before the port was finished. Check them against 1.0.4 and close what is done.
 

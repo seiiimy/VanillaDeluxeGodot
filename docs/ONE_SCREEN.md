@@ -1,5 +1,7 @@
 # One-screen play
 
+The style Original shows both screens: the level wide, the lower screen as a strip under it (`PlayView.plan_strip`, layout "Both, Widescreen"). This page is about the other styles, which have one picture.
+
 What the original bottom screen shows and accepts in each situation, and where that goes when everything is in one view. Read from the original source, file names are under `core/game/src/`. The UI for this is in `scripts/ui/`.
 
 ## Level (`ov000/sub_screen_panel.cpp`, `ov000/course_scene.cpp`)

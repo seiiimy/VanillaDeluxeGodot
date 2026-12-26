@@ -123,7 +123,7 @@
       "choices": [
         { "label": "Original Pixels", "set": { "core/classic_look": "0" } },
         { "label": "Smooth", "set": { "core/classic_look": "1" } },
-        { "label": "Redrawn", "set": { "core/classic_look": "2" } }
+        { "label": "HD (Redrawn)", "set": { "core/classic_look": "2" } }
       ],
       "defaults": { "core/classic_look": "0" }
     },

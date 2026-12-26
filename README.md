@@ -77,7 +77,9 @@ How it works, with all numbers: [docs/ONLINE.md](docs/ONLINE.md).
 - **Classic graphics** show the exact DS picture, on two screens like on the DS or wide on one. Wide only adds what lies to the left and right. **Deluxe graphics** draw the same game in 3D.
 - One screen instead of two, with everything of the second DS screen in reach.
 - With your own Wii U files of New Super Mario Bros. U, Deluxe graphics use its character models.
-- In co-op you can pick each other up and throw.
+- In co-op you can pick each other up and throw. When one takes the flag, the others can still reach it, and in a pipe there is a moment to come after.
+- Two on one PC can have **a camera each**, side by side.
+- The menus are in **English and Simplified Chinese**.
 
 ### Controllers
 Xbox, PlayStation, Switch Pro and GameCube adapters. Every button can be changed, for every player.
@@ -88,9 +90,11 @@ The game asks once how it should look. F8 changes it at any time.
 | | |
 |---|---|
 | ![Original](docs/screenshots/style-original.jpg) | ![Original Widescreen](docs/screenshots/style-wide.jpg) |
-| **Original:** the DS game as it was, with its own menus, both screens and the exact pixels. The first choice | **Original Widescreen:** the same game on one wide screen, with its own menus, coins, time and items |
+| **Original:** the DS game with its own menus, both screens and the exact pixels. The level is wide, and the lower screen lies under it. The first choice | **Original Widescreen:** the same game on one wide screen, with its own menus, coins, time and items |
 | ![A level in Original Widescreen](docs/screenshots/style-wide-level.jpg) | ![Original with new menus](docs/screenshots/style-newui.jpg) |
-| A level in Original Widescreen. Everything on it is drawn with the pictures of the DS game | **Original + New UI:** the DS picture, wide and on one screen, with new menus |
+| A level in Original Widescreen. Everything on it is drawn with the pictures of the DS game | **Original + New UI:** the DS picture, wide and on one screen, redrawn in high resolution, with new menus |
+
+**Like on a real DS, 4:3 and without the wide view?** In Options, Video, set **Screens** to *Large and Small* and **Classic Picture** to *DS (4:3)*.
 
 **Deluxe** draws the same game in 3D. **Wii U** takes scenery, characters and menus out of your own files of New Super Mario Bros. U.
 
@@ -125,6 +129,13 @@ Knitted Wool or Papercraft, only work as a whole.
 | World 3 | World 3 tower in co-op |
 | ![World 7](docs/screenshots/mushrooms.jpg) | ![Map of World 5](docs/screenshots/snowmap.jpg) |
 | World 7 | Map of World 5 |
+
+### Co-op
+
+| | |
+|---|---|
+| ![Four players in Deluxe](docs/screenshots/coop-four.jpg) | ![Two players with a camera each](docs/screenshots/coop-cameras.jpg) |
+| Four players in Deluxe | Two players on one PC, a camera each |
 
 ### Menus
 

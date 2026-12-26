@@ -18,18 +18,22 @@ The game asks once how it should look. **F8** goes to the next style at any time
 
 | Style | What it is |
 |---|---|
-| Original | The DS game as it was: its own menus, both screens, the exact pixels. The first choice |
+| Original | The DS game: its own menus, both screens, the exact pixels. The level is wide and the lower screen lies under it. The first choice |
 | Original Widescreen | The same game on one wide screen, with its own menus, coins, time and items. On the map, the Touch button opens the list of the worlds |
-| Original + New UI | The DS picture, wide and on one screen, with the menus of the PC version |
+| Original + New UI | The DS picture, wide and on one screen, redrawn in high resolution (Options, Video, Classic Look), with the menus of the PC version |
 | Wii U | Scenery, characters, world maps, display and menus out of your own New Super Mario Bros. U |
 | Deluxe | The game in 3D, with 13 looks to choose from and to mix, and the menus of the PC version |
 
 In Original and Original Widescreen, Esc (or Select on a controller) opens the menu of the PC version. Each style remembers what you change in it.
 
+**Exactly like on a DS, 4:3?** In the style Original: Options, Video, set **Screens** to *Large and Small* and **Classic Picture** to *DS (4:3)*.
+
+**Language:** the menus are in English and Simplified Chinese. The game takes the language of Windows. Options, Game, **Language** changes it.
+
 The option pages show what most players look for. **More Options** at the end shows the rest: DLSS, ray tracing, screen settings and so on.
 
 ## The Chinese version (iQue)
-Choose its `.nds` file like the USA one. The game then shows its texts and pictures. The menus of the PC version stay English. We could only test it with a file we made ourselves to be like it, not with a real one: if something is wrong, press F1 and tell us. Online, both players need the same version of the DS game.
+Choose its `.nds` file like the USA one. The game then shows its texts and pictures. We could only test it with files we made ourselves to be like it, not with a real one: if something is wrong, press F1 and tell us. Versions 1.0.4 and 1.0.5 could stop at the start with some of these files ("HaltWithRegisters"). 1.0.6 repairs that by itself. If it asks for your file, choose it once more. Online, both players need the same version of the DS game.
 
 ## Portable data
 
@@ -69,6 +73,8 @@ In Deluxe, some blocks that hold a Fire Flower in Vanilla hold one of the three 
   | 4 | Luigi in light blue |
 
   All play in one picture and share lives and coins, and everybody has a stored item of his own. Somebody else shall have another controller? Options, Controls, Players.
+- **The flag:** when one of you takes it, the others have a moment to reach it, too. **Pipes:** when one goes into a pipe, the others can come after. Whoever does not is taken along.
+- **A camera each, for two on one PC:** on the page Choose a Player, take 2 Players and press Up or Down (or click **One Camera**). Both then have both screens of a DS for themselves and can walk apart.
 - **Mario vs. Luigi and minigames on one PC:** Select a Game, **Play Together**, then **Mario Vs. Luigi** or **Minigames**.
 - **Online:** Select a Game, **Play Together**, **Online**. Choose the game there: co-op for 2 to 4 (and the file you want to go on with), Mario vs. Luigi or minigames for up to four players. Then:
   1. One of you takes **Invite a Friend**. The invitation is copied: paste it into your chat.

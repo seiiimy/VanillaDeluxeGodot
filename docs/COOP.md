@@ -26,14 +26,18 @@ In the minigames for several players every DS also sends what only it knows: its
 ## Rules of the campaign (CoopRules in coop.h)
 | Rule | Default | Other choices |
 |---|---|---|
-| Camera | one picture, looks at the middle of both | each PC follows its own player |
+| Camera | one picture, looks at the middle of both | everybody has a picture that follows the own player: each PC online, or two on one PC side by side (`LINK_OWN_CAMERAS`, two cores as in the minigames) |
 | Lives and coins | one supply | separate |
 | Touching | bounce on the head, push softly, never hurts | only the bounce, or none |
 | Picking up | on | off |
 | Map | both can walk | only player 1 |
 
 - A lost player floats beside the other one and comes back with a jump button, or by himself after 5 seconds. The level is lost when both are gone.
-- One takes a pipe or door: both go.
+- One takes the flag: the others can still reach it, and get their points (`core/coop/coop_goal.cpp`).
+- One goes into a pipe: the world does not stop, the others have 90 steps to come after, then they are taken along. With a camera each, pipes work as before.
+- A door takes everybody.
+- `CoopRules.alone` = the flag and the pipes as up to 1.0.5. Only for recordings made with it.
+- Both views of a match with a camera each are the same game: compared after every step in 80 of 80 levels (`coop_test --own-camera --view 0` and `1`). What lies around a view (snow, haze, sparks) and whose star music plays is not compared.
 - Things written for one player (enemies that look at him, platforms, doors) take the nearest one who plays.
 
 ## Picking each other up

@@ -1,6 +1,6 @@
 # Status
 
-_Updated 2026-12-25 (US Arizona), version 1.0.5. Only what was checked is written as done._
+_Updated 2026-12-26 (US Arizona), version 1.0.6. Only what was checked is written as done._
 
 **The whole game runs, all eight worlds, from the first screen to the credits.** Versions to download are on the Releases page of this repository. How to play: `docs/PLAYING.md`.
 
@@ -17,13 +17,14 @@ The code is on branch `core-source-port`. Website: https://vanilla-deluxe-look.p
 | Sound | Same sounds at the same moment as the DS |
 | Styles | Five: Original (the first choice), Original Widescreen, Original + New UI, Wii U, Deluxe |
 | Wii U style | Display and backgrounds measured against the Wii U game itself, side by side. World maps: marks 2 dots off on average. The paths and the camera of the maps are those of the DS game. World 8 was not compared |
-| Original | The DS game with its own menus and both screens. Pictures of our core next to the original: menus 92 of 93 equal, map and level 33 of 35, Mario vs. Luigi 57 of 59, minigames 65 of 66. The others are in the middle of a fade. In the running program every dot of both screens is the DS picture (0 of 1,228,800 differ) |
+| Original | The DS game with its own menus and both screens, since 1.0.6 with a wide level by default (Options, Video: Screens and Classic Picture bring the 4:3 pair back). Pictures of our core next to the original: menus 92 of 93 equal, map and level 33 of 35, Mario vs. Luigi 57 of 59, minigames 65 of 66. The others are in the middle of a fade. In the running program every dot of both screens is the DS picture (0 of 1,228,800 differ) |
 | Classic graphics | The exact DS picture, on two screens or wide on one. Two smoother looks to choose from |
-| Chinese version (iQue) | Taken since 1.0.4. Tried only with a file made to be like it, not with a real one |
+| Chinese version (iQue) | Taken since 1.0.4, more ways to name its texts since 1.0.6. Tried only with files made to be like it, not with a real one |
+| Languages | Menus in English and Simplified Chinese |
 | Deluxe graphics | Done: own scenery for every world, 13 styles. Can be slow on small computers |
 | Characters and enemies | From your own Wii U files, or the DS ones |
 | Vanilla and Deluxe mode | Deluxe adds the Ice Flower, the Propeller Mushroom and the Super Acorn. Own save files |
-| Co-op | Campaign for 2 to 4, on one PC, online, or both mixed. With two: 80 of 80 levels, all towers and castles and the ending won by two simulated players |
+| Co-op | Campaign for 2 to 4, on one PC, online, or both mixed. With two: 80 of 80 levels, all towers and castles and the ending won by two simulated players. The others can still reach the flag and come after into a pipe. Two on one PC can have a camera each |
 | Mario vs. Luigi | On one PC or online |
 | Online | PC to PC, no server. 23 of 23 kinds of router pairs connected in the finished program. Not possible: two difficult routers when one of them uses random ports. Two real homes: not tried yet |
 | Menus, HUD, import of the game files | Done |
