@@ -12,6 +12,7 @@ from campaign import OUT, CORE, VERSION, WORK, HERE
 def verify_macho(data):
     """Check architectures and every signed code page, without assuming Gatekeeper approval."""
     assert struct.unpack_from(">II",data)==(0xcafebabe,2)
+    stamps=[]
     arch=set()
     for i in range(2):
         cpu,sub,off,size,align=struct.unpack_from(">5I",data,8+i*20)
@@ -32,11 +33,34 @@ def verify_macho(data):
                 for j in range(n):
                     a=code+start+sz*j
                     assert hashlib.sha256(buf[page*j:min(limit,page*(j+1))]).digest()==buf[a:a+sz]
+                length=struct.unpack_from(">I",buf,code+4)[0]
+                cd=buf[code:code+length]
+                stamps.append((hashlib.sha256(cd).digest()[:20],cd[start-32:start],cd[start-96:start-64]))
                 break
             pos+=length
         else:
             raise ValueError("Missing code signature")
     assert arch=={0x1000007,0x100000c}
+    return stamps
+
+
+def verify_mac_resources(archive,app,executable,dylib):
+    """Check both ad-hoc signatures bind to the shipped metadata and resources."""
+    resources=archive.read(app+"_CodeSignature/CodeResources")
+    info=archive.read(app+"Info.plist")
+    for _,plist_hash,resource_hash in verify_macho(archive.read(executable)):
+        assert plist_hash==hashlib.sha256(info).digest()
+        assert resource_hash==hashlib.sha256(resources).digest()
+    entries=plistlib.loads(resources)
+    linked=entries['files2']['Frameworks/libvd.dylib']
+    stamps=[digest for digest,_,_ in verify_macho(dylib)]
+    assert linked['cdhash'] in stamps
+    assert all(digest.hex() in linked['requirement'] for digest in stamps)
+    for name in ("Resources/icon.icns","Resources/PrivacyInfo.xcprivacy","Resources/Vanilla Deluxe.pck"):
+        data=archive.read(app+name)
+        entry=entries['files2'][name]
+        assert hashlib.sha256(data).digest()==entry['hash2']
+        assert hashlib.sha1(data).digest()==entry['hash']==entries['files'][name]
 
 
 def add(z,path,name,execute=False):
@@ -80,9 +104,8 @@ def deliver(dest,qa):
         assert plist["CFBundleShortVersionString"]==VERSION
         exe=app+"MacOS/"+plist["CFBundleExecutable"]
         assert z.getinfo(exe).external_attr>>16&0o111
-        verify_macho(z.read(exe))
         dylib=z.read(app+"Frameworks/libvd.dylib")
-        verify_macho(dylib)
+        verify_mac_resources(z,app,exe,dylib)
         assert b"_vd_init\0" in dylib
         assert len(z.read(app+"Resources/Vanilla Deluxe.pck"))<1048576
     validate(mac)
