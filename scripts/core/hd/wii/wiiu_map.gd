@@ -31,6 +31,9 @@ const AT_ONCE := 4               # marks and houses that are made in one step, s
 
 var shown := -1
 var complete := false
+var _waited := 0
+var _rest: GfxShaders.Rest
+var _rest_from := 0
 var players := Players.new()
 var pictures := {}
 var world: Node3D
@@ -74,7 +77,10 @@ func _start() -> void:
 	var files := _files
 	var spots := _spots
 	var library := players.library
-	if library: library._ds_warm("")
+	if library:
+		library._ds_warm("")
+		for s: Array in spots:
+			if Players.is_player(s[0]): library.prepare(s[0])
 	_task = WorkerThreadPool.add_task(func() -> void:
 		for s: Array in spots:                    # the DS skeletons the figures move with: a tenth of a second each
 			if library and Players.is_player(s[0]): library._ds_model(s[0])
@@ -107,6 +113,8 @@ func _show(made: Dictionary) -> void:
 	add_child(world)
 	shown = made.number
 	complete = false
+	_waited = 0
+	_rest = null
 	_states = made.states.duplicate()
 	_state_picture = made.state_picture
 	_state_picture.update(Image.create_from_data(64, 1, false, Image.FORMAT_L8, _states))
@@ -118,6 +126,7 @@ func _show(made: Dictionary) -> void:
 func _exit_tree() -> void:
 	if _task >= 0: UiWork.finish(_task)
 	_task = -1
+	_rest = null
 
 
 func _notification(what: int) -> void:
@@ -388,7 +397,13 @@ func step(feed: HdFeed) -> void:
 			if kind != "" and node.get_meta("kind", "") != kind:
 				node.set_meta("kind", kind)
 				(node.get_child(0) as GeometryInstance3D).set_instance_shader_parameter("colour", COLOURS[kind])
-	if made == 0: complete = true
+	if made == 0 and not complete:
+		_waited += 1
+		var figures: bool = _waited > 240 or players.library == null or not _spots.any(func(s: Array) -> bool: return Players.is_player(s[0]) and not players.library.is_ready(s[0]))      # with its Mario, not before him
+		if figures and _rest == null:             # everything is in the scene, but not seen yet: the graphics driver gets ready for it on threads of its own
+			_rest = GfxShaders.Rest.new()
+			_rest_from = Engine.get_frames_drawn()
+		elif figures and Engine.get_frames_drawn() > _rest_from + 4 and _rest.is_there(): complete = true
 	for key: String in _live:
 		if not here.has(key): _live[key].visible = false
 
