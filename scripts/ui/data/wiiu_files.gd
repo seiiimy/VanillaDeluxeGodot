@@ -28,6 +28,8 @@ const SEARCH := 4000                      # folders to look into at most
 
 static var spare := 60 << 20              # bytes that must stay free on the disk
 const MADE := 100 << 20                   # grounds, maps and menu pictures that are made out of the files
+const MADE_BY := "made.txt"               # which kind of pack this is, and where the files came from
+const MADE_NOW := 2                       # 2: since 1.0.5, with the world maps and the display. Before that there was no such file
 static var _task := -1
 static var _stop := false
 static var _share := 0.0
@@ -126,6 +128,9 @@ static func _import(path: String) -> Dictionary:
 	_make_maps(from, zip)
 	_clear(COPY)
 	DirAccess.remove_absolute(mark)
+	var by := FileAccess.open(PART.path_join(MADE_BY), FileAccess.WRITE)
+	if by == null or not by.store_string("%d\n%s" % [MADE_NOW, path]): return _answer("space")
+	by.close()
 	if DirAccess.rename_absolute(PART, COPY) != OK or not _note(COPY): return _answer("space")
 	return _count(good, COPY)
 
@@ -191,6 +196,11 @@ static func _where(from: Dictionary, rel: String) -> String:
 ## Can the Wii U style be used? Files that were read before 1.0.4 have to be chosen once more.
 static func has_style() -> bool:
 	return root() != "" and FileAccess.file_exists(root().path_join("menu/menu.json")) and FileAccess.file_exists(root().path_join("scenery/1-1_1.bin"))
+
+
+## The Wii U style works, but the files were read by an older version: what is new in it is missing.
+static func is_older() -> bool:
+	return has_style() and FileAccess.get_file_as_string(root().path_join(MADE_BY)).get_slice("\n", 0).to_int() < MADE_NOW
 
 
 # Where the game is: {key, zip (path or ""), files (full names), root}. Changes nothing.

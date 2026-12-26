@@ -43,6 +43,13 @@ static struct {
     u32 frames;  // steps in this part of the level: fewer than before means a new part
 } sCamera;
 
+void coop_player_reset(void);
+void coop_campaign_reset(void) {  // a new game
+    sCamera = {};
+    coop_menu_player = 0;
+    coop_player_reset();
+}
+
 // Three and four always share one picture: the level keeps two views at most.
 int coop_campaign(void) { return coop_mode == COOP_CAMPAIGN && coop_players > 1; }
 

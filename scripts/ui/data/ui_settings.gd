@@ -25,11 +25,12 @@ const DEFAULTS := {
 	"look": -1,         # style of picture and menus, see UiStyles. -1: not asked yet
 	"look_wanted": -1,  # the same, as a launcher wrote it. See UiStyles.follow
 	"kept": {},         # what the player changed in each style
+	"wiiu_asked": 0,    # the question for files that an older version read, see StyleScreen.ask_again
 	"hinted": 0,        # the line that says how to open the menu of the PC version was shown
 	"more": 0,          # options: 0 only what most players look for, 1 everything
 }
 const TOP := {"window": 2, "size": 4, "monitor": 15, "smooth": 1, "music": 10, "effects": 10, "mute": 1, "confirm": 2, "pics": 4,
-	"pointer": 10, "wall": 2, "touch": 2, "boot": 1, "file": 2, "who": 4, "mic": 1, "micgain": 10, "split": 1, "look": 4, "look_wanted": 4, "more": 1, "hinted": 1}
+	"pointer": 10, "wall": 2, "touch": 2, "boot": 1, "file": 2, "who": 4, "mic": 1, "micgain": 10, "split": 1, "look": 4, "look_wanted": 4, "more": 1, "hinted": 1, "wiiu_asked": 99}
 
 static var values := {}
 static var listeners: Array[Callable] = []
