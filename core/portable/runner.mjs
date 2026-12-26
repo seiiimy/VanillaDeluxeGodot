@@ -23,6 +23,7 @@ const host = {
         if (fatal) throw new Error(cstr(p))
         if (process.env.VERBOSE) console.error(frame, cstr(p))
     },
+    exchange() { throw new Error('Peer exchange requires the native local group') },
     fiber_current: () => current,
     fiber_create(entry,arg) {
         const ptr = e.malloc(STACK)

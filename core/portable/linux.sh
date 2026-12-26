@@ -15,7 +15,7 @@ for src in "$base"/native/vd_*.c "$rt"/wasm-rt-{impl,mem-impl}.c portable/consol
   name=$(basename "$src")
   obj="$out/$(basename "$name" | cut -d. -f1).o"
   if [[ "$obj" -nt "$src" && "$obj" -nt "$base/native/vd.h" && "$obj" -nt "$base/native/vd-impl.h" ]]; then
-    if [[ "$name" != console.c && "$name" != bridge.cpp ]] || [[ "$obj" -nt portable/console.h ]]; then continue; fi
+    if [[ "$name" != console.c && "$name" != bridge.cpp ]] || [[ "$obj" -nt portable/console.h && "$obj" -nt portable/local.inc && "$obj" -nt coop/coop.h && "$obj" -nt hw/wide.h ]]; then continue; fi
   fi
   echo "$name"
   if [[ "$src" == *.cpp ]]; then

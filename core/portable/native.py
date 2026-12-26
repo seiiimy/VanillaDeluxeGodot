@@ -49,6 +49,8 @@ def compile_platform(name, args):
         dependencies = [path, src / "vd.h", src / "vd-impl.h"]
         if path.stem in ("console", "bridge"):
             dependencies.append(HERE / "console.h")
+        if path.stem=="console":
+            dependencies.extend([HERE/"local.inc", CORE/"coop/coop.h", CORE/"hw/wide.h"])
         if path.suffix == ".cpp":
             dependencies.extend((CORE / "ext").glob("*.h"))
         if out.exists() and out.stat().st_mtime_ns > max(dep.stat().st_mtime_ns for dep in dependencies):

@@ -44,8 +44,41 @@ def verify_macho(data):
     return stamps
 
 
+def game_sections(buf, cpu):
+    """Recover file-backed game sections without the exporter's outer signature."""
+    assert struct.unpack_from("<II", buf) == (0xfeedfacf, cpu)
+    entries = {}
+    pos = 32
+    for _ in range(struct.unpack_from("<I", buf, 16)[0]):
+        cmd, length = struct.unpack_from("<II", buf, pos)
+        if cmd == 0x19:  # LC_SEGMENT_64
+            count = struct.unpack_from("<I", buf, pos+64)[0]
+            assert length == 72+80*count
+            for i in range(count):
+                start = pos+72+i*80
+                name, segment, address, size, off, align, _, _, flags = struct.unpack_from("<16s16sQQ5I", buf, start)
+                key = (segment.rstrip(b"\0"), name.rstrip(b"\0"))
+                assert key not in entries
+                assert not off or off+size <= len(buf)
+                digest = hashlib.sha256(buf[off:off+size]).digest() if off else None
+                entries[key] = (address, size, align, flags, digest)
+        pos += length
+    assert entries[(b"__TEXT", b"__text")][-1]
+    return entries
+
+
+def verify_game_slices(dylib):
+    # Godot re-signs both slices. Signing changes the header and link edit data.
+    for i in range(2):
+        cpu, _, offset, size, _ = struct.unpack_from(">5I", dylib, 8+i*20)
+        platform = {0x1000007: "mac-x64", 0x100000c: "mac-arm64"}[cpu]
+        original = (CORE/platform/"libvd.dylib").read_bytes()
+        assert game_sections(dylib[offset:offset+size], cpu) == game_sections(original, cpu)
+
+
 def verify_mac_resources(archive,app,executable,dylib):
     """Check both ad-hoc signatures bind to the shipped metadata and resources."""
+    verify_game_slices(dylib)
     resources=archive.read(app+"_CodeSignature/CodeResources")
     info=archive.read(app+"Info.plist")
     for _,plist_hash,resource_hash in verify_macho(archive.read(executable)):

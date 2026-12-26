@@ -11,6 +11,7 @@ const WHITE := Color("#f2f7ff")
 const SKY := Color("#79d9ff")
 const GOLD := Color("#ffcd64")
 const KEYS := {KEY_Z:1,KEY_SPACE:1,KEY_X:2,KEY_BACKSPACE:4,KEY_ENTER:8,KEY_RIGHT:16,KEY_D:16,KEY_LEFT:32,KEY_A:32,KEY_UP:64,KEY_W:64,KEY_DOWN:128,KEY_S:128,KEY_E:256,KEY_Q:512,KEY_SHIFT:1024,KEY_C:2048}
+const SECOND := {KEY_U:1, KEY_O:2, KEY_P:8, KEY_I:64, KEY_K:128, KEY_J:32, KEY_L:16, KEY_Y:1024, KEY_H:2048}
 const JOY := {JOY_BUTTON_A:1,JOY_BUTTON_B:2,JOY_BUTTON_BACK:4,JOY_BUTTON_START:8,JOY_BUTTON_DPAD_RIGHT:16,JOY_BUTTON_DPAD_LEFT:32,JOY_BUTTON_DPAD_UP:64,JOY_BUTTON_DPAD_DOWN:128,JOY_BUTTON_RIGHT_SHOULDER:256,JOY_BUTTON_LEFT_SHOULDER:512,JOY_BUTTON_X:1024,JOY_BUTTON_Y:2048}
 var game: RefCounted
 var menu := VBoxContainer.new()
@@ -20,7 +21,19 @@ var slot := OptionButton.new()
 var character := OptionButton.new()
 var powers := CheckBox.new()
 var play := Button.new()
-var mini := Button.new()
+var mini := OptionButton.new()
+var wide := CheckBox.new()
+var wide_texture:ImageTexture
+var wide_on := false
+var linked := false
+var seats := 1
+var party := false
+var screens:Array[Rect2] = []
+var peers:Array[ImageTexture] = []
+var touches:Array[Vector2i] = []
+var edge:Array[int] = []
+var packet := PackedByteArray()
+var game_mode := 0
 var choose := Button.new()
 var confirm := ConfirmationDialog.new()
 var audio := AudioStreamPlayer.new()
@@ -76,7 +89,7 @@ func _ready() -> void:
 	title.add_theme_color_override("font_color",WHITE)
 	menu.add_child(title)
 	var sub := Label.new()
-	sub.text = "CAMPAIGN     /     1.0.4"
+	sub.text = "LOCAL PLAY     /     1.0.4"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_color_override("font_color",GOLD)
 	sub.add_theme_font_size_override("font_size",17)
@@ -91,12 +104,17 @@ func _ready() -> void:
 	for i in 3: slot.add_item("File %d" % (i+1))
 	character.add_item("Mario")
 	character.add_item("Luigi")
+	character.add_item("Co-op • 2P")
+	for item in ["Campaign","Minigames • 1P","Mario vs. Luigi","Minigames • 2P","Minigames • 3P","Minigames • 4P"]:
+		mini.add_item(item)
+	var options := HBoxContainer.new()
+	options.add_theme_constant_override("separation",12)
 	var opts := HBoxContainer.new()
 	opts.add_theme_constant_override("separation",12)
 	menu.add_child(opts)
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation",12)
-	for b: Button in [slot,character,powers,play,fresh,mini,choose]:
+	for b: Button in [mini,slot,character,powers,wide,play,fresh,choose]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size.y = 54
 		b.add_theme_font_size_override("font_size",20)
@@ -115,18 +133,21 @@ func _ready() -> void:
 				box.border_color = GOLD
 			b.add_theme_stylebox_override(k,box)
 		if b==slot or b==character: opts.add_child(b)
-		elif b==fresh or b==mini: actions.add_child(b)
+		elif b==powers or b==wide: options.add_child(b)
+		elif b==fresh or b==play: actions.add_child(b)
 		else: menu.add_child(b)
+		if b==wide: menu.add_child(options)
 		if b==play: menu.add_child(actions)
 	powers.text = "Deluxe power-ups"
 	choose.text = "Choose game file"
 	play.text = "Play"
 	fresh.text = "New game"
-	mini.text = "Minigames"
+	wide.text = "Widescreen"
+	mini.item_selected.connect(func(_i): _refresh())
+	character.item_selected.connect(func(_i): _refresh())
 	fresh.pressed.connect(func():
 		confirm.popup_centered(Vector2i(440,150)))
-	play.pressed.connect(func(): _start(0))
-	mini.pressed.connect(func(): _start(2))
+	play.pressed.connect(func(): _start(0 if mini.selected==0 else mini.selected+1))
 	choose.pressed.connect(_pick)
 	confirm.title = "New game"
 	add_child(confirm)
@@ -178,11 +199,16 @@ func _ready() -> void:
 func _refresh(note := "") -> void:
 	var valid := ClassDB.class_exists(&"VDConsole")
 	play.disabled = active_file=="" or not valid
-	mini.disabled = play.disabled
-	fresh.disabled = play.disabled
+	var campaign := mini.selected==0
+	fresh.disabled = play.disabled or not campaign
+	for control:BaseButton in [slot,character,wide,powers]: control.disabled=not campaign
+	play.text="Play" if campaign else "Start"
+	var second := mini.selected>=2 or (campaign and character.selected==2)
 	if not valid: message.text="The native game library could not be loaded."
 	elif note!="": message.text=note
 	elif active_file=="": message.text="Choose your own USA or iQue .nds file to begin. It stays on this device."
+	elif mini.selected>=3: message.text="Each player can touch their own lower screen. Linked games leave your campaign saves untouched."
+	elif second: message.text="Player 2 uses a controller or I J K L to move, U to jump and Y to run. Two controllers take seats 1 and 2."
 	elif mobile: message.text="Tap the lower screen for touch controls. Use the top bar to pause or swap screens."
 	else: message.text="Arrows to move   ·   Z to jump   ·   Shift to run\nEnter to start   ·   Tab to swap   ·   Esc to pause"
 	if play.disabled: choose.grab_focus()
@@ -267,16 +293,34 @@ func _start(mode: int) -> void:
 		_refresh("Choose a clean USA or iQue cartridge to continue.")
 		return
 	saved = PackedByteArray()
-	if FileAccess.file_exists(save_path):
+	game_mode=mode
+	linked=mode>=3
+	party=mode>=2
+	seats=(mode-2 if mode>=4 else 2) if linked else (2 if not party and character.selected==2 else 1)
+	wide_on=not party and wide.button_pressed
+	if not linked and FileAccess.file_exists(save_path):
 		saved = FileAccess.get_file_as_bytes(save_path)
 		if saved.size()!=8192:
 			_refresh("The save file is damaged. The original and backup have been kept.")
 			return
 	game=ClassDB.instantiate(&"VDConsole")
 	var hero := character.selected + (16 if powers.button_pressed else 0)
-	if not game.boot(data,saved) or not game.start(slot.selected,hero,mode):
+	var launched:bool=game.boot(data,saved)
+	if launched:
+		if linked: launched=game.local_game(data,int(mode==3),seats)
+		else: launched=game.start(slot.selected,hero,mode)
+	if launched and wide_on: launched=game.enable_wide(1)
+	if not launched:
 		_fail()
 		return
+	peers.resize(seats)
+	edge.resize(seats)
+	edge.fill(0)
+	touches.resize(seats)
+	touches.fill(Vector2i(-1,-1))
+	packet.resize(seats*6)
+	fingers.clear()
+	input_now=0
 	audio.stream_paused=false
 	audio.play()
 	playback=audio.get_stream_playback()
@@ -294,7 +338,7 @@ func _start(mode: int) -> void:
 	_layout()
 
 func _save() -> bool:
-	if not running: return true
+	if not running or linked: return true
 	var data: PackedByteArray=game.save_data()
 	if data==saved: return true
 	save_failed = data.size()!=8192 or not _replace(save_path,data)
@@ -312,6 +356,14 @@ func _stop(note := "") -> void:
 	if game: game.stop()
 	game=null
 	texture=null
+	wide_texture=null
+	peers.clear()
+	screens.clear()
+	edge.clear()
+	touches.clear()
+	linked=false
+	seats=1
+	wide_on=false
 	menu.show()
 	fingers.clear()
 	_refresh(note)
@@ -324,6 +376,8 @@ func _fail() -> void:
 
 func _pause(value: bool) -> void:
 	paused=value
+	edge.fill(0)
+	touches.fill(Vector2i(-1,-1))
 	elapsed=0
 	fingers.clear()
 	tap=0
@@ -353,7 +407,8 @@ func _layout() -> void:
 	var tall := h>w
 	if is_instance_valid(menu):
 		menu.pivot_offset=menu.size/2
-		menu.scale=Vector2.ONE*clampf(minf(w/624.0,h/565.0),0.8,1.80) if mobile else Vector2.ONE
+		var fit:=minf(w/(menu.size.x+36.0),h/(menu.size.y+32.0))
+		menu.scale=Vector2.ONE*minf(fit,1.6 if mobile else 1.0)
 	var side := minf(w,h)
 	var margin := side*0.04
 	if mobile:
@@ -387,6 +442,34 @@ func _layout() -> void:
 			views[1]=swap_rect
 	if tall and swapped:
 		views.reverse()
+	if wide_on:
+		var target:=views[0]
+		var ratio:=342.0/192.0
+		var wide_size:=Vector2(ratio,1.0)*minf(target.size.x/ratio,target.size.y)
+		if not tall and not swapped:
+			var avail:=w-2*margin-12
+			wide_size=Vector2(ratio,1.0)*minf(avail/(ratio+0.80),h-head-12)
+			var small:=Vector2(4,3)*minf((avail-wide_size.x)/4.0,(h-head-12)/3.0)
+			var start:=(w-wide_size.x-small.x-12)/2.0
+			views[0]=Rect2(start,head+(h-head-wide_size.y)/2.0,wide_size.x,wide_size.y)
+			views[1]=Rect2(Vector2(start+wide_size.x+12,head),small)
+		else: views[0]=Rect2(target.get_center()-wide_size/2,wide_size)
+	if linked:
+		screens.clear()
+		var cols:=seats if not tall else 2
+		var rows:=ceili(float(seats)/cols)
+		var extra:=radius*3.85 if mobile and game_mode==3 else 0.0
+		var cell:=Vector2((w-2*margin)/cols,(h-head-extra-12.0)/rows)
+		var px:=minf((cell.x-12)/4.0,(cell.y-34)/6.0)
+		var screen_size:=Vector2(4,3)*px
+		for seat in seats:
+			var mid:=Vector2(margin,head)+cell*Vector2(seat%cols+0.5,floori(float(seat)/cols)+0.5)
+			for screen in 2:
+				var lower:=bool(screen)!=swapped
+				var offset:=Vector2(-screen_size.x/2.0,14.0 if lower else 10.0-screen_size.y)
+				screens.append(Rect2(mid+offset,screen_size))
+		views[0]=screens[0]
+		views[1]=screens[1]
 	pad=Vector2(margin+radius*1.7,h-radius*1.96)
 	var p := Vector2(w-margin-radius*1.12,h-radius*2.45)
 	controls={1:[p,"A"],1024:[p+Vector2(-1.87,0.94)*radius,"RUN"],
@@ -404,6 +487,13 @@ func _layout() -> void:
 
 func _hit(point: Vector2) -> int:
 	var result := 0
+	if linked:
+		for seat in seats:
+			var region:=screens[2*seat+1]
+			if region.has_point(point):
+				touches[seat]=Vector2i((point-region.position)*Vector2(256,192)/region.size)
+				return 0
+		if game_mode>=4: return 0
 	var d := (point-pad)/radius
 	if mobile and d.length()<1.8:
 		if absf(d.x)>0.40: result|=16 if d.x>0 else 32
@@ -448,6 +538,7 @@ func _input(e: InputEvent) -> void:
 			_layout()
 		elif paused and e.keycode==KEY_ENTER: _pause(false)
 		elif paused and e.keycode==KEY_M: _stop()
+		elif not paused and seats>1 and SECOND.has(e.keycode): edge[1]|=SECOND[e.keycode]
 		elif not paused and KEYS.has(e.keycode): tap|=KEYS[e.keycode]
 	elif e is InputEventScreenTouch:
 		_pointer(e.index,e.position,e.pressed and not e.canceled,e.pressed)
@@ -461,7 +552,17 @@ func _input(e: InputEvent) -> void:
 		if e.button_index==JOY_BUTTON_GUIDE: _pause(not paused)
 		elif paused and e.button_index==JOY_BUTTON_A: _pause(false)
 		elif paused and e.button_index==JOY_BUTTON_B: _stop()
-		elif not paused and JOY.has(e.button_index): tap|=JOY[e.button_index]
+		elif not paused and JOY.has(e.button_index):
+			var target:=_seat(Input.get_connected_joypads(),e.device)
+			if target==0: tap|=JOY[e.button_index]
+			elif target>0: edge[target]|=JOY[e.button_index]
+
+func _seat(ids:Array[int],device:int) -> int:
+	if seats==1: return 0
+	var index:=ids.find(device)
+	if index<0: return -1
+	if ids.size()<seats: index+=1
+	return index if index<seats else -1
 
 func _bits() -> int:
 	var bits := tap
@@ -471,24 +572,56 @@ func _bits() -> int:
 		return bits
 	for key: int in KEYS:
 		if Input.is_key_pressed(key): bits|=KEYS[key]
-	for id in Input.get_connected_joypads():
+	if seats>1:
+		for key: int in SECOND:
+			if Input.is_key_pressed(key): edge[1]|=SECOND[key]
+	var ids:=Input.get_connected_joypads()
+	for id in ids:
+		var target:=_seat(ids,id)
+		if target<0: continue
+		var joy_bits:=0
 		for key: int in JOY:
-			if Input.is_joy_button_pressed(id,key): bits|=JOY[key]
+			if Input.is_joy_button_pressed(id,key): joy_bits|=JOY[key]
 		var x := Input.get_joy_axis(id,JOY_AXIS_LEFT_X)
 		var y := Input.get_joy_axis(id,JOY_AXIS_LEFT_Y)
-		if absf(x)>0.4: bits|=16 if x>0 else 32
-		if absf(y)>0.4: bits|=128 if y>0 else 64
+		if absf(x)>0.4: joy_bits|=16 if x>0 else 32
+		if absf(y)>0.4: joy_bits|=128 if y>0 else 64
+		if target==0: bits|=joy_bits
+		else: edge[target]|=joy_bits
 	for p: Vector2 in fingers.values(): bits|=_hit(p)
 	if Input.is_key_pressed(KEY_M): bits|=0x7000
 	return bits
 
+func _advance() -> bool:
+	if seats==1: return game.step(input_now,touch.x,touch.y)
+	edge[0]=input_now
+	if not linked: touches[0]=touch
+	for seat in seats:
+		var offset:=seat*6
+		packet.encode_u16(offset,edge[seat])
+		packet.encode_s16(offset+2,touches[seat].x)
+		packet.encode_s16(offset+4,touches[seat].y)
+	edge.fill(0)
+	touches.fill(Vector2i(-1,-1))
+	return game.pads(packet)
+
+func _present_wide() -> void:
+	var pixels:PackedByteArray=game.panorama(clampi(roundi(elapsed/FRAME*1000.0),0,1000))
+	if pixels.is_empty(): return
+	var img:=Image.create_from_data(342,192,false,Image.FORMAT_RGBA8,pixels)
+	if wide_texture:wide_texture.update(img)
+	else: wide_texture=ImageTexture.create_from_image(img)
+	queue_redraw()
+
 func _process(delta: float) -> void:
 	if not running or paused: return
 	elapsed=minf(elapsed+delta,FRAME*4)
-	if elapsed<FRAME: return
+	if elapsed<FRAME:
+		if wide_on and texture: _present_wide()
+		return
 	while elapsed>=FRAME:
 		input_now=_bits()
-		if not game.step(input_now,touch.x,touch.y):
+		if not _advance():
 			_fail()
 			return
 		touch=Vector2i(-1,-1)
@@ -507,6 +640,13 @@ func _process(delta: float) -> void:
 	var img:=Image.create_from_data(256,384,false,Image.FORMAT_RGBA8,game.image())
 	if texture: texture.update(img)
 	else: texture=ImageTexture.create_from_image(img)
+	if wide_on: _present_wide()
+	if linked:
+		peers[0]=texture
+		for seat in range(1,seats):
+			var other:=Image.create_from_data(256,384,false,Image.FORMAT_RGBA8,game.peer_image(seat))
+			if peers[seat]: peers[seat].update(other)
+			else: peers[seat]=ImageTexture.create_from_image(other)
 	queue_redraw()
 
 func _label(rect: Rect2,value: String,sz: int,col: Color) -> void:
@@ -518,14 +658,24 @@ func _draw() -> void:
 		draw_circle(size*Vector2(0.1,0.1),size.y*0.42,Color("#11203a"))
 		draw_circle(size*Vector2(0.95,1.05),size.y*0.51,Color("#122640"))
 		return
-	for i in 2:
-		draw_rect(views[i].grow(2),PANEL)
-		if texture: draw_texture_rect_region(texture,views[i],Rect2(0,i*192,256,192))
+	if linked:
+		for seat in seats:
+			var rect:=screens[2*seat+int(swapped)]
+			_label(Rect2(rect.position-Vector2(0,24),Vector2(rect.size.x,24)),"P%d" % (seat+1),17,GOLD if seat==0 else SKY)
+			for screen in 2:
+				var region:=screens[2*seat+screen]
+				draw_rect(region.grow(2),PANEL)
+				if peers[seat]:draw_texture_rect_region(peers[seat],region,Rect2(0,screen*192,256,192))
+	else:
+		for i in 2:
+			draw_rect(views[i].grow(2),PANEL)
+			if i==0 and wide_texture: draw_texture_rect(wide_texture,views[0],false)
+			elif texture: draw_texture_rect_region(texture,views[i],Rect2(0,i*192,256,192))
 	draw_rect(bar,PANEL)
 	_label(Rect2(18,0,268,bar.size.y),"VANILLA DELUXE",21,WHITE)
 	_label(change,"SWAP",20,SKY)
 	_label(back,"PAUSE",20,GOLD)
-	if mobile:
+	if mobile and game_mode<4:
 		draw_circle(pad,radius*1.62,Color(INK,0.50))
 		for index in 4:
 			var d:=Vector2.RIGHT.rotated(index*PI/2)

@@ -163,7 +163,102 @@ func player_check(scene,rom:String) -> bool:
 	s=JSON.parse_string(scene.game.state())
 	check(s.kind==385,"minigame menu")
 	scene._stop()
-	return true
+	return await local_check(scene)
+
+# Same scripted match and independent touch trajectories as local_test.py.
+# The app tests run the full graphics path and allocate real Godot textures.
+func mini_touch(i:int,seat:int) -> Vector2i:
+	var off:=Vector2i(-1,-1)
+	if i<=400:
+		if i%48>=6: return off
+		var points:=[Vector2i(128,96),Vector2i(128,160),Vector2i(128,120),off,
+			Vector2i(128,60),Vector2i(200,100),Vector2i(60,100),Vector2i(180,160)]
+		return points[(floori(i/48.0)+seat)%8]
+	if i<=541:
+		if seat==0 and i>=461 and (i-461)%40<5: return Vector2i(126,142)
+	elif i<=762:
+		if (i>=642 and i<648) or (i>=692 and i<698): return Vector2i(40,24)
+		if i>=762: return Vector2i(112,48)
+	elif i<=973:
+		if i>=893 and (i-893)%40<5: return Vector2i(105,168)
+	elif i%12<5:
+		return Vector2i(10+(i+seat*79)%231,10+(i+37*seat)%173)
+	return off
+
+func local_check(scene) -> bool:
+	scene.powers.button_pressed=false
+	scene.character.select(2)
+	scene.wide.button_pressed=true
+	scene._start(1)
+	if not check(scene.running and scene.seats==2 and not scene.linked,"campaign co-op"): return false
+	var pair:Array[int]=[3,9]
+	var single:Array[int]=[9]
+	check(scene._seat(single,9)==1 and scene._seat(pair,3)==0 and scene._seat(pair,9)==1,"controller assignment")
+	for i in 800:
+		scene.tap=controls(i)
+		scene.edge[1]=(16 if i>=330 else 0)|(1 if i>=470 and i<=495 else 0)
+		scene._process(scene.FRAME)
+		if not scene.running: return false
+		if i%12==0: await get_tree().process_frame
+	var s:Dictionary=JSON.parse_string(scene.game.state())
+	check(s.kind==3 and s.players.size()==2 and s.players[0].x==1212400 and s.players[1].x==1146864 and s.players[1].character==1,"two independent players")
+	var wide:=sha(scene.game.panorama(1000))
+	report["wide"]=wide
+	check(scene.wide_texture!=null and scene.wide_texture.get_width()==342 and wide=="68f1f675d2906873033769fdafdf27fd31d2c96b9a7c520694af283c6d2bb750","widescreen composition")
+	scene._stop()
+	var previous:=FileAccess.get_file_as_bytes(scene.save_path)
+	scene.wide.button_pressed=false
+	scene.character.select(0)
+	scene._start(3)
+	if not check(scene.running and scene.linked and scene.seats==2,"local versus"): return false
+	var kind:=0
+	var since:=0
+	for i in 1140:
+		if kind==5 and since>60 and since<300:
+			if since%30<4:
+				scene.tap=[32,128,32,128,32,32,32,0][floori((since-60)/30.0)]
+				scene.edge[1]=scene.tap
+		elif since>60 and since%40<4: scene.tap=1
+		if kind==3:
+			scene.tap=16
+			scene.edge[1]=32
+		scene._process(scene.FRAME)
+		if not scene.running: return false
+		s=JSON.parse_string(scene.game.state())
+		since+=1
+		if kind!=s.kind:
+			kind=int(s.kind)
+			since=0
+		if i%8==0: await get_tree().process_frame
+	var second:Dictionary=JSON.parse_string(scene.game.peer_state(1))
+	check(kind==3 and second.kind==3 and scene.peers[1]!=null and sha(scene.game.image())!=sha(scene.game.peer_image(1)),"two distinct match views")
+	scene._stop()
+	report["party"]={}
+	for count in [2,3,4]:
+		scene._start(count+2)
+		if not scene.running or not scene.linked or scene.seats!=count: return false
+		var mapped:=true
+		for seat in count:
+			var pt:Vector2=scene.screens[2*seat+1].get_center()
+			scene._pointer(20+seat,pt,true,true)
+			scene._pointer(20+seat,pt,false,false)
+			mapped=mapped and scene.touches[seat].distance_to(Vector2i(128,96))<=2
+		check(mapped,"stylus routing "+str(count))
+		for i in 1124:
+			for seat in count: scene.touches[seat]=mini_touch(i,seat)
+			scene._process(scene.FRAME)
+			if not scene.running: return false
+			if i%8==0: await get_tree().process_frame
+		var frames:=[]
+		var synced:=true
+		for seat in count:
+			synced=synced and scene.game.exchanged(seat) and scene.peers[seat]!=null
+			var digest:=sha(scene.game.peer_image(seat))
+			if not frames.has(digest): frames.append(digest)
+		report.party[str(count)]=frames
+		check(synced and frames.size()==count,"minigame exchange and views "+str(count))
+		scene._stop()
+	return check(previous.size()==8192 and previous==FileAccess.get_file_as_bytes(scene.save_path),"linked play preserves campaign")
 
 func run(scene,rom:String) -> void:
 	start_ms=Time.get_ticks_msec()

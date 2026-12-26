@@ -28,6 +28,41 @@ void boot(void *self,const void *const *args,Var &ret) {
 void start(void *self,const void *const *args,Var &ret) {
     ret = Var::boolean(console_start(((Game *)self)->c,to_int(args[0]),to_int(args[1]),to_int(args[2])));
 }
+void local_game(void *self,const void *const *args,Var &ret) {
+    Game *g=(Game *)self;
+    View rom(args[0]);
+    ret=Var::boolean(g->loaded && console_local(g->c,rom.data,(int)rom.size,to_int(args[1]),to_int(args[2])));
+}
+void pads(void *self,const void *const *args,Var &ret) {
+    View data(args[0]);
+    ret=Var::boolean(console_pads(((Game *)self)->c,data.data,(int)data.size));
+}
+void peer_image(void *self,const void *const *args,Var &ret) {
+    Console *peer=console_peer(((Game *)self)->c,to_int(args[0]));
+    Packed p(GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY);
+    if (peer && !*console_error(peer)) {
+        p.resize(256*384*4);
+        console_image(peer,p.data());
+    }
+    ret=p.var();
+}
+void peer_state(void *self,const void *const *args,Var &ret) {
+    Console *peer=console_peer(((Game *)self)->c,to_int(args[0]));
+    const char *state=console_state(peer);
+    ret=Var::text(state ? state : "{}");
+}
+void exchanged(void *self,const void *const *args,Var &ret) {
+    ret=Var::boolean(console_packets(console_peer(((Game *)self)->c,to_int(args[0])))>0);
+}
+void enable_wide(void *self,const void *const *args,Var &ret) {
+    ret=Var::boolean(console_wide(((Game *)self)->c,to_int(args[0])));
+}
+void panorama(void *self,const void *const *args,Var &ret) {
+    Packed p(GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY);
+    p.resize(342*192*4);
+    if (!console_panorama(((Game *)self)->c,p.data(),to_int(args[0]))) p.resize(0);
+    ret=p.var();
+}
 void check_course(void *self,const void *const *args,Var &ret) {
     ret = Var::boolean(console_check_course(((Game *)self)->c,to_int(args[0]),to_int(args[1])));
 }
@@ -81,6 +116,13 @@ constexpr auto text = GDEXTENSION_VARIANT_TYPE_STRING;
 const MethodDef methods[] = {
     {"boot",boot,2,{bytes,bytes},boolean},
     {"start",start,3,{integer,integer,integer},boolean},
+    {"local_game",local_game,3,{bytes,integer,integer},boolean},
+    {"pads",pads,1,{bytes},boolean},
+    {"peer_image",peer_image,1,{integer},bytes},
+    {"peer_state",peer_state,1,{integer},text},
+    {"exchanged",exchanged,1,{integer},boolean},
+    {"enable_wide",enable_wide,1,{integer},boolean},
+    {"panorama",panorama,1,{integer},bytes},
     {"check_course",check_course,2,{integer,integer},boolean},
     {"step",step,3,{integer,integer,integer},boolean},
     {"image",image,0,{},bytes},

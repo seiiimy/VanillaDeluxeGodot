@@ -11,6 +11,7 @@ BUILD = OUT.parent / "full104"
 SDK = OUT.parent / "sdk" / "wasi-sysroot-35.0+m"
 EXPORTS = """__wasm_call_ctors __stack_pointer malloc free hw_boot core_start hw_step hw_frame hw_screen
 hw_top_is_main hw_save_get hw_save_set hw_shutdown hw_state_json hw_no_draw hw_fixed_clock
+coop_start coop_step coop_hash deluxe_reset core_left wide_wanted wide_frame wide_compose wide_origin
 state_check_heaps state_scene state_turn hw_level_override snd_ready snd_mix core_start_minigames
 overlay_run_constructors fiber_entry hw_groups hw_group_count hw_low_memory""".split()
 

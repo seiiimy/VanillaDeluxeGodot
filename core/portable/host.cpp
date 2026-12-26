@@ -10,6 +10,7 @@ IMPORT(fiber_create) HostFiber *import_fiber_create(void (*entry)(void *), void 
 IMPORT(fiber_current) HostFiber *import_fiber_current();
 IMPORT(fiber_delete) void import_fiber_delete(HostFiber *);
 IMPORT(fiber_switch) void import_fiber_switch(HostFiber *);
+IMPORT(exchange) int portable_exchange(const void *, uint32_t, uint8_t (*)[64]);
 IMPORT(log) void portable_log(const char *, int fatal);
 HostFiber *host_fiber_create(void (*entry)(void *), void *arg) { return import_fiber_create(entry,arg); }
 HostFiber *host_fiber_current() { return import_fiber_current(); }
@@ -45,13 +46,13 @@ void hw_panic(const char *fmt, ...) {
     va_end(args);
     __builtin_trap();
 }
-// A single console. Disable Windows peer processes and the fault-based
-// page tracker. The wide camera has its own explicit fallback.
+// The portable process runs each peer with its own guest memory. The
+// native coordinator handles frame boundaries and radio rendezvous.
 int deluxe_quiet;
-int group_running() { return 0; }
+int group_running() { return coop_mode == COOP_MINIGAMES || coop_mode == COOP_VERSUS; }
 void group_before_step(const CoopPad *) {}
 void group_after_step() {}
-int group_exchange(const void *, uint32_t, uint8_t (*)[64]) { hw_panic("peer exchange unavailable"); return 0; }
+int group_exchange(const void *own, uint32_t size, uint8_t (*all)[64]) { return portable_exchange(own,size,all); }
 uint64_t group_hash() { return 0; }
 int state_is_open() { return 0; }
 int state_try_begin() { return 0; }

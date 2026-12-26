@@ -1,8 +1,11 @@
-// Native single-console host. Only the scheduled thread can touch the guest.
+// Native console host. Only the scheduled thread can touch the guest.
 // Each SDK thread keeps its own native call stack and its own linear C stack.
 #include "console.h"
+#include "../coop/coop.h"
+#include "../hw/wide.h"
+typedef struct LocalGroup LocalGroup;
+_Static_assert(sizeof(CoopPad)==6 && sizeof(CoopSession)==148 && sizeof(WideView)==28, "Guest ABI mismatch");
 #include "vd.h"
-void w2c_vd_deluxe_reset(w2c_vd *,u32);
 #include "wasm-rt-impl.h"
 // The freestanding core has no Wasm exception tags. Use the runtime's trap
 // target without enabling its optional exception unwinder.
@@ -50,6 +53,9 @@ struct w2c_host {
     Fiber fibers[MAX_FIBERS];
     u32 current, audio;
     int started, frames, check_lead_in;
+    LocalGroup *group;
+    int seat, players, exchange, received, is_wide;
+    u32 wide;
     char error[1024];
 };
 static u8 *memory(Console *c) { return w2c_vd_memory(&c->v)->data; }
@@ -157,6 +163,7 @@ u32 w2c_wasi__snapshot__preview1_poll_oneoff(struct w2c_wasi__snapshot__preview1
 
 #define GUARD(c) wasm_rt_trap_t trap = VD_TRY(); \
     if (trap) { fail(c,wasm_rt_strerror(trap)); return 0; }
+#include "local.inc"
 Console *console_new(void) {
     Console *c = calloc(1,sizeof *c);
     if (!c) return NULL;
@@ -173,6 +180,7 @@ Console *console_new(void) {
 }
 void console_destroy(Console *c) {
     if (!c) return;
+    release_group(c);
     if (c->started && !c->error[0] && !VD_TRY()) w2c_vd_hw_shutdown(&c->v);
     for (int i=1; i<MAX_FIBERS; i++) if(c->fibers[i].live) join_fiber(c,&c->fibers[i]);
 #ifdef _WIN32
@@ -213,6 +221,7 @@ int console_start(Console *c,int file,int character,int mode) {
     int status = mode == 2 ? w2c_vd_core_start_minigames(&c->v) : w2c_vd_core_start(&c->v,file,character & 1,mode);
     if (status) return 0;
     w2c_vd_deluxe_reset(&c->v,mode != 2 && (character & 16));
+    if (mode!=2 && (character & 2)) return start_session(c,COOP_CAMPAIGN,2,!!(character & 16),file);
     memcpy(memory(c),memory(c)+*w2c_vd_hw_low_memory(&c->v),0x8040);
     return 1;
 }
@@ -235,12 +244,10 @@ int console_check_course(Console *c,int world,int course) {
 int console_step(Console *c,int pad,int x,int y) {
     if (!c || !c->started || c->error[0]) return 0;
     GUARD(c)
+    if (c->players) return 0;
     if (c->check_lead_in) memory(c)[*w2c_vd_hw_no_draw(&c->v)] = --c->check_lead_in != 0;
     w2c_vd_hw_step(&c->v,pad,x,y);
-    c->frames = w2c_vd_snd_ready(&c->v);
-    if (c->frames < 0 || c->frames > 4096) { fail(c,"Invalid audio buffer length"); return 0; }
-    w2c_vd_snd_mix(&c->v,c->audio,c->frames);
-    return 1;
+    return finish_frame(c);
 }
 const char *console_state(Console *c) {
     if (!c || !c->started || c->error[0]) return NULL;

@@ -11,6 +11,13 @@ int console_boot(Console *, const void *rom, int size, const void *save, int byt
 int console_start(Console *, int file, int character, int mode);
 // Verification only, after a fresh start and before the first input.
 int console_check_course(Console *c,int world,int course);
+// Local co-op uses a single shared campaign. Linked games allocate peer consoles.
+int console_local(Console *c,const void *rom,int size,int versus,int players);
+int console_pads(Console *c,const void *packed,int length);
+Console *console_peer(Console *c,int seat);
+int console_packets(Console *c);
+int console_wide(Console *c,int enable);
+int console_panorama(Console *c,void *rgba,int fraction);
 int console_step(Console *, int pad, int x, int y);
 const char *console_state(Console *);
 void console_image(Console *, void *rgba);

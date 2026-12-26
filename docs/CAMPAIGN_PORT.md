@@ -6,7 +6,7 @@ The portable build uses [the official v1.0.4 tag](https://github.com/seiiimy/Van
 
 Supply your own unmodified 32 MiB USA Nintendo DS game file. The supported SHA-1 is a22713711b5cd58dfbafc9688dadea66c59888ce. Select **Choose game file** once. On iPhone or iPad, copy the file into the app's folder in Files, then tap **Choose game file**. The file stays on the device. No cartridge, user save or input recording belongs in a package.
 
-Select a file, Mario or Luigi and the optional Deluxe power-ups. **Play** continues the selected slot. **New game** confirms before replacing that slot. The three slots live together in campaign.sav in the app's own storage. A previous copy is kept as campaign.sav.bak. Use the game's save prompts. Pausing flushes the save data the game has actually written. It does not create a save state.
+Select **Campaign**, a file and Mario, Luigi or **Co-op • 2P**. Optional Deluxe power-ups and widescreen apply to the campaign. Widescreen uses the game's own 342 × 192 compositor with interpolated movement and mirrored side fill. **Play** continues the selected slot. **New game** confirms before replacing that slot. The three slots live together in campaign.sav in the app's own storage. A previous copy is kept as campaign.sav.bak. Use the game's save prompts. Pausing flushes the save data the game has actually written. It does not create a save state.
 
 | Input | Action |
 | --- | --- |
@@ -19,13 +19,17 @@ Select a file, Mario or Luigi and the optional Deluxe power-ups. **Play** contin
 | M during play | Simulate the microphone |
 | M while paused | Return to menu |
 
+For campaign co-op and **Mario vs. Luigi**, use a gamepad for the second player alongside touch or keyboard controls. With two gamepads the first controls Player 1 and the second controls Player 2. On a shared keyboard Player 2 uses I J K L for directions, U O Y H for A B X Y, and P for Start. In the two-player campaign the heroes share a view and save file. Versus has a separate pair of screens for each player.
+
+Choose **Minigames** with one to four players. In linked minigames, each player touches their own lower screen. A shared touchscreen is best for simultaneous stylus input. Games with several players use independent local instances, increasing memory and processor use. Versus and linked minigames start separately and never write to the campaign save.
+
 Touch controls support simultaneous movement, run and jump. On mobile the top bar pauses play or exchanges the screens. The game pauses on focus loss.
 
 ## Scope
 
-This is the single-console campaign and its two-screen renderer, sound, original save format and minigames entry point. The portable front end has its own file menu. Windows multi-console co-op, link play, online rollback, desktop integrations and alternate high-resolution or Wii U graphics are outside this build. The iQue import path uses the tagged game's file table and cartridge converter. Only the USA cartridge was available here. Conversion was exercised with the USA file as a test fixture. The core uses a deterministic clock that advances with game ticks.
+The local player supports the two-screen Classic renderer, campaign co-op, widescreen campaign play, Mario vs. Luigi, the original three-file save format, sound and local minigames. The menu is different from Windows. Network play, online rollback, the optional HD and Wii U renderers, Windows integrations and per-device remapping are still missing. The iQue import path uses the tagged game's file table and cartridge converter. Only the USA cartridge was available here. Conversion was exercised with the USA file as a test fixture. The core uses a deterministic clock that advances with game ticks.
 
-The production Windows game has a 32-bit address space, overlay lifetimes, cooperative threads and platform-specific drawing and mixing. Godot exports the outer application. The native game code is compiled separately for each architecture. LLVM keeps 32-bit guest pointers, then wasm2c emits C for ahead-of-time compilation. No JavaScript engine or downloadable executable code is used on the device. The native host runs one scheduled game thread at a time and restores both stacks on a switch. The world-map travel return data has dedicated storage so it cannot overwrite the path reveal flags.
+The production Windows game has a 32-bit address space, overlay lifetimes, cooperative threads and platform-specific drawing and mixing. Godot exports the outer application. The native game code is compiled separately for each architecture. LLVM keeps 32-bit guest pointers, then wasm2c emits C for ahead-of-time compilation. No JavaScript engine or downloadable executable code is used on the device. Each local instance runs one scheduled game thread at a time and restores both stacks on a switch. The world-map travel return data has dedicated storage so it cannot overwrite the path reveal flags.
 
 ## Rebuild on Windows
 
@@ -62,6 +66,8 @@ The course sweep opens each entry in the eight production course groups. It chec
 py -3.12 core/portable/sweep.py $env:CARTRIDGE
 py -3.12 core/portable/compare.py $env:WINDOWS_TEST_EXE $env:CARTRIDGE
 node --experimental-wasm-jspi core/portable/replay.mjs $env:CARTRIDGE full.keys full.ref full_p.sav
+py -3.12 core/portable/local_test.py $env:CARTRIDGE
+py -3.12 core/portable/extended_test.py $env:WINDOWS_TEST_EXE $env:CARTRIDGE
 py -3.12 core/portable/native_replay.py $env:CARTRIDGE full.keys full.ref full_p.sav
 py -3.12 tools/portable/android_test.py $env:GODOT
 py -3.12 core/portable/arm_check.py --sample-render
@@ -74,7 +80,7 @@ The Android test package has a separate application ID. Supply a private fixture
 
 ## Verifying the exported apps
 
-Each package has an opt-in check. No cartridge is packaged. Verification operates inside the private vd-checks directory and writes result.json. The suite imports a local USA cartridge, checks simultaneous controls, stylus mapping, swapping, pausing, sound, save backups, three independent file resets, damaged save rejection, Luigi and the minigame menu. It opens the game's 9, 10, 10, 11, 11, 12, 11 and 12 courses across Worlds 1–8.
+Each package has an opt-in check. No cartridge is packaged. Verification operates inside the private vd-checks directory and writes result.json. The suite imports a local USA cartridge, checks simultaneous controls, stylus mapping, swapping, pausing, sound, save backups, three independent file resets, damaged save rejection, Luigi and the minigame menu. Additional checks run a two-player campaign, compare the widescreen frame with the reference, enter a versus match, confirm independent views and test stylus routing, packets and individual minigame screens with two to four players. These checks inject input and cannot measure the behavior of physical controllers. The verifier opens the game's 9, 10, 10, 11, 11, 12, 11 and 12 courses across Worlds 1–8.
 
 Each course runs for 760 steps with scripted input, sound mixing and the last 206 steps rendered. At the final step the suite checks the scene, position, turn, timer, audio frame count and SHA-256 of both screens. The reference video and game state come from the Windows v1.0.4 test program. The audio counts come from the portable sweep. The suite verifies course openings only. Finishing a course, optional exits, all collectibles and every minigame require separate tests.
 
@@ -83,6 +89,21 @@ For the desktop executable use **--headless --audio-driver Dummy -- --verify-vd1
 For the independent Windows table run **py -3.12 core/portable/course_reference.py PATH_TO_CORE_TEST_EXE PATH_TO_USA_FILE** after the two sweeps. Compare core/build/portable/verification/windows.json with tools/portable/windows-courses.json. Run **node --experimental-wasm-jspi core/portable/map_regression.mjs PATH_TO_USA_FILE full.keys** with and without **--idle**. This checks the World 1 tower's scripted hidden state, prompt, reappearance and next course. Repeat with VD_ARM=1.
 
 The extra test **py -3.12 core/portable/tape.py TARGET PATH_TO_USA_FILE RUNS** replays full.keys, checks full.ref and compares all bytes against full_p.sav. The Linux target uses the local Ubuntu-24.04 WSL distribution. The android-x64 target uses the dedicated VD104 AVD and its private fixture. Set **--serial** if the local emulator has another port. It never targets a physical phone. Both tests link the production native console and gameplay objects and disable drawing. They bypass the Godot interface.
+
+## Additional local checks
+
+The extended Windows test uses the untouched v1.0.4 test executable and the same native game objects as the portable player. For each course it runs scripted movement, running and repeated jumps. It compares every simulated step for 2,400 steps with drawing disabled. It can be split across processes by setting **--lanes N** and using each **--lane** from 0 to N minus 1. The resulting summaries are in core/build/portable/extended.
+
+On a Windows build host with Ubuntu-24.04 on WSL, run the following from the repository root. Use the same compilers as the build. The ARM checks require a disposable, headless VD104 emulator on emulator-5588 with the private app verification fixture, plus qemu-aarch64-static at /data/local/tmp/qemu-arm64 inside that emulator. Use **--build-only** on probe_worlds.py to compile without starting a test.
+
+~~~powershell
+py -3.12 core/portable/apple_probe.py mac-x64 mac-arm64 ios-arm64 sim-arm64
+py -3.12 core/portable/probe_worlds.py mac-x64 --rom $env:CARTRIDGE --runs $env:RUNS
+py -3.12 core/portable/arm_check.py --sample-render
+py -3.12 core/portable/probe_worlds.py mac-arm64 ios-arm64 sim-arm64 android-arm64
+~~~
+
+The Apple compatibility harness uses the two game dylibs from this build and links the two iOS game archives into test libraries. It checks that the original read-only machine code is present in each test executable. It supplies Linux or Android library calls and thread-local storage. Guest traps abort the test. The x86-64 test runs in WSL. The ARM64 tests use instruction emulation. The ARM course test draws frames 555, 759 and 760 plus any required display captures. Its reference covers the first course of each world. The Intel test covers all 86 courses. These tests do not run the Apple OS, frameworks, signing, GPU, Godot application or physical input.
 
 ## Apple builds
 
