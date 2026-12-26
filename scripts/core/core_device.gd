@@ -20,13 +20,11 @@ var latched := {}        # codes pressed since the last step, so a very short pr
 
 
 func value(code: String) -> float:
-	if code.length() < 2:
-		return 0.0
-	var n := int(code.substr(1))
-	match code[0]:
-		"k": return 1.0 if kind == CoreNames.KEYBOARD and source.key(n) else 0.0
-		"b": return 1.0 if button(n) else 0.0
-		"a": return maxf(axis(n) * (1.0 if code[-1] == "+" else -1.0), 0.0)
+	var p := CoreNames.parts(code)
+	match p.x:
+		0: return 1.0 if kind == CoreNames.KEYBOARD and source.key(p.y) else 0.0
+		1: return 1.0 if button(p.y) else 0.0
+		2: return maxf(axis(p.y) * p.z, 0.0)
 	return 0.0
 
 
@@ -54,14 +52,20 @@ func pressed(code: String) -> bool:
 		return false
 	if latched.has(code):
 		return true
-	if code[0] != "a":
-		return value(code) > 0.5
-	var n := int(code.substr(1))
-	if n > 3:
-		return value(code) >= TRIGGER_ON
-	var stick := Vector2(axis(n & ~1), axis(n | 1))
-	var length := stick.length()
-	return length >= profile.deadzone and value(code) >= length * SECTOR
+	return _down(CoreNames.parts(code))
+
+
+func _down(p: Vector3i) -> bool:
+	match p.x:
+		0: return kind == CoreNames.KEYBOARD and source.key(p.y)
+		1: return button(p.y)
+		2:
+			var v := maxf(axis(p.y) * p.z, 0.0)
+			if p.y > 3:
+				return v >= TRIGGER_ON
+			var length := Vector2(axis(p.y & ~1), axis(p.y | 1)).length()
+			return length >= profile.deadzone and v >= length * SECTOR
+	return false
 
 
 func action_pressed(action: String) -> bool:
@@ -71,7 +75,12 @@ func action_pressed(action: String) -> bool:
 ## Bits in the order of CoreNames.ACTIONS.
 func read_actions() -> int:
 	var bits := 0
-	for i in CoreNames.ACTIONS.size():
-		if action_pressed(CoreNames.ACTIONS[i]):
-			bits |= 1 << i
+	if not latched.is_empty():
+		for i in CoreNames.ACTIONS.size():
+			if action_pressed(CoreNames.ACTIONS[i]):
+				bits |= 1 << i
+		return bits
+	var l := profile.list()
+	for i in range(0, l.size(), 4):
+		if bits & l[i + 3] == 0 and _down(Vector3i(l[i], l[i + 1], l[i + 2])): bits |= l[i + 3]
 	return bits

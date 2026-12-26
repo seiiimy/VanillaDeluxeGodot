@@ -73,9 +73,7 @@ func _list(devices: Array[CoreDevice], input: CoreInput) -> PackedInt32Array:
 
 static func _numbers(kind: int, index: int, d: CoreDevice, player: int) -> PackedInt32Array:
 	var out := PackedInt32Array([kind, index, player, roundi(d.profile.deadzone * 1000.0)])
-	for i in CoreNames.DS_ACTIONS:
-		for slot in 2:
-			out.append(code_number(d.profile.binding(CoreNames.ACTIONS[i], slot)))
+	out.append_array(d.profile.numbers())
 	return out
 
 

@@ -35,6 +35,37 @@ func reset() -> void:
 	rumble = true
 
 
+## The bindings as numbers, four for each: what CoreNames.parts says, and the bit of the action. Read many times in every drawn picture,
+## so it is made only when a binding is another one than last time, whoever changed it.
+var _list := PackedInt32Array()
+var _list_of := -1
+
+func list() -> PackedInt32Array:
+	var now := bindings.hash()
+	if now != _list_of:
+		_list_of = now
+		_list.clear()
+		for i in CoreNames.ACTIONS.size():
+			for slot in SLOTS:
+				var p := CoreNames.parts(binding(CoreNames.ACTIONS[i], slot))
+				if p.x >= 0: _list.append_array([p.x, p.y, p.z, 1 << i])
+	return _list
+
+
+## The same for the controller thread, see CoreFastControls.code_number.
+var _numbers := PackedInt32Array()
+var _numbers_of := -1
+
+func numbers() -> PackedInt32Array:
+	var now := bindings.hash()
+	if now != _numbers_of:
+		_numbers_of = now
+		_numbers.clear()
+		for i in CoreNames.DS_ACTIONS:
+			for slot in SLOTS: _numbers.append(CoreFastControls.code_number(binding(CoreNames.ACTIONS[i], slot)))
+	return _numbers
+
+
 func binding(action: String, slot: int) -> String:
 	return bindings[action][slot] if bindings.has(action) else ""
 

@@ -16,6 +16,9 @@ const ADAPTER_PRODUCT := 0x0337
 
 ## The engine's own input, behind a small wall so that tests can replace it.
 class EngineSource extends RefCounted:
+	var _changes := 1
+	func _init() -> void: Input.joy_connection_changed.connect(func(_i: int, _on: bool) -> void: _changes += 1)
+	func changes() -> int: return _changes      # another number: a pad came or went. A source without this is asked for everything every time
 	func pads() -> Array[int]: return Input.get_connected_joypads()
 	func pad_name(i: int) -> String: return Input.get_joy_name(i)
 	func pad_guid(i: int) -> String: return Input.get_joy_guid(i)
@@ -109,7 +112,34 @@ func note_event(event: InputEvent) -> void:
 
 
 # ---------------------------------------------------------------- devices
+## Names, numbers and profiles of the devices are looked up when a device came or went, and once a second to be sure. In between only the
+## reports of the adapter are new: buttons and sticks are read when somebody asks for them.
+const LOOK_AGAIN := 1000000      # microseconds
+var _looked := -LOOK_AGAIN
+var _looked_changes := -1
+var _ports := {}                  # port of the adapter -> its device
+
+func _is_same() -> bool:
+	if not _engine.has_method("changes") or _engine.changes() != _looked_changes or Time.get_ticks_usec() - _looked >= LOOK_AGAIN: return false
+	if not _adapter_on: return _ports.is_empty()
+	var raw: PackedInt32Array = _adapter.get_pads()
+	for port in 4:
+		var there := raw.size() >= port * 8 + 8 and raw[port * 8] != 0
+		if there != _ports.has(port): return false
+		if there:
+			var d: CoreDevice = _ports[port]
+			d.raw = raw.slice(port * 8, port * 8 + 8)
+			d.can_rumble = d.raw[0] == 1
+	return true
+
+
 func poll() -> void:
+	if _is_same():
+		if not _motor_until.is_empty(): _stop_motors()
+		return
+	_looked = Time.get_ticks_usec()
+	_looked_changes = _engine.changes() if _engine.has_method("changes") else -1
+	_ports.clear()
 	var list: Array[CoreDevice] = [_find_or_make("keyboard", CoreNames.KEYBOARD, -1, "Keyboard", "keyboard")]
 	if _adapter_on:
 		var ports: PackedInt32Array = _adapter.get_pads()
@@ -120,6 +150,7 @@ func poll() -> void:
 					"gamecube_port_%d" % (port + 1))
 				d.raw = raw
 				d.can_rumble = raw[0] == 1   # a wireless controller has no motor
+				_ports[port] = d
 				list.append(d)
 	var adapter_connected: bool = _adapter_on and _adapter.get_status().state == "connected"
 	var seen := {}
@@ -222,6 +253,7 @@ func keyboard_plays() -> bool:
 
 
 func set_player(id: String, player: int) -> void:
+	_looked = -LOOK_AGAIN
 	_players[id] = clampi(player, 0, PLAYERS)
 	var d := find(id)
 	if d:
@@ -315,3 +347,4 @@ func _update_adapter() -> void:
 	var allowed := DisplayServer.get_name() != "headless" or _adapter.has_method("is_test_adapter")
 	var want := allowed and CoreOptions.adapter() and (_focused or not CoreOptions.share_adapter())
 	_adapter_on = _adapter.set_enabled(want) and want
+	_looked = -LOOK_AGAIN
