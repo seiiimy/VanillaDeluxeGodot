@@ -145,7 +145,10 @@ def deliver(dest,qa):
     shutil.copyfile(mac,dest/(prefix+"-Mac.zip"))
     ios=OUT/"ios"
     pbx=(ios/"VD104.xcodeproj/project.pbxproj").read_text()
-    assert "LOCALTEAM0" not in pbx and pbx.count("-Wl,-u,_vd_init")==2
+    assert "LOCALTEAM0" not in pbx and pbx.count("-Wl,-u,_vd_init -Wl,-exported_symbol,_vd_init")==2
+    assert pbx.count('STRIP_STYLE = "non-global"; ENABLE_DEBUG_DYLIB = NO;')==2
+    scheme=(ios/"VD104.xcodeproj/xcshareddata/xcschemes/VD104.xcscheme").read_text()
+    assert 'buildConfiguration = "Release"' in scheme.partition("<ArchiveAction")[2]
     assert "VDCore.xcframework" in pbx and "MARKETING_VERSION = "+VERSION+";" in pbx
     plist=plistlib.loads((ios/"VD104/VD104-Info.plist").read_bytes())
     assert plist["UIFileSharingEnabled"] and plist["LSSupportsOpeningDocumentsInPlace"]

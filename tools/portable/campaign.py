@@ -98,6 +98,26 @@ def stage(team, linux=False):
     (STAGE / "export_presets.cfg").write_text(presets("Vanilla Deluxe","org.vanilladeluxe.campaign",team or "LOCALTEAM0"))
 
 
+def configure_ios_archive(project, text):
+    # Godot resolves this static extension by name. A successful link can
+    # still produce an unusable app when Xcode strips the entry point.
+    flags = "-Wl,-u,_vd_init -Wl,-exported_symbol,_vd_init"
+    text = text.replace("-Wl,-U,_vd_init", flags)
+    text = text.replace("-Wl,-u,_vd_init -Wl,-export_dynamic", flags)
+    if 'STRIP_STYLE = "non-global"; ENABLE_DEBUG_DYLIB = NO;' not in text:
+        text = text.replace("CURRENT_PROJECT_VERSION =",
+                            'STRIP_STYLE = "non-global"; ENABLE_DEBUG_DYLIB = NO; CURRENT_PROJECT_VERSION =')
+    if text.count(flags) != 2 or text.count('STRIP_STYLE = "non-global"; ENABLE_DEBUG_DYLIB = NO;') != 2:
+        raise ValueError("Unexpected iOS target layout. Check the Godot template.")
+    scheme = project.parent / "xcshareddata/xcschemes/VD104.xcscheme"
+    head, start, archive = scheme.read_text().partition("<ArchiveAction")
+    archive = archive.replace('buildConfiguration = "Debug"', 'buildConfiguration = "Release"', 1)
+    if not start or 'buildConfiguration = "Release"' not in archive:
+        raise ValueError("Missing VD104 Archive action")
+    scheme.write_text(head + start + archive, newline="\n")
+    return text
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("targets",nargs="*",choices=["macos","ios","android","linux","smoke","stage"])
@@ -125,7 +145,7 @@ def main():
             copy_ref=re.search(r'(?m)^\s*(\w+) = \{isa = PBXBuildFile; fileRef = '+ref+r'; [^\n]*CodeSignOnCopy',text)
             if copy_ref:
                 text=re.sub(r"(?m)^[ \t]*"+copy_ref[1]+r"(?:,| = .*?)$","",text)
-            text=text.replace("-Wl,-U,_vd_init","-Wl,-u,_vd_init -Wl,-export_dynamic")
+            text=configure_ios_archive(proj, text)
             if not team:
                 text=re.sub(r"(?m)^[ \t]*(?:DevelopmentTeam|DEVELOPMENT_TEAM) = LOCALTEAM0;\n","",text)
                 opts=out/"VD104/export_options.plist"

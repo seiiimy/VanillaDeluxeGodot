@@ -107,6 +107,15 @@ The Apple compatibility harness uses the two game dylibs from this build and lin
 
 ## Apple builds
 
+The Xcode Archive action uses Release. The project explicitly exports the static Godot entry point and preserves external symbols during stripping. Verify the **exported IPA**, since a successful archive can still lose the entry point. On a Mac, unpack it into a fresh folder and run the checks there.
+
+```sh
+codesign --verify --strict --deep Payload/VD104.app
+xcrun lipo -verify_arch arm64 Payload/VD104.app/VD104
+xcrun nm -gU Payload/VD104.app/VD104 | grep ' _vd_init$'
+xcrun dyld_info -exports Payload/VD104.app/VD104 | grep ' _vd_init$'
+```
+
 The Mac ZIP contains the ad-hoc signed Intel and Apple silicon application. The iOS project targets iOS 15 and later. For hardware, open VD104.xcodeproj in Xcode, choose your development team in Signing & Capabilities, select a device and run. Use a unique bundle identifier if needed. No upload or signing credentials are included.
 
 The Godot 4.8 export template's simulator engine lists two architectures, but the actual archive contains only x86-64 objects. See [Godot issue 118161](https://github.com/godotengine/godot/issues/118161). The device engine and the two game libraries contain ARM64 code. The simulator requires an Apple silicon Mac, Xcode and an installed iOS runtime. **prepare-simulator.command** checks the architecture of the actual archive. On its first run it can fetch Godot's pinned 4.8 source and build the missing engine with SCons, installing SCons in a private Python environment if needed. It caches that build under ~/Library/Caches/VanillaDeluxe. To use an existing matching arm64 simulator build, set VD_SIMULATOR_ARCHIVE to its absolute path. The device library stays unchanged. **simulator.command** runs that preparation before an interactive Simulator launch.
