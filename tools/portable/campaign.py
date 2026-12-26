@@ -48,6 +48,50 @@ ios = "res://bin/VDCore.xcframework"
 '''
 
 
+def stage_launcher():
+    """Use the same menu dependency graph as the 1.0.4 Windows package."""
+    scratch = WORK / "launcher-source"
+    pkg.STAGE = scratch
+    try:
+        names = pkg.stage(pkg.STARTS["menus"], VERSION, "portable")
+    finally:
+        pkg.STAGE = STAGE
+    settings = (scratch/"project.godot").read_text(encoding="utf-8")
+    settings = re.findall(r'^(?:RomStore|PortGame)="[^"]+"',settings,re.M)
+    (STAGE/"project.godot").write_text(PROJECT + "\n[autoload]\n" + "\n".join(settings)+"\n")
+    for name in names:
+        if not name.startswith(("scripts/", "scenes/", "data/")) or name.endswith((".gdextension",".gdextension.uid")):
+            continue
+        p=STAGE/name
+        p.parent.mkdir(exist_ok=True,parents=True)
+        shutil.copy2(scratch/name,p)
+    # Keep the upstream files intact in the checkout. Wire the new transport
+    # into just the portable package and stack both DS displays in portrait.
+    def adapt(name, old, new):
+        path = STAGE/name
+        source = path.read_text(encoding="utf-8")
+        if source.count(old)!=1:
+            raise ValueError("Review 1.0.4 menu integration in "+name)
+        path.write_text(source.replace(old,new),encoding="utf-8")
+    adapt("scripts/port/menu/main_menu.gd","var online := MenuOnline.new(self)",
+          'var online := preload("res://portable_rooms.gd").new(self)')
+    adapt("scripts/ui/play/play_view.gd",'var layout := UiSettings.num("layout")',
+          'var layout := 1 if size.y > size.x else UiSettings.num("layout")')
+    adapt("scripts/ui/play/play_view.gd",'var scaling := UiSettings.num("scale")',
+          'var scaling := maxi(1 if OS.has_feature("mobile") else 0, UiSettings.num("scale"))')
+    adapt("scripts/ui/screens/first_start.gd",'UiText.t("back" if can_leave else "quit")',
+          'UiText.t("back" if can_leave and RomCheck.remembered() else "quit")')
+    for name in ["skin.gd","rom_versions.gd","nds_rom.gd","menu.ttf"]:
+        for suffix in ["", ".import", ".uid"]:
+            (STAGE/(name+suffix)).unlink(missing_ok=True)
+    adapt("scripts/ui/kit/ui_screen.gd","k = scale_for(size)",
+          "k = scale_for(size)\n\tif size.y > size.x and (self is FirstStart or self is PauseScreen):\n\t\tk = minf(size.x / 680.0, size.y / 740.0)")
+    adapt("scripts/ui/screens/first_start.gd",'var body := UiText.t("start.body")',
+          'var body := UiText.t("start.body")\n\tif OS.has_feature("mobile"):\n\t\tbody = "Choose your USA or iQue game file\\n(.nds or .zip) from Files. Your game\\nand saves stay on this device."')
+    adapt("scripts/ui/screens/style_screen.gd","for i in UiStyles.IDS.size():","for i in 2:")
+    adapt("scripts/ui/play/consoles_view.gd",'if who != "":','if who != "" and not OS.has_feature("mobile"):')
+
+
 def stage(team, linux=False):
     pkg.WORK = WORK
     pkg.STAGE = STAGE
@@ -56,20 +100,10 @@ def stage(team, linux=False):
     (STAGE / "project.godot").write_text(PROJECT)
     (STAGE / "main.tscn").write_text('[gd_scene load_steps=2 format=3]\n[ext_resource type="Script" path="res://player.gd" id="1"]\n[node name="VanillaDeluxe" type="Control"]\nanchors_preset=15\nanchor_right=1.0\nanchor_bottom=1.0\nscript=ExtResource("1")\n')
     shutil.copyfile(HERE / "icon.svg",STAGE/"icon.svg")
-    for file in ("player.gd","validate_port.gd","windows-courses.json"):
-        shutil.copyfile(HERE/file, STAGE/file)
-    # Use the tagged project's cartridge importer. RomStore also depends on
-    # the original Windows frontend, so stage only the table the importer reads.
-    store = (ROOT/"scripts/port/rom_store.gd").read_text(encoding="utf-8")
-    table = re.search(r"(?ms)^const OV0_TABLES := \{.*?^\}",store).group()
-    versions = (ROOT/"scripts/ui/data/rom_versions.gd").read_text(encoding="utf-8")
-    versions = versions.replace("RomStore.OV0_TABLES","OV0_TABLES")
-    versions = versions.replace("class_name RomVersions", "extends RefCounted\nconst NdsRom = preload(\"res://nds_rom.gd\")\n"+table)
-    (STAGE/"rom_versions.gd").write_text(versions, encoding="utf-8")
-    reader = (ROOT/"scripts/port/nds_rom.gd").read_text(encoding="utf-8")
-    (STAGE/"nds_rom.gd").write_text(reader.replace("class_name NdsRom",""), encoding="utf-8")
-    (STAGE/"data").mkdir(exist_ok=True)
-    shutil.copyfile(ROOT/"data/ds_names.json",STAGE/"data/ds_names.json")
+    for file in ("player.gd","validate_port.gd","windows-courses.json","crossplay.gd","verify_room.gd","verify_transport.gd",
+                 "portable_ui.gd","portable_source.gd","portable_rooms.gd"):
+        shutil.copyfile(HERE/file,STAGE/file)
+    stage_launcher()
     for folder,original,dest in [("windows","vd.dll","vd.dll"),("android-arm64","libvd.so","libvd.arm64.so"),
                                 ("android-x64","libvd.so","libvd.x86_64.so")]:
         shutil.copyfile(CORE / folder / original,lib / dest)
@@ -95,7 +129,24 @@ def stage(team, linux=False):
     cache=STAGE/".godot"
     cache.mkdir(exist_ok=True)
     (cache/"extension_list.cfg").write_text("res://vd.gdextension\n", newline="\n")
-    (STAGE / "export_presets.cfg").write_text(presets("Vanilla Deluxe","org.vanilladeluxe.campaign",team or "LOCALTEAM0"))
+    config = presets("Vanilla Deluxe","org.vanilladeluxe.campaign",team or "LOCALTEAM0")
+    config = config.replace('screen/immersive_mode=true','screen/immersive_mode=true\npermissions/internet=true').replace('version/code=1\n','version/code=2\n')
+    config += """
+[preset.5]
+name="windows"
+platform="Windows Desktop"
+runnable=true
+export_filter="all_resources"
+include_filter="*.json,*.cfg"
+exclude_filter="export_presets.cfg,*.nds,*.sav,*.bin,*.zip,*.exe,*.md"
+export_path=""
+
+[preset.5.options]
+binary_format/architecture="x86_64"
+binary_format/embed_pck=true
+application/modify_resources=false
+"""
+    (STAGE / "export_presets.cfg").write_text(config)
 
 
 def configure_ios_archive(project, text):
@@ -154,7 +205,7 @@ def finalize_ios(out, team):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument("targets",nargs="*",choices=["macos","ios","android","linux","smoke","stage"])
+    p.add_argument("targets",nargs="*",choices=["macos","ios","android","linux","windows","smoke","stage"])
     p.add_argument("--godot",type=Path,required=True)
     p.add_argument("--rom",type=Path)
     args=p.parse_args()
@@ -169,8 +220,8 @@ def main():
             continue
         out=OUT / key
         out.mkdir(parents=True,exist_ok=True)
-        target=out / {"android":"VD104.apk","linux":"VD104.x86_64"}.get(key,"VD104.zip")
-        engine(args.godot,"--export-release" if key in ("macos","linux","ios") else "--export-debug",key,target)
+        target=out / {"android":"VD104.apk","linux":"VD104.x86_64","windows":"VanillaDeluxe.exe"}.get(key,"VD104.zip")
+        engine(args.godot,"--export-release" if key in ("macos","linux","ios","windows") else "--export-debug",key,target)
         if key=="ios":
             finalize_ios(out, team)
 

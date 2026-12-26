@@ -4,30 +4,26 @@ The portable build uses [the official v1.0.4 tag](https://github.com/seiiimy/Van
 
 ## Playing
 
-Supply your own unmodified 32 MiB USA Nintendo DS game file. The supported SHA-1 is a22713711b5cd58dfbafc9688dadea66c59888ce. Select **Choose game file** once. On iPhone or iPad, copy the file into the app's folder in Files, then tap **Choose game file**. The file stays on the device. No cartridge, user save or input recording belongs in a package.
+Select **Choose File** and supply your own unmodified USA .nds file or a ZIP that contains it. The USA file is 32 MiB with SHA-1 a22713711b5cd58dfbafc9688dadea66c59888ce. The 1.0.4 iQue conversion path is included. Only the USA input was available for these checks. On iOS, you can also place your file in the app's Documents directory through Files and reopen the app.
 
-Select **Campaign**, a file and Mario, Luigi or **Co-op • 2P**. Optional Deluxe power-ups and widescreen apply to the campaign. Widescreen uses the game's own 342 × 192 compositor with interpolated movement and mirrored side fill. **Play** continues the selected slot. **New game** confirms before replacing that slot. The three slots live together in campaign.sav in the app's own storage. A previous copy is kept as campaign.sav.bak. Use the game's save prompts. Pausing flushes the save data the game has actually written. It does not create a save state.
+**Original** starts the game's own title, file selection, minigames and options. Touch the lower screen or use the controls configured under **Controls**. The two screens stack in portrait. Tap the pause icon on a phone or press Escape on desktop to open the 1.0.4 menu. **More Modes** provides the project's file selector, Deluxe power-ups, local multiplayer and network play. The in-game Start button still belongs to the game.
 
-| Input | Action |
-| --- | --- |
-| Arrows, WASD, D-pad or left stick | Move |
-| Z or Space, X, Shift, C | DS A, B, X and Y |
-| Q and E | L and R |
-| Enter and Backspace | Start and Select |
-| Escape, Tab | Pause or resume, swap screens |
-| Click or tap the lower screen | Stylus |
-| M during play | Simulate the microphone |
-| M while paused | Return to menu |
+The portable app stores separate three-slot saves for Vanilla and Deluxe. Use the in-game save prompts. When upgrading from an early portable trial, back up campaign.sav before replacing the app. The 1.0.4 save manager can import that DS save file. Your original Windows release uses a separate app directory.
 
-For campaign co-op and **Mario vs. Luigi**, use a gamepad for the second player alongside touch or keyboard controls. With two gamepads the first controls Player 1 and the second controls Player 2. On a shared keyboard Player 2 uses I J K L for directions, U O Y H for A B X Y, and P for Start. In the two-player campaign the heroes share a view and save file. Versus has a separate pair of screens for each player.
+## Crossplay
 
-Choose **Minigames** with one to four players. In linked minigames, each player touches their own lower screen. A shared touchscreen is best for simultaneous stylus input. Games with several players use independent local instances, increasing memory and processor use. Versus and linked minigames start separately and never write to the campaign save.
+Everyone needs the matching Crossplay build. The earlier Windows stable build uses a different service and protocol. New Windows players should unzip both files together and run VanillaDeluxe.exe. The native console, Godot client and room protocol are shared by Windows, Linux, Android, macOS and iOS.
 
-Touch controls support simultaneous movement, run and jump. On mobile the top bar pauses play or exchanges the screens. The game pauses on focus loss.
+1. Open **More Modes**, then **Play Together** and the online option.
+2. Choose co-op, versus, or two to four minigame players with the third button. Create a room and share the private ten-character code with the other players.
+3. Friends select **Join a Room** and enter the code. The game starts when all seats are filled. Each device controls one seat and sees its own screens in linked games.
+4. **New** starts a separate online co-op save. **Continue** requires matching online saves on both devices. Save before leaving. A disconnected room ends for everyone.
+
+The room service relays buttons, stylus coordinates, pause events, game settings and periodic consistency checks over WSS. No cartridge, screen contents or saves travel through it. The game waits for each player's inputs, with a nine-tick buffer. This is lockstep, so slow connections or slow devices can stall play. The Windows stable rollback protocol is separate. Use private codes only with people you trust.
 
 ## Scope
 
-The local player supports the two-screen Classic renderer, campaign co-op, widescreen campaign play, Mario vs. Luigi, the original three-file save format, sound and local minigames. The menu is different from Windows. Network play, online rollback, the optional HD and Wii U renderers, Windows integrations and per-device remapping are still missing. The iQue import path uses the tagged game's file table and cartridge converter. Only the USA cartridge was available here. Conversion was exercised with the USA file as a test fixture. The core uses a deterministic clock that advances with game ticks.
+The portable player supports Classic graphics, widescreen campaign play, local co-op, versus and minigames. It uses the release's menu scripts, file picker, font, touch-screen layout and save manager. The original game pictures and sound are read from the player's file. Mobile-specific changes include touch controls, a larger portrait import panel and display placement. Windows-only integrations, the optional HD and Wii U renderers and legacy rollback are outside the portable player.
 
 The production Windows game has a 32-bit address space, overlay lifetimes, cooperative threads and platform-specific drawing and mixing. Godot exports the outer application. The native game code is compiled separately for each architecture. LLVM keeps 32-bit guest pointers, then wasm2c emits C for ahead-of-time compilation. No JavaScript engine or downloadable executable code is used on the device. Each local instance runs one scheduled game thread at a time and restores both stacks on a switch. The world-map travel return data has dedicated storage so it cannot overwrite the path reveal flags.
 
@@ -51,7 +47,7 @@ py -3.12 core/portable/link.py --arm
 py -3.12 core/portable/generate.py --arm
 py -3.12 core/portable/native.py -j 3 windows android-arm64 android-x64 mac-arm64 mac-x64 ios-arm64 sim-arm64
 py -3.12 core/portable/mac_check.py
-py -3.12 tools/portable/campaign.py --godot $env:GODOT --rom $env:CARTRIDGE smoke android macos ios
+py -3.12 tools/portable/campaign.py --godot $env:GODOT --rom $env:CARTRIDGE smoke windows android macos ios
 ~~~
 
 The second link disables automatic vectorization in the graphics and audio sources for ARM. The explicit vector operations for drawing scanlines stay enabled. The ARM variant is used by Android arm64, Apple silicon Macs, iPhone, iPad and the Apple silicon iOS simulator. Use the same toolchain and flags when comparing results.
@@ -80,7 +76,7 @@ The Android test package has a separate application ID. Supply a private fixture
 
 ## Verifying the exported apps
 
-Each package has an opt-in check. No cartridge is packaged. Verification operates inside the private vd-checks directory and writes result.json. The suite imports a local USA cartridge, checks portrait and landscape touch targets, simultaneous controls, stylus mapping, swapping, pausing, sound, save backups, three independent file resets, damaged save rejection, Luigi and the minigame menu. Additional checks run a two-player campaign, compare the widescreen frame with the reference, enter a versus match, confirm independent views and test stylus routing, packets and individual minigame screens with two to four players. These checks inject input and cannot measure the behavior of physical controllers. The verifier opens the game's 9, 10, 10, 11, 11, 12, 11 and 12 courses across Worlds 1–8.
+Each package has an opt-in check. No cartridge is packaged. Verification operates inside the private vd-checks directory and writes result.json. The suite imports a local USA cartridge, checks portrait and landscape touch targets, simultaneous controls, stylus mapping, pausing, sound, save backups, three independent file resets, damaged save rejection, Luigi and the minigame menu. Additional checks run a two-player campaign, compare the widescreen frame with the reference, enter a versus match, confirm independent views and test stylus routing, packets and individual minigame screens with two to four players. These checks inject input and cannot measure the behavior of physical controllers. The verifier opens the game's 9, 10, 10, 11, 11, 12, 11 and 12 courses across Worlds 1–8.
 
 Each course runs for 760 steps with scripted input, sound mixing and the last 206 steps rendered. At the final step the suite checks the scene, position, turn, timer, audio frame count and SHA-256 of both screens. The reference video and game state come from the Windows v1.0.4 test program. The audio counts come from the portable sweep. The suite verifies course openings only. Finishing a course, optional exits, all collectibles and every minigame require separate tests.
 

@@ -8,15 +8,15 @@ HERE = Path(__file__).resolve().parent
 EXPECTED = [
     "native extension", "cartridge check", "local import", "menu size 2048",
     "menu size 648", "fresh campaign",
-    "simultaneous direction run jump", "release all fingers", "stylus swapped false",
-    "stylus swapped true", "no steps on pause", "both screens and texture",
+    "simultaneous direction run jump", "release all fingers", "stylus at (1152.0, 2048.0)",
+    "stylus at (1152.0, 648.0)", "no steps on pause", "both screens and texture",
     "audio samples and peak", "movement and jump", "background pause and save",
     "save bytes", "return to menu", "resume from disk", "Luigi on map with Deluxe selected",
 ]
 for slot in (2, 3, 1):
     EXPECTED += [f"start slot {slot}", f"reset only slot {slot}", f"backup slot {slot}"]
 EXPECTED += ["refuse truncated save without overwrite", "minigame entry", "minigame menu",
-             "campaign co-op", "controller assignment", "two independent players",
+             "campaign co-op", "two controller inputs", "two independent players",
              "widescreen composition", "local versus", "two distinct match views"]
 for count in (2, 3, 4):
     EXPECTED += [f"stylus routing {count}", f"minigame exchange and views {count}"]

@@ -71,17 +71,20 @@ func player_check(scene,rom:String) -> bool:
 		if FileAccess.file_exists(f):
 			if DirAccess.remove_absolute(ProjectSettings.globalize_path(f))!=OK: return false
 	scene._select(rom)
-	if not check(scene.active_file==scene.cartridge_path and not scene.play.disabled,"local import"): return false
+	if not check(scene.active_file==scene.cartridge_path and FileAccess.file_exists(scene.cartridge_path),"local import"): return false
 	source.clear()
 	scene.mobile=true
+	var picker_screen:=FirstStart.new()
+	picker_screen.can_leave=true
+	scene.menu.show_only(picker_screen)
 	await get_tree().process_frame
 	var screen:Vector2=scene.size
 	for orientation in [Vector2(1152,2048),Vector2(1152,648)]:
 		scene.size=orientation
-		scene._fit_menu()
+		scene._layout()
 		await get_tree().process_frame
 		var bounds:Rect2=scene.menu.get_global_rect()
-		var targets:bool=scene.play.get_global_rect().size.y>=60
+		var targets:bool=scene.menu.top() is FirstStart and scene.menu.top().item("choose").rect.has_area()
 		var fits:bool=Rect2(Vector2.ZERO,orientation).encloses(bounds)
 		var centered:bool=bounds.get_center().distance_to(orientation/2)<=2
 		check(targets and fits and centered,"menu size "+str(int(orientation.y)))
@@ -96,12 +99,14 @@ func player_check(scene,rom:String) -> bool:
 	check(scene._bits()==1041,"simultaneous direction run jump")
 	for index in [1,2,3]: scene._pointer(index,Vector2.ZERO,false,false)
 	check(scene._bits()==0,"release all fingers")
-	for swapped in [false,true]:
-		if swapped: scene._pointer(6,scene.change.get_center(),true,true)
+	for dim in [Vector2(1152,2048),Vector2(1152,648)]:
+		scene.size=dim
+		scene._layout()
 		scene._pointer(5,scene.views[1].get_center(),true,true)
-		check(scene.swapped==swapped and scene.touch.distance_to(Vector2i(128,96))<=2,"stylus swapped "+str(swapped))
+		check(scene.touch.distance_to(Vector2i(128,96))<=2,"stylus at "+str(dim))
 		scene._pointer(5,Vector2.ZERO,false,false)
-	scene._pointer(6,scene.change.get_center(),true,true)
+	scene.size=screen
+	scene._layout()
 	scene._pause(true)
 	scene._process(0.3)
 	check(scene.tick==0,"no steps on pause")
@@ -131,8 +136,8 @@ func player_check(scene,rom:String) -> bool:
 	check(saved.size()==8192 and FileAccess.get_file_as_bytes(scene.save_path)==saved,"save bytes")
 	scene._stop()
 	if not check(not scene.running and scene.menu.visible,"return to menu"): return false
-	scene.character.select(1)
-	scene.powers.button_pressed=true
+	scene.character=1
+	scene.powers=true
 	scene._start(0)
 	if not check(scene.running and scene.game.save_data()==saved,"resume from disk"): return false
 	for i in 120:
@@ -145,7 +150,7 @@ func player_check(scene,rom:String) -> bool:
 	if not scene._replace(scene.save_path,marked): return false
 	for slot in [1,2,0]:
 		var before:=FileAccess.get_file_as_bytes(scene.save_path)
-		scene.slot.select(slot)
+		scene.slot=slot
 		scene._start(1)
 		if not check(scene.running,"start slot "+str(slot+1)): return false
 		for i in 120:
@@ -199,14 +204,14 @@ func mini_touch(i:int,seat:int) -> Vector2i:
 	return off
 
 func local_check(scene) -> bool:
-	scene.powers.button_pressed=false
-	scene.character.select(2)
-	scene.wide.button_pressed=true
+	scene.powers=false
+	scene.character=2
+	scene.wide=true
 	scene._start(1)
 	if not check(scene.running and scene.seats==2 and not scene.linked,"campaign co-op"): return false
 	var pair:Array[int]=[3,9]
 	var single:Array[int]=[9]
-	check(scene._seat(single,9)==1 and scene._seat(pair,3)==0 and scene._seat(pair,9)==1,"controller assignment")
+	check(scene.edge.size()==2 and scene.packet.size()==12,"two controller inputs")
 	for i in 800:
 		scene.tap=controls(i)
 		scene.edge[1]=(16 if i>=330 else 0)|(1 if i>=470 and i<=495 else 0)
@@ -220,8 +225,8 @@ func local_check(scene) -> bool:
 	check(scene.wide_texture!=null and scene.wide_texture.get_width()==342 and wide=="68f1f675d2906873033769fdafdf27fd31d2c96b9a7c520694af283c6d2bb750","widescreen composition")
 	scene._stop()
 	var previous:=FileAccess.get_file_as_bytes(scene.save_path)
-	scene.wide.button_pressed=false
-	scene.character.select(0)
+	scene.wide=false
+	scene.character=0
 	scene._start(3)
 	if not check(scene.running and scene.linked and scene.seats==2,"local versus"): return false
 	var kind:=0

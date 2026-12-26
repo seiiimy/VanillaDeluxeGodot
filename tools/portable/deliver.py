@@ -140,7 +140,13 @@ def deliver(dest,qa):
         dylib=z.read(app+"Frameworks/libvd.dylib")
         verify_mac_resources(z,app,exe,dylib)
         assert b"_vd_init\0" in dylib
-        assert len(z.read(app+"Resources/Vanilla Deluxe.pck"))<1048576
+        # The 1.0.4 menu dependencies include the original font, shaders,
+        # localized text and data tables. Reject embedded user file paths.
+        pack=z.read(app+"Resources/Vanilla Deluxe.pck")
+        assert len(pack)<16*1024*1024 and pack.startswith(b"GDPC")
+        assert b"res://scripts/ui/ui_app.gdc" in pack and b"res://skin.gdc" not in pack
+        for name in (b"cartridge.nds",b"fixture.nds",b"campaign.sav"):
+            assert b"res://"+name not in pack
     validate(mac)
     shutil.copyfile(mac,dest/(prefix+"-Mac.zip"))
     ios=OUT/"ios"
@@ -172,6 +178,15 @@ def deliver(dest,qa):
                 add(z,p,"VD104-iOS/"+p.relative_to(ios).as_posix(),p.suffix==".command")
     validate(zip_path)
     deliver_linux(dest)
+    windows=OUT/"windows/VanillaDeluxe.exe"
+    if windows.is_file():
+        dll=windows.with_name("vd.dll")
+        assert dll.read_bytes()==(CORE/"windows/vd.dll").read_bytes()
+        path=dest/(prefix+"-Windows.zip")
+        with ZipFile(path,"w") as z:
+            add(z,windows,"Vanilla-Deluxe/VanillaDeluxe.exe",True)
+            add(z,dll,"Vanilla-Deluxe/vd.dll",True)
+        validate(path)
     probe=CORE/"native-mac"
     if probe.is_file():
         verify_macho(probe.read_bytes())

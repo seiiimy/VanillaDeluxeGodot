@@ -16,7 +16,7 @@ xcrun --sdk iphonesimulator --show-sdk-path >/dev/null
 commit=6b1d9928daae3867beddb1110a99468b4b09cf34
 cache="$HOME/Library/Caches/VanillaDeluxe/ios-$commit"
 mkdir -p "$cache"
-candidate="$cache/simulator.a"
+candidate="$cache/portable-websocket-v2.a"
 if [[ -n "${VD_SIMULATOR_ARCHIVE:-}" ]]; then
     candidate="$VD_SIMULATOR_ARCHIVE"
 elif [[ ! -s "$candidate" ]]; then
@@ -33,7 +33,7 @@ elif [[ ! -s "$candidate" ]]; then
     (
         cd "$cache/godot"
         nice -n 15 scons -j2 platform=ios target=template_debug arch=arm64 \
-            simulator=yes vulkan=no metal=no opengl3=yes accesskit=no debug_symbols=no
+            simulator=yes module_lightmapper_rd_enabled=no vulkan=no metal=no opengl3=yes accesskit=no debug_symbols=no
         built="$(find bin -maxdepth 1 -name '*ios*template_debug*arm64*simulator*.a' -print -quit)"
         [[ -f "$built" ]] || { echo "Simulator archive was not generated" >&2; exit 1; }
         cp "$built" "$candidate.part"
