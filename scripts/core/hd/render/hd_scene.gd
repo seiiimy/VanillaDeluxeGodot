@@ -47,6 +47,7 @@ var _worlds := {}               # area -> HdWorld, null = there is none
 var _made := {}                 # area -> HdWorld that a thread has finished and _built has not taken yet
 var _made_lock := Mutex.new()
 var _hurry := {}                # area -> true: somebody waits for it
+var _asked_built := {}          # HdWorld -> GfxShaders.asked().x before it was built
 var _tasks := {}                # area -> number of the thread task that builds it
 var style_name := ""            # see CoreOptions.deluxe_style
 var _player := Vector4.ZERO
@@ -268,18 +269,41 @@ static func _mark() -> GfxShaders.Rest: return GfxShaders.Rest.new()
 ## A new place is in the scene, but its shaders may still be in work. It is shown when they are ready.
 var _settling: GfxShaders.Rest
 var _settle_from := 0
+## On a busy PC it can take seconds until all threads are free at the same time, and they do other work, too: figures. But a place that needs
+## nothing new does not have to wait for them: all it is drawn with was finished with an earlier place or with the preparation. The engine
+## counts what it is asked for. This counts only when everything before was certainly finished, else it is waited for as always.
+var _all_done := false           # everything the places asked for so far is finished
+var _done_before := false        # that was so when this one came
+var _asked_before := Vector2i(-1, -1)      # GfxShaders.asked before it was built, before it came into the scene. -1 = not known
+var _drawn_as := []              # how the picture was drawn then: in another way everything has to be made again
 
-func _settle() -> void:
+func _settle(before := Vector2i(-1, -1)) -> void:
 	if _settling or DisplayServer.get_name() == "headless": return
 	_settling = _mark()
 	_settle_from = Engine.get_frames_drawn()
+	var way := _way()
+	_done_before = _all_done and way == _drawn_as
+	_drawn_as = way
+	_asked_before = before
+	_all_done = false
 
 
 func _is_settled() -> bool:
 	if _settling == null: return true
-	if Engine.get_frames_drawn() < _settle_from + 4 or not _settling.is_there(): return false
+	if Engine.get_frames_drawn() < _settle_from + 4: return false
+	if _done_before and _asked_before.x >= 0 and GfxShaders.asked() == _asked_before and _way() == _drawn_as:
+		_settling = null
+		_all_done = true
+		return true
+	if not _settling.is_there(): return false
+	_all_done = not _settling.gave_up and _way() == _drawn_as
 	_settling = null
 	return true
+
+
+func _way() -> Array:
+	var vp := get_viewport()
+	return [quality, style_name, vp.msaa_3d, vp.screen_space_aa, vp.use_taa, vp.scaling_3d_mode, CoreOptions.rays(), CoreOptions.upscale()] if vp else []
 
 
 func warm_up_progress() -> float:
@@ -506,6 +530,7 @@ func _build(area: String, patient := false) -> void:
 	RomStore.level_table("unt", 0)   # reads its table now, so the thread only looks things up
 	var style := style_name
 	var ring := feed.ring
+	var asked := GfxShaders.asked().x
 	_tasks[area] = WorkerThreadPool.add_task(func() -> void:
 		if patient: HdMesh.set_patient([hurry, area])
 		var course := HdCourse.open(area, _rom.get_file, RomStore.level_table)
@@ -518,10 +543,10 @@ func _build(area: String, patient := false) -> void:
 		_made[area] = w
 		_made_lock.unlock()
 		if patient: HdMesh.set_patient()
-		_built.call_deferred(area, w, style))
+		_built.call_deferred(area, w, style, asked))
 
 
-func _built(area: String, w: HdWorld, style: String) -> void:
+func _built(area: String, w: HdWorld, style: String, asked := -1) -> void:
 	WorkerThreadPool.wait_for_task_completion(_tasks[area])
 	_tasks.erase(area)
 	_made_lock.lock()
@@ -541,6 +566,7 @@ func _built(area: String, w: HdWorld, style: String) -> void:
 		return
 	var old: HdWorld = _worlds.get(area)
 	_worlds[area] = w
+	_asked_built = {w: asked} if w else {}
 	if area == _area:
 		_show_world(area)
 	elif _area == "" and area == _coming:
@@ -574,9 +600,11 @@ func _show_world(area: String) -> void:
 
 
 func _add_world(w: HdWorld) -> void:
+	var before := Vector2i(_asked_built.get(w, GfxShaders.asked().x), GfxShaders.asked().y)
+	_asked_built.erase(w)
 	add_child(w)
 	_settling = null
-	_settle()
+	_settle(before)
 	_light_as_scenery(w)
 	for holder: Node in [w, w.ground, w.things, w.props]:   # and all that is built again later
 		if holder and not holder.child_entered_tree.is_connected(_light_as_scenery):

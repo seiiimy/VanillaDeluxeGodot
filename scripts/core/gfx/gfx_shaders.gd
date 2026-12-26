@@ -38,6 +38,14 @@ static func prepare_for(msaa: Viewport.MSAA) -> void:
 	if int(ProjectSettings.get_setting(SETTING, 0)) != msaa: ProjectSettings.set_setting(SETTING, msaa)
 
 
+## How often the engine has asked its threads to make something that a 3D thing cannot be drawn without. x: with a mesh, also on a thread.
+## y: with a thing in the scene, also one that is not visible, and with the first picture of it. Not counted: the faster versions it makes
+## later, until then the picture is right without them.
+static func asked() -> Vector2i:
+	return Vector2i(int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_MESH)),
+		int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_SURFACE)) + int(Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_DRAW)))
+
+
 ## Tells when the engine's threads have FINISHED what they had to do, not only taken it. Small jobs look for each other: only when as many as
 ## there are threads are there AT THE SAME TIME is none of the threads still busy with a shader.
 ## They look for a moment only and let go again. A picture that needs a thread meanwhile would stand still as long as they hold on.
@@ -49,6 +57,7 @@ class Rest extends RefCounted:
 	var _met := [false]
 	var _next := 0
 	var _until := Time.get_ticks_msec() + LONGEST
+	var gave_up := false
 	# First behind everything that waits in the slow queue, where the shaders are, on the threads that may do slow work. Then on all threads:
 	# one that waits for the parts of its shader takes other work meanwhile, the parts themselves are made on the others.
 	var _all_threads := false
@@ -61,7 +70,9 @@ class Rest extends RefCounted:
 			if _met[0] and _all_threads: return true
 			_all_threads = _met[0]
 			_next = 0 if _all_threads else Time.get_ticks_msec() + PAUSE
-		if Time.get_ticks_msec() > _until: return true
+		if Time.get_ticks_msec() > _until:
+			gave_up = true
+			return true
 		if Time.get_ticks_msec() >= _next: _look()
 		return false
 
