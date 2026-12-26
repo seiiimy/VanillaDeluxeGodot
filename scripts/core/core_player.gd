@@ -502,6 +502,7 @@ func _wait_for_late_input() -> void:
 	if wait > 500:
 		OS.delay_usec(wait)
 		DisplayServer.process_events()   # what was pressed during the wait
+		CoreDevice.fresh += 1
 
 
 func _input(event: InputEvent) -> void:

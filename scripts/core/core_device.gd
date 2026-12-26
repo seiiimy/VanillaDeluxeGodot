@@ -72,8 +72,23 @@ func action_pressed(action: String) -> bool:
 	return pressed(profile.binding(action, 0)) or pressed(profile.binding(action, 1))
 
 
-## Bits in the order of CoreNames.ACTIONS.
+## Bits in the order of CoreNames.ACTIONS. What the engine knows of keys and pads is new only once per drawn picture, and several ask for it
+## in each. steady: that is so for the source of this device. The reports of the adapter come at any time, they are always read.
+var steady := false
+static var fresh := 0                     # counted up by who takes in new events in the middle of a picture
+var _bits := 0
+var _bits_of := Vector2i(-1, -1)
+
 func read_actions() -> int:
+	if not steady or kind == CoreNames.ADAPTER: return _read_actions()
+	var now := Vector2i(Engine.get_process_frames(), fresh)
+	if now != _bits_of or not latched.is_empty():
+		_bits = _read_actions()
+		_bits_of = now if latched.is_empty() else Vector2i(-1, -1)
+	return _bits
+
+
+func _read_actions() -> int:
 	var bits := 0
 	if not latched.is_empty():
 		for i in CoreNames.ACTIONS.size():

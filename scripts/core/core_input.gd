@@ -285,6 +285,7 @@ func _find_or_make(id: String, kind: String, index: int, name: String, profile_i
 	d.index = index
 	d.name = name
 	d.source = _engine
+	d.steady = _engine.has_method("changes")
 	d.player = _players.get(id, 0)
 	if not _profiles.has(profile_id):
 		_profiles[profile_id] = CoreProfile.open(profile_id, kind, raw)
