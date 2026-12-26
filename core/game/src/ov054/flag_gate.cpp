@@ -379,6 +379,10 @@ BOOL FlagGate::AdvanceWriteOnPlayerConditions() {
         }
         if (mPowerCondition == 0) {
             conditionBits |= 4;
+        } else if (mPowerCondition >= 7 && coop_campaign()) {  // PORT: coop, somebody has a star. The original asks this only with one player
+            for (s32 slot = 0; slot < GetSlotCount(); slot++) {
+                if (IsTimerSetForSlot(gInvincibleTimers, slot)) conditionBits |= 4;
+            }
         } else {
             if (mPlayerSlotPlusOne != 0) {
                 u8 playerSlot = mPlayerSlotPlusOne - 1;
