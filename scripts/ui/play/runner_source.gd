@@ -176,7 +176,9 @@ func _connect_gate() -> String:
 
 
 func open_file(file: int, who: int) -> bool:
-	return player != null and player.start_file(file, who)
+	var ok := player != null and player.start_file(file, who)
+	_players = 2 if ok and who == CorePlayer.OWN_CAMERAS else 1
+	return ok
 
 
 func open_minigames(players: int) -> bool:
@@ -319,6 +321,12 @@ static func told(d: Dictionary, black: bool) -> Dictionary:
 	elif d.get("scene") == "other" and sub in ["", "none"]:
 		want = "touch"
 	return d if want == sub else d.merged({"sub": want}, true)
+
+
+func show_over(over: HudOver, only_ds: bool) -> void:
+	if player == null: return
+	player.over = over
+	player.only_ds = only_ds
 
 
 func draws_itself() -> bool:

@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov000/tile_contact.h"
 #include "types.h"
 #include "main/save_blocks.h"
@@ -2510,7 +2511,7 @@ u32 GetTileBitsAlongDirection(s32 startX, s32 startY, s32 length, s32 directionI
 }
 
 BOOL IsInFlaggedTileOrBelowLimit(s32 posX, s32 posY, s32 *outY, s32 tableIndex) {
-    s32 surfaceHeight = gSurfaceHeights[gCurrentSlot];
+    s32 surfaceHeight = gSurfaceHeights[coop_own_cameras() ? 0 : gCurrentSlot];  // PORT: coop, the height of player 1 counts for all
     u32 x;
     u16 y;
     if (outY) {

@@ -458,6 +458,19 @@ int coop_carry_list(int32_t *out) {
     return any ? coop_players : 0;
 }
 
+// Tests: what coop_hash_part looks at
+int coop_player_numbers(int slot, int32_t *out) {
+    SlotPlayer *p = gCurrentKind == 3 ? GetObjectBySlot(slot) : NULL;
+    if (p == NULL) return 0;
+    const s32 all[] = {p->mPos.x, p->mPos.y, p->mPos.z, p->mVelocity.x, p->mVelocity.y, p->mVelocity.z, (s32) p->mPower, (s32) p->mCurrentFuncStep, (s32) p->mActionFuncStep,
+                       (s32) p->mAnimationIndex, (s32) p->mMotionFlags, (s32) p->mActionFlags, (s32) p->mStatusFlags, (s32) p->mExtraFlags, (s32) p->mContactFlags, (s32) p->mInvulnerableTimer, (s32) p->mActionsBlocked,
+                       gViewLeft[slot], gViewTop[slot], gViewWidth[slot], gViewHeight[slot], gZoom[slot], (s32) p->mContainingRectId,
+                       gTileMapView->mBottomBound[slot], gBottomBoundOverrides[slot], gSlotTopBounds[slot], gVerticalScrolls[slot].mMainScroll, gTileMapView->mScrollLimits[slot].mTopLimit,
+                       gTileMapView->mScrollLimits[slot].mBottomLimit, gSlotViewCenterPos[slot].y, (s32) gTileMapView->mScrollCatchUps[slot].mVerticalState, gSurfaceHeights[slot], p->mSurfacePosY};
+    for (u32 i = 0; i < sizeof all / sizeof all[0]; i++) out[i] = all[i];
+    return sizeof all / sizeof all[0];
+}
+
 int coop_player_returns(void *player) { return ((SlotPlayer *) player)->mActionFunc == &SlotPlayer::AdvanceCoopReturn; }
 
 // After a player's turn. Shared camera: one who stays outside the picture floats back to the others.

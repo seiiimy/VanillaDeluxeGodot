@@ -75,6 +75,7 @@ func _exit_tree() -> void:
 func _begin() -> void:
 	UiSettings.owns_window = get_tree().current_scene == self
 	GfxStart.settle()
+	UiStyles.renew()
 	UiStyles.follow()
 	UiSettings.apply()
 	resized.connect(_cursor)
@@ -248,6 +249,8 @@ func start_file(mode: String, file: int, player: int) -> void:
 	play_mode(mode)
 	if view.game and not view.game.open_file(file, player):
 		toast(UiText.t("hud.own_menu") % (file + 1))
+	elif view.game and view.game.consoles() > 1:
+		view.open(view.game)            # two pictures now
 
 
 ## The minigames, alone or with up to 4 players on this PC.

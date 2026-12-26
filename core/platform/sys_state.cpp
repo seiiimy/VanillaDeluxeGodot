@@ -204,6 +204,8 @@ static s32 write_panel(char *out, u32 size) {
                   abs_of(flag) / 10000, abs_of(flag) % 10000, YES(ready), gSaveCache.mUnk_38, YES(gStuckWatchMode != 0),
                   YES(level && gMenuOpen != 0));
     // How the game draws the Star Coins and the stored item at this moment: size (4096 = 1), turn (65536 = a full one), DS pixels
+    if (level && gMenuOpen != 0)  // the pause menu, for styles that draw it themselves
+        n += snprintf(out + n, size - n, "\"menu\":[%u,%u,%u,%u],", gMenuPage, gMenuCursorRow, gMenuSecondRowEnabled, gMenuChoiceIndex);
     if (level) {
         const s32 own = own_slot();
         n += snprintf(out + n, size - n, "\"panel\":[%u,%u,%u,%d,%u,%d],", hw_star_size[0], hw_star_size[1], hw_star_size[2], gBoxScales[own].mX, gBoxAngles[own], (s32) gBoxYOffsets[own]);

@@ -61,11 +61,17 @@ void fragment() {
 	}
 	COLOR = vec4(all.rgb / max(all.a, 0.001) / max(fade, 0.05), all.a * see) * tint;
 }"
+const BOTH_WIDE := 4         # "Screens": both of them in widescreen, see strip()
+## The lower screen as a strip: its upper part with the road or the map of the world, and beside it the rest. [part of it, place in the
+## strip], in dots. Between the two parts the game has only the wall.
+const HALVES := [[Rect2(0, 0, 256, 100), Vector2(0, 0)], [Rect2(0, 100, 256, 92), Vector2(256, 4)]]
+const STRIP := Vector2(512, 100)
 const PIPES := 36.0           # the page Select a Game without its head: only the pipes
 
 var game: GameSource
 var st := GameState.new()
 var hud := HudView.new()
+var fixed := HudOver.new()         # below the HUD: what the DS keeps at a fixed place of its screen, in the 3D styles
 var top := TextureRect.new()
 var bottom := TextureRect.new()
 var veil := Control.new()          # between them: what lies behind the lower screen when it is over the wide picture
@@ -87,6 +93,7 @@ var _dressed := false
 const DIM := 0.93                 # so bright is the lower screen of the DS at its brightest (BLDY 1)
 const WALL_DOT := Vector2i(6, 60)  # shows the wall on the page with the pipes, whatever is chosen there
 var paper := Control.new()         # the wallpaper of the lower screen, behind everything
+var low := Control.new()           # the lower screen as a strip below the wide picture
 var own := false                   # the game draws the whole window itself (Deluxe graphics)
 var now := 0.0
 var stick := Vector2.ZERO          # set by UiApp every frame
@@ -131,7 +138,17 @@ func _init() -> void:
 	paper.material = pm
 	paper.draw.connect(_draw_paper)
 	add_child(paper)
+	low.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	low.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var lm := ShaderMaterial.new()
+	lm.shader = Shader.new()
+	lm.shader.code = OVER
+	lm.set_shader_parameter("clear", 1.0)
+	low.material = lm
+	low.draw.connect(_draw_low)
+	add_child(low)
 	hud.st = st
+	add_child(fixed)
 	add_child(hud)
 	over.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	over.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -160,7 +177,18 @@ func wants_sub() -> bool:
 ## Style Original Widescreen: the lower screen of the DS lies over the wide picture instead of beside it, wherever the game has a menu
 ## there, and on the map when another world is chosen.
 func lies_over() -> bool:
-	return UiStyles.is_wide() and (st.sub == "menu" or peek or hud.picking >= 0) and st.sub not in ["touch", "picture"]
+	return (UiStyles.is_wide() or strip()) and (st.sub == "menu" or peek or hud.picking >= 0) and st.sub not in ["touch", "picture"]
+
+
+## Both screens in widescreen, in a level and on the map: the picture shows more at its sides, and the lower screen of the DS lies below it
+## as a wide strip on its own wall. Very wide windows have room for both beside each other, and other pages need the whole lower screen.
+func strip() -> bool:
+	return UiSettings.num("layout") == BOTH_WIDE and game != null and st.scene in ["level", "map"] and st.sub not in ["touch", "picture"] \
+		and st.battle.is_empty() and game.main_on_top() and size.x > size.y * 1.3 and size.x < size.y * 2.0
+
+
+## The part of the lower screen the strip shows right now. A menu of the game lies over the picture instead.
+func in_strip() -> bool: return place.has("strip") and st.sub in ["panel", "map"] and not lies_over()
 
 
 ## The page Select a Game has its pipes in the lower right corner, below the title of the game. All other pages are shown whole, in the
@@ -239,6 +267,20 @@ static func plan(view: Vector2, main: Vector2, sub: Vector2, layout: int, scalin
 	return out
 
 
+## Layout of strip(): the picture at the top, as large as both have room, and the strip in the middle of what is left.
+static func plan_strip(view: Vector2, main: Vector2, widest: float, scaling: int) -> Dictionary:
+	var whole := func(k: float) -> float:            # whole dots, when that does not make it much smaller
+		return floorf(k) if scaling == 0 and floorf(k) >= k * 0.8 else k
+	var k: float = whole.call(minf(view.y / (main.y + 76.0), view.x / widest))
+	var size := (main * k).round()
+	var at := Vector2(floorf((view.x - size.x) / 2.0), 0.0)
+	var rest := view.y - size.y
+	var q: float = whole.call(minf(rest / STRIP.y, view.x / STRIP.x))
+	var low := (STRIP * q).round()
+	return {"main": Rect2(at, size), "sub": Rect2(), "hud": "top", "area": Rect2(at, size), "gap": 0.0, "unit": UiScreen.scale_for(view), "dot": q,
+		"strip": Rect2(Vector2((view.x - low.x) / 2.0, size.y + (rest - low.y) / 2.0).floor(), low), "room": Vector2(widest * k, size.y)}
+
+
 static func _fit(view: Vector2, size: Vector2, scaling: int) -> float:
 	var k := minf(view.x / size.x, view.y / size.y)
 	return maxf(1.0, floorf(k)) if scaling == 0 else k
@@ -258,7 +300,9 @@ func arrange() -> void:
 	var layout := UiSettings.num("layout")
 	var scaling := UiSettings.num("scale")
 	var over_it := lies_over()
-	place = plan(size, sa, sb, layout, scaling, UiSettings.num("touch"), wants_sub() and not over_it, sub_first())
+	var both_wide := layout == BOTH_WIDE
+	if strip(): place = plan_strip(size, sa, CoreView.WIDEST if CoreOptions.classic_wide() else CoreView.DS.x, scaling)
+	else: place = plan(size, sa, sb, 3 if both_wide else layout, scaling, UiSettings.num("touch"), wants_sub() and not over_it, sub_first())
 	first_line = 0.0
 	if over_it:
 		var spot := over_place(place.main)
@@ -269,7 +313,10 @@ func arrange() -> void:
 		game.need_pictures(not own)
 		game.whole_dots(UiStyles.is_wide())
 		var swapped := layout in [1, 2] and not game.main_on_top()
-		game.fit(size if layout == 0 and (over_it or not wants_sub()) else Vector2.ZERO, place.sub.size if swapped else place.main.size)
+		var room := size if layout == 0 and (over_it or not wants_sub()) else Vector2.ZERO
+		if place.has("room"): room = place.room
+		elif both_wide and size.x >= size.y * 2.0 and st.scene in ["level", "map"] and not wants_sub(): room = Vector2(size.y * 16.0 / 9.0, size.y)
+		game.fit(room, place.sub.size if swapped else place.main.size)
 	if own:
 		place.merge({"main": Rect2(Vector2.ZERO, size), "hud": "over", "area": Rect2(Vector2.ZERO, size), "gap": 0.0}, true)
 	for pair in [[top, place.main, sa], [bottom, place.sub, sb]]:
@@ -281,6 +328,9 @@ func arrange() -> void:
 		t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if scaling > 0 else CanvasItem.TEXTURE_FILTER_NEAREST
 		(t.material as ShaderMaterial).set_shader_parameter("zoom", 1.0 if scaling == 2 else maxf(1.0, r.size.x / maxf(1.0, pair[2].x)))
 	_dress(over_it)
+	if place.has("strip"): (low.material as ShaderMaterial).set_shader_parameter("zoom", maxf(1.0, place.dot))
+	low.visible = place.has("strip")
+	low.queue_redraw()
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	over.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	help.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -289,11 +339,13 @@ func arrange() -> void:
 	hud.area = place.area
 	hud.gap = place.gap
 	hud.room = HudDs.free_place(size, place.main, place.sub, st.crew.size()) if place.hud == "none" and not own and st.crew.size() > 2 else Rect2()
+	if place.has("strip") and st.crew.size() > 2: hud.room = Rect2(place.main.end.x, 0, size.x - place.main.end.x, place.main.size.y)
 	hud.below = place.sub if over_it and not pipes else Rect2()
 	hud.taken = 18.0 * place.main.size.y / maxf(1.0, sa.y) if st.hud_in_picture and not own else 0.0
 	hud.counters = own or not st.hud_in_picture
 	hud._drawn = []
 	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not place.has("strip"): paper.modulate = Color.WHITE
 	paper.queue_redraw()
 	queue_redraw()
 
@@ -415,23 +467,28 @@ func refresh() -> void:
 		many.refresh()
 		return
 	hud.happened(ev, old)
+	fixed.on = game.draws_itself() and st.scene == "level"
+	if not fixed.on: fixed.clear()
+	hud.menu_here = st.paused and (fixed.on or hud.menu_here and st.page[0] > 3)
+	game.show_over(fixed, hud.menu_here and st.page[0] > 3)       # messages in the words of the game
 	if ev.has("scene"):
 		peek = false
 		hud.picking = -1
 	# One Screen and the large picture follow the action. The other two keep the screens where they are on a DS.
-	var follow := UiSettings.num("layout") in [0, 3] or game.main_on_top()
+	var follow := UiSettings.num("layout") in [0, 3, BOTH_WIDE] or game.main_on_top()
 	top.texture = game.main_picture() if follow else game.sub_picture()
 	bottom.texture = game.sub_picture() if follow else game.main_picture()
 	if lies_over(): _look_below()
 	else: see = 0.0
-	var key := "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [lies_over(), game.draws_itself(), st.sub, st.mic, peek, size, game.main_size(), st.hud_in_picture, game.main_on_top(), side_paper(), st.crew.size()]
+	if place.has("strip"): _look_at_strip()
+	var key := "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [strip(), wall_behind(), lies_over(), game.draws_itself(), st.sub, st.mic, peek, size, game.main_size(), st.hud_in_picture, game.main_on_top(), side_paper(), st.crew.size()]
 	if key != _key:
 		_key = key
 		arrange()
 	if wants_sub() or UiSettings.num("layout") != 0:
 		over.queue_redraw()
 	if UiEgg.walters or walters.visible:
-		walters.visible = UiEgg.walters and not own and (UiSettings.num("layout") in [0, 3] or game.main_on_top())
+		walters.visible = UiEgg.walters and not own and (UiSettings.num("layout") in [0, 3, BOTH_WIDE] or game.main_on_top())
 		walters.queue_redraw()
 
 
@@ -458,7 +515,7 @@ func tap(p: Vector2i, who := 0) -> void:
 ## x, y and whose touch it is.
 func _touch(delta: float) -> Vector3i:
 	const NONE := Vector3i(-1, -1, 0)
-	if UiSettings.num("layout") in [0, 3] and game and not game.main_on_top():
+	if UiSettings.num("layout") in [0, 3, BOTH_WIDE] and game and not game.main_on_top():
 		_taps.clear()
 		return NONE    # the action is on the lower screen, where the original has nothing to touch
 	if not _taps.is_empty():
@@ -480,6 +537,11 @@ func sub_visible() -> bool:
 
 
 func to_sub(px: Vector2) -> Vector2:
+	if in_strip():
+		for half: Array in HALVES:
+			var part := Rect2(place.strip.position + half[1] * place.dot, half[0].size * place.dot)
+			if part.has_point(px): return (half[0].position + (px - part.position) / place.dot).clamp(Vector2.ZERO, Vector2(255, 191))
+		return Vector2(-1, -1)
 	var r: Rect2 = place.get("sub", Rect2())
 	if not r.has_area() or not r.has_point(px):
 		return Vector2(-1, -1)
@@ -601,7 +663,62 @@ func side_paper() -> int:
 	return st.wallpaper if UiSettings.num("wall") == 0 and st.wallpaper > 0 and st.battle.is_empty() and MenuWall.image(st.wallpaper) else -1
 
 
+## The wall of the DS game around its two screens, in its own styles: 0 to 4 the one of the lower screen, 5 the one of the menus. -1: something
+## else is there.
+func wall_behind() -> int:
+	if own or place.is_empty() or game == null or not st.battle.is_empty(): return -1
+	if place.has("strip"): return st.wallpaper if MenuWall.image(st.wallpaper) else -1
+	if not UiStyles.is_ds(UiStyles.now()) or UiSettings.num("wall") != 0 or not place.get("sub", Rect2()).has_area() or lies_over(): return -1
+	if st.sub in ["panel", "map"]: return st.wallpaper if MenuWall.image(st.wallpaper) else -1
+	return 5 if MenuSkinDs.menu_wall() else -1
+
+
+static func _wall(which: int) -> Texture2D: return MenuSkinDs.menu_wall() if which == 5 else MenuWall.texture(which)
+
+
+## How bright the game shows the lower screen right now: it goes dark at the start and the end of a level. Measured where there is only wall.
+func _look_at_strip() -> void:
+	var dots := game.sub_dots()
+	var wall := MenuWall.image(st.wallpaper)
+	if dots.size() < 256 * 192 * 4 or wall == null: return
+	var best := Vector2i(4, 189)
+	for x in range(4, 256, 21):
+		for y in [100, 189]:
+			if wall.get_pixel(x, y).v > wall.get_pixelv(best).v: best = Vector2i(x, y)
+	var o := (best.y * 256 + best.x) * 4
+	light = clampf(maxf(dots[o], maxf(dots[o + 1], dots[o + 2])) / 255.0 / maxf(wall.get_pixelv(best).v, 0.05), 0.0, 1.0)
+	var m := low.material as ShaderMaterial
+	m.set_shader_parameter("light", light)
+	m.set_shader_parameter("wall", MenuWall.texture(st.wallpaper))
+	paper.modulate = Color.WHITE * clampf(light / DIM, 0.0, 1.0)
+	paper.modulate.a = 1.0
+
+
+func _draw_low() -> void:
+	if not in_strip() or game.sub_picture() == null: return
+	for half: Array in HALVES:
+		low.draw_texture_rect_region(game.sub_picture(), Rect2(place.strip.position + half[1] * place.dot, half[0].size * place.dot), half[0])
+
+
+## The wall, with dots as large as those of the screen it belongs to, and the pictures on it like in a frame.
+func _draw_wall(which: int) -> void:
+	var t := _wall(which)
+	var q: float = place.dot if place.has("strip") else maxf(1.0, place.sub.size.y / 192.0)
+	var from: Vector2 = place.strip.position if place.has("strip") else place.sub.position
+	var list := [[Rect2(Vector2.ZERO, size), Rect2(-from / q, size / q)]]
+	if which in [MenuWall.BIG_FACE, MenuWall.FIRST_COURSE]: list = MenuWall.pieces(which, size, place.main, 0.0)      # pictures, no patterns
+	(paper.material as ShaderMaterial).set_shader_parameter("zoom", maxf(1.0, list[0][0].size.x / list[0][1].size.x))
+	for one: Array in list: paper.draw_texture_rect_region(t, one[0], one[1], MenuWall.SHADE, false, false)
+	for r: Rect2 in [place.main, place.sub]:
+		if not r.has_area(): continue
+		for i in 4: paper.draw_rect(r.grow(q * (4 - i)), Color(0, 0, 0, 0.10 + 0.08 * i))
+		paper.draw_rect(r.grow(q), Color.BLACK)
+
+
 func _draw_paper() -> void:
+	if wall_behind() >= 0:
+		_draw_wall(wall_behind())
+		return
 	var which := side_paper()
 	if own or which < 0 or place.is_empty():
 		return
@@ -624,7 +741,7 @@ func _draw_veil() -> void:
 ## Beside the pictures: the wallpaper, the scene of the menu out of focus and dark, or black.
 func _draw() -> void:
 	var over_all: bool = place.get("hud", "none") == "over" and place.main.size.x >= size.x - 2.0 and place.main.size.y >= size.y - 2.0
-	if over_all or own:
+	if over_all or own or wall_behind() >= 0:
 		return
 	var d := MenuDraw.on(self, UiScreen.scale_for(size))
 	if UiSettings.num("wall") == 1:

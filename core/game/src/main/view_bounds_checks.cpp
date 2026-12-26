@@ -19,6 +19,7 @@
 #include "main/slot_players.h"
 extern "C" s32 wide_cull_left, wide_cull_right;  // PORT: 0 except while the wide picture is drawn
 #include "main/second_startup_screen.h"
+#include "coop.h"  // PORT: coop
 
 PlaneVector ComputeRotatedPair(s32 vectorX, s32 vectorY, s16 angle) {
     PlaneVector rotated;
@@ -146,6 +147,11 @@ BOOL IsBoundsOutsideView(const Vector *position, const BoundsRect *boundsRect, s
     u8 wrapBit;
 
     wrapBit = gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP;
+    if (coop_draws_for_both()) {  // PORT: coop, see there
+        for (s32 i = 0; i < 2; i++)
+            if (!(wrapBit ? IsBoundsOutsideViewWrapped(position, boundsRect, i) : IsBoundsOutsideViewPlain(position, boundsRect, i))) return FALSE;
+        return TRUE;
+    }
     if (wrapBit) {
         return IsBoundsOutsideViewWrapped(position, boundsRect, slotIndex);
     }

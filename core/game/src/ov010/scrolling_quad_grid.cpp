@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov010/content_object.h"
 #include "fixed12.h"
 #include "ov010/content_block.h"
@@ -452,6 +453,7 @@ s32 ScrollingQuadGrid::TryInitOnCreate() {
         s32 currentSlot = gCurrentSlot;
         gPrevSurfaceHeights[currentSlot] = 0;
         gSurfaceHeights[currentSlot] = 0;
+        if (coop_campaign()) gSurfaceHeights[0] = 0, gPrevSurfaceHeights[0] = 0;  // PORT: coop, the height of player 1 counts for all
         mTextureCoordEnd.mX = mTextureCoordEnd.mX << 1;
         mTextureCoordEnd.mY = mTextureCoordEnd.mY << 1;
     }
@@ -598,6 +600,7 @@ BOOL ScrollingQuadGrid::AdvanceNormalState() {
         s32 currentSlot = gCurrentSlot;
         gPrevSurfaceHeights[currentSlot] = 0;
         gSurfaceHeights[currentSlot] = 0;
+        if (coop_campaign()) gSurfaceHeights[0] = 0, gPrevSurfaceHeights[0] = 0;  // PORT: coop, the height of player 1 counts for all
     }
     return TRUE;
 }

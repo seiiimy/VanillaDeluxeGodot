@@ -177,6 +177,7 @@ u64 coop_hash_part(int part) {
                 mix(o[i].kind);
                 // It shows the own character at the start, and "win" or "lose" in another place at the end.
                 if (o[i].kind == PROCESS_KIND_ROUND_BANNER) continue;
+                if (o[i].kind >= PROCESS_KIND_QUAD_GRID_HAZE && o[i].kind <= PROCESS_KIND_QUAD_GRID_TCLOUD_B) continue;  // snow, haze, clouds: they lie around the view
                 mix(o[i].param);
                 mix(o[i].lifecycle);
                 mix(o[i].x);

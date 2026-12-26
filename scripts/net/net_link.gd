@@ -5,6 +5,8 @@ extends RefCounted
 ## tests.
 
 const PROTOCOL := 1
+const NO_CORE := "The game program did not start. Start a level once: if that does not work either, the game says why."
+const NO_GAME := "Your DS game cannot be read. Choose it again: Options, Game, Game File."
 
 var core: Object
 var maker := Callable()          ## makes the core at the first command, so opening a menu costs nothing. Returns it or null
@@ -34,8 +36,11 @@ static var no_core := ""       # why the game program did not start, in its or W
 ## A running game program for online play: the player's ROM, no save file. Null when it is not possible.
 static func start_core(rom_path: String) -> RefCounted:
 	var rom := FileAccess.get_file_as_bytes(rom_path)
-	var made := CoreNative.new_core() if not rom.is_empty() else null
+	var made := CoreNative.new_core() if not rom.is_empty() else null      # no DS game: nothing to start
 	no_core = ""
+	if rom.is_empty():
+		no_core = NO_GAME
+		return null
 	if made == null or not made.has_method(&"net_command") or not made.load_rom(rom):
 		no_core = made.get_info().get("error", "") if made else CoreNative.why()
 		return null
@@ -66,7 +71,7 @@ func status() -> Dictionary:
 
 
 func error() -> String:
-	return status().get("error", "") if core else no_core if no_core != "" else "The game program of this version cannot play online yet."
+	return status().get("error", "") if core else no_core if no_core != "" else NO_CORE
 
 
 func build_id() -> String:

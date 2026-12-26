@@ -10,11 +10,12 @@ const ITEM_SPOT := Vector2i(220, 156)      # centre of the item box (UI_O_1P_gam
 const FRAME := 1.0 / 60.0
 const SIDE := 178.0            # units the corners need beside a 4:3 picture
 const ITEMS := ["", "im_kinoko_02", "im_fireFlower_02", "im_shell_DS", "im_mameKinoko_02", "im_mega_DS"]
+const PAUSE := [Color8(70, 180, 40), Color8(40, 120, 220), Color8(220, 120, 40), Color8(210, 50, 45)]      # Continue, map, options, leave
 const EDGE := 26.0             # distance to the edges of the window
 const AIR := 14.0              # least distance to a picture beside the HUD
 
 var st: GameState
-var how := "none"          # none, side, over
+var how := "none"          # none, side, over, top: only coins and time, the rest is on the lower screen
 var area := Rect2()        # the part of the screen the HUD may use, in screen pixels
 var gap := 0.0             # free width beside the picture, in screen pixels
 var taken := 0.0           # screen pixels at the top of the picture where the game itself draws coins and time
@@ -22,6 +23,7 @@ var counters := false      # coins and time are drawn here, because the picture 
 var friend := {}           # GameSource.connection()
 var picking := -1: set = _pick          # world under the cursor in the world list, -1 when closed
 var pick_at := -9.0
+var menu_here := false     # a 3D style: the pause menu of the DS is drawn here
 var areas := {}            # name -> Rect2
 var room := Rect2()        # both screens are shown: the free place for the items of three and four players. The DS shows only one
 var below := Rect2()       # style Original Widescreen: where the lower screen lies over the picture right now
@@ -57,7 +59,7 @@ func happened(events: Array[String], old_item: int) -> void:
 func _process(delta: float) -> void:
 	now += delta
 	if visible and (how != "none" or room.has_area()) and st:
-		var sig := [room, friend.duplicate(), how, area, gap, taken, counters, picking, UiNav.picture_kind(), st.scene, st.sub, st.panel, st.wallpaper, st.world, st.node, st.lives, st.coins, st.score, st.time, st.star_coins.duplicate(),
+		var sig := [menu_here, st.page if menu_here else 0, room, friend.duplicate(), how, area, gap, taken, counters, picking, UiNav.picture_kind(), st.scene, st.sub, st.panel, st.wallpaper, st.world, st.node, st.lives, st.coins, st.score, st.time, st.star_coins.duplicate(),
 			st.star_total, st.battle, st.progress, st.checkpoint, st.character, st.reserve, st.reserve_kind, st.reserve_ready, st.crew, st.look, st.alive, st.challenge, st.bonus, st.worlds.duplicate()]
 		if sig != _drawn or _moves():
 			_drawn = sig
@@ -69,7 +71,7 @@ var _drawn := []
 
 ## True while something in the HUD moves by itself.
 func _moves() -> bool:
-	return picking >= 0 or not st.alive or (st.reserve_ready and st.reserve > 0) or st.crew.any(func(q: Dictionary) -> bool: return q.ready) or (st.time < 100 and st.scene == "level") \
+	return menu_here or picking >= 0 or not st.alive or (st.reserve_ready and st.reserve > 0) or st.crew.any(func(q: Dictionary) -> bool: return q.ready) or (st.time < 100 and st.scene == "level") \
 		or now - maxf(maxf(maxf(star_at[0], star_at[1]), maxf(star_at[2], item_at)), maxf(maxf(life_at, coin_at), pick_at)) < 2.0
 
 
@@ -84,8 +86,16 @@ func shown() -> bool:
 ## Draws everything. The layout tests call this with a recorder.
 func draw_with(d: MenuDraw) -> void:
 	areas.clear()
-	if how == "none" and room.has_area() and st != null and st.scene == "level" and st.crew.size() > 2: HudDs.boxes(d, room, self)
+	if how in ["none", "top"] and room.has_area() and st != null and st.scene == "level" and st.crew.size() > 2: HudDs.boxes(d, room, self)
 	if not shown():
+		return
+	if how == "top":
+		var p := area.size.y / 192.0
+		if st.scene == "level" and counters: HudDs.counters(d, area, p, st)
+		if not friend.is_empty():
+			d.origin = area.position
+			d.k = unit(area.size, how, gap)
+			_friend(d, area.size / d.k, 40.0 * p / d.k)
 		return
 	if UiStyles.is_wide() and MenuDsParts.usable() and d.ci:      # the DS game's own pictures
 		var dot := area.size.y / 192.0
@@ -109,6 +119,26 @@ func draw_with(d: MenuDraw) -> void:
 		else: _level(d, v)
 	if not friend.is_empty():
 		_friend(d, v)
+	if menu_here: _pause(d, v)
+
+
+## The pause menu of the game in the look of the style. The game itself moves the cursor and does what is chosen.
+func _pause(d: MenuDraw, v: Vector2) -> void:
+	var p: Array = st.page
+	if p[0] == 2 or p[0] > 3: return                       # the options are on the lower screen, messages in the picture of the DS
+	d.rect(Rect2(Vector2.ZERO, v), Color(0, 0.02, 0.08, 0.45))
+	if p[0] == 0:
+		var b := Rect2(v.x / 2.0 - 230.0, v.y / 2.0 - 196.0, 460, 392)
+		d.window(b)
+		for i in 4:
+			var r := Rect2(b.position + Vector2(40, 30 + i * 86), Vector2(380, 72))
+			d.button(UiText.t("stop.%d" % i), PAUSE[i], r, i == p[1], 0.56, "", i != 1 or p[2] != 0)
+	else:
+		var b := Rect2(v.x / 2.0 - 340.0, v.y / 2.0 - 130.0, 680, 260)
+		d.window(b)
+		d.text_box(UiText.t("stop.map" if p[0] == 1 else "stop.quit"), Vector2(v.x / 2.0, b.position.y + 34.0), 0.46, 600.0, 44.0, MenuDraw.WHITE2, 1)
+		for i in 2:
+			d.button(UiText.t("yes" if i == 0 else "no"), PAUSE[1 + i * 2], Rect2(v.x / 2.0 - 250.0 + i * 270.0, b.end.y - 104.0, 230, 72), i == p[3], 0.56)
 
 
 ## Online: signal bars with the friend's name, and the message of the game while it waits.

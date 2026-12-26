@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "autoload_3/slot_and_material_texture_state.h"
 #include "itcm/irq_wake.h"
 #include "main/screen_transition.h"
@@ -235,6 +236,8 @@ void RoundBanner::AdvanceStart() {
         return;
     }
     gTileMapView->StartScrollCatchUp(gCurrentSlot);
+    for (s32 i = 0; coop_own_cameras() && i < coop_players; i++)  // PORT: coop, the camera of each player, not only of the one who is shown
+        if (i != gCurrentSlot) gTileMapView->StartScrollCatchUp(i);
     mTimer = mTimer - 1;
     if (mTimer != 0) {
         return;

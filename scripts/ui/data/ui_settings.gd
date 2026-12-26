@@ -17,7 +17,7 @@ const DEFAULTS := {
 	"wall": 0,          # beside the picture: 0 the wallpaper bought in the game, 1 black, 2 scenery
 	"touch": 0,         # 0 large bottom screen, 1 same size, 2 stacked
 	"boot": 0,          # 0 title screen, 1 straight into the last file
-	"file": 0, "who": 0,      # last file, last choice (0 Mario, 1 Luigi, 2 to 4: so many players)
+	"file": 0, "who": 0,      # last file, last choice (0 Mario, 1 Luigi, 2 to 4: so many players, 5: two with a camera each)
 	"split": 0,         # two views on one PC: 0 side by side, 1 one above the other
 	"mic": 0,           # 1: the microphone is used in minigames that are played by blowing
 	"micgain": 5, "micname": "",       # how loud, and which one: "" is the one Windows uses
@@ -25,12 +25,13 @@ const DEFAULTS := {
 	"look": -1,         # style of picture and menus, see UiStyles. -1: not asked yet
 	"look_wanted": -1,  # the same, as a launcher wrote it. See UiStyles.follow
 	"kept": {},         # what the player changed in each style
+	"styles_of": 0,     # which version the first settings of the styles are from, see UiStyles.renew
 	"wiiu_asked": 0,    # the question for files that an older version read, see StyleScreen.ask_again
 	"hinted": 0,        # the line that says how to open the menu of the PC version was shown
 	"more": 0,          # options: 0 only what most players look for, 1 everything
 }
 const TOP := {"window": 2, "size": 4, "monitor": 15, "smooth": 1, "music": 10, "effects": 10, "mute": 1, "confirm": 2, "pics": 4,
-	"pointer": 10, "wall": 2, "touch": 2, "boot": 1, "file": 2, "who": 4, "mic": 1, "micgain": 10, "split": 1, "look": 4, "look_wanted": 4, "more": 1, "hinted": 1, "wiiu_asked": 99}
+	"pointer": 10, "wall": 2, "touch": 2, "boot": 1, "file": 2, "who": 5, "mic": 1, "micgain": 10, "split": 1, "look": 4, "look_wanted": 4, "more": 1, "hinted": 1, "wiiu_asked": 99, "styles_of": 9999}
 
 static var values := {}
 static var listeners: Array[Callable] = []
@@ -59,7 +60,7 @@ static func load_file() -> void:
 static func _kept(d: Dictionary) -> Dictionary:
 	var out := {}
 	for k: String in ["layout", "picture", "classic", "wall"]:
-		if d.get(k) is float or d.get(k) is int: out[k] = clampi(int(d[k]), 0, 3)
+		if d.get(k) is float or d.get(k) is int: out[k] = clampi(int(d[k]), 0, 4 if k == "layout" else 3)
 	if d.get("scenery") is String: out.scenery = d.scenery
 	return out
 
@@ -95,7 +96,7 @@ static func num(key: String) -> int:
 					return i
 			return FPS.size() - 1
 		"vsync": return 0 if CoreOptions.vsync() else 1
-		"layout": return clampi(CoreOptions.layout(), 0, 3)      # 0 to 2 as CoreOptions.Layout, 3 one large and one small
+		"layout": return clampi(CoreOptions.layout(), 0, 4)      # 0 to 2 as CoreOptions.Layout, 3 one large and one small, 4 both in widescreen
 		"scale": return 0 if CoreOptions.sharp() else 1 + int(values.smooth)
 		"micdev": return maxi(0, CoreMic.shared().names().find(values.micname))
 		"master": return roundi(CoreOptions.volume() * 10.0)

@@ -34,6 +34,7 @@ var worlds: Array[bool] = [true, false, false, false, false, false, false, false
 var panel: Array = []          # how the game draws them now: size of the three Star Coins, of the item, its turn, its height. Empty = not known
 var alive := true
 var paused := false            # extra: the game's own pause menu is open
+var page := [0, 0, 1, 0]        # that menu: its page (0 the list, 1 back to the map? 3 leave? more: messages), row, 1 = the second row can be chosen, 0 = Yes 1 = No
 var wallpaper := 0             # extra: 0..4
 var challenge := false         # extra: Challenge mode marker
 var mic := false               # extra: the game listens to the microphone
@@ -103,6 +104,8 @@ func update(d: Dictionary) -> Array[String]:
 	star_total = _int(d, "star_total", star_total)
 	checkpoint = _num(d, "checkpoint", -1.0)
 	paused = bool(d.get("paused", false))
+	var m: Variant = d.get("menu")
+	page = [int(m[0]), int(m[1]), int(m[2]), int(m[3])] if m is Array and m.size() > 3 else [0, 0, 1, 0]
 	reserve_ready = bool(own.ready) if own.has("ready") else bool(d.get("reserve_ready", scene == "level" and reserve > 0 and alive and not paused))
 	wallpaper = clampi(_int(d, "wallpaper", wallpaper), 0, 4)
 	challenge = bool(d.get("challenge", false))

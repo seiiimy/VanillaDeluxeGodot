@@ -26,7 +26,7 @@ func title() -> String:
 
 
 func why_not() -> String:
-	return "" if link and link.ready() else "The game program of this version cannot play online yet."
+	return "" if link and link.ready() else NetLink.NO_GAME
 
 
 ## as_name: who this player is in the game, shown to the other one as long as nobody chose a name

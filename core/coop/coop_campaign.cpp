@@ -106,7 +106,13 @@ static BOOL in_zone(SlotPlayer *p, int zone) {
     if (FindZoneRectById(zone, r) == NULL) return FALSE;
     return r[0] <= p->mPos.x && p->mPos.x <= r[0] + r[2] && r[1] >= p->mPos.y && p->mPos.y >= r[1] - r[3];
 }
-
+extern s32 wide_cull_left, wide_cull_right;
+int coop_own_cameras(void) { return coop_campaign() && coop_rules.camera == COOP_CAMERA_OWN; }
+// Some enemies note something about themselves only when they are drawn: the Blockhopper where its head is. With a camera each
+// that must be the same on both consoles. What stands outside the own picture is cut off there.
+int coop_draws_for_both(void) {
+    return coop_own_cameras() && gLoopProcNumber == 5 && wide_cull_left == 0 && wide_cull_right == 0;
+}
 int coop_panel(int slot) { return slot == (coop_campaign() ? 0 : gCurrentSlot); }
 int coop_view_of(int slot) { return coop_campaign() && coop_rules.camera == COOP_CAMERA_SHARED ? 0 : slot; }
 int coop_slots(void) { return coop_campaign() && coop_players > 2 ? coop_players : 2; }

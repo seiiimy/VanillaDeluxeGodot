@@ -6674,6 +6674,7 @@ void TileMapView::ResetBg1Layer(s32 slotIndex) {
     if (screenIndex == 5 || screenIndex == 0x39) {
         gSurfaceHeights[slotIndex] = 0;
         gPrevSurfaceHeights[slotIndex] = 0;
+        if (coop_campaign()) gSurfaceHeights[0] = 0, gPrevSurfaceHeights[0] = 0;  // PORT: coop, the height of player 1 counts for all, whoever is shown
     }
 }
 

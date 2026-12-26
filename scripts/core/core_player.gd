@@ -130,13 +130,18 @@ func start(rom: PackedByteArray) -> bool:
 	return true
 
 
-## Straight to the world map with one of the three save files. After start(). character: 0 Mario, 1 Luigi, 2 to 4 so many players together.
+## Straight to the world map with one of the three save files. After start(). character: 0 Mario, 1 Luigi, 2 to 4 so many players
+## together, OWN_CAMERAS: two, each with a console and a camera of his own.
+const OWN_CAMERAS := 5
 var deluxe_mode := false          # the game mode with more power-ups, see core/deluxe
 func start_file(file: int, character := 0, new_game := false) -> bool:
 	if core == null or not core.start_file(file, character + (16 if deluxe_mode else 0), new_game):
 		return false
-	CoreInput.shared().party = character if character > 1 else 1
-	CoreInput.shared().keep_seats(character > 2)       # nobody gets another figure because somebody's controller is gone
+	var many := 2 if character == OWN_CAMERAS else maxi(character, 1)
+	consoles = 2 if character == OWN_CAMERAS else 1
+	CoreInput.shared().party = many
+	CoreInput.shared().keep_seats(many > 2)       # nobody gets another figure because somebody's controller is gone
+	_choose_picture()
 	_left = false
 	clock.reset()
 	ahead.begin(core, CoreOptions.run_ahead())   # a new game ends the old clock
@@ -290,6 +295,7 @@ func _draw_ahead() -> void:
 		if deluxe and CoreOptions.graphics() == CoreOptions.Graphics.DELUXE:
 			deluxe.step(core)
 			_fed += 1
+			if over: over.take(deluxe.feed.lists)
 			if rays: rays.step()
 			_choose_picture()
 		if view.visible:
@@ -333,6 +339,7 @@ func step() -> bool:
 	if deluxe and CoreOptions.graphics() == CoreOptions.Graphics.DELUXE:
 		deluxe.step(core)
 		_fed += 1
+		if over: over.take(deluxe.feed.lists)
 		if rays: rays.step()
 		_choose_picture()
 	_engine_actions(input)
@@ -359,6 +366,8 @@ func _engine_actions(input: CoreInput) -> void:
 ## picture is shown, so there is always a picture.
 ## Several consoles on this PC show the pictures of the DS, one pair for each.
 var consoles := 1
+var over: HudOver                 # gets what the DS keeps at a fixed place of its screen
+var only_ds := false              # a page of the DS that no 3D style has: its own picture is shown
 func _choose_picture() -> void:
 	var wanted := CoreOptions.graphics() == CoreOptions.Graphics.DELUXE and consoles < 2
 	if wanted and deluxe == null and DisplayServer.get_name() != "headless":
@@ -375,7 +384,7 @@ func _choose_picture() -> void:
 		_hold()
 	if not wanted: _fed = 0
 	# After Classic it knows only an old moment (a level left since then, a closing mask): not before it saw the game again
-	var ready := wanted and deluxe != null and deluxe.can_show() and not _warming and _fed > 1
+	var ready := wanted and deluxe != null and deluxe.can_show() and not _warming and _fed > 1 and not only_ds
 	view.visible = not ready
 	if deluxe:
 		deluxe.visible = ready or _warming

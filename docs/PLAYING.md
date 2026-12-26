@@ -126,7 +126,7 @@ In the folder above, open `reports`:
 
 Both list the version, Windows, the processor and the graphics card. They hold no names and no folders. Please also write what you did just before, and the version (in the title of the window).
 
-**"Windows blocked the game" (Windows error 4551).** Smart App Control in Windows 11 does not know `nsmb_core.exe` yet. First try: right-click the downloaded zip, **Properties**, tick **Unblock**, **OK**, and unpack it again into a new folder. If that does not help, the only way is to turn it off: **Windows Security > App & browser control > Smart App Control settings > Off**. This counts for all programs, and some PCs can only turn it on again with a reset of Windows.
+**"Windows blocked the game" (Windows error 4551).** Smart App Control in Windows 11 does not know `nsmb_core.exe` yet. First try: right-click the downloaded zip, **Properties**, tick **Unblock**, **OK**, and unpack it again into a new folder. If that does not help, the only way is to turn it off: **Windows Security > App & browser control > Smart App Control settings > Off**. This counts for all programs. An up to date Windows 11 can turn it on again in the same place, an older one only with a reset of Windows.
 
 **`nsmb_core.exe` is missing.** A virus scanner has probably removed it. **Windows Security > Virus & threat protection > Protection history** shows it: choose **Restore** or **Allow**, then unpack the downloaded zip again.
 

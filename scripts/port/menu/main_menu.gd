@@ -177,6 +177,8 @@ func _show(s: int, animate := true) -> void:
 		p.queue_redraw()
 	if s == S.PLAYER:
 		sel = UiSettings.num("who")
+		own_cameras = sel == CorePlayer.OWN_CAMERAS
+		if own_cameras: sel = 2
 	_enter = now
 	_sel_at = now
 	_say_text = ""
@@ -847,6 +849,7 @@ func _copy_file() -> void:
 # --- Choose a Player ----------------------------------------------------------------------------
 
 const CHOICES := 5              # Mario, Luigi, 2, 3 and 4 players
+var own_cameras := false        # two players, each with a picture of his own
 
 func _build_player() -> void:
 	_header = UiText.t("menu.player")
@@ -880,8 +883,13 @@ func _build_player() -> void:
 		var w := minf(290.0, (V.x - 2 * M - 30.0) / 4.0)
 		for p in sel:
 			_p(Rect2(V.x / 2.0 + (p - sel / 2.0) * (w + 10.0) + 5.0, 590, w, 44), 2, "", _draw_hand.bind(p, sel, w)).live = true
-		_note(UiText.t("menu.both.info"))
-	_hints = [["sides", "menu.char"], ["accept", "menu.start"]] if SKINS.size() < 2 else [["sides", "menu.char"], ["updown", "menu.skin"], ["accept", "menu.start"]]
+		if sel == 2:                           # one picture for both, or one for each
+			var word := UiText.t("menu.cameras.own" if own_cameras else "menu.cameras.one")
+			_p(Rect2(V.x / 2.0 + w + 24.0, 586, minf(300.0, V.x / 2.0 - w - 24.0 - M), 52), 3, "", func(d: MenuDraw):
+				d.pill(word, Color8(120, 70, 200) if own_cameras else Color8(40, 120, 220), Rect2(0, 0, minf(300.0, V.x / 2.0 - w - 24.0 - M), 52), 0.42, true), _turn_cameras).sig = word
+		_note(UiText.t("menu.own.info" if sel == 2 and own_cameras else "menu.both.info"))
+	if sel == 2: _hints = [["sides", "menu.char"], ["updown", "menu.cameras"], ["accept", "menu.start"]]
+	else: _hints = [["sides", "menu.char"], ["accept", "menu.start"]] if SKINS.size() < 2 else [["sides", "menu.char"], ["updown", "menu.skin"], ["accept", "menu.start"]]
 
 
 ## Number of a player in his colour, and his controller. The one who has none is told to connect one: that is possible at any time.
@@ -895,6 +903,12 @@ func _draw_hand(d: MenuDraw, player: int, players: int, w: float) -> void:
 	d.bar(Rect2(4, 4, 52, 36), PlayerLook.COLOURS[player], 1.0, 12)
 	d.text("%dP" % (player + 1), Vector2(30, 22), 0.36, MenuDraw.WHITE2, 1, 1)
 	d.text(UiText.t("menu.nopad") if pad == null else UiText.t("menu.keys") if pad.kind == CoreNames.KEYBOARD else pad.name, Vector2(66, 22), 0.32, MenuDraw.GOLD if pad == null else MenuDraw.WHITE2, 0, 1, w - 78)
+
+
+func _turn_cameras() -> void:
+	own_cameras = not own_cameras
+	UiSound.play("move")
+	_build()
 
 
 func _glow(d: MenuDraw, at: Vector2) -> void:
@@ -991,8 +1005,8 @@ func _all_rows(c: int) -> Array[Dictionary]:
 				add_row.call("rays", t.call(["off", "opt.rays.1", "opt.rays.2", "opt.rays.3"]), deluxe, Callable(), UiText.t("opt.ready.soon") if GfxReady.waiting() else "")
 			if UiSettings.classic_looks():
 				add_row.call("classic", t.call(["opt.classic.0", "opt.classic.1", "opt.classic.2"]))
-				add_row.call("picture", t.call(["opt.picture.0", "opt.picture.1"]), UiSettings.num("layout") == 0)
-			add_row.call("layout", t.call(["opt.layout.one", "opt.layout.stack", "opt.layout.side", "opt.layout.big"]))
+				add_row.call("picture", t.call(["opt.picture.0", "opt.picture.1"]), UiSettings.num("layout") in [0, 4])
+			add_row.call("layout", t.call(["opt.layout.one", "opt.layout.stack", "opt.layout.side", "opt.layout.big", "opt.layout.wide"]))
 			add_row.call("scale", t.call(["opt.scale.pixel", "opt.scale.fill", "opt.scale.smooth"]))
 			add_row.call("window", t.call(["opt.window.full", "opt.window.border", "opt.window.window"]))
 			add_row.call("size", UiSettings.SIZES.map(func(s: Vector2i): return "%d x %d" % [s.x, s.y]), UiSettings.num("window") == 2)
@@ -1413,7 +1427,7 @@ func _accept() -> void:
 				_say(UiText.t("later"))
 				return
 			UiSound.play("decide")
-			app.start_file(GAMES[game], file, sel)
+			app.start_file(GAMES[game], file, CorePlayer.OWN_CAMERAS if sel == 2 and own_cameras else sel)
 
 
 func nav(a: StringName, _repeat := false) -> void:
@@ -1458,6 +1472,7 @@ func nav(a: StringName, _repeat := false) -> void:
 				_moved()
 			elif step.has(a):
 				if sel < 2: _step_skin(step[a])
+				elif sel == 2: _turn_cameras()
 			elif a == &"accept":
 				_accept()
 		S.ONLINE:

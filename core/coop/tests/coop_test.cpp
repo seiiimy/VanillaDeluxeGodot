@@ -16,6 +16,7 @@
 //   --hash-log FILE    the parts of coop_hash() after every step, for comparing two cores or two runs
 //   --log EVERY        prints the players
 //   --objects STEP     prints the running objects after that step
+//   --numbers STEP     prints the numbers of the players that the comparison looks at
 //   --verbose          prints scene changes
 //   --level W L A      every level start loads this one
 //   --save FILE        save memory at the start (never written)
@@ -282,7 +283,7 @@ int main(int argc, char **argv) {
     int steps = 600, every = 0, files = 0, logEvery = 0, back = 0;
     bool verbose = false, twice = false, watch = false;
     int power = -1, hold = -1, from = 0, at = 1 << 30;
-    int objectsAt = -1;
+    int objectsAt = -1, numbersAt = -1;
     std::string prefix, hashPath, savePath, goalPrefix;
     int goalAt = -1;
     bool on_map = false;
@@ -314,6 +315,7 @@ int main(int argc, char **argv) {
         else if (a == "--log") logEvery = atoi(next());
         else if (a == "--verbose") verbose = true;
         else if (a == "--objects") objectsAt = atoi(next());
+        else if (a == "--numbers") numbersAt = atoi(next());
         else if (a == "--level") for (int k = 0; k < 3; k++) hw_level_override[k] = atoi(next());
         else if (a == "--save") savePath = next();
         else if (a == "--no-draw") hw_no_draw = 1;
@@ -445,6 +447,15 @@ int main(int argc, char **argv) {
             fputs("\n", log);
         }
         if (logEvery && step % logEvery == 0) printf("step %d %s\n", step, hw_state_json());
+        if (step == numbersAt)
+            for (int p = 0; p < session.players; p++) {
+                static const char *const names[] = {"x", "y", "z", "vx", "vy", "vz", "power", "func", "action", "anim", "motion", "flags", "status", "extra", "contact", "safe", "blocked", "left", "top", "wide", "high", "zoom", "rect", "bottom", "override", "topbound", "scroll", "toplimit", "bottomlimit", "center", "catchup", "water", "surface"};
+                int32_t v[33];
+                const int n = coop_player_numbers(p, v);
+                printf("player %d:", p + 1);
+                for (int i = 0; i < n; i++) printf(i > 9 && i < 15 ? " %s %x" : " %s %d", names[i], v[i]);
+                puts("");
+            }
         if (step == objectsAt) {
             static StateObject o[1000];
             for (int i = 0, n = state_objects(o, 1000); i < n; i++)

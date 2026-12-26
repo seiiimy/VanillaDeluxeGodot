@@ -19,6 +19,7 @@ const TIMES := 2              # so often in a row: one slow moment, or another p
 const TIMES_EASY := 5
 const TIMES_STRONG := 8       # on a card with ray tracing it is more likely that another program is busy
 const WARM := 45              # the first pictures of a place are never counted
+const STRONG_LEAST := 65      # percent. A card with ray tracing gets smaller pictures down to here before the quality goes down
 const LEAST := 40             # percent. Less looks worse than Classic
 const FIRST_PIXELS := 1152.0 * 648.0     # what built-in graphics start with. ESTIMATE for an Intel UHD 630, not measured on one
 
@@ -104,7 +105,9 @@ func watch(viewport: Viewport) -> String:
 	if _times.size() < PICTURES and (_times.size() < 8 or now - _began < 1000000):
 		return ""
 	_times.sort()
-	var middle := _times[_times.size() / 2]
+	# On a strong card slow pictures between quick ones come from another program that uses it: a video, a stream, another game.
+	# Lower graphics would not help then, and the change itself is a jerk. So there the quickest pictures count.
+	var middle := _times[_times.size() / (10 if strong_card() else 2)]
 	_times.clear()
 	var share := CoreOptions.deluxe_share()
 	_slow = _slow + 1 if middle > SLOW else 0
@@ -135,7 +138,12 @@ func stop() -> void:
 func _easier(time: float) -> String:
 	var quality := CoreOptions.deluxe_quality()
 	var share := CoreOptions.deluxe_share()
-	if quality == 0 and strong_card(): return ""
+	if strong_card():
+		if share <= STRONG_LEAST and quality == 0: return ""
+		if share > STRONG_LEAST:                    # takes effect at once. Another quality has to be prepared first
+			_most = mini(_most, share - 5)
+			CoreOptions.fit({"deluxe_share": maxi(mini(_step(share * sqrt(GOAL / time)), _most), STRONG_LEAST)})
+			return "Deluxe is drawn a little smaller now, for a smooth picture."
 	print("Deluxe needs %.0f ms of the graphics card for a picture (quality %d, size %d %%): made easier" % [time, quality, share])
 	if quality > 0:
 		CoreOptions.fit({"deluxe_quality": 0 if time > SLOW * 1.6 else quality - 1})     # the next lower one costs about two thirds

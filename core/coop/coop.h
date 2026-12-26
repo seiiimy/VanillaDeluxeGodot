@@ -105,6 +105,8 @@ int coop_purse(int slot);         // whose lives, coins and score
 void *coop_zone_player(int which, int zone);  // things that know two players: 0 = the first of them, 1 = the second
 extern int hw_paint;                // the 3D pictures: 0 = as they are, 1 = the colours of player 3, 2 = those of player 4 (core/hw/gfx3d.cpp)
 int coop_view_of(int slot);         // whose view shows this player: with one picture for all the first one's
+int coop_own_cameras(void);         // 1 = the campaign with a camera for each player
+int coop_draws_for_both(void);      // 1 = a camera each, and the game draws now: what one of the two sees is drawn by both
 int coop_panel(int slot);           // 1 = the lower screen of this console is the one of this player: the campaign has one for all
 int coop_slots(void);               // how many can own something: 2 as in the original, or the players of the campaign
 int coop_nobody(void);              // whose it is when nobody did it: 3 as in the original, 7 when that is the fourth player
@@ -114,6 +116,7 @@ void coop_view_center(int slot);
 void coop_views_shared(void);
 int coop_player_plays(void *player);    // alive and in control of the level's rules, not floating back
 int coop_player_returns(void *player);  // floating back
+int coop_player_numbers(int slot, int32_t *out);  // tests: the 33 numbers that coop_hash_part looks at, with his view
 int coop_player_carried(void *player);  // held up by another player
 // Scenes with a boss are written for one player, often for the first one. The player who is in the scene: this one, or the
 // other one when he is not in the level now.

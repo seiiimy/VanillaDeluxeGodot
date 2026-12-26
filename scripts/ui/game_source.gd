@@ -57,6 +57,8 @@ func main_on_top() -> bool: return true
 func state() -> Dictionary: return {}
 ## True while the game draws its own whole picture behind the UI (Deluxe graphics). Then the pictures above are not shown.
 func draws_itself() -> bool: return false
+## The 3D styles: `over` gets the pictures at a fixed place of the DS screen. only_ds: show the picture of the DS instead for now.
+func show_over(_over: HudOver, _only_ds: bool) -> void: pass
 ## Asks for the two DS pictures also while the game draws itself, for example to show the bottom screen.
 func need_pictures(_on: bool) -> void: pass
 ## Number of the first player on this PC, 0 = player 1. Online the players of the first PC come first, then those of the next one.

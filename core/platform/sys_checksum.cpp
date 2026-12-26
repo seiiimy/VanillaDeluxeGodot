@@ -17,7 +17,7 @@
 
 extern "C" int snprintf(char *out, __SIZE_TYPE__ size, const char *format, ...);
 
-enum { KIND_ROUND_BANNER = 18 };  // PROCESS_KIND_ROUND_BANNER
+enum { KIND_ROUND_BANNER = 18, KIND_FIRST_GRID = 0x11f, KIND_LAST_GRID = 0x12c };  // PROCESS_KIND_ROUND_BANNER, _QUAD_GRID_HAZE to _TCLOUD_B
 
 // Every value goes through here, in the same order for the number and for the text.
 struct Values {
@@ -82,7 +82,8 @@ static u32 all_values(Values *v) {
         put(v, "kind", o->kind);
         // The banner of a round shows the character of the shown view at the start, and "win" or "lose" in another place at
         // the end: another one on each PC.
-        if (o->kind == KIND_ROUND_BANNER) {
+        // Snow, haze and clouds lie around the shown view.
+        if (o->kind == KIND_ROUND_BANNER || (o->kind >= KIND_FIRST_GRID && o->kind <= KIND_LAST_GRID)) {
             line(v);
             continue;
         }

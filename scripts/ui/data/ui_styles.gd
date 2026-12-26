@@ -2,11 +2,12 @@ class_name UiStyles
 ## The five styles of the game. Each one is a look of the picture and the menus that belong to it. The game itself, its rules
 ## and the save data are the same in all of them.
 ##
-##   ORIGINAL  the DS game as it is: its own title, menus and both screens, the exact picture. The pages only a PC needs
-##             (options, controls, online) are drawn with the menu graphics of the DS game
+##   ORIGINAL  the DS game as it is: its own title, menus and both screens, dot for dot. In levels and on the map both are in
+##             widescreen (PlayView.strip), the options have the two 4:3 screens, too. The pages only a PC needs (options, controls,
+##             online) are drawn with the menu graphics of the DS game
 ##   WIDE      the same on one wide screen: the DS picture fills the window, what the lower screen shows lies over it, in the
 ##             game's own pictures
-##   NEW_UI    the exact DS picture, wide and in one screen, with the menus of this project
+##   NEW_UI    the DS picture redrawn in HD, wide and in one screen, with the menus of this project
 ##   WIIU      models, scenery and menu pictures out of the player's own New Super Mario Bros. U
 ##   DELUXE    the scenery and the menus of this project
 ##
@@ -20,11 +21,27 @@ const SKINS := ["ds", "", "wiiu", "", "ds"]            # drawing of the menus, s
 const COLOURS := [Color8(40, 150, 60), Color8(40, 120, 220), Color8(30, 160, 200), Color8(170, 60, 160), Color8(20, 140, 110)]
 ## What each style starts with. Only these settings belong to a style.
 const FIRST := [
-	{"graphics": 0, "layout": 3, "picture": 1, "classic": 0, "wall": 1},
-	{"graphics": 0, "layout": 0, "picture": 0, "classic": 0, "wall": 0},
+	{"graphics": 0, "layout": 4, "picture": 0, "classic": 0, "wall": 0},
+	{"graphics": 0, "layout": 0, "picture": 0, "classic": 2, "wall": 0},
 	{"graphics": 1, "layout": 0, "picture": 0, "classic": 0, "wall": 0, "scenery": "N_wiiu"},
 	{"graphics": 1, "layout": 0, "picture": 0, "classic": 0, "wall": 0, "scenery": "clean"},
 	{"graphics": 0, "layout": 0, "picture": 0, "classic": 0, "wall": 1}]
+
+
+## Before 1.0.6 Original showed two 4:3 screens on black, and Original + New UI the single dots of the DS. Who never changed that gets
+## what these styles start with now. A choice of the player's own stays.
+const BEFORE_106 := {"original": {"layout": 3, "picture": 1, "classic": 0, "wall": 1}, "new": {"layout": 0, "picture": 0, "classic": 0, "wall": 0}}
+static func renew() -> void:
+	if UiSettings.num("styles_of") >= 106: return
+	UiSettings.values.styles_of = 106
+	var kept: Dictionary = UiSettings.values.get("kept", {})
+	for id: String in BEFORE_106:
+		var old: Dictionary = BEFORE_106[id]
+		var first: Dictionary = FIRST[IDS.find(id)]
+		if kept.has(id) and old.keys().all(func(k: String) -> bool: return int(kept[id].get(k, old[k])) == old[k]):
+			for k: String in old: kept[id][k] = first[k]
+		if chosen() == IDS.find(id) and old.keys().all(func(k: String) -> bool: return UiSettings.num(k) == old[k]):
+			for k: String in old: UiSettings.put(k, first[k])
 
 
 ## -1 as long as the player was never asked.

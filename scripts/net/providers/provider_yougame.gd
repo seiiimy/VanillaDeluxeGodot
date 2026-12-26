@@ -47,7 +47,7 @@ func why_not() -> String:
 		return "Start the game from the YouGame app to play with YouGame friends."
 	if bridge.game() != Config.yougame_id():
 		return "This copy was started as another YouGame game (%s)." % bridge.game()
-	return "" if link and link.ready() else "The game program of this version cannot play online yet."
+	return "" if link and link.ready() else NetLink.NO_GAME
 
 
 # ---------------------------------------------------------------- room

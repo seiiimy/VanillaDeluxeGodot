@@ -14,17 +14,23 @@ const HALF := 0.5                       # the things of the lower screen are as 
 const SECOND := 17.0                    # line below the counters
 
 
+## Coins and time. The wide picture comes without them.
+static func counters(d: MenuDraw, area: Rect2, p: float, st: GameState) -> void:
+	var left := area.position
+	var right := Vector2(area.end.x, area.position.y)
+	MenuDsParts.put(d, "coin", left + COIN * p, p)
+	MenuDsParts.put(d, "times", left + TIMES * p, p)
+	MenuDsParts.number(d, st.coins, 2, left + COINS * p, p)
+	if st.battle.is_empty():
+		MenuDsParts.put(d, "clock", right + Vector2(-CLOCK, 0) * p, p)
+		MenuDsParts.number(d, st.time, 3, right + Vector2(-TIME, 0) * p, p)
+
+
 static func level(d: MenuDraw, area: Rect2, p: float, hud: HudView) -> void:
 	var st := hud.st
 	var left := area.position
 	var right := Vector2(area.end.x, area.position.y)
-	if hud.counters:                     # the wide picture comes without them
-		MenuDsParts.put(d, "coin", left + COIN * p, p)
-		MenuDsParts.put(d, "times", left + TIMES * p, p)
-		MenuDsParts.number(d, st.coins, 2, left + COINS * p, p)
-		if st.battle.is_empty():
-			MenuDsParts.put(d, "clock", right + Vector2(-CLOCK, 0) * p, p)
-			MenuDsParts.number(d, st.time, 3, right + Vector2(-TIME, 0) * p, p)
+	if hud.counters: counters(d, area, p, st)
 	_lives(d, left + Vector2(13, SECOND) * p, p, hud, _face_step(area, p, st.crew.size()))
 	if st.battle.is_empty(): _stars(d, right + Vector2(-14.0, SECOND + 9.0) * p, p, hud)
 	else: _battle(d, right + Vector2(-14.0, 9.0) * p, p, st)
