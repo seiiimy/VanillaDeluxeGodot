@@ -11,8 +11,8 @@ About 20 minutes. Talk to each other while doing it. No router setup is needed.
 Select a Game, Play Together, Online, press the button for **Test My Connection**. One "Difficult" is fine. "Difficult" on both sides: one of you switches on UPnP in the router first, or uses a phone's hotspot.
 
 ## 2. Connect
-1. Host: Create a Room, **Copy the invitation**, send it. It is one word that begins with `VD`. It contains your internet address, so send it only to your friend. When the game asks about the clipboard, say Yes.
-2. Friend: **Join a Room**, say Yes, then copy the invitation in the chat. The game takes it and copies the **answer**. Send that back.
+1. Host: **Invite a Friend**. The invitation is copied: send it. It is one word that begins with `VD`. It contains your internet address, so send it only to your friend. When the game asks about the clipboard, say Yes.
+2. Friend: copy the invitation in the chat, then **Paste an Invitation**. The game copies the **answer**. Send that back.
 3. Host: copy the answer in the chat. The game takes it, and you are connected within a few seconds.
 
 Whoever said No presses the button on the page instead: Paste the Invitation, Copy the Answer, Paste the Answer.

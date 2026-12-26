@@ -87,8 +87,8 @@ Made-up routers in simulated time, core/net/tests/net_test.cpp: 0 to 5 % loss, 4
 - A sound that belongs to a wrong guess can stop early, and one that starts late lacks its beginning.
 
 ## Playing with a friend
-1. Host: Play Together, Online, Create a Room, then Copy. Send the invitation: one word that begins with `VD`, about 30 letters, up to 60 with IPv6 and a VPN.
-2. Friend: Join a Room, then copy the invitation in the chat. The game asks once whether it may take the text from the clipboard. It looks only while this page waits, and leaves everything alone that is not an invitation. The answer is copied at once: send it back.
+1. Host: Play Together, Online, Invite a Friend. The invitation is copied by itself, paste it into your chat: one word that begins with `VD`, about 30 letters, up to 60 with IPv6 and a VPN.
+2. Friend: copy the invitation in the chat, then Paste an Invitation, or Ctrl + V on any page of the menu. With nothing copied yet the page waits for it: the game asks once whether it may look into the clipboard then, and leaves everything alone that is not an invitation. The answer is copied at once: send it back.
 3. Host: copy the answer in the chat. Both are in the room.
 4. Both press Ready, the host presses Start.
 

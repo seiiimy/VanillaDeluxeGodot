@@ -9,7 +9,7 @@ optional **3D look in 13 styles**. All 8 worlds, alone or with a friend.
 
 **It is a source port, not an emulator.** The game is compiled for PC from C++ source code: the matching
 [decompilation](https://github.com/tylzars/nsmbds) of the DS game by Tyler Zars, used with permission. No DS machine code is run,
-emulated or translated. Our own code stands in for the console around it: 2D and 3D graphics, sound, files, saves and controllers.
+emulated or translated. (The folder `tools/emu` is only a test tool: with it we compare the port with the original on our own PCs.) Our own code stands in for the console around it: 2D and 3D graphics, sound, files, saves and controllers.
 So the physics, the enemies and the levels are the real ones, because it is the real code.
 
 The game logic runs at the DS's 60 steps per second, the picture at any rate your screen can show.
@@ -17,7 +17,7 @@ The game logic runs at the DS's 60 steps per second, the picture at any rate you
 Nothing from the game is included. You bring your own copy. **Free forever.**
 
 ## Play in 4 steps
-You need Windows 10 or 11 (64-bit) and **your own game file** (USA version, `.nds`).
+You need Windows 10 or 11 (64-bit) and **your own game file** (`.nds`, USA version or the Chinese one, iQue).
 
 1. **[Download the newest version](https://github.com/seiiimy/VanillaDeluxeGodot/releases/latest)**: under *Assets*, take the zip **without** `DLSS5` in its name.
 2. Right-click the zip, choose **Extract All**, then **Extract**.
@@ -35,7 +35,7 @@ You do not need a big one. Video memory the game used in World 1-1 at 1080p, mea
 
 Windows and the driver need some on top. Ray tracing and DLSS are optional extras and off by default.
 
-**Runs slowly?** In **Options, Video**, set Deluxe Quality to Low, lower Deluxe Resolution and turn Ray Tracing off. Or press **F8** for Classic, which needs the least.
+**Runs slowly?** In **Options, Video**, set Deluxe Quality to Low, lower Deluxe Resolution and turn Ray Tracing off. Or choose the style Original, which needs the least.
 
 | Key | Does |
 |---|---|
@@ -43,7 +43,7 @@ Windows and the driver need some on top. Ray tracing and DLSS are optional extra
 | Space or Z | Jump |
 | Shift or X | Run, throw fireballs |
 | Esc | Menu: options, back to the title, quit |
-| F8 | Classic or Deluxe graphics |
+| F8 | The next style |
 | F1 | Report a bug |
 
 Or plug in a controller. Everything else is in the **[full guide](docs/PLAYING.md)**.
@@ -72,7 +72,7 @@ How it works, with all numbers: [docs/ONLINE.md](docs/ONLINE.md).
 
 ### Two ways to play, two ways to look
 - **Vanilla** is the original game. **Deluxe** adds the Ice Flower, the Propeller Mushroom and the Super Acorn.
-- **Classic graphics** show the exact DS picture, now wide. **Deluxe graphics** draw the same game in 3D. F8 switches at any time.
+- **Classic graphics** show the exact DS picture, on two screens like on the DS or wide on one. **Deluxe graphics** draw the same game in 3D.
 - One screen instead of two, with everything of the second DS screen in reach.
 - With your own Wii U files of New Super Mario Bros. U, Deluxe graphics use its character models.
 - In co-op you can pick each other up and throw.
@@ -80,8 +80,18 @@ How it works, with all numbers: [docs/ONLINE.md](docs/ONLINE.md).
 ### Controllers
 Xbox, PlayStation, Switch Pro and GameCube adapters. Every button can be changed, for every player.
 
-## 13 styles, and you can mix them
-Every style changes the whole scenery. All of them are in the game: **Options, Video, Deluxe Style**. New installations use **Clean** by default in Deluxe graphics. A style already saved in your options stays selected.
+## Four styles
+The game asks once how it should look. F8 changes it at any time.
+
+| | |
+|---|---|
+| ![Original](docs/screenshots/style-original.jpg) | ![Original with new menus](docs/screenshots/style-newui.jpg) |
+| **Original:** the DS game as it was, with its own menus, both screens and the exact pixels. The first choice | **Original + New UI:** the DS picture, wide and on one screen, with new menus |
+
+**Deluxe** draws the same game in 3D. **Wii U** takes scenery, characters and menus out of your own files of New Super Mario Bros. U.
+
+## Deluxe has 13 looks, and you can mix them
+Every look changes the whole scenery. All of them are in the game: **Options, Video, Deluxe Style**. Deluxe starts with **Clean**.
 
 | | | |
 |---|---|---|
@@ -127,8 +137,8 @@ Knitted Wool or Papercraft, only work as a whole.
 
 ## Play online with a friend
 1. Both choose **Select a Game**, **Play Together**, **Online**.
-2. One takes **Create a Room**, then **Copy**, and sends that text to the other, for example in a chat.
-3. The other takes **Join a Room**, copies that text, and sends the **answer** back the same way.
+2. One takes **Invite a Friend**. The invitation is copied: paste it into your chat.
+3. The other copies it and takes **Paste an Invitation**. That copies an **answer**: paste it into the chat.
 4. The first one copies the answer. Both press **Ready**, and the one who made the room starts.
 
 ## How exact is it?

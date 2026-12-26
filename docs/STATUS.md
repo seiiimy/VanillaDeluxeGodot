@@ -1,6 +1,6 @@
 # Status
 
-_Updated 2026-12-25 (US Arizona), version 1.0.3. Only what was checked is written as done._
+_Updated 2026-12-25 (US Arizona), version 1.0.4. Only what was checked is written as done._
 
 **The whole game runs, all eight worlds, from the first screen to the credits.** Versions to download are on the Releases page of this repository. How to play: `docs/PLAYING.md`.
 
@@ -15,7 +15,10 @@ The code is on branch `core-source-port`. Website: https://vanilla-deluxe-look.p
 | Areas | 185 of 185 run without a crash. 208 of 224 kinds of objects seen |
 | Minigames | All 18 for one player equal to the DS. 26 for 2 to 4 players, on one PC, online, or mixed |
 | Sound | Same sounds at the same moment as the DS |
-| Classic graphics | The exact DS picture, now wide. This is the default. Two smoother looks to choose from |
+| Styles | Four: Original (the first choice), Original + New UI, Wii U, Deluxe |
+| Original | The DS game with its own menus and both screens. Pictures of our core next to the original: menus 92 of 93 equal, map and level 33 of 35, Mario vs. Luigi 57 of 59, minigames 65 of 66. The others are in the middle of a fade. In the running program every dot of both screens is the DS picture (0 of 1,228,800 differ) |
+| Classic graphics | The exact DS picture, on two screens or wide on one. Two smoother looks to choose from |
+| Chinese version (iQue) | Taken since 1.0.4. Tried only with a file made to be like it, not with a real one |
 | Deluxe graphics | Done: own scenery for every world, 13 styles. Can be slow on small computers |
 | Characters and enemies | From your own Wii U files, or the DS ones |
 | Vanilla and Deluxe mode | Deluxe adds the Ice Flower, the Propeller Mushroom and the Super Acorn. Own save files |
