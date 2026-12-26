@@ -175,7 +175,7 @@ void Room::start() {
     for (int s = 1; s < n; s++) {
         const int p = seat_[s];
         if (member_[p].build != build) { error = member_[p].name + " has another version of the game program. Both need the same version."; return; }
-        if (member_[p].rom != rom) { error = member_[p].name + " uses another game file. Both need the same USA version."; return; }
+        if (member_[p].rom != rom) { error = member_[p].name + " uses another game file. Both need the same version of the game."; return; }
         if (!member_[p].ready) { error = member_[p].name + " is not ready."; return; }
     }
     players_ = n;
@@ -232,7 +232,7 @@ void Room::tick(Micros now) {
         if (!from_host) continue;
         // The host is told when he starts; the friend would wait for ever without a word
         if (m.build != build) error = m.name + " has another version of the game program. Both need the same version.";
-        else if (m.rom != rom) error = m.name + " uses another game file. Both need the same USA version.";
+        else if (m.rom != rom) error = m.name + " uses another game file. Both need the same version of the game.";
         settings = s;
         if (seats[place_] == ROOM_FULL && !started_) {
             leave(now);

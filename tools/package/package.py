@@ -386,6 +386,12 @@ def build_id():
     return h.hexdigest()[:8]
 
 
+def commit_time():
+    """When this version was committed. Without git: now."""
+    p = subprocess.run(["git", "-C", str(ROOT), "log", "-1", "--format=%ct"], capture_output=True, text=True, creationflags=QUIET)
+    return int(p.stdout) if p.stdout.strip().isdigit() else int(datetime.datetime.now().timestamp())
+
+
 def commit():
     """The commit this checkout is at, with a + when files were changed after it. Empty without Git."""
     try:
@@ -548,6 +554,11 @@ def main():
     if o.dlss:
         add_dlss(new, o.dlss, o.dlss5)
         theirs = (NGX, DLSS, DLSS5) if o.dlss5 else (NGX, DLSS)
+
+    sys.path.insert(0, str(CORE / "ext"))
+    from tidy import tidy
+    for f in NATIVE + GRAPHICS + ((NGX,) if o.dlss else ()):
+        tidy(new / f, commit_time())
 
     say("5/6 check")
     problems, open_points, notes = check.folder(new, template, names, o.rom, o.forbid, STAGE, o.compare, yaz0_library() if o.compare else None, theirs)

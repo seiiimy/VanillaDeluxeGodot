@@ -15,8 +15,9 @@ var shown := {}          # bone name -> PackedByteArray, 1 = drawn
 var world := Callable()  # instead of curves: world.call(frame) gives the place of every bone (DS and carried over poses)
 
 
-## Curves are small arrays: [KEYS, frames f32[], values f32[], slopes f32[]] or [EVERY, values f32[]] or [FIXED, value].
-enum { FIXED, KEYS, EVERY }
+## Curves are small arrays: [KEYS, frames f32[], values f32[], slopes f32[]] or [EVERY, values f32[]] or [FIXED, value] or
+## [PARTS, frames f32[], four factors for each f32[]] (long ones of the Wii U).
+enum { FIXED, KEYS, EVERY, PARTS }
 
 
 static func sample(c: Array, f: float) -> float:
@@ -26,6 +27,11 @@ static func sample(c: Array, f: float) -> float:
 			var v: PackedFloat32Array = c[1]
 			var i := clampi(int(f), 0, v.size() - 1)
 			return lerpf(v[i], v[mini(i + 1, v.size() - 1)], f - i)
+		PARTS:
+			var from: PackedFloat32Array = c[1]; var x: PackedFloat32Array = c[2]
+			var k := clampi(from.bsearch(f, false) - 1, 0, from.size() - 1)
+			var t := clampf((f - from[k]) / (from[k + 1] - from[k]), 0.0, 1.0) if k + 1 < from.size() else 0.0
+			return x[4 * k] + t * (x[4 * k + 1] + t * (x[4 * k + 2] + t * x[4 * k + 3]))
 	var fr: PackedFloat32Array = c[1]
 	var n := fr.size()
 	if n == 0: return 0.0
@@ -50,6 +56,9 @@ static func all(c: Array, count: int) -> PackedFloat32Array:
 	out.resize(count)
 	if c[0] == FIXED:
 		out.fill(c[1])
+		return out
+	if c[0] == PARTS:
+		for i in count: out[i] = sample(c, i)
 		return out
 	if c[0] == EVERY:
 		var v: PackedFloat32Array = c[1]

@@ -11,8 +11,10 @@ const Packs := preload("packs.gd")
 const Gx2 := preload("gx2_texture.gd")
 
 const FOLDER := "course_res_pack/%s.szs"        # beside the folder "actor"
+const READY := "scenery"                        # beside "content": what make() wrote
 const CELL := 64                                # 60 for the tile and 2 around it
 const EDGE := 2.0
+const VERSION := 1
 const FLOOR := 0x0b; const CEILING := 0x0c      # kinds of slope in the tile values, the second number is that of the DS
 const NEAR := [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]
 const WORTH := [6, 5, 5, 5, 2, 2, 2, 2]
@@ -23,6 +25,7 @@ static var _lock := Mutex.new()
 var cells := {}                 # of the example: cell -> id (slot << 8 | tile)
 var slope := {}                 # of the example: cell -> kind of slope
 var values := {}                # id -> value of the tile
+var random := {}                # id -> [how many tiles after it look different, in a row (1) or below each other (2)]
 var _names: Array[String] = []
 var _packs := {}                # name -> files
 var _images := {}               # name -> Image
@@ -36,7 +39,11 @@ static func of(root: String, level: String, area: int) -> RefCounted:
 	_lock.lock()
 	if not _kept.has(key):
 		var g = new()
-		_kept[key] = g if g._open(root.path_join(FOLDER % level), level, area) else null
+		var ready := root.get_base_dir().get_base_dir().path_join(READY)
+		var path := root.path_join(FOLDER % level)
+		var good: bool = g._load(ready, level, area)
+		if not good and FileAccess.file_exists(path): good = g._open(FileAccess.get_file_as_bytes(path), level, area)
+		_kept[key] = g if good else null
 	var out = _kept[key]
 	_lock.unlock()
 	return out
@@ -49,9 +56,38 @@ static func _s16(d: PackedByteArray, o: int) -> int:
 static func _u32(d: PackedByteArray, o: int) -> int: return d[o] << 24 | d[o + 1] << 16 | d[o + 2] << 8 | d[o + 3]
 
 
-func _open(path: String, level: String, area: int) -> bool:
+## Reads a level and keeps what is needed of it: the example and its pictures.
+static func make(read: Callable, folder: String, level: String, area: int) -> bool:
+	var g = new()
+	var d: PackedByteArray = read.call("Common/" + FOLDER % level)
+	if d.is_empty() or not g._open(d, level, area): return false
+	DirAccess.make_dir_recursive_absolute(folder)
+	var sheets := []
+	for i in 4:
+		var img: Image = g._images.get(g._names[i]) if i == 0 or g.cells.values().any(func(id: int) -> bool: return id >> 8 == i) else null
+		sheets.append(img.save_webp_to_buffer(true, 0.93) if img else PackedByteArray())
+	var f := FileAccess.open(folder.path_join("%s_%d.bin" % [level, area]), FileAccess.WRITE)
+	return f != null and f.store_var({"version": VERSION, "cells": g.cells, "slope": g.slope, "random": g.random, "sheets": sheets})
+
+
+func _load(folder: String, level: String, area: int) -> bool:
+	var path := folder.path_join("%s_%d.bin" % [level, area])
 	if not FileAccess.file_exists(path): return false
-	var all := Packs.files(Packs.unpack(FileAccess.get_file_as_bytes(path)))
+	var f := FileAccess.open(path, FileAccess.READ)
+	var d = f.get_var() if f else null
+	if not d is Dictionary or d.get("version") != VERSION: return false
+	cells = d.cells; slope = d.slope; random = d.random
+	for i in 4:
+		_names.append(str(i))
+		if d.sheets[i].is_empty(): continue
+		var img := Image.new()
+		if img.load_webp_from_buffer(d.sheets[i]) != OK: return false
+		_images[str(i)] = img
+	return _learn()
+
+
+func _open(bytes: PackedByteArray, level: String, area: int) -> bool:
+	var all := Packs.files(Packs.unpack(bytes))
 	var inner := Packs.files(Packs.unpack(all.get(level, PackedByteArray())))
 	var course: PackedByteArray = inner.get("course/course%d.bin" % area, PackedByteArray())
 	if course.size() < 120: return false
@@ -66,6 +102,10 @@ func _open(path: String, level: String, area: int) -> bool:
 		turned.resize(starts.size() / 6 * 4)
 		for k in starts.size() / 6: turned.encode_u16(k * 4, _u16(starts, k * 6))
 		layout._objects.append(HdCourse._read_objects(_packs[n].get("BG_unt/%s.bin" % n, PackedByteArray()), turned))
+		for k in starts.size() / 6:          # some objects are one tile that comes in several kinds
+			var kinds := starts[k * 6 + 5]
+			var o: Dictionary = layout._objects[i][k]
+			if kinds & 15 > 1 and kinds >> 4 and o.rows[0].size() == 1 and o.rows[0][0].size() == 1: random[o.rows[0][0][0][1] & 0x3ff] = [kinds & 15, kinds >> 4]
 		var chk: PackedByteArray = _packs[n].get("BG_chk/d_bgchk_%s.bin" % n, PackedByteArray())
 		for k in chk.size() / 8: values[i << 8 | k] = [chk[k * 8], chk[k * 8 + 2], chk[k * 8 + 4]]
 	var list: PackedByteArray = inner.get("course/course%d_bgdatL1.bin" % area, PackedByteArray())
@@ -84,12 +124,17 @@ func _open(path: String, level: String, area: int) -> bool:
 		if id < 256 or v[2] != 1: continue           # blocks, pictures, planks one can jump through
 		cells[c] = id
 		if v[0] in [FLOOR, CEILING]: slope[c] = v[1] | (64 if v[0] == CEILING else 0)
+	for id: int in cells.values(): _image(_names[id >> 8])
+	_image(_names[0])
+	return _learn()
+
+
+func _learn() -> bool:
 	if cells.is_empty(): return false
 	for c: Vector2i in cells:
 		if not cells.has(c + Vector2i.DOWN) and not cells.has(c + Vector2i.UP): continue       # thin things are something else
 		_add(_wide, _far(cells, slope, c), c)
 		_add(_close, _key(cells, slope, c), c)
-	for id: int in cells.values(): _image(_names[id >> 8])
 	return not _close.is_empty()
 
 
@@ -141,7 +186,12 @@ func pick(solid: Dictionary, slopes: Dictionary, only := {}) -> Dictionary:
 			if not _list_of.has(list): _list_of[list] = list.keys()
 			got = _list_of[list][absi(c.x * 7919 + c.y * 104729) % list.size()]
 		from[c] = got
-		out[c] = cells[got]
+		var id: int = cells[got]
+		if random.has(id):
+			var kinds: Array = random[id]
+			var n := absi(hash(c)) % int(kinds[0])
+			id += n * (16 if kinds[1] == 2 else 1)
+		out[c] = id
 	return out
 
 

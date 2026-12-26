@@ -158,6 +158,8 @@ func for_report() -> String:
 	var out := "\n".join(facts()) + "\n%d drawn frames, %d slow\n\nlog:\n%s\n\ngame log:\n%s" % [frames, slow_frames, _tail(LOG), _tail(CORE_LOG)]
 	if unclean:
 		out += "\n\nthe session before did not end normally:\n" + _tail(BEFORE)
+	if FileAccess.file_exists(FOLDER + "rom.txt"):       # another version of the DS game: what was found in it
+		out += "\n\nDS game:\n" + _tail(FOLDER + "rom.txt")
 	for file in DirAccess.get_files_at(FOLDER):
 		if file.begins_with("crash-") and Time.get_unix_time_from_system() - FileAccess.get_modified_time(FOLDER + file) < 86400.0:
 			out += "\n\n%s:\n%s" % [file, _tail(FOLDER + file)]

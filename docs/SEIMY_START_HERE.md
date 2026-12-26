@@ -1,6 +1,6 @@
 # Seimy: start here
 
-The handoff for Vanilla Deluxe. State: version 1.0.3, 25 December 2026. This page replaces every older handoff. You can work on every part of the project.
+The handoff for Vanilla Deluxe. State: version 1.0.4, 25 December 2026. This page replaces every older handoff. You can work on every part of the project.
 
 ## Where things are
 | What | Where |
@@ -25,6 +25,9 @@ For looks, menus and models, Godot 4.8 and the `scripts/` folder are enough. The
 | Deluxe scenery, shapes, Peach's castle | `scripts/core/hd/world/hd_shapes.gd`, `hd_background.gd` |
 | One art style | `scripts/core/hd/world/themes/style_NAME.json` for colours and light. Miniature, Clay, Papercraft, Storybook, Wool and Anime Sky also have `scripts/core/hd/world/style_LETTER_name.gd` |
 | Look of a surface | `scripts/core/hd/world/shaders/` |
+| The four styles | `scripts/ui/data/ui_styles.gd`, how the menus are drawn: `scripts/port/menu/menu_skin_ds.gd` and `menu_skin_wiiu.gd` |
+| Wii U scenery | `scripts/core/hd/wii/wiiu_ground.gd`, `wiiu_distance.gd` |
+| Other versions of the DS game | `scripts/ui/data/rom_versions.gd` |
 | Characters from the Wii U files | `scripts/core/hd/wii/`. `table.gd` says which model and animation is used for what |
 | How the power-ups move on screen | `scripts/core/hd/wii/carry_pose.gd` |
 | What the power-ups do | `core/deluxe/deluxe_powers.cpp`, explained in `docs/DELUXE_MODE.md` |
@@ -66,22 +69,23 @@ Hero has the big test set and an RTX 5070. Ask him before a public release: he r
 - Credit is always "Seimy and Hero88go".
 
 ## What the last versions brought
+- **1.0.4:** four styles (Original as the first choice, Original + New UI, Wii U, Deluxe), the Chinese version (iQue), a crash with ray tracing fixed, knocked Goombas, shorter options, easier invitations, portable data, and pull requests 15 and 17 to 22.
 - **1.0.3:** against false virus alarms. All of our DLLs show name, author and version, and `nsmb_vk_layer.dll` went from 120 KB to 11 KB (pull requests 11 and 12).
 - **1.0.2:** the Super Acorn moves like in the Wii U game, original sounds for the three extra power-ups, castle roof closed. Players choose their Wii U files once more to get the sounds.
 - **1.0.1:** full styles in 1-1, calmer backgrounds, sky when flying high, lighter faces and hair.
 
-Tested for 1.0.3: both downloads with the package tests, online between two copies on one PC, and on an RTX 5070 low delay, all DLSS modes, DLSS 5, window sizes, full screen and F8.
+Tested for 1.0.4: both downloads with the package tests, online between two copies on one PC, and on an RTX 5070 low delay, all DLSS modes, DLSS 5, window sizes, full screen and F8.
 
 ## Open
 **Virus alarms**
-- Check both 1.0.3 zips and the four `nsmb_` DLLs on VirusTotal. `nsmb_ngx.windows.x86_64.dll` is the important one.
+- A player's Windows Defender deleted `nsmb_core.exe` ("severe trojan"). Defender's normal scan finds nothing in it, so this is its guess for files it does not know. 1.0.4 looks less odd to it (`core/ext/tidy.py`). What helps most: send the file to Microsoft as a developer, https://www.microsoft.com/wdsi/filesubmission. A certificate would help for good.
+- Check both 1.0.4 zips and the four `nsmb_` DLLs on VirusTotal. `nsmb_ngx.windows.x86_64.dll` is the important one.
 - Send the reports to Cynet and DeepInstinct. Seimy has the text.
 
 **Players asked for**
-- [Issue 13](https://github.com/seiiimy/VanillaDeluxeGodot/issues/13): a portable version that keeps its files beside the program
 - [Issue 10](https://github.com/seiiimy/VanillaDeluxeGodot/issues/10): in co-op both players reach the flag and use pipes, and a camera for each
 
-Issues 2 to 7 are from before the port was finished. Check them against 1.0.3 and close what is done.
+Issues 2 to 7 are from before the port was finished. Check them against 1.0.4 and close what is done.
 
 **Not tested by a person yet**
 - The whole game from start to finish

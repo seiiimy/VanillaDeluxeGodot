@@ -15,6 +15,15 @@ def _block(key, value=b"", children=(), text=False):
     return struct.pack("<HHH", len(body) + 6, len(value) // 2 if text else len(value), text) + body
 
 
+MANIFEST = b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">
+  <trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security><requestedPrivileges>
+    <requestedExecutionLevel level="asInvoker" uiAccess="false"/>
+  </requestedPrivileges></security></trustInfo>
+</assembly>
+"""
+
+
 def version_resource(name, file, version, dll=False):
     n = ([int(x) for x in version.split(".") if x.isdigit()] + [0] * 4)[:4]
     ms, ls = n[0] << 16 | n[1], n[2] << 16 | n[3]
@@ -25,4 +34,5 @@ def version_resource(name, file, version, dll=False):
     data = _block("VS_VERSION_INFO", fixed, [_block("StringFileInfo", children=[_block("040904b0", children=strings, text=True)], text=True),
                                             _block("VarFileInfo", children=[_block("Translation", struct.pack("<HH", 0x409, 1200))], text=True)])
     empty = struct.pack("<IIHHHHIHHII", 0, 32, 0xFFFF, 0, 0xFFFF, 0, 0, 0, 0, 0, 0)
-    return empty + _pad(struct.pack("<IIHHHHIHHII", len(data), 32, 0xFFFF, 16, 0xFFFF, 1, 0, 0x30, 0x409, 0, 0) + data)
+    one = lambda kind, d: _pad(struct.pack("<IIHHHHIHHII", len(d), 32, 0xFFFF, kind, 0xFFFF, 1, 0, 0x30, 0x409, 0, 0) + d)
+    return empty + one(16, data) + (b"" if dll else one(24, MANIFEST))       # the manifest: it never asks for more rights

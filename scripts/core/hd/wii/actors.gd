@@ -178,21 +178,25 @@ func _pictures(feed, done: Dictionary) -> void:
 		var last := Vector2(s[k + 7], s[k + 8]) / 4096.0 + half
 		if not feed.has_level_lists: now += feed.camera; last += feed.last_camera
 		var grow := 1.0; var roll := 0.0; var right := flags & 16 != 0
+		if flags & 32 and not flags & 8:                 # upside down is half a turn of the mirrored picture
+			roll = PI; right = not right
 		if flags & 8:                                    # turned or scaled: the matrix goes from the screen to the picture
 			var x := Vector2(s[k + 17], s[k + 19]) / 256.0; var y := Vector2(s[k + 18], s[k + 20]) / 256.0
 			var det := x.x * y.y - x.y * y.x
 			grow = 1.0 / maxf(sqrt(absf(det)), 0.05)
 			right = det < 0.0
-			roll = atan2(x.y, absf(x.x) if absf(x.x) > 0.001 else 0.001) if not right else atan2(x.y, -x.x)
+			roll = atan2(x.y, -x.x if right else x.x)       # against the clock, a whole turn
 		# from the middle of the picture to the object's place (feet), y up
-		var foot := Vector2(-w[2] if not right else w[2], w[3]).rotated(-roll) * grow
-		now = Vector2(now.x, -now.y) + foot; last = Vector2(last.x, -last.y) + foot
+		var foot := Vector2(-w[2] if not right else w[2], w[3]) * grow
+		var middle := Vector2(last.x, -last.y)
+		now = Vector2(now.x, -now.y) + foot.rotated(roll); last = middle + foot.rotated(roll)
 		var r := _row(s[k + 1], w[0], now, last)
 		r.seen = true
 		r.extra = _extras.get(s[k + 1], 0)
 		r.name = w[0]; r.number = w[1]; r.color = w[4]; r.shade = w[7]
 		r.grow = grow; r.right = right
 		r.last_roll = r.get("roll", roll); r.roll = roll
+		last = middle + foot.rotated(r.last_roll)          # it turns about the middle of its picture, not about its feet
 		var z := -18.0 if s[k + 13] >= 2 else 1.0          # behind the ground on the DS: inside the block it comes out of
 		r.last_place = Vector3(last.x, last.y, z); r.place = Vector3(now.x, now.y, z)
 		r.walter = UiEgg.walters and w[0] == "item" and w[1] == 0 and w[7] != "green"      # the secret: no mushroom

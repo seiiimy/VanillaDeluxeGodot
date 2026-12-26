@@ -11,8 +11,9 @@ const Stages := preload("wiiu_stages.gd")
 const FOLDER := "distant_view/dv_%s.szs"         # beside the folder "actor"
 const FAR := 9000.0                               # where the picture stands behind the level
 
-static var _data := {}                            # path -> [model data, clips, text of its shaders]
+static var _data := {}                            # path -> [model data, first clip or null, programs of its materials]
 static var _models := {}                          # path -> Model
+static var _motions := {}                         # path -> Motion
 static var _lock := Mutex.new()
 
 var name_now := ""
@@ -44,7 +45,10 @@ static func _read(path: String) -> Array:
 		var r = Bfres.open(Packs.unpack(files[f]))
 		if r == null or r.model_names().is_empty(): continue
 		var d = r.model(r.model_names()[0])
-		if d: return [d, r, files.get(f.get_basename() + ".sharc", PackedByteArray())]
+		if d == null: continue
+		var clips: Dictionary = r.clips()
+		var moves = r.clip(clips.keys()[0], clips.values()[0]) if clips.size() else null
+		return [d, moves, Stages.programs(files.get(f.get_basename() + ".sharc", PackedByteArray()), d.materials.map(func(m: Dictionary) -> String: return m.get("program", m.name)))]
 	return []
 
 
@@ -52,10 +56,11 @@ func _ready() -> void:
 	if not _models.has(_path):
 		var m := Model.new()
 		m.data = _data[_path][0]
-		m.add_clips(_data[_path][1])
+		m.bare = true
 		m.build()
 		Stages.dress(m, _data[_path][2])
 		_models[_path] = m
+		_motions[_path] = Motion.new(m, _data[_path][1])
 	_port = SubViewport.new()
 	_port.own_world_3d = true
 	_port.handle_input_locally = false
@@ -79,9 +84,7 @@ func _ready() -> void:
 	_figure = Character.new()
 	_figure.setup(_models[_path])
 	_port.add_child(_figure)
-	for n: String in _models[_path].clip_names():
-		_figure.set_meta("clip", n)
-		break
+	_figure.view.custom_aabb = AABB(Vector3.ONE * -60000.0, Vector3.ONE * 120000.0)      # clouds drift far
 	_screen = MeshInstance3D.new()
 	_screen.mesh = QuadMesh.new()
 	(_screen.mesh as QuadMesh).size = Vector2.ONE
@@ -120,4 +123,79 @@ func look(camera: Vector3, home: Vector2, time: float) -> void:
 	var high := 2.0 * (camera.z + FAR) * tan(deg_to_rad(HdCamera.VIEW_ANGLE * 0.5))
 	_screen.position = Vector3(camera.x, camera.y, -FAR)
 	_screen.scale = Vector3(high * size.x / size.y, high, 1.0)
-	if _figure.has_meta("clip"): _figure.values(_figure.get_meta("clip"), time * 60.0)
+	_motions[_path].show(_figure.view, time * 60.0)
+
+
+## Clouds and other things that drift. These movements last up to 30000 pictures for 125 parts, so they are not worked out in advance
+## like those of the characters: only the places of now and of a moment later, and the graphics card draws what is between them.
+class Motion extends RefCounted:
+	const Clip := preload("clip.gd")
+	const STEP := 12.0             # pictures from one place to the next
+	const FROM := 3; const TO := 4; const ROWS := 8
+
+	var model: Model
+	var clip: Clip
+	var _tracks := []              # [bone, its 9 curves]
+	var _data := PackedFloat32Array()
+	var _table := Texture2DArray.new()
+	var _wide := 0
+	var _step := -1000
+	var _places: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]      # of the joints, before and at the row TO
+
+	func _init(m: Model, moves: Clip) -> void:
+		model = m
+		clip = moves
+		if clip == null: return
+		for i in m.data.bone_name.size():
+			var c = clip.bones.get(m.data.bone_name[i])
+			if c != null: _tracks.append([i, c])
+		if _tracks.is_empty(): return
+		_wide = m._width * 4
+		_data = m._table.slice(0, _wide * 3)
+		_data.resize(_wide * ROWS)
+		_table.create_from_images([_image()])
+		for x in m.materials: x.set_shader_parameter("hd_pose", _table)
+
+	func _image() -> Image: return Image.create_from_data(_wide / 4, ROWS, false, Image.FORMAT_RGBAF, _data.to_byte_array())
+
+	func show(view: GeometryInstance3D, frame: float) -> void:
+		if _tracks.is_empty(): return
+		var at := floori(frame / STEP)
+		if at != _step:
+			if at == _step + 1:
+				for k in _wide: _data[FROM * _wide + k] = _data[TO * _wide + k]
+			else: _work_out(at * STEP, FROM)
+			_work_out((at + 1) * STEP, TO)
+			_step = at
+			_table.update_layer(_image(), 0)
+		view.set_instance_shader_parameter("hd_a", Vector4(FROM, TO, frame / STEP - at, 0.0))
+
+	func _work_out(frame: float, row: int) -> void:
+		var f := fposmod(frame, maxf(clip.frames, 1.0))
+		var d := model.data
+		var size: PackedVector3Array = d.bone_scale.duplicate()
+		var turn: PackedVector3Array = d.bone_rot.duplicate()
+		var place: PackedVector3Array = d.bone_pos.duplicate()
+		var quat: Array = d.bone_quat.duplicate()
+		for t in _tracks:
+			var i: int = t[0]; var c: Array = t[1]
+			for k in 3:
+				if c[k] != null: size[i][k] = Clip.sample(c[k], f)
+				if c[3 + k] != null: turn[i][k] = Clip.sample(c[3 + k], f); quat[i] = null
+				if c[6 + k] != null: place[i][k] = Clip.sample(c[6 + k], f)
+		var now: Array = d.pose_world(size, turn, place, quat)
+		var o := row * _wide
+		var joints := PackedVector3Array()
+		for i in now.size():
+			var b: Basis = now[i].basis * d.bind_inv[i].basis
+			var p: Vector3 = now[i].origin
+			joints.append(p)
+			for k in 3:
+				_data[o] = b.x[k]; _data[o + 1] = b.y[k]; _data[o + 2] = b.z[k]; _data[o + 3] = p[k]
+				o += 4
+		if row == TO and _places[0].size() == joints.size():      # a cloud that begins again at the other end jumps there, it does not fly back
+			for i in joints.size():
+				if joints[i].distance_to(_places[1][i]) > 60.0 + 6.0 * _places[1][i].distance_to(_places[0][i]):
+					for k in 12: _data[FROM * _wide + i * 12 + k] = _data[TO * _wide + i * 12 + k]
+		_places[0] = _places[1] if _places[1].size() == joints.size() else joints
+		_places[1] = joints

@@ -43,6 +43,8 @@ class Part:
 	var count := 0
 	var room := 0
 	var blas: Array[RID] = [RID(), RID()]
+	var built := [false, false]  # the graphics card has them
+	var there := false           # its instance stands on a built one
 	var row := PackedByteArray()
 	var number := 0              # row in the table
 	var stale := true
@@ -60,6 +62,7 @@ var colours := RID()
 var table := RID()
 var tlas := RID()
 var version := 0                 # changes when one of the RIDs above does
+var good := false                # tlas holds the scene of now. Else nobody may trace: it can point at things that are gone
 var parts := {}                  # node -> Part
 var used := 0                    # triangles in use, for tests
 var turn := 0.0                  # angle of the coins
@@ -122,6 +125,7 @@ func free_all() -> void:
 	_pieces = null
 	_instances.clear()
 	tlas = RID()
+	good = false
 
 
 # ---------------------------------------------------------------- what belongs to the scene
@@ -236,6 +240,7 @@ func _release(p: Part) -> void:
 	for i in 2:
 		if p.blas[i].is_valid(): rd.free_rid(p.blas[i])
 		p.blas[i] = RID()
+		p.built[i] = false
 		_give(p.first[i], p.room)
 		p.first[i] = -1
 	for j in p.jobs: _end_job(j)
@@ -245,6 +250,7 @@ func _release(p: Part) -> void:
 	if p.row.size(): _numbers.append(p.number)
 	p.row = PackedByteArray()
 	p.instances.clear()
+	p.there = false
 	_list_changed = true
 
 
@@ -326,7 +332,8 @@ func _build(p: Part) -> void:
 		var at := p.first[0]
 		for j in p.jobs: at += _run(list, j, at)
 		rd.compute_list_end()
-		rd.blas_build(p.blas[0])
+		p.built[0] = rd.blas_build(p.blas[0]) == OK
+		p.there = p.built[0]
 		for j in p.jobs: _end_job(j)             # still things need their sources only once
 		p.jobs.clear()
 	if p.kind == Kind.SPIN:
@@ -522,16 +529,16 @@ func place(feed: HdFeed, pieces: HdPieces, t: float) -> void:
 	_steps = 0.0
 	for p in moving:
 		var there := p.node.is_visible_in_tree()
-		if there: rd.blas_build(p.blas[_odd])
+		if there: p.built[_odd] = rd.blas_build(p.blas[_odd]) == OK
 		_note(p, there, p.node.global_transform)
 	if _pieces and _pieces.count:
-		rd.blas_build(_pieces.blas[_odd])
+		_pieces.built[_odd] = rd.blas_build(_pieces.blas[_odd]) == OK
 		_note(_pieces, true, pieces.global_transform)
 	if _list_changed:
 		_list_changed = false
 		_instances.clear()
-		for node in parts: _instances.append_array(parts[node].instances)
-		if _pieces: _instances.append_array(_pieces.instances)
+		for node in parts: if parts[node].there: _instances.append_array(parts[node].instances)
+		if _pieces and _pieces.there: _instances.append_array(_pieces.instances)
 		if _instances.size() > MOST_THINGS: _instances.resize(MOST_THINGS)
 	var turned := Basis(Vector3(cos(turn), 0, sin(turn)), Vector3.UP, Vector3(-sin(turn), 0, cos(turn)))
 	for node in parts:
@@ -542,7 +549,7 @@ func place(feed: HdFeed, pieces: HdPieces, t: float) -> void:
 				var at: Transform3D = one.get_meta(&"at")
 				one.transform = Transform3D(at.basis * turned, at.origin)
 		elif p.kind == Kind.STILL and not p.fixed: p.instances[0].transform = node.global_transform
-	if _instances: rd.tlas_build(tlas, _instances)
+	good = not _instances.is_empty() and rd.tlas_build(tlas, _instances) == OK
 
 
 func _pose(list: int, p: Part) -> void:
@@ -574,7 +581,10 @@ func _note(p: Part, there: bool, now: Transform3D) -> void:
 	p.last = now
 	p.seen = there
 	if p.instances:
-		p.instances[0].blas = p.blas[_odd]
+		if p.built[_odd]:                    # a hidden figure keeps the last one it had, or stays out when it was never seen
+			p.instances[0].blas = p.blas[_odd]
+			if not p.there: _list_changed = true
+			p.there = true
 		p.instances[0].transform = now
 		p.instances[0].mask = p.mask if there else 0
 

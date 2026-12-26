@@ -2,7 +2,7 @@
 
 By Seimy and Hero88go.
 
-New Super Mario Bros. DS as a PC program. You need Windows 10 or 11 (64-bit) and **your own ROM of the USA version** (`.nds`, a zip with it is fine). No game files are included. This is a free fan project. It will never be sold.
+New Super Mario Bros. DS as a PC program. You need Windows 10 or 11 (64-bit) and **your own ROM of the USA version, or of the Chinese one (iQue)** (`.nds`, a zip with it is fine). No game files are included. This is a free fan project. It will never be sold.
 
 ## Start
 1. Unzip the whole folder anywhere, for example to your games folder. Do not start the game from inside the zip.
@@ -13,17 +13,34 @@ Windows may say "Windows protected your PC", because this program is not signed.
 
 Keep `nsmb_core.exe` and `nsmb_core.windows.x86_64.dll` in the same folder. The game does not start without them.
 
+## Four styles
+The game asks once how it should look. **F8** goes to the next style at any time, and Options, Video, **Style** shows them all.
+
+| Style | What it is |
+|---|---|
+| Original | The DS game as it was: its own menus, both screens, the exact pixels. The first choice |
+| Original + New UI | The DS picture, wide and on one screen, with the menus of the PC version |
+| Wii U | Scenery, characters and menus out of your own New Super Mario Bros. U |
+| Deluxe | The game in 3D, with 13 looks to choose from and to mix, and the menus of the PC version |
+
+In Original, Esc (or Select on a controller) opens the menu of the PC version. Each style remembers what you change in it.
+
+The option pages show what most players look for. **More Options** at the end shows the rest: DLSS, ray tracing, screen settings and so on.
+
+## The Chinese version (iQue)
+New in 1.0.4. Choose its `.nds` file like the USA one. The game then shows its texts and pictures. The menus of the PC version stay English. We could only test it with a file we made ourselves to be like it, not with a real one: if something is wrong, press F1 and tell us. Online, both players need the same version of the DS game.
+
 ## Portable data
 
 To keep settings, saves, ROM copies and caches beside the program, create an empty file named `portable.txt` in the same folder as `Vanilla Deluxe.exe` and `nsmb_core.windows.x86_64.dll`. The game then uses `data/VanillaDeluxe` in that folder. Existing files in AppData are left where they are. When launched by RecompLauncher, the launcher's own data folder takes precedence.
 
 ## Better models from your own Wii U game (optional)
-With your own dump of New Super Mario Bros. U, Deluxe graphics use its characters and objects. Without it, Deluxe uses the DS ones.
+With your own dump of New Super Mario Bros. U, Deluxe graphics use its characters and objects, and the style **Wii U** also takes its scenery and menus. Without it, Deluxe uses the DS ones.
 
 1. On the first start, or later in Options, Game, choose the folder or the zip of the dump. Any folder of it is fine, also the one above it. No need to unzip.
 2. That is all. The game remembers the place, so leave the files there.
 
-The three extra power-ups also get their original sounds. The dump needs its `CAFE` folder for that. If you chose your files before version 1.0.2, choose them once more.
+The three extra power-ups also get their original sounds. The dump needs its `CAFE` folder for that. If you chose your files before version 1.0.4, choose them once more: the style Wii U needs more of them.
 
 It has to be an extracted dump (folders named `code`, `content`, `meta`). Encrypted `.wux`, `.wud` and `.app` files cannot be read. Online, each player sees their own look: it does not matter if only one of you has the files.
 
@@ -42,9 +59,9 @@ Without an RTX card, take the first one. Everything else works the same.
 - **On one PC:** choose a file, then **Mario & Luigi**. The first controller is Mario, the second one Luigi. With only one controller, the keyboard is Luigi. A keyboard alone is not enough for two.
 - **Mario vs. Luigi and minigames on one PC:** Select a Game, **Play Together**, then **Mario Vs. Luigi** or **Minigames**.
 - **Online:** Select a Game, **Play Together**, **Online**. Choose the game there: co-op (and the file you want to go on with), Mario vs. Luigi or minigames for up to four players. Then:
-  1. One of you takes **Create a Room**, then **Copy**, and sends the copied text to the other one, for example in a chat.
-  2. The other one takes **Join a Room** and copies that text. The game takes it.
-  3. The other one's game then shows an **answer**. Send it back the same way. The first one copies it, and you are connected.
+  1. One of you takes **Invite a Friend**. The invitation is copied: paste it into your chat.
+  2. The other one copies that text and takes **Paste an Invitation**, or presses Ctrl + V on any page of the menu.
+  3. The other one's game copies an **answer**. Paste it into the chat. The first one copies it, and you are connected.
   4. Both press **Ready**, and the one who made the room starts.
 
   Both need the same version of the program. Windows may ask about the firewall: allow Vanilla Deluxe. If you cannot connect, the game says what helps. In co-op the progress is kept on the PC of the one who made the room.
@@ -62,7 +79,7 @@ Without an RTX card, take the first one. Everything else works the same.
 | Esc | Menu over the game: options, back to the title, quit |
 | Q | Use the stored item |
 | Tab | Show the other DS screen |
-| F8 | Switch between Classic (the start) and Deluxe graphics |
+| F8 | The next style: Original, Original + New UI, Wii U, Deluxe |
 | F1 | Report a bug: type what happened, press Enter |
 | F11 or Alt + Enter | Full screen and back |
 | Mouse | The stylus |
@@ -81,7 +98,7 @@ A new version of the game uses the same folder, so your progress stays. Delete t
 ## Good to know
 - Programs played it from the first screen to the credits and compared every level with the DS. Nobody has played it from start to finish by hand yet.
 - Online was tested between two copies on one PC with made-up delay and loss, not between two homes yet.
-- The game starts with Classic graphics. Deluxe is one press of F8 away. On a PC without a graphics card of its own it can still be slow.
+- The game starts in the style Original, F8 goes to the others. Deluxe: on a PC without a graphics card of its own it can still be slow.
 - Controllers were tested with simulated devices only.
 - The first use of Deluxe graphics takes longer, because the graphics driver prepares everything once.
 

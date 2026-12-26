@@ -14,6 +14,8 @@ const LONGEST := 16
 const BUTTONS := [["online.create", Color8(70, 180, 40), "im_star_02"], ["online.join", Color8(40, 120, 220), "key"], ["online.game", Color8(220, 120, 40), "vs"], ["online.service", Color8(110, 90, 210), "globe"]]
 const BAND := MenuDraw.BAND_T
 
+const Direct := preload("res://scripts/net/providers/provider_direct.gd")
+
 var m: Variant                # the MainMenu this belongs to
 var net: NetPlay
 var list: Array[NetProvider] = []
@@ -53,6 +55,34 @@ func open() -> void:
 	problem = ""
 	if p == null:
 		_use(maxi(0, list.find_custom(func(q: NetProvider) -> bool: return q.why_not() == "")))
+
+
+## Ctrl+V on any page of the menus: an invitation from a friend is used at once. False when there is none.
+func quick() -> bool:
+	if m.state == m.S.ONLINE and page != Page.HOME: return false
+	var word: String = Direct.find_text(_clipboard())
+	if word == "": return false
+	if m.state != m.S.ONLINE: open()
+	if p == null or not p.has_method("take_answer"):
+		var i := list.find_custom(func(q: NetProvider) -> bool: return q.has_method("take_answer"))
+		if i < 0: return false
+		_use(i)
+	var why := p.why_not() if p.why_not() != "" else _missing()
+	if why != "" or working():
+		problem = why
+		m._go(m.S.ONLINE)
+		return true
+	_join_with(word)
+	return true
+
+
+func _join_with(word: String) -> void:
+	page = Page.TEXT
+	_copied = ""
+	_taken = word
+	clip = 1                     # he pasted it himself. The answer is copied without another question
+	m._go(m.S.ONLINE)
+	use_text(word)
 
 
 ## A service without codes works with invitations as text: copy and paste.
@@ -199,7 +229,7 @@ func _home() -> void:
 	for i in _rows():
 		var b: Array = BUTTONS[i]
 		var on: bool = i == m.sel
-		var label: String = UiText.t(b[0])
+		var label: String = UiText.t(b[0] + ".text" if i < 2 and by_text() else b[0])
 		if i == 2:
 			label = UiText.t("online." + GAMES[game]) + ("" if game != 1 else ", " + UiText.t("mode.deluxe" if deluxe else "mode.vanilla") + " %d" % (file + 1))
 			if game == 1 and own_camera:
@@ -216,6 +246,7 @@ func _home() -> void:
 	var x: float = m.V.x - m.M - 640
 	m._p(Rect2(x, BAND - 4, 640, 276), 2, "pop", _picture, Callable(), Callable(), "online%d" % game).live = true
 	var help: String = ["online.create.help", "online.join.help", "online.%s.help" % GAMES[game], "online.service.help"][mini(m.sel, 3)]
+	if m.sel < 2 and by_text(): help += ".text"
 	var words := UiText.t("online.own.help" if game == 1 and own_camera and m.sel == 2 else help)
 	if problem != "":
 		words = problem
@@ -514,6 +545,10 @@ func _press(i: int) -> void:
 		p.create_room(_settings())
 		m._build()
 	elif by_text():
+		var word: String = p.find_text(_clipboard())      # the button says Paste
+		if word != "":
+			_join_with(word)
+			return
 		page = Page.TEXT
 		_copied = ""
 		_taken = ""
@@ -678,6 +713,8 @@ func _texts() -> void:
 			use_text(word)
 	if page == Page.TEXT and clip == 1 and step() == Step.SEND:
 		answer()
+	if host and _copied == "" and p.members.size() < 2 and _invitation() != "" and m.app.top() == m:
+		copy()               # that is why he opened the room
 	if not _late and _waited() > (20.0 if _hopeless() else 45.0):
 		_late = true
 		m._build()

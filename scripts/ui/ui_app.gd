@@ -113,7 +113,10 @@ func front(first := false, state := MainMenu.S.TITLE) -> void:
 		start_file(last, UiSettings.num("file"), UiSettings.num("who"))
 	elif UiStyles.now() == UiStyles.ORIGINAL:
 		play_mode("vanilla")
-		if first and view.game: toast(UiText.t("style.menu"))
+		if first and view.game and UiSettings.num("hinted") == 0:      # once. After that it opens like the DS game, without a word of ours
+			UiSettings.put("hinted", 1)
+			UiSettings.save_file()
+			toast(UiText.t("style.menu"))
 	else:
 		show_only(MainMenu.at_state(state))
 

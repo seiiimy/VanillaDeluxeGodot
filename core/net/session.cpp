@@ -400,7 +400,7 @@ void Session::take_message(int q, const Message &m, Micros now) {
                 return end(text);
             }
             if (memcmp(rom, config_.rom, 20)) {
-                snprintf(text, sizeof text, "%s uses another game file (yours %02x%02x%02x%02x, theirs %02x%02x%02x%02x). Both need the same USA version.",
+                snprintf(text, sizeof text, "%s uses another game file (yours %02x%02x%02x%02x, theirs %02x%02x%02x%02x). Both need the same version of the game.",
                          p.name.c_str(), config_.rom[0], config_.rom[1], config_.rom[2], config_.rom[3], rom[0], rom[1], rom[2], rom[3]);
                 return end(text);
             }
