@@ -2080,6 +2080,26 @@ func _online_seats() -> void:
 	o.copy()
 	ok(o.board[0] == "mine", "and nobody else is invited")
 	await _room_check(m, "seats 2 + 2")
+	# Co-op has the same room: 2 + 1 + 1, everybody with his figure. Mario vs. Luigi stays with two
+	f.settings = {"mode": "coop"}
+	f.members[0].seats = 2
+	f.members[1].seats = 1
+	f.changed.emit()
+	eq([o.for_four(), f.players(), o._free()], [true, 3, true], "co-op: a place is free for one more friend")
+	await _room_check(m, "co-op 2 + 1")
+	f.members.append({"id": "3", "name": "Cora", "ready": false, "host": false, "me": false, "way": "", "seats": 1})
+	f.changed.emit()
+	eq([f.players(), o._free(), o.seated().size(), o.all_ready()], [4, false, 4, false], "co-op 2 + 1 + 1: full, and one is not ready")
+	await _room_check(m, "co-op 2 + 1 + 1")
+	f.members.pop_back()
+	f.settings = {"mode": "versus"}
+	f.members[0].seats = 1
+	f.changed.emit()
+	eq([o.for_four(), o._free()], [false, false], "Mario vs. Luigi is full with two")
+	f.settings = {}
+	f.members[0].seats = 2
+	f.members[1].seats = 2
+	f.changed.emit()
 	# In the match: two controllers of one kind, one is pulled out
 	CoreInput.shared().keep_seats(true)
 	var input := CoreInput.shared()

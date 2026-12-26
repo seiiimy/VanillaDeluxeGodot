@@ -94,14 +94,14 @@ Made-up routers in simulated time, core/net/tests/net_test.cpp: 0 to 5 % loss, 4
 
 The menu over the game does not stop a match. Mario vs. Luigi starts with an empty save memory and never touches the player's save file. In co-op the host's file goes on.
 
-## Playing (minigames)
-Play Together, Online, Game: Minigames. As above, for 2 to 4 players: with invitations as text every friend needs his own (Copy gives the next one). When one leaves, the match ends for all, as on the DS.
+## Three and four players (co-op and minigames)
+Play Together, Online, Game: Co-op or Minigames. As above, for 2 to 4 players: with invitations as text every friend needs his own (Copy gives the next one). When one leaves, the match ends for all, as on the DS. In co-op the host's file has what was saved last.
 
-**Several players at one PC:** left and right in the room, or the arrows below "Players on This PC", add and remove players of this PC, up to three. Every split of four works: 2 + 1, 2 + 2, 3 + 1, 2 + 1 + 1. The cards show who has which number and, for the own PC, whose controller it is. The first controller belongs to the first player of the PC, and so on; who has none takes the keyboard and the mouse. A choice on the page Controls, Players counts first. Everybody has both screens and a pointer in his own colour.
+**Several players at one PC:** left and right in the room, or the arrows below "Players on This PC", add and remove players of this PC, up to three. Every split of four works: 2 + 1, 2 + 2, 3 + 1, 2 + 1 + 1. The cards show who has which number and, for the own PC, whose controller it is. The first controller belongs to the first player of the PC, and so on; who has none takes the keyboard and the mouse. A choice on the page Controls, Players counts first. In the minigames everybody has both screens and a pointer in his own colour, in co-op all play in one picture. The option for a camera of one's own works with two players.
 - Four players at most: a fifth one is refused, and a friend who comes into a full room is told so.
 - Leaving frees all seats of that PC.
 - When a controller is pulled out, the match goes on, also for the others at that PC. It has its old place when it is back; until then the keyboard or a new controller takes over.
-- Mario vs. Luigi and the campaign stay at one player per PC.
+- Mario vs. Luigi stays at one player per PC.
 
 ## Getting connected
 The PCs talk only to each other. There is no server of ours, no account and nothing in between.

@@ -1,6 +1,6 @@
 extends Node
 ## Plays a friend match with the whole program, from the menu to the result screen. Start it twice:
-##   VD_ROLE=host|guest  VD_OUT=folder of this copy  VD_MEET=file for the invitation  VD_ROM=path of the ROM
+##   VD_ROLE=host|guest|guest2|guest3  VD_OUT=folder of this copy  VD_MEET=file for the invitation  VD_ROM=path of the ROM
 ##   VD_BAD="75 5 0.02"  simulated connection: one way delay ms, average jitter ms, loss
 ##   VD_DELUXE=1              co-op in the Deluxe mode
 ##   VD_CASE=match (default)  menu to result, rematch to the second result, leave
@@ -12,6 +12,7 @@ extends Node
 ##           stalls                  the guest's display stands still again and again for 100 to 500 ms
 ##           coop                    the campaign in file 2 of the host (VD_SAVE = a .sav for his folder): into a level, then both
 ##                                   pick each other up and throw for VD_SECONDS (60)
+##   VD_PCS=2 to 4 co-op with so many programs     VD_SEATS=1 to 3 players at this one     VD_ALL=2 to 4 players at all of them
 ##   VD_MASH=1 wild buttons in the match
 ##   VD_MATCHES=2 how many matches in a row     VD_LOOK=classic|deluxe     VD_FPS=60 picture rate of this copy
 ## Exit code 0 when the result screen came, both programs stayed equal and the player's save files were left alone.
@@ -31,6 +32,10 @@ const RESULT := 10
 const PLACES := {"cable2": 2.0, "cable20": 20.0, "cable40": 40.0}
 
 var role := OS.get_environment("VD_ROLE")
+var pc := maxi(0, ["host", "guest", "guest2", "guest3"].find(role))
+var pcs := maxi(2, int(OS.get_environment("VD_PCS")))
+var seats := maxi(1, int(OS.get_environment("VD_SEATS")))
+var all := maxi(pcs, int(OS.get_environment("VD_ALL")))
 var out := OS.get_environment("VD_OUT")
 var meet := OS.get_environment("VD_MEET")
 var app: UiApp
@@ -45,19 +50,25 @@ var began_at := Time.get_ticks_msec()
 
 
 ## A controller that the controller thread of the core does not know, so its buttons come from here.
+## Several players at this PC: one controller each, more[0] is that of the second one.
 class FakePad extends RefCounted:
 	var bits := 0
-	func pads() -> Array[int]: return [0]
+	var more: Array[int] = []
+	func pads() -> Array[int]:
+		var out: Array[int] = []
+		out.assign(range(1 + more.size()))
+		return out
 	func pad_name(_i: int) -> String: return "PS5 Controller"
 	func pad_guid(_i: int) -> String: return "test"
 	func pad_info(_i: int) -> Dictionary: return {"vendor_id": 0x054c}
 	func key(_code: int) -> bool: return false
-	func button(_i: int, n: int) -> bool:
-		if bits == 0:
+	func button(i: int, n: int) -> bool:
+		var held := bits if i == 0 else more[i - 1]
+		if held == 0:
 			return false
 		var profile: CoreProfile = CoreInput.shared().devices.filter(func(d: CoreDevice) -> bool: return d.kind == CoreNames.PLAYSTATION)[0].profile
-		for i in 12:                       # the first 12 actions are the DS buttons, in the order of their bits
-			if bits >> i & 1 and "b%d" % n in [profile.binding(CoreNames.ACTIONS[i], 0), profile.binding(CoreNames.ACTIONS[i], 1)]:
+		for k in 12:                       # the first 12 actions are the DS buttons, in the order of their bits
+			if held >> k & 1 and "b%d" % n in [profile.binding(CoreNames.ACTIONS[k], 0), profile.binding(CoreNames.ACTIONS[k], 1)]:
 				return true
 		return false
 	func axis(_i: int, _n: int) -> float: return 0.0
@@ -108,6 +119,7 @@ func _ready() -> void:
 	CoreProfile.folder = out + "/user/controls"
 	CoreOptions.settings_file = out + "/user/core_options.cfg"
 	DirAccess.make_dir_recursive_absolute(out + "/user")
+	pad.more.resize(seats - 1)
 	CoreInput._shared = CoreInput.new()
 	CoreInput._shared.start(pad, null)
 	app = (load("res://scenes/ui/main.tscn") as PackedScene).instantiate()
@@ -128,7 +140,7 @@ func _play() -> void:
 	await get_tree().create_timer(0.5).timeout
 	var menu: MainMenu = app.stack[0]
 	var o := menu.online
-	o.p.player_name = "Anna" if role == "host" else "Ben"
+	o.p.player_name = NAMES[pc]
 	if not check(o.p.why_not() == "", "direct play can be chosen " + o.p.why_not()):
 		return
 	if role == "host" and what == "coop":
@@ -137,7 +149,7 @@ func _play() -> void:
 			DirAccess.copy_absolute(OS.get_environment("VD_SAVE"), SaveVault.path(files))
 			check(SaveVault.copy_file(files, 0, 1) and SaveVault.file_text(files, 1) != "", "file 2 of the host holds a game")
 		menu.sel = 2
-		for k in 5 if files == "deluxe" else 2:
+		for k in 4 if files == "deluxe" else 1:           # co-op with file 1 is chosen at first
 			o.nav(&"right")
 		check(o.game == 1 and o.file == 1 and o.deluxe == (files == "deluxe"), "co-op with file 2 is chosen")
 	if role == "host":
@@ -146,15 +158,16 @@ func _play() -> void:
 		if not await until("the room is open", 20.0, func() -> bool: return o.page == MenuOnline.Page.ROOM and o.p.invitation() != ""):
 			return say("problem: " + o.problem)
 		_bad(o)
-		var f := FileAccess.open(meet + ".new", FileAccess.WRITE)
-		f.store_string(o.p.invitation())
-		f.close()
-		DirAccess.rename_absolute(meet + ".new", meet)
+		for k in range(pcs - 1, 0, -1):                  # everybody gets his own
+			var f := FileAccess.open(meet + ".new", FileAccess.WRITE)
+			f.store_string(o.p.invitation(k))
+			f.close()
+			DirAccess.rename_absolute(meet + ".new", _meet(k))
 	else:
-		if not await until("an invitation came", 1500.0, func() -> bool: return FileAccess.file_exists(meet)):
+		if not await until("an invitation came", 1500.0, func() -> bool: return FileAccess.file_exists(_meet(pc))):
 			return
 		menu.sel = 1
-		var text := FileAccess.get_file_as_string(meet)
+		var text := FileAccess.get_file_as_string(_meet(pc))
 		if what == "wrong_text":
 			text = text.left(6) + ("B" if text[6] == "A" else "A") + text.substr(7)
 		o.paste(text)
@@ -174,13 +187,20 @@ func _play() -> void:
 		await get_tree().create_timer(25.0).timeout
 		check(o.p.members.size() == 1 and o.page == MenuOnline.Page.ROOM, "the host's room is still open and empty")
 		return
-	if not await until("both are in the room", 1500.0, func() -> bool: return o.page == MenuOnline.Page.ROOM and o.p.members.size() == 2):
+	if not await until("%d programs are in the room" % pcs, 1500.0, func() -> bool: return o.page == MenuOnline.Page.ROOM and o.p.members.size() == pcs):
 		return say("problem: %s %s" % [o.problem, o.p.link.status()])
-	check(o.p.members[0].name == "Anna" and o.p.members[1].name == "Ben", "both names are right")
+	check(range(pcs).all(func(i: int) -> bool: return o.p.members[i].name == NAMES[i]), "all names are right")
+	if all > 2:
+		for k in seats - 1:
+			o.nav(&"right")
+			await until("player %d of this PC has a seat" % (k + 2), 10.0, func() -> bool: return o.p.own_seats() == k + 2)
+		await until("%d players are in the room" % all, 60.0, func() -> bool: return o.p.players() == all)
+		await shot("0_seats")
 	o.press_room()                                       # ready
-	await until("everybody is ready", 10.0, func() -> bool: return o.all_ready())
+	await until("everybody is ready", 60.0, func() -> bool: return o.all_ready())
 	await shot("1_room")
 	if role == "host":
+		if pcs > 2: await get_tree().create_timer(1.0).timeout
 		o.press_room()                                   # start
 	if what in ["version", "rom"]:
 		if role == "host":
@@ -202,8 +222,9 @@ func _play() -> void:
 		_look()
 		await shot("4_coop")
 		var link: NetLink = app.online_with.link if app.online_with else null
-		if role == "host" and link:             # the guest leaves first, and the host must be told at once
-			await until("the host is told that the guest left", 15.0, func() -> bool: return app.view.game == null)
+		if role != "guest" and link:             # the first guest leaves, and the others must be told at once
+			await until("this program is told that the guest left", 15.0, func() -> bool: return app.view.game == null)
+			if role != "host": _no_files()
 			say("message: " + str(app.stack[-1].get("text")) if app.stack.size() else "")
 			return
 		if link:
@@ -212,6 +233,7 @@ func _play() -> void:
 		app.leave_game()
 		await get_tree().create_timer(0.5).timeout
 		check(app.view.game == null and app.stack.size() > 0, "back in the menu")
+		_no_files()
 		return
 	for i in matches:
 		if not await _match(i):
@@ -236,6 +258,19 @@ func _play() -> void:
 	DirAccess.remove_absolute(meet)
 
 
+const NAMES := ["Anna", "Ben", "Cora", "Dan"]
+
+
+## Every guest gets a file with his own invitation.
+func _meet(k: int) -> String: return meet if k == 1 else "%s%d" % [meet, k]
+
+
+## Co-op goes on in the host's file. The others keep none.
+func _no_files() -> void:
+	var saves := DirAccess.get_files_at(SaveVault.folder) if DirAccess.dir_exists_absolute(SaveVault.folder) else PackedStringArray()
+	check(saves.is_empty(), "no save file was written here %s" % saves)
+
+
 func _bad(o: MenuOnline) -> void:
 	if what == "wrong_text":
 		return
@@ -243,13 +278,14 @@ func _bad(o: MenuOnline) -> void:
 		check(o.p.link.command("simulate " + OS.get_environment("VD_BAD")), "simulated connection " + OS.get_environment("VD_BAD"))
 
 
-## The campaign for two: the map, a level, and then grabbing and throwing without a pause. Buttons go by the steps of the game.
+## The campaign for 2 to 4: the map, a level, and then grabbing and throwing without a pause. Buttons go by the steps of the game.
 func _together() -> void:
 	var seconds := maxi(20, int(OS.get_environment("VD_SECONDS")) if OS.get_environment("VD_SECONDS") != "" else 60)
 	var kind := -1
 	var began := 0
 	var levels := 0
 	var lifted := 0
+	var known := false
 	var played := 0
 	var last := 0
 	var end := Time.get_ticks_msec() + (seconds + 90) * 1000
@@ -267,21 +303,28 @@ func _together() -> void:
 			levels += int(kind == 3)
 		var at := step - began
 		pad.bits = 0
+		pad.more.fill(0)
 		if kind == 9 and role == "host" and at > 300:       # on the map: start the course under the players, else go right first
 			pad.bits = A if at % 120 < 5 else RIGHT if at % 240 in range(60, 68) else 0
 		if kind == 3 and at > 60:
 			played += maxi(0, mini(step - last, 10))
-			var both: Array = s.get("players", [])
-			if both.size() == 2:
-				var me := 0 if role == "host" else 1
-				var dx: float = both[1 - me].x - both[me].x
-				var dy: float = both[1 - me].y - both[me].y
-				lifted += int(absf(dx) < 3 * 4096 and absf(dy) > 10 * 4096 and absf(dy) < 40 * 4096)
-				var turn := (step / 90 + me) % 2 == 0           # one after the other
-				if turn:
-					pad.bits = (RIGHT if dx > 0 else LEFT) | (Y if step % 90 > 20 else 0)
-				elif step % 47 < 4:
-					pad.bits = A
+			var list: Array = s.get("players", [])
+			if list.size() == all:
+				var above := false
+				for k in seats:
+					var me := app.view.st.me + k
+					var next := (me + 1) % all if (step / 360) % 2 == 0 else (me + all - 1) % all       # whom he runs after
+					var dx: float = list[next].x - list[me].x
+					for q: Dictionary in list: above = above or absf(q.x - list[me].x) < 3 * 4096 and absf(q.y - list[me].y) > 10 * 4096 and absf(q.y - list[me].y) < 40 * 4096
+					var turn := (step / 90 + me) % 2 == 0           # one after the other
+					var press := (RIGHT if dx > 0 else LEFT) | (Y if step % 90 > 20 else 0) if turn else A if step % 47 < 4 else 0
+					if k == 0: pad.bits = press
+					else: pad.more[k - 1] = press
+				lifted += int(above)
+				if played > 300 and not known:
+					known = true
+					check(app.view.st.crew.size() == (all if all > 2 or seats > 1 else 0), "the display shows %d players" % app.view.st.crew.size())
+					if all > 2: check(range(all).all(func(i: int) -> bool: return app.view.st.crew[i].mine == (i - app.view.st.me if i >= app.view.st.me and i < app.view.st.me + seats else -1)), "own players: %d from number %d on" % [seats, app.view.st.me + 1])
 		last = step
 	check(levels > 0 and played >= seconds * 60, "played %d s in %d levels" % [played / 60, levels])
 	check(lifted > 60, "one was above the other in %d pictures" % lifted)
@@ -404,6 +447,7 @@ func _look() -> void:
 		return
 	last_status = s
 	var other: Dictionary = s.players[1 if role == "host" else 0]
+	for q: Dictionary in s.players if s.players.size() > 2 else []: say("  %s: ping %.0f ms, loss %.1f%%, %d seats" % [q.name, q.ping, q.loss * 100.0, q.seats])
 	say("step %d final %d ping %.0f ms loss %.1f%% corrections %d differences %d repairs %d waits %d %s" % [s.step, s.final, other.ping, other.loss * 100.0,
 		s.corrections, s.differences, s.repairs, s.stalls, s.message])
 	if s.differences > 0:

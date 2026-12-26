@@ -780,7 +780,10 @@ static void test_seats() {
     come(d, 3);                                // 2 + 1 + 1, with a hole in the places
     CHECK(until({&a, &b, &d}, 5, [](All &s) { return s[1]->room.seats_all() == 4 && s[2]->room.seats_all() == 4; }));
     CHECK(d.room.seats(0) == 2 && d.room.seats(1) == 1 && d.room.seats(2) == 0 && d.room.seats(3) == 1 && d.room.seats_before(3) == 3);
+    CHECK(until({&a, &b, &d}, 2, [](All &s) { return s[1]->room.member(3).here && s[2]->room.member(1).here && !s[1]->room.member(2).here; }));     // the host tells who is there,
+    CHECK(b.room.member(3).name == "Dan" && d.room.member(1).name == "Ben" && !b.hub.up(3) && !b.room.member(3).ready);                          // also when two friends have no way to each other yet
     b.room.ready = d.room.ready = true;
+    CHECK(until({&a, &b, &d}, 2, [](All &s) { return s[1]->room.member(3).ready && s[2]->room.member(1).ready; }));
     until({&a, &b, &d}, 0.6, [](All &) { return false; });
     a.room.start();
     CHECK(a.room.started() && a.room.players() == 3);

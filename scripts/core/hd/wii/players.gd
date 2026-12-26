@@ -63,11 +63,16 @@ func step(feed) -> void:
 		var r := {"row": i, "name": n, "now": _place(f, i * 24), "last": _place(f, i * 24 + 12), "anims": _anims(l, m, i)}
 		if Library.Table.SAME_BONES.has(n) or Library.Table.BY_CLIPS.has(n) or Library.entry(n).get("player", 0) or Library.entry(n).get("solo", 0): r.group = [r]; bodies.append(r)
 		else: parts.append(r)
-	for r in parts:                   # heads and caps belong to the nearest body
+	for r in parts:                   # heads and caps belong to the nearest body, of several players to one of the same object and colours
 		var best = null
+		var how := INF
 		for b in bodies:
 			if Library.entry(b.name).get("player", 0) != 1: continue
-			if best == null or b.now.origin.distance_to(r.now.origin) < best.now.origin.distance_to(r.now.origin): best = b
+			var far: float = b.now.origin.distance_to(r.now.origin)
+			if m[b.row * MODEL + 2] != m[r.row * MODEL + 2] or m[b.row * MODEL + PAINT] != m[r.row * MODEL + PAINT]: far += 10000.0
+			if far < how:
+				how = far
+				best = b
 		if best: best.group.append(r)
 	var state: PackedInt32Array = l.get("state", PackedInt32Array())
 	var power := map_power if not flat else state[POWER] if state.size() > POWER else 0
