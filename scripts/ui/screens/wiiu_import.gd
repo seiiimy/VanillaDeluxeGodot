@@ -6,6 +6,7 @@ var _done: Callable
 
 
 func _init(done := Callable()) -> void:
+	super() # Attach the base screen's drawing layers.
 	_done = done
 	head = UiText.t("opt.wiiu")
 	text = UiText.t("start.wiiu.busy") % 0
