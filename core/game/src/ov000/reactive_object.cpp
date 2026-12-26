@@ -2441,14 +2441,12 @@ void InitFogAndClearTables(void) {
         gRedCoinCounts[i] = 0;
     }
     k = 0;
-    gPrevEntryViewLeft[0] = k;
-    gPrevEntryViewTop[0] = k;
-    gPrevEntryEdgeX[0] = k;
-    gPrevEntryEdgeY[0] = k;
-    gPrevEntryViewLeft[1] = k;
-    gPrevEntryViewTop[1] = k;
-    gPrevEntryEdgeX[1] = k;
-    gPrevEntryEdgeY[1] = k;
+    for (i = 0; i < PLAYER_SLOTS; i++) {  // PORT: coop
+        gPrevEntryViewLeft[i] = k;
+        gPrevEntryViewTop[i] = k;
+        gPrevEntryEdgeX[i] = k;
+        gPrevEntryEdgeY[i] = k;
+    }
     gHorizontalLimit = k;
     gUnreadClearedAtCourseInit = k;
     gBombMenboAndWYouganActiveCount = k;

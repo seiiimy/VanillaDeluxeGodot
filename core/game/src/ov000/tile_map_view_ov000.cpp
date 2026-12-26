@@ -2222,6 +2222,7 @@ void TileMapView::InsertSortedScrollEdge(s32 edge, s32 isLeft, u8 regionIndex, s
     s16 i;
     s16 j;
 
+    if (slotIndex > 1) return;  // PORT: coop, there is room for two, and nothing reads them
     if (isLeft != 0) {
         for (i = 0; i < 4; i++) {
             if (edge <= mRegionScrollEdges[regionIndex].mLeftEdges[i][slotIndex]) {
@@ -3369,6 +3370,11 @@ void TileMapView::StartPathScroll(u32 pathCode, u16 rectId) {
         }
         mPathScroll[0].mTargetPoint = element;
         mPathScroll[1].mTargetPoint = element;
+    }
+    for (s32 i = 2; i < coop_slots(); i++) {  // PORT: coop, the picture pushes players 3 and 4, too
+        mPathScroll[i] = mPathScroll[0];
+        gPathScrollNextPointIndex[i] = 1;
+        mUnk_5a4[i] = 0;
     }
 }
 
@@ -7001,8 +7007,7 @@ void TileMapView::LoadFilesAndUploadBgPalettes() {
         MIi_CpuClear16(0, block, 0x4000);
         gTileChangeFlagTables[3] = (u16 *) block;
     }
-    gScrollCatchUpRequested[0] = 0;
-    gScrollCatchUpRequested[1] = 0;
+    for (i = 0; i < PLAYER_SLOTS; i++) gScrollCatchUpRequested[i] = 0;  // PORT: coop
     gFirstBg1LineScrollBuffer = NULL;
     gSecondBg1LineScrollBuffer = NULL;
     gFirstBg3LineScrollBuffer = NULL;

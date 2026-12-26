@@ -267,8 +267,7 @@ BOOL PathFollower::AdvanceAlongPath(s32 *argument) {
 void ResetPathProgress(void) {
     s32 i;
     gPathTotalLength = 0;
-    gSlotProgress[0] = -1;
-    gSlotProgress[1] = -1;
+    for (i = 0; i < PLAYER_SLOTS; i++) gSlotProgress[i] = -1;  // PORT: coop
     for (i = 0; i < 16; i++) {
         gPathEntries[i].mLength = 0;
         gPathEntries[i].mStartOffset = 0;
