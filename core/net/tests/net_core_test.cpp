@@ -200,9 +200,9 @@ static bool prepare(void *, const Setup &) {
         hw_shutdown();
         hw_save_writes = 0;                  // only a count for the display: the one thing that an earlier game may leave
         if (hw_save_set(blank, sizeof blank) || hw_boot(sRom.data(), (uint32_t) sRom.size()) || core_start(0, 0, CORE_START_NEW)) return false;
-        CoopSession session = {COOP_CAMPAIGN, sPlayers, sOwnCamera ? sFirst : 0, COOP_START_MAP, 1, 0, {}, {}};
+        CoopSession session = {COOP_CAMPAIGN, sPlayers, sOwnCamera && sPlayers == 2 ? sFirst : 0, COOP_START_MAP, 1, 0, {}, {}};
         session.rules.deluxe = sDeluxe;
-        if (sOwnCamera) session.rules.camera = COOP_CAMERA_OWN;
+        if (sOwnCamera && sPlayers == 2) session.rules.camera = COOP_CAMERA_OWN;
         if (coop_start(&session)) return false;
     }
     int after_start = 0, scene = -1, since = 0, count[400] = {};

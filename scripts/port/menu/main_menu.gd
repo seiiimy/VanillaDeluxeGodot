@@ -240,7 +240,6 @@ func _look_ahead() -> void:
 
 ## Makes the pieces again after a change. One with the same `sig` as before looks the same, so its drawing is kept.
 func _build() -> void:
-	_sizes.clear()
 	var old := {}
 	for p in pieces:
 		if p.sig == null or old.has(p.sig):
@@ -261,12 +260,19 @@ func _build() -> void:
 			part = UiPart.new()
 			_new.add_child(part)
 			_new.move_child(part, i)
-		part.draw_it = func(): (p.draw as Callable).call(MenuDraw.on(part, k))
+		part.draw_it = func():
+			part.set_meta(&"figures", [])
+			(p.draw as Callable).call(MenuDraw.on(part, k))
 		p.part = part
 	for part: UiPart in old.values():
 		part.free()
-	for v: Dictionary in _live.values():      # the ones this screen draws switch themselves on again
-		v.sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	var shown := {}                           # figures on pieces that stay as they are. The others are switched on when they are drawn
+	for p in pieces:
+		for key: String in p.part.get_meta(&"figures", []): shown[key] = true
+	for key: String in _live:
+		if shown.has(key): continue
+		_live[key].sv.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		_sizes.erase(key)
 	var keys := {}
 	for p in pieces:
 		if p.key != "":
@@ -510,7 +516,7 @@ func _character(who: int, px: int, cam := 34.0, cam_y := 14.0) -> Dictionary:
 		att.add_child(top)
 		var wait := "wait" if who == 0 else "L_wait"
 		v = {"sv": sv, "skel": skel, "anim": anim, "rests": body.bones.map(func(b): return b.rest), "name": wait,
-			"frames": int(anim.anims[wait].frames) if anim.anims.has(wait) else 1}
+			"frames": int(anim.anims[wait].frames) if anim.anims.has(wait) else 1, "key": key}
 		_live[key] = v
 	if v.sv.size.x != px:
 		v.sv.size = Vector2i(px, px)
@@ -531,7 +537,7 @@ func _figure(who: int, look: int, px: int, cam: float, cam_y: float) -> Dictiona
 		if body == null: return {}
 		var sv := _viewport(px, cam, Vector3(0, cam_y, 100), 0.55, true)
 		sv.add_child(body)
-		v = {"sv": sv, "own": body}
+		v = {"sv": sv, "own": body, "key": key}
 		_live[key] = v
 	if v.sv.size.x != px: v.sv.size = Vector2i(px, px)
 	return v
@@ -557,6 +563,9 @@ func _draw_character(d: MenuDraw, who: int, ground: Vector2, scale: float, dim: 
 	if v.is_empty():
 		return
 	v.sv.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	if d.ci is UiPart:
+		var on_it: Array = d.ci.get_meta(&"figures", [])
+		if not v.key in on_it: d.ci.set_meta(&"figures", on_it + [v.key])
 	_pose_character(v)
 	d.image(v.sv.get_texture(), Rect2(ground - Vector2(600, 1105) * scale, Vector2(1200, 1200) * scale), Color(0.55, 0.55, 0.6, 0.6) if dim else Color.WHITE)
 
