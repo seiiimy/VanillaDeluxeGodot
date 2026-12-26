@@ -59,7 +59,7 @@ int main(int argc, char **argv) {
     if (core_start(0, 0, CORE_START_CONTINUE) || coop_start(&session) || state_open(STATE_MAX_SAVES)) return printf("cannot start\n"), 2;
     AheadConfig c = {};
     c.rate = RATE, c.show = 2, c.back = 20, c.local = 1, c.remote = 2, c.run = run;
-    sound_show_own(0);
+    sound_show_own(1);
     int64_t now = RATE;
     if (ahead_start(&c, now + RATE / 60)) return 2;
     struct Event { int64_t time; uint32_t step, pad; };

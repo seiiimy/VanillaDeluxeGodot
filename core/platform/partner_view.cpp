@@ -41,7 +41,7 @@ struct PartnerView {
     Thing thing[THINGS];
     double lag;                     // steps between the present and the confirmed step, the recent worst case
     uint32_t drawing;
-    ActorResult result[2];
+    ActorResult result[ACTOR_PLAYERS];
     bool results;
 };
 
@@ -57,12 +57,7 @@ const ActorRecord *find(const ActorStep *s, uint32_t id) {
             if (s->actor[i].id == id) return &s->actor[i];
     return nullptr;
 }
-const ActorRecord *player(const ActorStep *s, int slot) {
-    if (s)
-        for (int i = 0; i < s->count; i++)
-            if (s->actor[i].slot == slot + 1) return &s->actor[i];
-    return nullptr;
-}
+bool among(const ActorRecord *a, uint32_t players) { return a && a->slot && (players >> (a->slot - 1) & 1); }
 Thing *thing_of(PartnerView *v, uint32_t id, bool add) {
     Thing *empty = nullptr;
     for (uint32_t k = 0; k < THINGS; k++) {
@@ -84,6 +79,18 @@ double apart(const PartnerView *v, double ax, double ay, double bx, double by) {
         if (dx > ring - dx) dx = ring - dx;
     }
     return hypot(dx, ay - by) / PIXEL;
+}
+
+// Distance to the nearest of these players (one bit each), below 0 when none of them is there
+double nearest_of(const PartnerView *v, const ActorStep *s, uint32_t players, double x, double y) {
+    double best = -1;
+    if (s)
+        for (int i = 0; i < s->count; i++) {
+            if (!among(&s->actor[i], players)) continue;
+            const double d = apart(v, s->actor[i].x, s->actor[i].y, x, y);
+            if (best < 0 || d < best) best = d;
+        }
+    return best;
 }
 
 // The way of a thing at the moment tau. False when it does not exist there.
@@ -152,7 +159,7 @@ void partner_put(PartnerView *v, const ActorStep *s) {
     if ((int32_t) (s->step - v->newest) > 0 || !v->newest) v->newest = s->step;
 }
 
-int partner_draw(PartnerView *v, double present, uint32_t confirmed, int own, double ms, ViewActor *out) {
+int partner_draw(PartnerView *v, double present, uint32_t confirmed, uint32_t own, double ms, ViewActor *out) {
     const PartnerRules &r = v->rules;
     v->drawing++;
     if (!(ms > 0)) ms = 1;
@@ -168,7 +175,6 @@ int partner_draw(PartnerView *v, double present, uint32_t confirmed, int own, do
     const ActorStep *a = step_of(v, now), *b = step_of(v, now + 1);
     if (!a) a = b;
     if (!a) return 0;
-    const ActorRecord *me = player(a, own);
     // The game numbers things in the order in which they come. After a correction the same thing may have another number.
     for (Thing &t : v->thing) {
         if (!t.id || !t.drawn || t.held.slot || find(a, t.id) || find(b, t.id)) continue;
@@ -204,13 +210,13 @@ int partner_draw(PartnerView *v, double present, uint32_t confirmed, int own, do
         if (!t) continue;
         const ActorRecord *here = find(a, t->id);
         if (!here && b) here = find(b, t->id);
-        const bool mine = here && here->slot == own + 1;
+        const bool mine = among(here, own);
 
         // 1. The delay that the distance asks for
         double target = 0;
-        if (!mine && me && r.far_px > 0) {
-            const double x = here ? here->x : t->shown[0], y = here ? here->y : t->shown[1];
-            target = full * ease((apart(v, x, y, me->x, me->y) - r.near_px) / (r.far_px - r.near_px));
+        if (!mine && r.far_px > 0) {
+            const double x = here ? here->x : t->shown[0], y = here ? here->y : t->shown[1], away = nearest_of(v, a, own, x, y);
+            if (away >= 0) target = full * ease((away - r.near_px) / (r.far_px - r.near_px));
         }
         if (!t->drawn) t->delay = target;
         else if (target > t->delay) t->delay = fmin(target, t->delay + steps * r.speed);
@@ -256,13 +262,13 @@ int partner_draw(PartnerView *v, double present, uint32_t confirmed, int own, do
         const uint32_t k = (uint32_t) floor(tau);
         // 4. Coming and going of things that a partner can still change
         if (r.hold && !mine) {
-            const ActorRecord *he = player(step_of(v, k + 1), 1 - own);
+            const ActorStep *then = step_of(v, k + 1);
             const bool uncertain = (int32_t) (k + 1 - confirmed) > 0;
             if (!exists && t->drawn && uncertain) {
                 if (!t->gone) t->gone = k + 1;
                 const double reach = r.reach_px + 4.0 * (double) (int32_t) (k + 1 - confirmed);
-                const bool near = he && apart(v, he->x, he->y, t->shown[0], t->shown[1]) <= reach;
-                if (near) {
+                const double d = nearest_of(v, then, ~own, t->shown[0], t->shown[1]);
+                if (d >= 0 && d <= reach) {
                     out[count++] = {t->id, VIEW_HELD, tau, t->shown[0], t->shown[1], t->shown[2], {t->shown[0], t->shown[1], t->shown[2]}, &t->held, &t->held};
                     t->tau = tau;
                     memset(t->speed, 0, sizeof t->speed);
@@ -270,8 +276,8 @@ int partner_draw(PartnerView *v, double present, uint32_t confirmed, int own, do
                     continue;
                 }
             }
-            if (exists && !t->drawn && uncertain && !find(step_of(v, confirmed), t->id) && he && from->slot == 0 &&
-                apart(v, he->x, he->y, at[0], at[1]) <= r.reach_px + 4.0 * (double) (int32_t) (k + 1 - confirmed)) {
+            const double far = exists && !t->drawn && uncertain && from->slot == 0 && !find(step_of(v, confirmed), t->id) ? nearest_of(v, then, ~own, at[0], at[1]) : -1;
+            if (far >= 0 && far <= r.reach_px + 4.0 * (double) (int32_t) (k + 1 - confirmed)) {
                 t->id = 0;                        // not certain that it ever comes to be
                 continue;
             }
@@ -303,17 +309,21 @@ int partner_draw(PartnerView *v, double present, uint32_t confirmed, int own, do
 
     // Counters: a change shows at once when the partner is far away, else when it is confirmed
     const ActorStep *certain = step_of(v, confirmed);
-    const ActorRecord *he = player(a, 1 - own);
-    const bool involved = me && he && apart(v, me->x, me->y, he->x, he->y) <= r.reach_px + 4.0 * behind + 4.0 * behind;
-    for (int p = 0; p < 2; p++) {
-        const ActorStep *s = r.hold && (p != own || involved) && certain ? certain : a;
+    bool involved = false;
+    for (int i = 0; i < a->count; i++) {
+        if (!among(&a->actor[i], own)) continue;
+        const double d = nearest_of(v, a, ~own, a->actor[i].x, a->actor[i].y);
+        involved |= d >= 0 && d <= r.reach_px + 4.0 * behind + 4.0 * behind;
+    }
+    for (int p = 0; p < ACTOR_PLAYERS; p++) {
+        const ActorStep *s = r.hold && (!(own >> p & 1) || involved) && certain ? certain : a;
         v->result[p] = s->result[p];
     }
     v->results = true;
     return count;
 }
 
-void partner_results(const PartnerView *v, ActorResult out[2]) { memcpy(out, v->result, sizeof v->result); }
+void partner_results(const PartnerView *v, ActorResult out[ACTOR_PLAYERS]) { memcpy(out, v->result, sizeof v->result); }
 
 double partner_delay(const PartnerView *v, uint32_t id) {
     for (const Thing &t : v->thing)

@@ -1,6 +1,7 @@
 // Whose sound is it? Online a sound that comes from the partner waits until it is certain, the player's own is heard at
 // once (host_sound.h). Each sound command is marked when the game makes it, by the object that runs at that moment.
 #include "ov010/slot_player.h"
+#include "coop.h"
 #include "platform.h"
 #include "types.h"
 #include "autoload_2/process_create_delete.h"
@@ -20,21 +21,21 @@ static u8 sOwner[256];         // for each record of sCommandArray
 static s32 owner_now(void) {
     Process *p = (Process *) hw_running_object;
     if (p == NULL || gCurrentKind != 3) return 0;
-    SlotPlayer *one = GetObjectBySlot(0), *two = GetObjectBySlot(1);
-    if ((void *) p == (void *) one) return 1;
-    if ((void *) p == (void *) two) return 2;
-    if (p->mCategory != 2 || one == NULL || two == NULL) return 0;
-    // Something else: it belongs to the player who is close to it when the other one is far away.
+    const s32 many = coop_players > 2 ? coop_players : 2;
+    for (s32 i = 0; i < many; i++)
+        if ((void *) p == (void *) GetObjectBySlot(i)) return i + 1;
+    if (p->mCategory != 2) return 0;
+    // Something else: it belongs to the player who is close to it when all others are far away.
     const s32 *at = (const s32 *) p + 0x60 / 4;
-    s32 far[2];
-    for (s32 i = 0; i < 2; i++) {
-        const SlotPlayer *q = i ? two : one;
-        const s32 dx = (at[0] - q->mPos.x) >> 12, dy = (at[1] - q->mPos.y) >> 12;
-        far[i] = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
+    s32 near = 0, others = 0;
+    for (s32 i = 0; i < many; i++) {
+        const SlotPlayer *q = GetObjectBySlot(i);
+        if (q == NULL) return 0;
+        const s32 dx = (at[0] - q->mPos.x) >> 12, dy = (at[1] - q->mPos.y) >> 12, far = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
+        if (far < 96) near = i + 1;
+        if (far <= 192) others++;
     }
-    if (far[0] < 96 && far[1] > 192) return 1;
-    if (far[1] < 96 && far[0] > 192) return 2;
-    return 0;
+    return others == 1 ? near : 0;
 }
 
 extern "C" {

@@ -1,5 +1,6 @@
 // What the display of an online game needs to know about every object after a step, see partner_view.h.
 #include "ov010/slot_player.h"
+#include "coop.h"
 #include "platform.h"
 #include "types.h"
 #include "partner_view.h"
@@ -18,7 +19,9 @@
 
 extern "C" int actors_read(ActorStep *out) {
     out->count = 0;
-    for (u32 i = 0; i < 2; i++) {
+    const u32 many = coop_players > 2 ? coop_players : 2;
+    for (u32 i = 0; i < ACTOR_PLAYERS; i++) out->result[i] = ActorResult();
+    for (u32 i = 0; i < many; i++) {
         ActorResult *r = &out->result[i];
         r->lives = GetSlotLivesRemaining(i);
         r->coins = GetCoinCount(i);
@@ -27,8 +30,9 @@ extern "C" int actors_read(ActorStep *out) {
         r->power = r->hurt = 0;
     }
     if (gCurrentKind != 3) return 0;
-    SlotPlayer *players[2] = {GetObjectBySlot(0), GetObjectBySlot(1)};
-    for (u32 i = 0; i < 2; i++)
+    SlotPlayer *players[ACTOR_PLAYERS] = {};
+    for (u32 i = 0; i < many; i++) players[i] = GetObjectBySlot(i);
+    for (u32 i = 0; i < many; i++)
         if (players[i] != NULL) {
             out->result[i].power = players[i]->mPower;
             out->result[i].hurt = players[i]->mInvulnerableTimer != 0;
@@ -48,7 +52,7 @@ extern "C" int actors_read(ActorStep *out) {
         a->animation = 0;
         a->slot = a->power = a->facing = 0;
         a->state = 0;
-        for (u32 i = 0; i < 2; i++) {
+        for (u32 i = 0; i < many; i++) {
             if ((void *) p != (void *) players[i]) continue;
             SlotPlayer *q = players[i];
             a->slot = i + 1;

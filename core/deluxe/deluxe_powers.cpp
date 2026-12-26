@@ -1,4 +1,5 @@
 #include "deluxe.h"
+#include "coop.h"
 #include "ov010/slot_player.h"
 #include "ov010/content_object.h"
 #include "ov000/reactive_object.h"
@@ -11,6 +12,7 @@
 #include "autoload_2/process_kinds.h"
 
 int deluxe_on;
+static s32 players_now(void) { return coop_players > 2 ? coop_players : 2; }  // the original has two places
 
 enum {
     PIXEL = 0x1000,
@@ -187,7 +189,7 @@ int deluxe_frozen(void *thing) {
         if (s.frozen[i].left == 0 || s.frozen[i].id != o->mId) continue;
         s.frozen[i].seen = s.steps;
         const Collider &c = o->mCollider;
-        for (s32 slot = 0; slot < 2; slot++) {
+        for (s32 slot = 0; slot < players_now(); slot++) {
             SlotPlayer *p = GetObjectBySlot(slot);
             if (p == NULL || p->mActionsBlocked) continue;
             const s32 dx = p->mPos.x - (o->mPos.x + c.mParams.mOffsetX), dy = p->mPos.y + 12 * PIXEL - (o->mPos.y + c.mParams.mOffsetY);
@@ -318,9 +320,9 @@ int deluxe_list(int32_t *out, int max) {
     auto row = [&](s32 what, s32 id, s32 value) {
         if (n < max) out[n * 3] = what, out[n * 3 + 1] = id, out[n * 3 + 2] = value, n++;
     };
-    for (s32 slot = 0; slot < 2; slot++)
+    for (s32 slot = 0; slot < players_now(); slot++)
         if (SlotPlayer *p = GetObjectBySlot(slot)) row(0, (s32) p->mId, p->mPower == SLOT_PLAYER_STATE_POWER_PROJECTILE ? s.player[slot].power : 0);
-    for (s32 slot = 0; slot < 2; slot++) {
+    for (s32 slot = 0; slot < players_now(); slot++) {
         SlotPlayer *p = GetObjectBySlot(slot);
         if (p != NULL && s.player[slot].move != MOVE_NONE) row(3, (s32) p->mId, s.player[slot].move | slot << 4 | (s32) (s.steps - (u32) s.player[slot].since) << 8);
     }

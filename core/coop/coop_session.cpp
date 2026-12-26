@@ -50,7 +50,7 @@ int coop_start(const CoopSession *s) {
     coop_mode = COOP_OFF, coop_players = 1, coop_own = 0, coop_linked = 0;
     if (s == NULL || s->mode == COOP_OFF) return 0;
     if (s->mode != COOP_VERSUS && s->mode != COOP_CAMPAIGN && s->mode != COOP_MINIGAMES) return 1;
-    if (s->players < (s->mode == COOP_MINIGAMES ? 2 : 1) || s->players > (s->mode == COOP_MINIGAMES ? 4 : 2) || (s->mode == COOP_VERSUS && s->players != 2)) return 2;
+    if (s->players < (s->mode == COOP_MINIGAMES ? 2 : 1) || s->players > (s->mode == COOP_VERSUS ? 2 : COOP_MAX_PLAYERS) || (s->mode == COOP_VERSUS && s->players != 2)) return 2;
     if (s->view < 0 || s->view >= s->players) return 3;
     sSession = *s;
     coop_mode = s->mode;

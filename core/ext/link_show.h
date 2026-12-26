@@ -27,7 +27,7 @@ bool link_moment(int64_t time, LinkMoment *out);
 // Online: where to draw everything in the frame that link_moment() just chose, see core/platform/partner_view.h.
 // Returns the number of entries, 0 = not online. ms: time since the last drawn frame.
 int link_partner(double ms, const ViewActor **out);
-void link_partner_results(ActorResult out[2]);
+void link_partner_results(ActorResult out[ACTOR_PLAYERS]);
 void link_partner_rules(const PartnerRules *rules);
 // The partner's models as they stand after `step` (see LinkPast), copied. False = not kept.
 bool link_partner_models(uint32_t step, LinkPast *out);

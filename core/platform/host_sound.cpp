@@ -70,7 +70,8 @@ Log sLog[STEPS];
 Sound sSound[SOUNDS];
 Log *sNow;                  // the step that runs
 uint32_t sHeard, sFinal;    // newest step of each kind that was played
-int sOwn = -1, sNext;
+uint32_t sOwn;
+int sNext;
 bool sOn;
 show::Work sShared;
 SoundShowStats sStats;
@@ -205,7 +206,8 @@ void play(const Told &t, uint32_t made, uint32_t step) {  // made: step of the g
     show::run_command(c);
 }
 
-bool own_sound(const Told &t) { return t.sound >= 0 && sSound[t.sound].owner == sOwn + 1; }
+bool is_own(int owner) { return owner > 0 && (sOwn >> (owner - 1) & 1); }
+bool own_sound(const Told &t) { return t.sound >= 0 && is_own(sSound[t.sound].owner); }
 
 }  // namespace
 
@@ -214,7 +216,7 @@ extern "C" {
 void (*sound_show_heard)(uint32_t, uint32_t, uint32_t, int);
 void (*sound_show_ended)(uint32_t, uint32_t, uint32_t, int);
 
-void sound_show_own(int player) { sOwn = player; }
+void sound_show_own(uint32_t players) { sOwn = players; }
 
 void sound_levels(int music, int effects) {
     const int part[3] = {256, (effects * 256 + 5) / 10, (music * 256 + 5) / 10};
@@ -318,7 +320,7 @@ int sound_show(uint32_t step, uint32_t final, int16_t *stereo, int max_frames) {
             if (t.pass != pass) continue;
             // What belongs to no sound, own sounds, and the end of an own sound when the own player causes it. The end of
             // any other sound waits like its beginning did, so it keeps its full length.
-            if (t.id > 0x0a || (own_sound(t) && (t.id != 1 || t.owner == sOwn + 1))) play(t, step, step);
+            if (t.id > 0x0a || (own_sound(t) && (t.id != 1 || is_own(t.owner)))) play(t, step, step);
         }
         show::players_step(true);
         show::voices_step(true);

@@ -137,11 +137,11 @@ int link_partner(double ms, const ViewActor **out) {
         partner_put(partner, &past.actors);
     }
     // The picture of step k goes from the state after k - 2 to the state after k - 1
-    return partner_draw(partner, (double) (f->ahead.step - 2) + view.share, f->final_step, (int) f->own_player - 1, ms, list);
+    return partner_draw(partner, (double) (f->ahead.step - 2) + view.share, f->final_step, f->own_players, ms, list);
 }
 
-void link_partner_results(ActorResult out[2]) {
-    memset(out, 0, 2 * sizeof *out);
+void link_partner_results(ActorResult out[ACTOR_PLAYERS]) {
+    memset(out, 0, ACTOR_PLAYERS * sizeof *out);
     if (partner) partner_results(partner, out);
 }
 void link_partner_rules(const PartnerRules *rules) {

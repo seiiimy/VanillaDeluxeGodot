@@ -121,7 +121,7 @@ static int replay(double ping, int own, unsigned seed) {  // returns how many st
     c.remote = 2u >> own;
     c.run = run;
     int64_t now = RATE;
-    sound_show_own(own);
+    sound_show_own(1u << own);
     ahead_stamp((uint32_t) own, 0, -1, -1, 1);
     if (ahead_start(&c, now + RATE / 60)) printf("cannot start\n"), exit(2);
     struct Event { int64_t time; int what; uint32_t step, pad; };

@@ -21,11 +21,12 @@ static void *array(LinkPast *p, const char *name, uint32_t type, uint32_t count)
     return p->blob + at;
 }
 
-// The models of one object. The list that step k makes shows the state after step k - 1.
-static void pack_models(LinkPast *p, const gfx3d_list *l, uint32_t object) {
-    int row[16], n = 0, bones = 0;
-    for (int i = 0; i < l->model_count && n < 16; i++)
-        if (l->model[i].object == object) row[n++] = i, bones += l->model[i].bone_count;
+// The models of these objects. The list that step k makes shows the state after step k - 1.
+static void pack_models(LinkPast *p, const gfx3d_list *l, const uint32_t *object, int objects) {
+    int row[32], n = 0, bones = 0;
+    for (int i = 0; i < l->model_count && n < 32; i++)
+        for (int k = 0; k < objects; k++)
+            if (l->model[i].object == object[k]) { row[n++] = i, bones += l->model[i].bone_count; break; }
     if (!n) return;
     int32_t *m = (int32_t *) array(p, "d3_model", LINK_I32, (uint32_t) n * 12);
     float *mf = (float *) array(p, "d3_model_f", LINK_F32, (uint32_t) n * 24);
@@ -73,11 +74,16 @@ extern "C" void host_partner_after(uint32_t step, uint32_t want) {
     actors_read(&p->actors);
     p->arrays = p->used = 0;
     p->partner = 0;
-    const int own = net_own_place();
-    for (int i = 0; i < p->actors.count; i++)
-        if (p->actors.actor[i].slot && p->actors.actor[i].slot != own + 1) p->partner = p->actors.actor[i].id;
-    if ((want & LINK_LIST_3D) && p->partner)
-        if (const gfx3d_list *l = gfx3d_draw_list()) pack_models(p, l, p->partner);
+    const int first = net_own_place() + 1, last = net_own_place() + net_own_seats();    // the players at this PC
+    uint32_t others[4];
+    int n = 0;
+    for (int i = 0; i < p->actors.count && n < 4; i++) {
+        const int slot = p->actors.actor[i].slot;
+        if (slot && (slot < first || slot > last)) others[n++] = p->actors.actor[i].id;
+    }
+    if (n) p->partner = others[0];
+    if ((want & LINK_LIST_3D) && n)
+        if (const gfx3d_list *l = gfx3d_draw_list()) pack_models(p, l, others, n);
     MemoryBarrier();
     InterlockedExchange((volatile LONG *) &p->number, InterlockedIncrement((volatile LONG *) &host_link->past_written));
 }

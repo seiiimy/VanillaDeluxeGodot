@@ -175,7 +175,7 @@ struct Way {
     std::vector<double> pops, excess, delay, error, off, near_delay, touch;
     std::map<uint32_t, ActorRecord> there;  // of the last frame
     std::set<std::pair<uint32_t, uint32_t>> told;
-    ActorResult result[2];
+    ActorResult result[ACTOR_PLAYERS];
     bool have_result = false;
     std::map<uint32_t, double> onset;     // step of a real new action of the partner -> when it was first shown
     std::vector<Shot> strip;
@@ -253,7 +253,7 @@ static void draw(double present, double ms) {
         std::vector<ViewActor> list;
         static ViewActor out[ACTOR_MAX + 32];
         if (w.kind == 2) {
-            const int n = partner_draw(w.view, present, sFinal, sOwn, ms, out);
+            const int n = partner_draw(w.view, present, sFinal, 1u << sOwn, ms, out);
             list.assign(out, out + n);
             partner_results(w.view, w.result);
         } else {

@@ -240,7 +240,7 @@ inline u32 to_byte(u32 v) {
 }
 
 struct Texture {
-    u32 tex, pal;      // key: TEXIMAGE_PARAM without wrap and transform bits, palette base
+    u32 tex, pal;      // key: TEXIMAGE_PARAM without wrap and transform bits, palette base and hw_paint << 16
     int w, h, shift;   // w = 1 << shift
     u32 *px;
     u32 made, used;    // render numbers
@@ -292,7 +292,7 @@ bool changed(const u32 *change, u32 size, u32 from, u32 len, u32 since) {
 const u8 BITS_PER_TEXEL[8] = {0, 8, 2, 4, 8, 2, 8, 16};
 const u16 PAL_ENTRIES[8] = {0, 32, 4, 16, 256, 0, 8, 0};
 
-inline u32 pal_base(const Texture &t) { return t.pal << ((t.tex >> 26 & 7) == 2 ? 3 : 4); }
+inline u32 pal_base(const Texture &t) { return (t.pal & 0x1fff) << ((t.tex >> 26 & 7) == 2 ? 3 : 4); }
 inline u16 pal16(u32 a) { u16 v; memcpy(&v, g_palmem + (a & (PAL_SIZE - 1)), 2); return v; }
 
 bool texture_stale(const Texture &t) {
@@ -337,7 +337,7 @@ void decode_compressed(Texture &t) {
         }
 }
 
-void decode(Texture &t) {
+void decode_plain(Texture &t) {
     const int fmt = t.tex >> 26 & 7, n = t.w * t.h;
     const u32 addr = (t.tex & 0xffff) << 3;
     if (fmt == 5) {
@@ -369,13 +369,36 @@ void decode(Texture &t) {
     }
 }
 
+// Players 3 and 4: the red and the green cloth in yellow (1) or light blue (2). Skin, hair, eyes, trousers and gloves have other
+// hues and stay. A colour is taken as grey plus cloth, so the edges between cloth and white stay soft. 6 bits per colour.
+// scripts/ui/kit/player_look.gd and the shader of the better models do the same with their pictures.
+u32 paint_cloth(u32 px, int who) {
+    static const int TARGET[2][3] = {{256, 205, 13}, {90, 200, 256}};
+    const int c[3] = {(int) (px & 63), (int) (px >> 8 & 63), (int) (px >> 16 & 63)};
+    const bool red = c[0] > c[1] && c[0] > c[2], green = c[1] > c[0] && c[1] > c[2];
+    if (!red && !green) return px;
+    const int one = red ? c[1] : c[0], low = imin(one, c[2]), cloth = c[red ? 0 : 1] - low, off = one > c[2] ? one - c[2] : c[2] - one;
+    const int share = imin((cloth - (red ? 14 : 5)) * 32, 256);  // nearly black or grey: not cloth
+    if (share <= 0 || off * (red ? 6 : 2) > cloth) return px;    // hues up to 10 degrees around red, 30 around green
+    const int much = imin(cloth * (red ? 287 : 486) >> 8, 63);
+    u32 out = px & 0xff000000;
+    for (int i = 0; i < 3; i++) out |= (u32) (c[i] + ((imin(low + (much * TARGET[who - 1][i] >> 8), 63) - c[i]) * share >> 8)) << (i * 8);
+    return out;
+}
+
+void decode(Texture &t) {
+    decode_plain(t);
+    if (const int who = t.pal >> 16 & 3)
+        for (int i = 0; i < t.w * t.h; i++) t.px[i] = paint_cloth(t.px[i], who > 2 ? 2 : who);
+}
+
 Buf<Texture *> g_to_decode;
 
 const Texture *find_texture(u32 tex, u32 pal) {
     int fmt = tex >> 26 & 7;
     if (!fmt) return nullptr;
     tex &= TEX_KEY_MASK;
-    if (fmt == 7) pal = 0;
+    if (fmt == 7) pal &= ~0x1fffu;
     Texture **slot = &g_tex_hash[mix(tex, pal) % TEX_HASH], *t = *slot;
     while (t && (t->tex != tex || t->pal != pal)) t = t->next;
     if (t && t->used == g_render_no) return t;
