@@ -6,6 +6,8 @@
 //   --breaks EVERY,MS  nothing gets through for MS, about every EVERY seconds
 //   --keys FILE        buttons until the level starts, lines "from to BUTTONS" in turns (as core_test)
 //   --versus           Mario vs. Luigi for two: everybody has a character. --keys once per player, lines as in coop_test
+//   --coop             the campaign together, on a new file. --seats A,B,.. players at each PC (default 1 each), --deluxe, --own-camera
+//   --grab SEED        co-op: everybody picks the others up and throws them all the time
 //   --same-view        everybody shows player 1's view: then the complete states can be compared
 //   --driver P         whose buttons move the only player there is (default 0), -1 = both together
 //   --random           wild buttons instead of a person's
@@ -74,7 +76,10 @@ static void read_keys(const char *path) {
 }
 
 static std::vector<uint8_t> sRom;
-static bool sVersus, sSameView, sMinigames;
+static bool sVersus, sSameView, sMinigames, sCoop, sDeluxe, sOwnCamera;
+static int sSeats[MAX_PLAYERS] = {1, 1, 1, 1}, sFirst;       // players at each PC, and the first one of this one
+static unsigned sGrab;
+static std::atomic<uint32_t> sBot[MAX_PLAYERS];
 static int sPlace;
 static int sDriver = 0, sBreakAt = -1;
 static bool sLogOn;
@@ -117,7 +122,7 @@ static void run(const Input in[MAX_PLAYERS]) {
     const uint32_t pad = sDriver < 0 ? (uint32_t) (in[0].pad | in[1].pad | in[2].pad | in[3].pad) : a.pad;
     sPads[0] = in[0].pad;
     sPads[1] = in[1].pad;
-    if (sVersus || sMinigames) {
+    if (sVersus || sMinigames || sCoop) {
         CoopPad pads[COOP_MAX_PLAYERS];
         for (int p = 0; p < COOP_MAX_PLAYERS; p++)
             pads[p] = {in[p].pad, (int16_t) (in[p].touch ? in[p].x : -1), (int16_t) (in[p].touch ? in[p].y : -1)};
@@ -148,6 +153,8 @@ static void look(uint32_t step) {
 static void after(uint32_t step, int shown) {
     if (sBreakHidden) break_game(step);
     if (sMinigames) look(step);
+    if (sGrab)
+        for (int s = 0; s < sSeats[sPlace]; s++) sBot[s] = state_scene() == 3 ? coop_bot_grab(sFirst + s, sGrab) : 0;
     if (!sLogOn) return;
     int at[2][2] = {};
     unsigned size;
@@ -186,6 +193,16 @@ static bool prepare(void *, const Setup &) {
         CoopSession session = {COOP_VERSUS, 2, sSameView ? 0 : sPlace, COOP_START_VERSUS, 1, 0, {}};
         if (coop_start(&session)) return false;
     }
+    if (sCoop) {
+        static uint8_t blank[0x2000];
+        memset(blank, 0xff, sizeof blank);
+        hw_shutdown();
+        if (hw_save_set(blank, sizeof blank) || hw_boot(sRom.data(), (uint32_t) sRom.size()) || core_start(0, 0, CORE_START_NEW)) return false;
+        CoopSession session = {COOP_CAMPAIGN, sPlayers, sOwnCamera ? sFirst : 0, COOP_START_MAP, 1, 0, {}, {}};
+        session.rules.deluxe = sDeluxe;
+        if (sOwnCamera) session.rules.camera = COOP_CAMERA_OWN;
+        if (coop_start(&session)) return false;
+    }
     int after_start = 0, scene = -1, since = 0, count[400] = {};
     const int draw = hw_no_draw;
     hw_no_draw = 1;
@@ -197,7 +214,8 @@ static bool prepare(void *, const Setup &) {
             if (k.kind >= 0 && (k.kind != scene || (k.nth && k.nth != count[scene]))) continue;
             if (at >= k.from && at <= k.to) pads[k.player & 3].buttons |= (uint16_t) k.pad;
         }
-        if (sVersus) coop_step(pads);
+        if (sCoop && scene == 9 && i - since > 200) pads[sPlayers - 1].buttons = (i - since) % 120 < 5 ? PADB_A : (i - since) % 240 / 8 == 8 ? PADB_RIGHT : 0;   // the last one leads
+        if (sVersus || sCoop) coop_step(pads);
         else hw_step(pads[0].buttons, -1, -1);
         if (state_scene() != scene) {
             scene = state_scene();
@@ -245,7 +263,7 @@ struct Person {
 struct Shared {
     Hub hub;
     Session *session;
-    Person *person;
+    std::vector<Person> person;            // one for each player at this PC
     std::atomic<bool> stop{false}, quiet{false};
     std::vector<std::string> presses;
     HANDLE wake;
@@ -264,7 +282,7 @@ static DWORD WINAPI net_thread(void *p) {
         WaitForSingleObject(timer, 20);
         const Micros now = now_us();
         Input in;
-        in.pad = s.quiet ? 0 : s.person->at(now);
+        for (int k = 0; k < sSeats[sPlace]; k++) in.of(k).pad = s.quiet ? 0 : sGrab && sBot[k] ? (uint16_t) sBot[k] : s.person[(size_t) k].at(now);
         if (sMinigames) {
             CoopPad pads[COOP_MAX_PLAYERS];
             players(hw_frame, pads);
@@ -329,6 +347,11 @@ int main(int argc, char **argv) {
         else if (a == "--state") state_file = next();
         else if (a == "--versus") sVersus = true;
         else if (a == "--same-view") sSameView = true;
+        else if (a == "--coop") sCoop = true;
+        else if (a == "--deluxe") sDeluxe = true;
+        else if (a == "--own-camera") sOwnCamera = true;
+        else if (a == "--grab") sGrab = (unsigned) atoi(next());
+        else if (a == "--seats") sscanf(next(), "%d,%d,%d,%d", sSeats, sSeats + 1, sSeats + 2, sSeats + 3);
         else if (a == "--minigames") sMinigames = true, sGame = atoi(next());
         else if (a == "--tour") sTour = 1;
         else if (a == "--results") sWanted = atoi(next());
@@ -338,7 +361,12 @@ int main(int argc, char **argv) {
         else return printf("unknown option %s\n", a.c_str()), 1;
     }
     sPlace = sView = c.local;
-    sPlayers = c.players;
+    sPlayers = 0;
+    for (int p = 0; p < c.players; p++) sPlayers += c.seats[p] = hooks.seats[p] = sSeats[p];
+    for (int p = 0; p < c.local; p++) sFirst += sSeats[p];
+    if (sPlayers > MAX_PLAYERS) return printf("at most four players\n"), 1;
+    void *bots = nullptr;
+    if (sGrab) bots = calloc(1, coop_bot_memory(nullptr)), coop_bot_memory(bots);
     sRom = read_file(argv[1]);
     if (sRom.empty()) return printf("cannot read the ROM\n"), 1;
     timeBeginPeriod(1);
@@ -375,9 +403,8 @@ int main(int argc, char **argv) {
     NetAhead ahead(session, hooks);
     ahead.early_back = early_back;
     sAhead = &ahead;
-    Person person(500 + (uint64_t) c.local, wild);
     s.session = &session;
-    s.person = &person;
+    for (int k = 0; k < sSeats[c.local]; k++) s.person.push_back(Person(500 + (uint64_t) (c.local + 10 * k), wild));
     s.wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     HANDLE thread = CreateThread(nullptr, 0, net_thread, &s, 0, nullptr);
 
