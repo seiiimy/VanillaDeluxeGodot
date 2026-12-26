@@ -81,7 +81,7 @@ How it works, with all numbers: [docs/ONLINE.md](docs/ONLINE.md).
 Xbox, PlayStation, Switch Pro and GameCube adapters. Every button can be changed, for every player.
 
 ## 13 styles, and you can mix them
-Every style changes the whole scenery. All of them are in the game: **Options, Video, Deluxe Style**.
+Every style changes the whole scenery. All of them are in the game: **Options, Video, Deluxe Style**. New installations use **Clean** by default in Deluxe graphics. A style already saved in your options stays selected.
 
 | | | |
 |---|---|---|
