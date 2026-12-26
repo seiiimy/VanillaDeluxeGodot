@@ -152,6 +152,7 @@ def deliver(dest,qa):
     assert "VDCore.xcframework" in pbx and "MARKETING_VERSION = "+VERSION+";" in pbx
     plist=plistlib.loads((ios/"VD104/VD104-Info.plist").read_bytes())
     assert plist["UIFileSharingEnabled"] and plist["LSSupportsOpeningDocumentsInPlace"]
+    assert not any(k.endswith("UsageDescription") and v == "" for k,v in plist.items())
     core=ios/"VD104/dylibs/bin/VDCore.xcframework"
     meta=plistlib.loads((core/"Info.plist").read_bytes())
     assert len(meta["AvailableLibraries"])==2

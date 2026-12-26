@@ -118,6 +118,40 @@ def configure_ios_archive(project, text):
     return text
 
 
+def finalize_ios(out, team):
+    proj=out/"VD104.xcodeproj/project.pbxproj"
+    text=proj.read_text()
+    # Static XCFrameworks belong in Link Binary With Libraries only.
+    ref=re.search(r'(?m)^\s*(\w+) = \{isa = PBXFileReference;[^\n]+name = "VDCore.xcframework";',text)[1]
+    copy_ref=re.search(r'(?m)^\s*(\w+) = \{isa = PBXBuildFile; fileRef = '+ref+r'; [^\n]*CodeSignOnCopy',text)
+    if copy_ref:
+        text=re.sub(r"(?m)^[ \t]*"+copy_ref[1]+r"(?:,| = .*?)$","",text)
+    text=configure_ios_archive(proj, text)
+    if not team:
+        text=re.sub(r"(?m)^[ \t]*(?:DevelopmentTeam|DEVELOPMENT_TEAM) = LOCALTEAM0;\n","",text)
+        opts=out/"VD104/export_options.plist"
+        opts.write_text(opts.read_text().replace("LOCALTEAM0",""),newline="\n")
+    proj.write_text(text,newline="\n")
+    # The player imports local documents and simulates microphone input.
+    # Keep any configured purpose strings, omit only the blank defaults.
+    path = out / "VD104/VD104-Info.plist"
+    info = plistlib.loads(path.read_bytes())
+    for permission in ("NSCameraUsageDescription", "NSPhotoLibraryUsageDescription",
+                       "NSMicrophoneUsageDescription"):
+        if info.get(permission) == "":
+            del info[permission]
+    path.write_bytes(plistlib.dumps(info, sort_keys=False))
+    simulator=(HERE/"simulator.command").read_text().replace("VDTrial","VD104").replace("Trial.nds","Game.nds")
+    simulator=simulator.replace('cd "$(dirname "$0")"', 'cd "$(dirname "$0")"\nbash ./prepare-simulator.command')
+    simulator=simulator.replace('ARCHS="$(uname -m)"', 'ARCHS=arm64 ENABLE_DEBUG_DYLIB=NO')
+    prep=out/"prepare-simulator.command"
+    prep.write_text((HERE/prep.name).read_text(),newline="\n")
+    prep.chmod(0o755)
+    launcher=out/"simulator.command"
+    launcher.write_text(simulator,newline="\n")
+    launcher.chmod(0o755)
+
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("targets",nargs="*",choices=["macos","ios","android","linux","smoke","stage"])
@@ -136,30 +170,9 @@ def main():
         out=OUT / key
         out.mkdir(parents=True,exist_ok=True)
         target=out / {"android":"VD104.apk","linux":"VD104.x86_64"}.get(key,"VD104.zip")
-        engine(args.godot,"--export-release" if key in ("macos","linux") else "--export-debug",key,target)
+        engine(args.godot,"--export-release" if key in ("macos","linux","ios") else "--export-debug",key,target)
         if key=="ios":
-            proj=out/"VD104.xcodeproj/project.pbxproj"
-            text=proj.read_text()
-            # Static XCFrameworks belong in Link Binary With Libraries only.
-            ref=re.search(r'(?m)^\s*(\w+) = \{isa = PBXFileReference;[^\n]+name = "VDCore.xcframework";',text)[1]
-            copy_ref=re.search(r'(?m)^\s*(\w+) = \{isa = PBXBuildFile; fileRef = '+ref+r'; [^\n]*CodeSignOnCopy',text)
-            if copy_ref:
-                text=re.sub(r"(?m)^[ \t]*"+copy_ref[1]+r"(?:,| = .*?)$","",text)
-            text=configure_ios_archive(proj, text)
-            if not team:
-                text=re.sub(r"(?m)^[ \t]*(?:DevelopmentTeam|DEVELOPMENT_TEAM) = LOCALTEAM0;\n","",text)
-                opts=out/"VD104/export_options.plist"
-                opts.write_text(opts.read_text().replace("LOCALTEAM0",""),newline="\n")
-            proj.write_text(text,newline="\n")
-            simulator=(HERE/"simulator.command").read_text().replace("VDTrial","VD104").replace("Trial.nds","Game.nds")
-            simulator=simulator.replace('cd "$(dirname "$0")"', 'cd "$(dirname "$0")"\nbash ./prepare-simulator.command')
-            simulator=simulator.replace('ARCHS="$(uname -m)"', 'ARCHS=arm64 ENABLE_DEBUG_DYLIB=NO')
-            prep=out/"prepare-simulator.command"
-            prep.write_text((HERE/prep.name).read_text(),newline="\n")
-            prep.chmod(0o755)
-            launcher=out/"simulator.command"
-            launcher.write_text(simulator,newline="\n")
-            launcher.chmod(0o755)
+            finalize_ios(out, team)
 
 
 if __name__=="__main__":

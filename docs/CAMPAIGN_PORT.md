@@ -107,7 +107,7 @@ The Apple compatibility harness uses the two game dylibs from this build and lin
 
 ## Apple builds
 
-The Xcode Archive action uses Release. The project explicitly exports the static Godot entry point and preserves external symbols during stripping. Verify the **exported IPA**, since a successful archive can still lose the entry point. On a Mac, unpack it into a fresh folder and run the checks there.
+The iOS device project uses Godot's release template and the Xcode Archive action uses Release. The project explicitly exports the static Godot entry point and preserves external symbols during stripping. Verify the **exported IPA**, since a successful archive can still lose the entry point. On a Mac, unpack it into a fresh folder and run the checks there.
 
 ```sh
 codesign --verify --strict --deep Payload/VD104.app
