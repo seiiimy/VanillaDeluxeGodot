@@ -12,6 +12,7 @@ var model: Model
 var materials: Array[ShaderMaterial] = []
 var size := 1.0                   # model units per DS model unit
 var spin := Vector2.ZERO           # turn of the parts that hang on a head (propeller), one step ago and now
+var neck_shift := [Vector3.ZERO, Vector3.ZERO]  # accumulated body offsets, last and now
 var _single := false
 var _partner := PackedInt32Array()  # bone -> bone of the DS model, -1 = none
 var _more := PackedVector3Array()   # how the joint sits on its parent, compared with the DS, in DS units
@@ -83,6 +84,7 @@ func pose(bones: PackedFloat32Array, at: int, last_shift: Vector3, now_shift: Ve
 func _row(row: int, b: PackedFloat32Array, at: int, shift: Vector3) -> void:
 	var inv := model.data.bind_inv
 	var moved := PackedVector3Array()
+	var neck := model.data.bone("face_1") if not _single else -1
 	var place: Array[Transform3D] = []
 	for i in _partner.size():
 		var p := model.data.bone_parent[i]
@@ -100,6 +102,7 @@ func _row(row: int, b: PackedFloat32Array, at: int, shift: Vector3) -> void:
 			add = moved[p]
 			if _more[i] != Vector3.ZERO: add += place[p].basis * _more[i]
 		place.append(t); moved.append(add)
+		if i == neck: neck_shift[row - LAST] = add
 		var m := t.basis * inv[i].basis
 		var at3 := t.origin + add + shift
 		var o := (row * _w + i * 3) * 4

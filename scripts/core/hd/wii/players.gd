@@ -101,7 +101,12 @@ func step(feed) -> void:
 			var id := "%s|%d" % [r.key, used[r.key]]
 			hide[r.row] = true; r.id = id
 			if r.live:
-				_live(id, r, l, m, now, last, FIRE if skins.get(b.row, power == FIRE) else 0)
+				var part_now := now; var part_last := last
+				if r.row != b.row and b.has("id") and _parts.has(b.id) and _parts[b.id].get("live", false):
+					var body_pose: LivePose = _parts[b.id].character
+					part_last += body_pose.neck_shift[0]
+					part_now += body_pose.neck_shift[1]
+				_live(id, r, l, m, part_now, part_last, FIRE if skins.get(b.row, power == FIRE) else 0)
 				_parts[id].character.set_instance_shader_parameter("hd_flash", flash if hit.has(r.row) else Color(0, 0, 0, 0))
 				_note(_parts[id], m[r.row * MODEL + 2], feed)
 				if gone: _parts[id].character.visible = false
