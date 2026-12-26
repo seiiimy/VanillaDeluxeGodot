@@ -253,7 +253,7 @@ const TABLES := {"en": {
 	"hud.own_menu": "Choose File %d once more here. Direct start is coming later.",
 	"hud.nostart": "The game could not start.",
 	"start.blocked": "Windows blocked the game", "start.control.open": "Open Windows Security",
-	"start.control": "Smart App Control in Windows 11 does not know nsmb_core.exe yet and did not let it start (Windows error 4551).\n\nFirst try: right-click the downloaded zip, Properties, tick Unblock, OK. Then unpack it again into a new folder.\n\nIf that does not help: Windows Security, App & browser control, Smart App Control settings, Off. This turns it off for all programs. Some PCs can only turn it on again with a reset of Windows.",
+	"start.control": "Smart App Control in Windows 11 does not know nsmb_core.exe yet (Windows error 4551).\n\nTry this first: right-click the downloaded zip, Properties, Unblock, OK. Unpack it again.\n\nIf that does not help: Windows Security, App & browser control, Smart App Control settings, Off. This turns it off for all programs. Some PCs cannot turn it on again without a reset.",
 	"start.scanner": "nsmb_core.exe is missing or may not start. A virus scanner has probably removed or blocked it.\n\nWindows Security, Virus & threat protection, Protection history shows it: choose Restore or Allow there. Then unpack the downloaded zip again.",
 	"bug.title": "Report a Bug", "bug.send": "Send", "bug.cancel": "Cancel", "bug.open": "Report a Bug",
 	"bug.hint": "What went wrong? Just type it here. You can also send it without a text.",

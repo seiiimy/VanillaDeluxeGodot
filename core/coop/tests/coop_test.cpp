@@ -27,6 +27,7 @@
 //   --power N          both wear this when the level starts
 //   --tour E0,E1,...   goes through all areas of the level by the game's own way through doors, and to the first two again. En is an
 //                      entrance of area n. Prints the least free memory of every area
+//   --from STEP        goes back only from this step on
 //   --twice            plays everything a second time and compares the complete memory byte by byte
 //   --rollback N       after every step beyond 60: goes back N steps and plays them again; the state must be the same
 // At the end: one line with coop_hash and the hash of the complete memory.
@@ -278,7 +279,7 @@ int main(int argc, char **argv) {
     auto &r = session.rules;
     int steps = 600, every = 0, files = 0, logEvery = 0, back = 0;
     bool verbose = false, twice = false, watch = false;
-    int power = -1, hold = -1;
+    int power = -1, hold = -1, from = 0;
     int objectsAt = -1;
     std::string prefix, hashPath, savePath, goalPrefix;
     int goalAt = -1;
@@ -329,6 +330,7 @@ int main(int argc, char **argv) {
         else if (a == "--tour") for (char *w = strtok((char *) next(), ","); w; w = strtok(nullptr, ",")) sTour.push_back(atoi(w));
         else if (a == "--twice") twice = true;
         else if (a == "--rollback") back = atoi(next());
+        else if (a == "--from") from = atoi(next());
         else return fprintf(stderr, "unknown option %s\n", a.c_str()), 1;
     }
     auto load = [](const char *path) {
@@ -378,7 +380,7 @@ int main(int argc, char **argv) {
         }
         if (sWear && sScene.kind == 3 && step % 300 == 0) for (int p = 0; p < session.players; p++) deluxe_wear(p, sWear);
         coop_step(pads);
-        if (back && step > 60 && (int) kept.size() == back) {
+        if (back && step > 60 && step >= from && (int) kept.size() == back) {
             uint64_t want = state_hash();
             void *copy = verbose ? state_copy() : nullptr;
             if (state_load(kept[0].save)) return fprintf(stderr, "state_load failed at step %d\n", step), 1;

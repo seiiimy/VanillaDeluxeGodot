@@ -5,6 +5,7 @@ extends UiScreen
 const SC := 0.42
 const ROW := 42.0
 const W := 760.0
+const W_LONG := 1080.0          # for a text that explains something
 const APP_CONTROL := "windowsdefender://appbrowser"   # App & browser control in Windows Security
 
 var text := ""
@@ -61,31 +62,37 @@ func first_focus() -> int:
 	return safe
 
 
+func _wide() -> float: return W if text.length() < 220 else minf(W_LONG, V.x - 60.0)
+
+
 func _box() -> Rect2:
-	var h := MenuDraw.lines_of(text, SC, W - 100.0).size() * ROW + 168.0 + (62.0 if head != "" else 0.0)
-	return Rect2((V.x - W) / 2.0, (V.y - h) / 2.0, W, h)
+	var wide := _wide()
+	var h := MenuDraw.lines_of(text, SC, wide - 100.0).size() * ROW + 168.0 + (62.0 if head != "" else 0.0)
+	return Rect2((V.x - wide) / 2.0, (V.y - h) / 2.0, wide, h)
 
 
 func place() -> void:
+	var wide := _wide()
 	var b := _box()
 	var w := 0.0
 	for i in items:
 		w = maxf(w, MenuDraw.text_w(i.label, i.scale) + 70.0)
-	w = clampf(w, 190.0, (W - 80.0) / items.size() - 30.0)
+	w = clampf(w, 190.0, (wide - 80.0) / items.size() - 30.0)
 	for n in items.size():
 		items[n].rect = Rect2(V.x / 2.0 + (n - (items.size() - 1) / 2.0) * (w + 36.0) - w / 2.0, b.end.y - 92.0, w, 58)
 
 
 func paint(d: MenuDraw) -> void:
+	var wide := _wide()
 	var e := ease_out(now / 0.16)
 	d.rect(Rect2(Vector2.ZERO, V), Color(0, 0.02, 0.08, 0.55 * e))
 	var b := _box()
 	d.window(b)
 	var y := b.position.y + 34.0
 	if head != "":
-		d.text(head, Vector2(V.x / 2.0, y + 22.0), 0.62, MenuDraw.ORANGE, 1, 1, W - 80.0)
+		d.text(head, Vector2(V.x / 2.0, y + 22.0), 0.62, MenuDraw.ORANGE, 1, 1, wide - 80.0)
 		y += 62.0
-	d.text_box(text, Vector2(V.x / 2.0, y), SC, W - 100.0, ROW, MenuDraw.WHITE2, 1)
+	d.text_box(text, Vector2(V.x / 2.0, y), SC, wide - 100.0, ROW, MenuDraw.WHITE2, 1)
 
 
 func back() -> void:
