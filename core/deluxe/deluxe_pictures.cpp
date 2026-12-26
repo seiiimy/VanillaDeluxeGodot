@@ -15,6 +15,7 @@ extern u8 hw_vram[], hw_pal[];
 extern const u8 *gfx2d_own_tiles[2];
 extern const u16 *gfx2d_own_colours[2];
 }
+extern OamSourceEntry *gStoredPowerSourceEntries[6];  // world_map_scene.cpp: the item in the box of the map, by power
 
 enum {
     MAIN_OBJ = 0x400000, SUB_OBJ = 0x600000, OBJ_EXT = 0x890000,  // in hw_vram, see core/platform/sys_vram.cpp
@@ -23,14 +24,16 @@ enum {
     ICE = 0, ACORN = 2, PROPELLER = 4, PROPELLER_2 = 12, MAP = 20, MAIN_TILES = 44,
     // lower screen, in tiles of 32 bytes: 64 x 64 dots each
     BOX = 128, SUB_TILES = 3 * BOX,
+    MAP_COLOURS = 128,          // the first colour of the world map: its pictures can be made anew without touching those of the level
 };
 
 static struct Pictures {
     u8 main_tiles[MAIN_TILES * 128];
     u8 sub_tiles[SUB_TILES * 32];
     u16 main_colours[256], sub_colours[256];
-    s32 main_used, sub_used;    // colours
-    s32 level, map;             // made
+    s32 main_used, sub_used, map_used;    // colours
+    s32 level;                  // made
+    u32 map;                    // made, out of what
 } p;
 
 // ---------------------------------------------------------------- drawing
@@ -43,12 +46,12 @@ struct Canvas {      // tiles of 8 x 8 dots, 256 colours, colour 0 is empty
     u8 *tiles;
     u16 *colours;
     s32 *used;
-    s32 w, h;
+    s32 w, h, first, last;      // colours it may take
     void put(s32 x, s32 y, int c) {
         if (x < 0 || y < 0 || x >= w || y >= h) return;
-        s32 i = 1;
+        s32 i = first;
         while (i <= *used && colours[i] != c) i++;
-        if (i > 255) return;
+        if (i > last) return;
         if (i > *used) colours[i] = (u16) c, *used = i;
         tiles[((y >> 3) * (w >> 3) + (x >> 3)) * 64 + (y & 7) * 8 + (x & 7)] = (u8) i;
     }
@@ -193,8 +196,9 @@ static void big_propeller(Canvas &to, s32 top, s32 wide) {
 }
 
 // ---------------------------------------------------------------- making them
-static Canvas main_canvas(s32 tile, s32 size) { return Canvas{p.main_tiles + tile * 128, p.main_colours, &p.main_used, size, size}; }
-static Canvas sub_canvas(s32 n) { return Canvas{p.sub_tiles + n * BOX * 32, p.sub_colours, &p.sub_used, 64, 64}; }
+static Canvas main_canvas(s32 tile, s32 size) { return Canvas{p.main_tiles + tile * 128, p.main_colours, &p.main_used, size, size, 1, MAP_COLOURS - 1}; }
+static Canvas map_canvas(s32 n) { return Canvas{p.main_tiles + (MAP + n * 8) * 128, p.main_colours, &p.map_used, 32, 32, MAP_COLOURS, 255}; }
+static Canvas sub_canvas(s32 n) { return Canvas{p.sub_tiles + n * BOX * 32, p.sub_colours, &p.sub_used, 64, 64, 1, 255}; }
 static const u16 *colours_at(const u8 *from) { return (const u16 *) (const void *) from; }
 
 // Called in every step of a level: from the second one on they are there. The game never changes the pictures they are made of.
@@ -225,17 +229,30 @@ void deluxe_pictures_step(void) {
     big_acorn(c, 48);
 }
 
+// A picture of the map, 32 x 32 dots in 16 colours. Its place is not the same on every map: the game writes it into its table.
+static Source map_source(const OamSourceEntry *q) {
+    return Source{hw_vram + MAIN_OBJ + q->mT * 128, colours_at(hw_pal + 0x200) + q->mAddendField * 16, 32, 32, 0};
+}
+static u32 add_up(u32 sum, const Source &q) {
+    for (s32 i = 0; i < 512; i++) sum = (sum ^ q.tiles[i]) * 0x1000193;
+    for (s32 i = 0; i < 16; i++) sum = (sum ^ q.colours[i]) * 0x1000193;
+    return sum;
+}
+
+// They can be asked for before the pictures of the map are in the memory: made again when what they are made of has changed.
 static void make_map(void) {
-    if (p.map != 0) return;
-    p.map = 1;
-    const u16 *rows = colours_at(hw_pal + 0x200);
-    const Source flower = {hw_vram + MAIN_OBJ + 0x48 * 128, rows + 11 * 16, 32, 32, 0}, mushroom = {hw_vram + MAIN_OBJ + 0x44 * 128, rows + 13 * 16, 32, 32, 0};
-    Canvas c = main_canvas(MAP, 32);
+    const Source mushroom = map_source(gStoredPowerSourceEntries[1]), flower = map_source(gStoredPowerSourceEntries[2]);
+    const u32 sum = add_up(add_up(1, mushroom), flower);
+    if (p.map == (sum | 1)) return;
+    p.map = sum | 1;
+    p.map_used = MAP_COLOURS - 1;
+    for (s32 i = MAP * 128; i < MAIN_TILES * 128; i++) p.main_tiles[i] = 0;
+    Canvas c = map_canvas(0);
     copy(c, flower, 0, ice);
-    c = main_canvas(MAP + 8, 32);
+    c = map_canvas(1);
     copy(c, mushroom, 2, orange);
     big_propeller(c, mushroom.top() + 2, 10);
-    c = main_canvas(MAP + 16, 32);
+    c = map_canvas(2);
     big_acorn(c, 25);
 }
 
