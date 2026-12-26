@@ -1565,6 +1565,13 @@ func _online_flow() -> void:
 	eq(m.state, MainMenu.S.WITH, "Back to Play Together")
 	pad(JOY_BUTTON_A)
 	m.online.game = 0
+	for k in 12:
+		m.online._change(2, 1)
+		var opts: Dictionary = m.online._settings()
+		eq([opts.mode, m.online.file, opts.get("deluxe", false), opts.get("own_camera", false)], ["coop", k % 3, k % 6 >= 3, k >= 6], "co-op camera and file %d" % k)
+	m.online._change(2, 1)
+	eq(m.online._settings().has("own_camera"), false, "camera setting stays in campaign")
+	m.online._change(2, 1)
 	m.online._change(2, -1)
 	eq([m.online.game, m.online._settings().mode, m.online._settings().has("luck")], [2, "minigames", true], "the minigames can be chosen for a room")
 	m.sel = 0
