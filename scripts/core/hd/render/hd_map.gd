@@ -28,6 +28,7 @@ var _plants := {}      # key of a group of trees -> node
 var _shapes: HdShapes
 var _look: HdTheme
 var _low := false
+var wiiu: Node3D        # the map out of the player's Wii U files (wii/wiiu_map.gd), only in that style
 
 
 ## The models of the map with their own shaders.
@@ -37,6 +38,8 @@ class Pieces extends HdPieces:
 	var skip := {}      # pieces that are drawn as real plants
 	var again := false  # look at the whole list again
 	var unseen := {}    # translucent batches the DS never shows, see _find_unseen
+	var instead := Callable()   # a DS model by name: true when something else is drawn for it, see HdMap.choose_wiiu
+	var _names := PackedStringArray()
 	var rank := {}      # translucent batch -> its place in the order of the game: water lies in several sheets
 
 	func _prepare_map(node: MeshInstance3D) -> void: node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -44,6 +47,9 @@ class Pieces extends HdPieces:
 	func _is_block(feed: HdFeed, b: PackedInt32Array, _f: PackedFloat32Array, i: int) -> bool:
 		var o := i * HdFeed.Batch.SIZE
 		if unseen.has(o): return true
+		if instead.is_valid():
+			var m := b[o + HdFeed.Batch.MODEL]
+			return m >= 0 and m < _names.size() and instead.call(_names[m].get_slice("\t", 0))
 		var t := b[o + HdFeed.Batch.TEXTURE]
 		if t >= 0 and skip.has(o): return true
 
@@ -123,7 +129,9 @@ class Pieces extends HdPieces:
 				if _key(b, i * S) != slots[i].key:
 					other = true
 					break
-		if other: _sort(feed, b, n)
+		if other:
+			if instead.is_valid(): _names = String(l.get("d3_names", "")).split("\n")
+			_sort(feed, b, n)
 		for i in n:
 			var s := slots[i]
 			if not s.used: continue
@@ -317,10 +325,68 @@ func step(feed: HdFeed) -> void:
 		_growing.clear()
 		_grown_once = false
 		_back.build(number, _look, _shapes)
+	if wiiu: _step_wiiu(feed)
 	pieces.update(feed)
 	if ends.waits: ends.update(pieces, feed, _number)
 	keep.watch(self)
-	can_show = _number != 0 or _grown_once
+	can_show = (_number != 0 or _grown_once) and (wiiu == null or wiiu.shown == _number or wiiu.shown == -2)
+
+
+const WIIU := preload("../wii/wiiu_map.gd")
+var figures: Node3D      # wii/actors.gd, which has read the models of the players
+var _clean: Environment
+
+## The style of the scenery has changed: the map out of the player's own Wii U files, or the usual one.
+func choose_wiiu(on: bool) -> void:
+	on = on and WIIU.possible()
+	if on == (wiiu != null): return
+	if on:
+		wiiu = WIIU.new()
+		wiiu.visible = false
+		add_child(wiiu)
+		if figures and "players" in figures:
+			wiiu.players.library = figures.library
+			wiiu.players.face_keys = figures.players.face_keys
+			wiiu.players.clip_id = figures.players.clip_id
+		return                           # the old map stays until the new one is there
+	_lay_out(false)
+	wiiu.queue_free()
+	wiiu = null
+
+
+func _step_wiiu(feed: HdFeed) -> void:
+	wiiu.open(_number, feed)
+	_lay_out(wiiu.shown == _number)
+	if not wiiu.visible: return
+	wiiu.before(feed)
+	wiiu.step(feed, pieces._pictures)
+
+
+## Which of the two maps is seen.
+func _lay_out(new: bool) -> void:
+	if wiiu.visible == new: return
+	wiiu.visible = new
+	pieces.instead = wiiu.replaces if new else Callable()
+	pieces.again = true
+	_back.visible = not new
+	keep.visible = not new
+	ends.visible = not new
+	for name in _plants: _plants[name].visible = not new
+	other_air.emit()
+
+signal other_air         # HdScene puts the air of the map into the picture again
+
+func air_now() -> Environment:
+	if wiiu == null or not wiiu.visible: return environment
+	if _clean == null:
+		_clean = Environment.new()
+		_clean.background_mode = Environment.BG_COLOR
+		_clean.background_color = Color("#2422b8")
+		_clean.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+		_clean.ambient_light_color = Color.WHITE
+		_clean.ambient_light_energy = 0.55
+		_clean.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	return _clean
 
 
 ## Glow of the map, small. Without it the engine's own.
@@ -383,6 +449,7 @@ func show_moment(_feed: HdFeed, t: float) -> void:
 	camera.transform = _place(_last).interpolate_with(_place(_now), t)
 	camera.fov = rad_to_deg(2.0 * atan(1.0 / maxf(lerpf(_last[21], _now[21], t), 0.1)))
 	pieces.show_map(t)
+	if wiiu and wiiu.visible: wiiu.show_moment(_feed, t)
 
 
 # ---------------------------------------------------------------- plants instead of flat pictures of trees
@@ -404,7 +471,7 @@ func _grow(feed: HdFeed) -> void:
 		var name := "%d_%d_%s" % [key, n, str((l.d3_place as PackedByteArray).slice(at, at + 12).hex_encode())]
 		seen[name] = true
 		if _plants.has(name):
-			_plants[name].visible = true
+			_plants[name].visible = wiiu == null or not wiiu.visible
 			pieces.skip[o] = true
 		elif not _growing.has(name): _growing[name] = [l, b, o]
 	if _grower < 0: _grow_one()
@@ -436,6 +503,7 @@ func _grown(name: String, node: Node3D, number: int) -> void:
 	else:
 		_growing.erase(name)
 		_plants[name] = node
+		node.visible = wiiu == null or not wiiu.visible
 		add_child(node)
 		pieces.again = true
 	_grow_one()
