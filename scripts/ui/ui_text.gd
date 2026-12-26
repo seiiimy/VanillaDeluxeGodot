@@ -63,6 +63,9 @@ const TABLES := {"en": {
 	# Online
 	"online.title": "Play a Friend", "online.create": "Create a Room", "online.join": "Join a Room", "online.versus": "Mario Vs. Luigi", "online.coop": "Co-op",
 	"online.game": "Game", "online.service": "Service",
+	"online.create.text": "Invite a Friend", "online.join.text": "Paste an Invitation",
+	"online.create.help.text": "Copies an invitation for you. Paste it into your chat, then copy the answer your friend sends back.",
+	"online.join.help.text": "Copy your friend's invitation in the chat, then press this. Or press Ctrl + V on any page of the menu.",
 	"online.create.help": "Opens a private room. You get a short invitation to send to your friend.", "online.join.help": "For the one who got an invitation.",
 	"online.own": "(Solo cam)", "online.own.help": "Each player's camera follows their own character.",
 	"online.versus.help": "Race a friend to the Big Stars!", "online.coop.help": "Play the adventure together.",
@@ -113,6 +116,7 @@ const TABLES := {"en": {
 	"style.menu": "Esc or Select: menu of the PC version", "opt.look": "Style", "opt.look.help": "Picture and menus: Original, Original + New UI, Wii U or Deluxe. F8 changes it at any time.",
 	"opt.style": "Deluxe Style", "opt.style.help": "The look of the Deluxe scenery. You can change it while you play.",
 	"opt.mix": "Mix Parts", "opt.mix.help": "Choose the look with a preview, or take ground, plants, blocks, hills and sky from different styles.",
+	"opt.more": "More Options", "opt.more.0": "Show", "opt.more.1": "Hide", "opt.more.help": "Everything else on this page, for those who like to set it all.",
 	"opt.classic": "Classic Look", "opt.classic.help": "Original Pixels is the exact DS picture. The others draw the same picture in clean lines.",
 	"opt.classic.0": "Original Pixels", "opt.classic.1": "Smooth", "opt.classic.2": "Redrawn",
 	"opt.picture": "Classic Picture", "opt.picture.help": "Wide shows more of the level at the sides, in Classic graphics. DS (4:3) is the original picture.",

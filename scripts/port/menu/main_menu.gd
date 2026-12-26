@@ -864,8 +864,29 @@ func _set_skin(i: int) -> void:
 
 # --- Options ------------------------------------------------------------------------------------
 
-## Rows of a category: {id, label, words, value, on, note, act}. `act` is set on rows that open something.
+## What most players look for. The rest comes with the last row, More Options, and what does not count now is left out until then.
+const FEW := {"video": ["look", "style", "quality", "classic", "layout", "window", "fps"], "audio": ["master", "music", "effects", "mute", "mic"], "game": ["rom", "wiiu", "wii", "boot"]}
+
 func _rows_of(c: int) -> Array[Dictionary]:
+	var all := _all_rows(c)
+	var few: Array = FEW.get(CATS[c][0], [])
+	if few.is_empty(): return all
+	var open := UiSettings.num("more") == 1
+	var out: Array[Dictionary] = []
+	for r in all:
+		if open or r.id in few and r.on: out.append(r)
+	out.append({"id": "more", "label": UiText.t("opt.more"), "words": [UiText.t("opt.more.%d" % int(open))], "value": 0, "on": true, "act": _more, "note": UiText.t("opt.more.help")})
+	return out
+
+
+func _more() -> void:
+	UiSettings.put("more", 1 - UiSettings.num("more"))
+	row = 0 if UiSettings.num("more") == 1 else _rows_of(cat).size() - 1
+	_moved()
+
+
+## Rows of a category: {id, label, words, value, on, note, act}. `act` is set on rows that open something.
+func _all_rows(c: int) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	var add_row := func(id: String, words: Array, on := true, act := Callable(), note := ""):
 		out.append({"id": id, "label": UiText.t("opt." + id), "words": words, "value": clampi(UiSettings.num(id), 0, maxi(0, words.size() - 1)) if act.is_null() else 0,
@@ -1256,6 +1277,8 @@ func _stop_song() -> void:
 func grab(e: InputEvent) -> bool:
 	if state == S.ONLINE and online.grab(e):
 		return true
+	if e is InputEventKey and e.pressed and not e.echo and e.keycode == KEY_V and e.is_command_or_control_pressed() and not from_game:
+		return online.quick()          # an invitation from a friend, on any page
 	return state == S.REMAP and controls_page.grab(e)
 
 

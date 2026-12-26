@@ -51,10 +51,10 @@ func _ready() -> void:
 		print("Set VD_ROM to run these tests")
 		get_tree().quit(2)
 		return
-	for t in [_texts, _settings, _rom_files, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen]:
+	for t in [_texts, _settings, _rom_files, _rom_versions, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen]:
 		part = t.get_method()
 		t.call()
-	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_seats, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _consoles, _versus_here, _microphone, _styles_flow]:
+	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _consoles, _versus_here, _microphone, _styles_flow]:
 		part = t.get_method()
 		if OS.get_environment("VD_ONLY") == "" or part in OS.get_environment("VD_ONLY").split(",") or OS.get_environment("VD_ONLY").begins_with("-") and not part in OS.get_environment("VD_ONLY").trim_prefix("-").split(","):
 			await t.call()
@@ -69,6 +69,7 @@ func _make(size: Vector2i, scene := "", wide := false) -> void:
 		port.queue_free()
 		await get_tree().process_frame
 	UiSettings.values = UiSettings.DEFAULTS.duplicate(true)
+	UiSettings.values.more = 1              # every row, see _options_few
 	UiSettings.values.look = STYLE
 	if style >= 0: UiStyles.use(style)
 	UiStyles.dress()
@@ -260,6 +261,7 @@ func _settings() -> void:
 	ok(UiSettings.SPLIT_SOUND, "music and effects can be set")
 	_ds_options()
 	UiSettings.values = UiSettings.DEFAULTS.duplicate(true)
+	UiSettings.values.more = 1              # every row, see _options_few
 	UiSettings.values.look = STYLE
 
 
@@ -346,6 +348,32 @@ func _noise(n: int) -> PackedByteArray:
 	for i in n:
 		b[i] = (i * 37 + 11) & 255
 	return b
+
+
+## Another version of the DS game is put into the order of the USA version. Tried with the USA version itself under the other name: then
+## everything has to be found, and to come out as it was.
+func _rom_versions() -> void:
+	eq(RomVersions.number("/ARCHIVE/menu/title/CHN/vs.bmg"), RomVersions.number("ARCHIVE/menu/title/USA/vs.bmg"), "the region folder does not count")
+	ok(RomVersions.number("/BG_ncl/a.bin") != RomVersions.number("/BG_ncg/a.bin"), "other names have other numbers")
+	var bytes := FileAccess.get_file_as_bytes(OS.get_environment("VD_ROM"))
+	if bytes.is_empty(): return
+	var usa := NdsRom.new()
+	usa.open(bytes)
+	var other := bytes.duplicate()
+	other[0x0f] = 67                     # A2DC
+	RomCheck.notes_path = UiSettings.path.get_base_dir() + "/rom.txt"
+	var r := RomCheck.check_bytes(other, "ique.nds")
+	ok(r.ok and r.get("from") == "A2DC" and FileAccess.file_exists(RomCheck.notes_path), "the Chinese version is taken, and what was found is written down")
+	var got := NdsRom.new()
+	eq(got.open(r.bytes), "", "the result is a DS game")
+	ok(got.game_code == "A2DE" and RomVersions.is_made(r.bytes), "in the order of the USA version")
+	ok(usa._paths.keys().all(func(p: String) -> bool: return got._paths.get(p, -1) == usa._paths[p] and got.get_file(p) == usa.get_file(p)), "all %d files have their number and content" % usa._paths.size())
+	eq(RomStore._level_tables(got), RomStore._level_tables(usa), "the tables of level pictures say the same")
+	eq(got.get_font(), usa.get_font(), "the font is found")
+	var places: int = r.bytes.decode_u32(RomVersions.MARK + 4)
+	eq(r.bytes.decode_u32(places), 45, "three archives and 42 pictures of the program are found")
+	other.resize(0x1000000)
+	ok(not RomCheck.check_bytes(other, "cut.nds").ok, "a cut off one is not taken")
 
 
 func _saves() -> void:
@@ -646,6 +674,7 @@ func _styles_flow() -> void:
 	var runs := [0]
 	app.make_source = func(): game = FakeGame.new(); runs[0] += 1; return game
 	UiSettings.values = UiSettings.DEFAULTS.duplicate(true)
+	UiSettings.values.more = 1              # every row, see _options_few
 	CoreOptions.set_graphics(CoreOptions.Graphics.CLASSIC)
 	app.first_screen()
 	ok(app.top() is StyleScreen and (app.top() as StyleScreen).first, "the first time the player chooses a style")
@@ -1746,10 +1775,8 @@ func _online_texts() -> void:
 	eq(o.board[0], "something private", "and cannot copy one that is not complete")
 	f.text = INVITE
 	o.poll()
-	eq(o._status(), UiText.t("online.host.1"), "then copies it")
-	await _room_check(m, "room invitation")
-	pad(JOY_BUTTON_A)
-	ok(o.board[0] == INVITE and app.top() is AskScreen, "A copies it and asks about the clipboard")
+	ok(o.board[0] == INVITE and app.top() is AskScreen, "then it is copied by itself, and the game asks about the clipboard")
+	eq(o._status(), UiText.t("online.host.2b" if o._copied != "" else "online.host.1"), "and says what comes next")
 	pad(JOY_BUTTON_A)
 	eq(o.clip, -1, "No is the safe answer")
 	o.board[0] = ANSWER
@@ -1769,6 +1796,54 @@ func _online_texts() -> void:
 	f.leave()
 
 
+## The short way: an invitation that is already copied, with the button Paste or with Ctrl + V on any page.
+func _online_paste() -> void:
+	const INVITE := "VD3JdkqWn2mVx7Qp4RtYb81LsZc6Ua"
+	const ANSWER := "VD9fKw3LmPq5XzT2bN"
+	if app == null: await _make(Vector2i(1280, 720))
+	for way in ["button", "key", "nothing"]:
+		var f := FakeDirect.new()
+		app.make_providers = func() -> Array[NetProvider]: return [f]
+		var m := _open("online" if way == "button" else "game") as MainMenu
+		var o: MenuOnline = m.online
+		o.board = ["Seimy: join me " + INVITE if way != "nothing" else "VD but no invitation"]
+		if way == "button":
+			m.sel = 1
+			pad(JOY_BUTTON_A)
+		else:
+			var e := InputEventKey.new()
+			e.keycode = KEY_V; e.ctrl_pressed = true; e.pressed = true
+			eq(m.grab(e), way == "key", "Ctrl + V is used only for an invitation")
+		if way == "nothing":
+			ok(m.state == MainMenu.S.GAME and not f.ways.has("join"), "anything else in the clipboard changes nothing")
+			continue
+		ok(m.state == MainMenu.S.ONLINE and o.page == MenuOnline.Page.TEXT and f.ways.get("join") == INVITE and app.top() == m, "%s: joins at once, without a question" % way)
+		f.text = ANSWER
+		m.now += 3.0
+		o.poll()
+		ok(o.board[0] == ANSWER and o.step() == MenuOnline.Step.SENT, "%s: the answer is copied by itself" % way)
+		f.leave()
+
+
+## The option pages show a few rows, and all with the last one.
+func _options_few() -> void:
+	if app == null: await _make(Vector2i(1280, 720))
+	UiSettings.put("more", 0)
+	var m := _open("options") as MainMenu
+	for c in MainMenu.CATS.size():
+		var rows := m._rows_of(c)
+		ok(rows.size() <= MainMenu.ROWS + 1 or not MainMenu.FEW.has(MainMenu.CATS[c][0]), "%s is short" % MainMenu.CATS[c][0])
+		ok(rows.all(func(r: Dictionary) -> bool: return r.on) or not MainMenu.FEW.has(MainMenu.CATS[c][0]), "%s: every row can be used" % MainMenu.CATS[c][0])
+	m.cat = 0
+	m.row = m._rows_of(0).size() - 1
+	pad(JOY_BUTTON_A)
+	ok(UiSettings.num("more") == 1 and m._rows_of(0).size() == m._all_rows(0).size() + 1, "More Options shows everything")
+	m.row = m._rows_of(0).size() - 1
+	pad(JOY_BUTTON_A)
+	ok(UiSettings.num("more") == 0 and m.row == m._rows_of(0).size() - 1, "and hides it again")
+	UiSettings.put("more", 1)
+
+
 ## Minigames with several players at one PC: seats, who sits where, whose controller, and a match that goes on without one.
 func _online_seats() -> void:
 	_fake_input()
@@ -1783,6 +1858,7 @@ func _online_seats() -> void:
 	var o: MenuOnline = m.online
 	o.game = 2
 	o.board = ["nothing"]
+	o.clip = -1                             # asked already
 	pad(JOY_BUTTON_A)
 	f.text = "VD3JdkqWn2mVx7Qp4RtYb81LsZc6Ua"
 	f.opened()
@@ -1812,8 +1888,9 @@ func _online_seats() -> void:
 	f.ways.erase("seats")
 	pad(JOY_BUTTON_DPAD_RIGHT)
 	ok(not f.ways.has("seats") and m._say_text == UiText.t("online.full"), "a fifth player is refused, with words")
+	o.board[0] = "mine"
 	o.copy()
-	ok(o._copied == "", "and nobody else is invited")
+	ok(o.board[0] == "mine", "and nobody else is invited")
 	await _room_check(m, "seats 2 + 2")
 	# In the match: two controllers of one kind, one is pulled out
 	CoreInput.shared().keep_seats(true)

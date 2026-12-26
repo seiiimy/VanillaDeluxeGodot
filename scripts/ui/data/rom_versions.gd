@@ -54,6 +54,9 @@ static func to_usa(rom: PackedByteArray) -> Dictionary:
 		if paths[i] == "": continue
 		var id: int = from._paths[paths[i]]
 		var a := NdsRom.u32(rom, old_fat + id * 8); var b := NdsRom.u32(rom, old_fat + id * 8 + 4)
+		if a > b or b > rom.size():
+			notes.append("the file ends too early, %s is not whole" % paths[i])
+			return out
 		var want: Array = list.packs.get(str(int(list.files[i])), [])
 		if not want.is_empty():          # an archive: its files have numbers, too
 			var pack := rom.slice(a, b)
