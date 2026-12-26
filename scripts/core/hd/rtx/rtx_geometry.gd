@@ -519,10 +519,11 @@ func place(feed: HdFeed, pieces: HdPieces, t: float) -> void:
 	var moving: Array[Part] = []
 	for node in parts:
 		if is_instance_valid(node) and parts[node].kind == Kind.SKIN and parts[node].count: moving.append(parts[node])
+	var shown := moving.filter(func(p: Part) -> bool: return p.node.is_visible_in_tree())
+	for p: Part in shown: _ask(p)                 # before the list: asking makes the engine send what has just changed, and in a list it may not
 	var list := rd.compute_list_begin()
 	rd.compute_list_bind_compute_pipeline(list, _pipeline)
-	for p in moving:
-		if p.node.is_visible_in_tree(): _pose(list, p)
+	for p: Part in shown: _pose(list, p)
 	if _pieces and _pieces.count: _pose_pieces(list, feed, t)
 	rd.compute_list_end()
 	_last_t = t
@@ -552,20 +553,24 @@ func place(feed: HdFeed, pieces: HdPieces, t: float) -> void:
 	good = not _instances.is_empty() and rd.tlas_build(tlas, _instances) == OK
 
 
-func _pose(list: int, p: Part) -> void:
+func _ask(p: Part) -> void:
 	var a = p.node.get_instance_shader_parameter("hd_a")
 	var b = p.node.get_instance_shader_parameter("hd_b")
 	var m = p.node.get_instance_shader_parameter("hd_m")
 	var va: Vector4 = a if a is Vector4 else Vector4.ZERO
 	var vb: Vector4 = b if b is Vector4 else Vector4.ZERO
-	var at := p.first[_odd]
 	for j in p.jobs:
 		var push: PackedByteArray = j.push
 		for k in 4:
 			push.encode_float(64 + k * 4, va[k])
 			push.encode_float(80 + k * 4, vb[k])
 		push.encode_float(96, m.x if m is Vector4 else 2.0)
-		at += _run(list, j, at)
+		j.push = push
+
+
+func _pose(list: int, p: Part) -> void:
+	var at := p.first[_odd]
+	for j in p.jobs: at += _run(list, j, at)
 
 
 # The table tells the tracer where this thing is now and where it was in the last picture.
