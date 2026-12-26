@@ -1,0 +1,424 @@
+extends Node3D
+## A world map made of the player's own New Super Mario Bros. U: its ground, cliffs, water, paths, trees, towers and Toad houses. The DS
+## game goes on deciding everything. The land has the shape of the DS map (wiiu_map_ground.gd), and marks, houses and figures stand
+## where the DS list has them in every step.
+##
+##   possible()              are there files for it?
+##   open(number, feed)      begins to build a world on a worker thread, asked again it does nothing
+##   shown                   number of the world that stands there, -1 = none yet
+##   step(feed, pictures)    after every game step
+
+const Pack := preload("wiiu_map_pack.gd")
+const Ground := preload("wiiu_map_ground.gd")
+const Table := preload("wiiu_map_table.gd")
+const Players := preload("players.gd")
+const Library := preload("library.gd")
+const SHADERS := {"ground": preload("shaders/wiiu_map_ground.gdshader"), "wall": preload("shaders/wiiu_map_wall.gdshader"), "rim": preload("shaders/wiiu_map_rim.gdshader"),
+	"thing": preload("shaders/wiiu_map_thing.gdshader"), "sea": preload("shaders/wiiu_map_sea.gdshader"), "mark": preload("shaders/wiiu_map_mark.gdshader")}
+const K := Table.SCALE
+## DS models that something else stands for here. All others are drawn as the DS has them.
+const REPLACED := ["point", "tree", "shadow", "tower", "castle", "kinoko_p", "kinoko_g", "kinoko_r", "kinoko_b", "kinoko_a"]
+const HOUSES := {"kinoko_r": "house_red", "kinoko_g": "house_green", "kinoko_b": "house_star", "kinoko_a": "house_red"}
+const COLOURS := {"closed": Color(0.10, 0.09, 0.09), "open": Color(0.62, 0.10, 0.09), "done": Color(0.12, 0.36, 0.86)}
+## Where a building stands beside its DS place, and its doors in the building, in Wii U units
+const PLACES := {"tower": Vector3(0, 0, -44), "castle": Vector3(0, 0, -36)}
+const DOORS := {"tower": ["tower_door", Vector3(0, 5, -18)], "castle": ["castle_door", Vector3(0, 4, -12)]}
+
+var shown := -1
+var players := Players.new()
+var world: Node3D
+var _wanted := -1
+var _task := -1
+var _spots := []
+var _info: Dictionary = {}
+var _live := {}                       # "name|part" -> node
+var _states := PackedByteArray()
+var _state_picture: ImageTexture
+var _kinds := {}                      # DS picture of a mark -> "closed", "open", "done", "start"
+var _found := {}                      # box of a path piece -> number of the path
+var _kept := {}                       # number -> finished world, the newest two
+
+
+static func root() -> String:
+	var r := Library._find_root("wiiu")
+	return r if r != "" and Pack.ready(r) else ""
+static func possible() -> bool: return root() != ""
+
+
+func _init() -> void:
+	add_child(players)
+	players.flat = false
+
+
+func open(number: int, feed: HdFeed) -> void:
+	if number == _wanted or number < 0 or number > 7: return
+	_wanted = number
+	_spots = spots_of(feed)
+	if _task < 0: _start()
+
+
+func _start() -> void:
+	var number := _wanted
+	if _kept.has(number):
+		_show(_kept[number])
+		return
+	var files := root()
+	var spots := _spots
+	_task = WorkerThreadPool.add_task(func() -> void: _done.call_deferred(build(files, number, spots), number), false, "Wii U world map")
+
+
+func _done(made: Dictionary, number: int) -> void:
+	if is_queued_for_deletion():
+		if made.has("node"): made.node.free()
+		return
+	if _task >= 0: WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	if made.is_empty():
+		shown = -2                    # cannot be made: the map of the other styles stays
+		return
+	_kept[number] = made
+	for n: int in _kept.keys():
+		if _kept.size() > 2 and n != number and _kept[n].node.get_parent() == null:
+			_kept[n].node.free()
+			_kept.erase(n)
+	if number != _wanted: _start()
+	else: _show(made)
+
+
+func _show(made: Dictionary) -> void:
+	if world and world.get_parent() == self: remove_child(world)
+	if made.node.get_parent(): made.node.get_parent().remove_child(made.node)
+	_info = made
+	world = made.node
+	add_child(world)
+	shown = made.number
+	_states = made.states.duplicate()
+	_state_picture = made.state_picture
+	_state_picture.update(Image.create_from_data(64, 1, false, Image.FORMAT_L8, _states))
+	_found.clear()
+	for k in _live: _live[k].queue_free()
+	_live.clear()
+
+
+func _exit_tree() -> void:
+	if _task >= 0: UiWork.finish(_task)
+	_task = -1
+
+
+func _notification(what: int) -> void:
+	if what != NOTIFICATION_PREDELETE: return
+	for made: Dictionary in _kept.values():      # those that are not shown now
+		if is_instance_valid(made.node) and made.node.get_parent() == null: made.node.free()
+
+
+static func spots_of(feed: HdFeed) -> Array:
+	var out := []
+	var m: PackedInt32Array = feed.lists.get("d3_model", PackedInt32Array())
+	var f: PackedFloat32Array = feed.lists.get("d3_model_f", PackedFloat32Array())
+	var names := String(feed.lists.get("d3_names", "")).split("\n")
+	for i in m.size() / 12: out.append([names[i].get_slice("\t", 0) if i < names.size() else "", m[i * 12 + 4], Vector3(f[i * 24 + 9], f[i * 24 + 10], f[i * 24 + 11])])
+	return out
+
+
+# ---------------------------------------------------------------- build, on a worker thread
+
+static func build(files: String, number: int, spots: Array) -> Dictionary:
+	var pack := Pack.open(files, "w%d" % number)
+	var marks := Pack.open(files, "marks")
+	if pack.is_empty() or marks.is_empty(): return {}
+	var table: Dictionary = Table.WORLDS[number]
+	var ground := Ground.new()
+	if not ground.read(number): return {}
+	ground.build(table)
+	var node := Node3D.new()
+	var from := Ground.FROM
+	var size := Vector2(Ground.SIZE) * Ground.CELL
+	var shade := Image.create_empty(Ground.SIZE.x * 2, Ground.SIZE.y * 2, false, Image.FORMAT_L8)
+	shade.fill(Color.WHITE)
+	_scatter(node, pack, table, ground, spots, shade)
+	for t: Array in ground.things: _put(node, marks, t[0], t[1], K, pack.light)
+	var states := PackedByteArray()
+	states.resize(64)
+	var state_picture := ImageTexture.create_from_image(Image.create_from_data(64, 1, false, Image.FORMAT_L8, states))
+	var map := ImageTexture.create_from_image(ground.map)
+	var shore := ImageTexture.create_from_image(ground.shore)
+	var dark := ImageTexture.create_from_image(shade)
+	for i in table.layers.size():
+		var l: Dictionary = table.layers[i]
+		if ground.tops[i][1].is_empty(): continue
+		var top := _picture(pack, l.top[0])
+		_add(node, _mesh({Mesh.ARRAY_VERTEX: ground.tops[i][0], Mesh.ARRAY_INDEX: ground.tops[i][1]}), _material("ground", pack.light, {"top": top, "wide": l.top[1], "path": _picture(pack, table.path + "_alb"),
+			"line": _picture(pack, table.path + "_spm"), "map": map, "number": map, "state": state_picture, "shade": dark, "from": from, "size": size, "bright": table.bright, "closed": table.closed,
+			"edge": _rgb(table.edge), "dark": _rgb(table.dark), "with_paths": 1.0 if l.above < 10.0 else 0.0}))
+		var c: Array = ground.cliffs[i]
+		if c[3].size(): _add(node, _mesh({Mesh.ARRAY_VERTEX: c[0], Mesh.ARRAY_NORMAL: c[1], Mesh.ARRAY_TEX_UV: c[2], Mesh.ARRAY_INDEX: c[3]}), _material("wall", pack.light, {"wall": _picture(pack, l.wall[0]),
+			"wide": Vector2(l.wall[1], l.wall[2]), "deep": l.y - l.low, "mist": 1.0 if table.sea[0] == 4 else 0.0, "below": _rgb(table.sea[2])}))
+		var r: Array = ground.rims[i]
+		if r[3].size(): _add(node, _mesh({Mesh.ARRAY_VERTEX: r[0], Mesh.ARRAY_NORMAL: r[1], Mesh.ARRAY_COLOR: r[2], Mesh.ARRAY_INDEX: r[3]}), _material("rim", pack.light, {"top": top, "wide": l.top[1],
+			"bright": table.bright, "deep": _rgb((table.dark as Color).lerp(Color.WHITE, 0.35))}))
+	var sea := PlaneMesh.new()
+	sea.size = Vector2(5200, 1700)
+	_add(node, sea, _material("sea", pack.light, {"kind": table.sea[0], "deep": _rgb(table.sea[2]), "light": _rgb(table.sea[3]), "shore": shore, "cells": _picture(marks, "Water_alb"), "from": from,
+		"size": size})).position = Vector3(0, table.sea[1], -200)
+	return {"number": number, "node": node, "states": states, "state_picture": state_picture, "paths": ground.paths}
+
+
+static func _rgb(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)
+
+
+static func _picture(pack: Dictionary, n: String) -> Texture2D:
+	var p = pack.pictures.get(n)
+	if p == null: return null
+	if not p.has("texture"): p.texture = ImageTexture.create_from_image(Pack.image(p))
+	return p.texture
+
+
+static func _material(kind: String, light: Dictionary, values: Dictionary) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = SHADERS[kind]
+	m.set_shader_parameter("sun_to", light.to)
+	m.set_shader_parameter("sun_high", light.high)
+	m.set_shader_parameter("sun_low", light.low)
+	for k: String in values:
+		if values[k] != null: m.set_shader_parameter(k, values[k])
+	return m
+
+
+static func _mesh(parts: Dictionary) -> ArrayMesh:
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	for k: int in parts: a[k] = parts[k]
+	var m := ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return m
+
+
+static func _add(node: Node3D, mesh: Mesh, material: Material) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	m.mesh = mesh
+	m.material_override = material
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.add_child(m)
+	return m
+
+
+## {parts: [[mesh, material], ..], box} of a thing, made once.
+static func thing(pack: Dictionary, n: String, light: Dictionary) -> Dictionary:
+	if not pack.things.has(n): return {}
+	if not pack.has("ready"): pack.ready = {}
+	var key := "%s|%s" % [n, light.low]
+	if pack.ready.has(key): return pack.ready[key]
+	var out := {"parts": [], "box": AABB()}
+	var first := true
+	for p: Dictionary in pack.things[n]:
+		var mesh := _mesh({Mesh.ARRAY_VERTEX: p.pos, Mesh.ARRAY_NORMAL: p.nrm, Mesh.ARRAY_TEX_UV: p.uv, Mesh.ARRAY_TEX_UV2: p.bake, Mesh.ARRAY_INDEX: p.idx})
+		out.parts.append([mesh, _material("thing", light, {"picture": _picture(pack, p.picture), "ao": _picture(pack, p.ao), "lit": _picture(pack, p.lit), "power": p.power, "dark": p.shade, "wrap": p.wrap,
+			"baked": 1.0 if p.ao != "" else 0.0, "cut": 0.45 if p.cut or p.soft else 0.0})])
+		for v in p.pos:
+			out.box = AABB(v, Vector3.ZERO) if first else (out.box as AABB).expand(v)
+			first = false
+	pack.ready[key] = out
+	return out
+
+
+## Trees, rocks and flowers: always the same ones for a world. Nothing may cover a path, a mark, a house or another thing.
+static func _scatter(node: Node3D, pack: Dictionary, table: Dictionary, ground: Ground, spots: Array, shade: Image) -> void:
+	var luck := RandomNumberGenerator.new()
+	luck.seed = 4711
+	var keep: Array[Rect2] = []           # places on the ground that have to be seen
+	for s: Array in spots:
+		var p := Vector2(s[2].x, s[2].z)
+		match s[0]:
+			"point": keep.append(Rect2(p - Vector2(13, 11), Vector2(26, 22)))
+			"tower", "castle": keep.append(Rect2(p - Vector2(42, 60), Vector2(84, 84)))
+			"kinoko_p": keep.append(Rect2(p - Vector2(20, 36), Vector2(40, 52)))
+			"dragon": keep.append(Rect2(p - Vector2(16, 20), Vector2(32, 34)))
+	keep.append_array(ground.buildings)
+	var taken: Array[Vector3] = []        # x, z, radius
+	var places := {}                      # thing -> transforms
+	for over_sea: bool in [false, true]:
+		for row: Array in table.sea_things if over_sea else table.things:
+			var names: Array = row[0].filter(func(n: String) -> bool: return pack.things.has(n))
+			if names.is_empty(): continue
+			for i in row[1]:
+				var n: String = names[luck.randi() % names.size()]
+				var size: float = row[3] * K * luck.randf_range(0.9, 1.1)
+				var p := Vector2(luck.randf_range(-980.0, 1120.0), luck.randf_range(row[4], row[5]))
+				var box: AABB = thing(pack, n, pack.light).box
+				var half := box.size.x * 0.5 * size
+				var tall: float = box.size.y * size - row[6]
+				var y: float = table.sea[1] if over_sea else ground.height(p)
+				if y <= Ground.NONE: continue
+				if over_sea:
+					if ground.near_land(p, half + 6.0): continue
+				elif not ground.level(p, minf(half, 26.0) * 0.8 + 2.0, y): continue
+				var room: float = row[2] * 0.5
+				if taken.any(func(t: Vector3) -> bool: return Vector2(t.x, t.y).distance_to(p) < t.z + room): continue
+				var hides := Rect2(p.x - half, p.y - (tall + y) * 0.88 - 3.0, half * 2.0, maxf((tall + y) * 0.88, 0.0) + 7.0 + box.size.z * 0.5 * size)
+				if keep.any(func(k: Rect2) -> bool: return k.intersects(hides)) or _on_path(ground, hides): continue
+				taken.append(Vector3(p.x, p.y, room))
+				places.get_or_add(n, []).append(Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(p.x, y - row[6], p.y)))
+				if not over_sea and half > 3.0: _cast(shade, p, half, clampf(tall * 0.25, 2.0, 22.0), pack.light.to)
+	for n: String in places:
+		for part: Array in thing(pack, n, pack.light).parts:
+			var many := MultiMesh.new()
+			many.transform_format = MultiMesh.TRANSFORM_3D
+			many.mesh = part[0]
+			many.instance_count = places[n].size()
+			for i in places[n].size(): many.set_instance_transform(i, places[n][i])
+			var m := MultiMeshInstance3D.new()
+			m.multimesh = many
+			m.material_override = part[1]
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			node.add_child(m)
+
+
+static func _on_path(ground: Ground, r: Rect2) -> bool:
+	var y := r.position.y
+	while y <= r.end.y:
+		var x := r.position.x
+		while x <= r.end.x:
+			if ground.path_distance(Vector2(x, y)) < 10.0: return true
+			x += minf(6.0, maxf(r.size.x, 1.0))
+		y += 6.0
+	return false
+
+
+## A soft shadow on the ground, away from the light.
+static func _cast(img: Image, p: Vector2, r: float, long: float, to: Vector3) -> void:
+	var d := Vector2(to.x, to.z).normalized() * long * 0.5
+	var c := (p + d - Ground.FROM) / 2.0
+	var a := Vector2(r + absf(d.x) * 0.6, r * 0.62 + absf(d.y) * 0.6) / 2.0 * 1.25
+	for y in range(maxi(0, int(c.y - a.y)), mini(img.get_height(), int(c.y + a.y) + 1)):
+		for x in range(maxi(0, int(c.x - a.x)), mini(img.get_width(), int(c.x + a.x) + 1)):
+			var q := (Vector2(x + 0.5, y + 0.5) - c) / a
+			var s := 1.0 - 0.62 * smoothstep(1.0, 0.45, q.length())
+			if s < img.get_pixel(x, y).r: img.set_pixel(x, y, Color(s, s, s))
+
+
+# ---------------------------------------------------------------- what the game moves
+
+## Before the pieces of the DS are taken: figures that have a model of their own leave the list.
+func before(feed: HdFeed) -> void:
+	if players.library: players.step(feed)
+
+
+func step(feed: HdFeed, pictures: Dictionary) -> void:
+	if world == null: return
+	var l := feed.lists
+	var m: PackedInt32Array = l.get("d3_model", PackedInt32Array())
+	var f: PackedFloat32Array = l.get("d3_model_f", PackedFloat32Array())
+	var names := String(l.get("d3_names", "")).split("\n")
+	var b: PackedInt32Array = l.d3_batch
+	var looks := {}                    # model -> picture of its first piece
+	for i in range(0, b.size(), HdFeed.Batch.SIZE):
+		var row := b[i + HdFeed.Batch.MODEL]
+		if row >= 0 and b[i + HdFeed.Batch.TEXTURE] >= 0 and not looks.has(row): looks[row] = l.d3_tex[b[i + HdFeed.Batch.TEXTURE] * 3]
+	if _read_paths(l, b, names): _state_picture.update(Image.create_from_data(64, 1, false, Image.FORMAT_L8, _states))
+	var here := {}
+	for i in m.size() / 12:
+		var n := names[i].get_slice("\t", 0) if i < names.size() else ""
+		if not n in REPLACED or n == "tree" or n == "shadow": continue
+		var key := "%s|%d" % [n, m[i * 12 + 4]]
+		here[key] = true
+		var node: Node3D = _live.get(key)
+		if node == null:
+			node = _make(n)
+			_live[key] = node
+			add_child(node)
+		node.visible = true
+		node.position = Vector3(f[i * 24 + 9], f[i * 24 + 10], f[i * 24 + 11])
+		var size := Vector3(f[i * 24], f[i * 24 + 1], f[i * 24 + 2]).length()
+		node.scale = Vector3.ONE * (maxf(size, 0.001) if absf(size - 1.0) > 0.01 else 1.0)
+		if n == "point" and looks.has(i):
+			var kind := _kind_of(looks[i], pictures)
+			if kind != "" and node.get_meta("kind", "") != kind:
+				node.set_meta("kind", kind)
+				if COLOURS.has(kind): (node.get_child(0) as GeometryInstance3D).set_instance_shader_parameter("colour", COLOURS[kind])
+			if kind == "start": node.visible = false      # the place where a world begins has no mark over there, only its round end of the path
+	for key: String in _live:
+		if not here.has(key): _live[key].visible = false
+
+
+## Which paths are open: the DS draws the others nearly clear.
+func _read_paths(l: Dictionary, b: PackedInt32Array, names: PackedStringArray) -> bool:
+	var other := false
+	var place: PackedByteArray = l.d3_place
+	var look: PackedByteArray = l.d3_look
+	for i in range(0, b.size(), HdFeed.Batch.SIZE):
+		var row := b[i + HdFeed.Batch.MODEL]
+		if row < 0 or b[i + HdFeed.Batch.KIND] != HdPieces.Kind.SOFT or b[i + HdFeed.Batch.VERTICES] < 3 or not names[row].begins_with("w%d\t" % (shown + 1)): continue
+		var low := Vector3.ONE * 1e9; var high := -low
+		for v in b[i + HdFeed.Batch.VERTICES]:
+			var o := b[i] + v * 12
+			var p := Vector3(place.decode_float(o), place.decode_float(o + 4), place.decode_float(o + 8))
+			low = low.min(p); high = high.max(p)
+		if fposmod(high.y, 16.0) < 2.2 or fposmod(high.y, 16.0) > 3.6: continue      # paths lie a little above the ground, everything else does not
+		var n := _path_in(Rect2(low.x, low.z, high.x - low.x, high.z - low.z))
+		if n < 0: continue
+		var clear := look[b[i + HdFeed.Batch.LOOK] + 3]      # 8 of 31 while it is closed, 30 when it is open, between them while it appears
+		var open := clampi((clear - 66) * 255 / 181, 0, 255)
+		if _states[n] != open:
+			_states[n] = open
+			other = true
+	return other
+
+
+func _path_in(r: Rect2) -> int:
+	var key := str(r)
+	if not _found.has(key):
+		_found[key] = -1
+		var best := 0.3
+		for n in _info.paths.size():
+			var line: PackedVector2Array = _info.paths[n][1]
+			var inside := 0
+			for p in line:
+				if r.grow(1.0).has_point(p): inside += 1
+			if float(inside) / line.size() > best:
+				best = float(inside) / line.size()
+				_found[key] = n
+	return _found[key]
+
+
+func _kind_of(key: int, pictures: Dictionary) -> String:
+	if _kinds.has(key): return _kinds[key]
+	var t: ImageTexture = pictures.get(key)
+	if t == null: return ""
+	var img := t.get_image()
+	var c := img.get_pixel(img.get_width() / 2, img.get_height() / 2)
+	var most := maxf(c.r, maxf(c.g, c.b))
+	_kinds[key] = "closed" if most - minf(c.r, minf(c.g, c.b)) < 0.15 else "done" if c.b > c.r else "start" if c.g > c.r * 0.4 else "open"
+	return _kinds[key]
+
+
+func _make(n: String) -> Node3D:
+	var files := root()
+	var marks := Pack.open(files, "marks")
+	var light: Dictionary = Pack.open(files, "w%d" % shown).light
+	var out := Node3D.new()
+	if n == "point":
+		var disc := _add(out, thing(marks, "mark", light).parts[0][0], _material("mark", light, {}))
+		disc.scale = Vector3.ONE * K * 0.98
+		disc.position.y = 0.9 - 2.0 * K
+		disc.set_instance_shader_parameter("colour", COLOURS.closed)
+		_put(out, marks, "ring", Vector3(0, 1.0, 0), K * 1.02, light)
+	elif n == "kinoko_p": _put(out, marks, "stump", Vector3(0, 4.0, 0), K * 1.05, light)
+	elif HOUSES.has(n): _put(out, marks, HOUSES[n], Vector3(0, 4.0, 0), K * 1.05, light)
+	else:
+		_put(out, marks, n, PLACES[n] * K, K, light)
+		_put(out, marks, DOORS[n][0], (PLACES[n] + DOORS[n][1]) * K, K, light)
+	return out
+
+
+static func _put(to: Node3D, pack: Dictionary, n: String, at: Vector3, size: float, light: Dictionary) -> void:
+	for part: Array in thing(pack, n, light).get("parts", []):
+		var m := _add(to, part[0], part[1])
+		m.position = at
+		m.scale = Vector3.ONE * size
+
+
+func show_moment(feed: HdFeed, t: float) -> void: players.show_moment(feed, t)
+
+
+## Is this DS model drawn by something of this map?
+func replaces(n: String) -> bool: return n in REPLACED or n == "w%d" % (shown + 1)

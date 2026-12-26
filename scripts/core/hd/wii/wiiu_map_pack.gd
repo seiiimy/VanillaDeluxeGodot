@@ -20,14 +20,14 @@ const LIGHT_NAMES := {"W1": "CS_W1a", "W2a": "CS_W2a", "W3": "CS_W3a", "W4": "CS
 const SCENES := ["W1", "W2a", "W3", "W5a", "W4", "W6a", "W7", "W8b"]
 ## Pictures of the ground that are used as they are
 const PICTURES := {
-	"W1": ["Grass_alb", "Gake_alb", "RouteW1_alb", "Kusa_alb"],
-	"W2a": ["Sand_alb", "SandWall_alb", "RouteW2_alb", "QuickSand_alb", "Cream_alb"],
-	"W3": ["Grass_alb", "IwaKabe_alb", "IwaYuka_alb", "RouteW3_alb", "Water_alb", "KaiganWall_alb"],
-	"W4": ["SnowGround_alb", "IceGround_alb", "SnowWall_alb", "RouteW4a_alb", "Water_alb", "MountainBlue_alb"],
-	"W5a": ["Grass_alb", "GakeW5_alb", "RouteW5a_alb", "Moya_alb2"],
-	"W6a": ["Stone_Yellow_alb", "RockWall_alb", "RouteW6_alb", "GroundPink_alb"],
-	"W7": ["Cloud_White_alb", "RouteRainbow_alb", "Grass_alb"],
-	"W8b": ["RockGround_alb", "YouganWall_alb", "RouteW8_alb", "BGCloud_alb", "RockGray_alb"]}
+	"W1": ["Grass_alb", "Gake_alb", "RouteW1_alb", "RouteW1_spm", "Kusa_alb"],
+	"W2a": ["Sand_alb", "SandWall_alb", "RouteW2_alb", "RouteW2_spm", "QuickSand_alb", "Cream_alb"],
+	"W3": ["Grass_alb", "IwaKabe_alb", "IwaYuka_alb", "RouteW3_alb", "RouteW3_spm", "Water_alb", "KaiganWall_alb"],
+	"W4": ["SnowGround_alb", "IceGround_alb", "SnowWall_alb", "RouteW4a_alb", "RouteW4a_spm", "Water_alb", "MountainBlue_alb"],
+	"W5a": ["Grass_alb", "GakeW5_alb", "RouteW5a_alb", "RouteW5a_spm", "Moya_alb2"],
+	"W6a": ["Stone_Yellow_alb", "RockWall_alb", "RouteW6_alb", "RouteW6_spm", "GroundPink_alb"],
+	"W7": ["Cloud_White_alb", "RouteRainbow_alb", "RouteRainbow_spm", "Grass_alb"],
+	"W8b": ["RockGround_alb", "YouganWall_alb", "RouteW8_alb", "RouteW8_spm", "BGCloud_alb", "RockGray_alb"]}
 ## Name -> [models, box around it there (x, x, z, z), materials (all but grounds when missing), scale]
 const THINGS := {
 	"W1": {
@@ -49,9 +49,7 @@ const THINGS := {
 		"pipe_yellow": ["CS_W1_World", [463, 565, -202, -135]],
 		"pipe_blue": ["CS_W1_World", [473, 561, 39, 105]],
 		"pipe_red": ["CS_W1_World", [257, 400, -268, -130]],
-		"mushroom": ["CS_W1_World", [320, 519, -1599, -1400]],
-		"tower": ["CS_W1_World", [392, 566, -840, -629], ["Object", "ObjectBase"]],
-		"castle": ["CS_W1_World", [-17, 197, -1982, -1769], ["Object", "ObjectBase"]]},
+		"mushroom": ["CS_W1_World", [320, 519, -1599, -1400]]},
 	"W2a": {
 		"ice_blue": ["CS_W2a_World", [-489, -342, -417, -251]],
 		"ice_pink": ["CS_W2a_World", [-336, -189, -770, -604]],
@@ -78,8 +76,7 @@ const THINGS := {
 		"snow_tree": ["CS_W4_World+CS_W4_Synchro", [-10, 145, -1310, -1140]],
 		"snow_ball": ["CS_W4_World", [440, 576, -962, -833]],
 		"ice": ["CS_W4_World", [1311, 1383, -811, -739]],
-		"ice_wide": ["CS_W4_World", [2880, 3173, -943, -808]],
-		"house_ghost": ["CS_W4_World", [2561, 2778, -1352, -1170], ["GhostBody", "GhostBase", "WindowGlass"]]},
+		"ice_wide": ["CS_W4_World", [2880, 3173, -943, -808]]},
 	"W5a": {
 		"tree": ["CS_W5a_World+CS_W5a_Synchro1", [351, 895, 4279, 4671]],
 		"plant": ["CS_W5a_World+CS_W5a_Synchro1", [2134, 2298, 824, 922]],
@@ -108,6 +105,10 @@ const THINGS := {
 ## Marks and buildings: name -> archive in content/Common/actor
 const MARKS := {"mark": "cobCourse", "ring": "cobRing", "tower_door": "cobToride", "castle_door": "cobCastle", "ghost_door": "cobGhost", "house_red": "cobKinokoRed",
 	"house_green": "cobKinoko1up", "house_star": "cobKinokoStar", "cannon": "cobCannon", "star_coin": "cobStarCoin", "bones": "cobTomb"}
+## Buildings that stand in the scenes of single worlds and are used in all
+const SHARED := {"W1": {"tower": ["CS_W1_World", [392, 566, -840, -629], ["Object", "ObjectBase"]], "castle": ["CS_W1_World", [-17, 197, -1982, -1769], ["Object", "ObjectBase"]]},
+	"W4": {"house_ghost": ["CS_W4_World", [2561, 2778, -1352, -1170], ["GhostBody", "GhostBase", "WindowGlass"]]}, "W3": {}}
+const SHARED_PICTURES := {"W3": ["Water_alb"]}
 const GROUNDS := ["Grass", "Route", "RW", "RF", "Sand", "Gake", "Start", "CourseRing", "Object", "SnowGround", "SnowWall", "IceGround", "IceWall", "W2Ground", "Cream", "Cloud", "Mountain",
 	"Water", "Sky", "Stone", "RockWall", "Shadow", "Wall", "Dansou", "RimRock"]
 const CARD := "LeafDonguriShadow"          # white cards that only throw a shadow there
@@ -195,7 +196,41 @@ static func _make_marks(read: Callable, folder: String) -> bool:
 		if r == null: continue
 		var parts := _cut(out, r, r.model(r.model_names()[0]), [], [""])
 		if parts.size(): out.things[name] = parts
+	for scene: String in SHARED:
+		var d: PackedByteArray = read.call(SCENE % scene)
+		var r := _reader(d) if d.size() else null
+		if r == null: return false
+		for n: String in SHARED_PICTURES.get(scene, []): _picture(out, r, n)
+		for name: String in SHARED[scene]:
+			var t: Array = SHARED[scene][name]
+			out.things[name] = _on_its_foot(_cut(out, r, r.model(t[0]), t[1], t[2]))
+	if out.things.has("house_red"): _houses(out.things)
 	return out.things.has("mark") and out.things.has("ring") and _store(folder.path_join("marks.bin"), out)
+
+
+## The green and the yellow Toad house are kept small, they grow when they appear. Here all have the size of the red one, and its trunk is
+## also what stays when nobody is there.
+static func _houses(things: Dictionary) -> void:
+	var red: Array = things.house_red
+	red.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _box(a).size.y > _box(b).size.y)
+	var whole := _box(red[0])
+	things.stump = [red[-1]]
+	for n: String in ["house_green", "house_star"]:
+		if not things.has(n): continue
+		var parts := []
+		for p: Dictionary in things[n]:
+			var b := _box(p)
+			if b.size.y < 25.0: continue             # a trunk that lies somewhere else
+			var by := whole.size.y / b.size.y
+			for i in p.pos.size(): p.pos[i] = (p.pos[i] - b.position) * by + whole.position + Vector3((whole.size.x - b.size.x * by) * 0.5, 0, 0)
+			parts.append(p)
+		things[n] = parts + things.stump
+
+
+static func _box(p: Dictionary) -> AABB:
+	var b := AABB(p.pos[0], Vector3.ZERO)
+	for v: Vector3 in p.pos: b = b.expand(v)
+	return b
 
 
 static func _store(path: String, d: Dictionary) -> bool:
@@ -241,11 +276,13 @@ static func _cut(out: Dictionary, r: RefCounted, m: RefCounted, box: Array, only
 		var keep := _inside(s, box)
 		if keep.is_empty(): continue
 		var p := {"cut": mat.cutout, "soft": mat.soft, "cull": mat.cull, "ref": mat.alpha_ref, "pos": PackedVector3Array(), "nrm": PackedVector3Array(), "uv": PackedVector2Array(), "col": PackedColorArray(),
-			"bake": PackedVector2Array(), "idx": PackedInt32Array(), "picture": "", "ao": "", "lit": "", "shade": Vector3.ZERO, "power": Vector3.ZERO}
+			"bake": PackedVector2Array(), "idx": PackedInt32Array(), "picture": "", "wrap": Vector2i.ONE, "ao": "", "lit": "", "shade": Vector3.ZERO, "power": Vector3.ZERO}
 		for t: Dictionary in mat.textures:
 			if t.name.contains("_b00_"): p.ao = t.name
 			elif t.name.contains("_b01_"): p.lit = t.name
-			elif t.role == "color" and p.picture == "" and not String(t.name).begins_with("lm"): p.picture = t.name
+			elif t.role == "color" and p.picture == "" and not String(t.name).begins_with("lm"):
+				p.picture = t.name
+				p.wrap = Vector2i(t.wrap[0], t.wrap[1])      # 0 stop at the edge, 1 repeat, 2 mirror
 		if p.picture == "" or p.picture == CARD: continue
 		if p.picture == "albCourseColor" or name == "Course": p.picture = "CO_CourseColor_alb"
 		for n: String in [p.picture, p.ao, p.lit]: _picture(out, r, n)

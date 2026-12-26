@@ -29,6 +29,8 @@ var layers := []                             # [height, field] with field: 1 ins
 var tops := []; var cliffs := []; var rims := []
 var map: Image
 var shore: Image
+var buildings: Array[Rect2] = []             # cannon and ghost houses belong to the DS ground: the place they need, see things
+var things := []                             # [name, Vector3]
 var left := 0.0; var right := 0.0            # where the DS map ends
 
 
@@ -51,7 +53,7 @@ func read(n: int) -> bool:
 			_circle(s.verts)
 			continue
 		if bone.begins_with("water") or bone == "barrel" or s.get("alpha", 1.0) < 1.0: continue
-		if _flat_area(s.verts) >= 3000.0: _lay(s.verts)
+		if not _building(s) and _flat_area(s.verts) >= 3000.0: _lay(s.verts)
 	_go_on()
 	var a := Anim.new()
 	if not a.parse(RomStore.get_file("/map/w%d_move.nsbca" % (n + 1))): return false
@@ -67,6 +69,21 @@ func read(n: int) -> bool:
 	return not paths.is_empty()
 
 
+## Cannon and ghost house are part of the DS ground: known by their pictures and sizes.
+func _building(s: Dictionary) -> bool:
+	if s.image == null: return false
+	var b := AABB(s.verts[0], Vector3.ZERO)
+	for p: Vector3 in s.verts: b = b.expand(p)
+	var size: Vector2i = s.image.get_size()
+	var what := ""
+	if size == Vector2i(128, 128) and b.size.y > 35.0 and b.size.y < 42.0 and b.size.x > 34.0 and b.size.x < 46.0: what = "cannon"
+	elif size == Vector2i(32, 128) and b.size.y > 30.0 and b.size.y < 40.0 and b.size.x > 45.0 and b.size.x < 60.0: what = "house_ghost"
+	if what == "": return false
+	things.append([what, Vector3(b.get_center().x, 0.0, b.get_center().z)])
+	buildings.append(Rect2(b.position.x - 4.0, b.position.z - 10.0, b.size.x + 8.0, b.size.z + 16.0))
+	return true
+
+
 static func _flat_area(v: PackedVector3Array) -> float:
 	var sum := 0.0
 	for t in range(0, v.size() - 2, 3):
@@ -79,7 +96,7 @@ static func _flat_area(v: PackedVector3Array) -> float:
 func _circle(v: PackedVector3Array) -> void:
 	var b := AABB(v[0], Vector3.ZERO)
 	for p in v: b = b.expand(p)
-	if absf(b.size.x - b.size.z) > 2.0 or b.size.x < 60.0 or fposmod(b.end.y, 16.0) > 2.6: return
+	if absf(b.size.x - b.size.z) > 2.0 or b.size.x < 60.0 or fposmod(b.end.y, 16.0) > 2.2: return
 	circles.append([Vector2(b.get_center().x, b.get_center().z), 21.0 if b.size.x > 80.0 else 13.0])
 
 
@@ -163,16 +180,18 @@ func _field(above: float, calm: float) -> PackedFloat32Array:
 	if above > 10.0:                    # on top of the land nothing is closed
 		next.clear()
 		outside.fill(1)
+	var tight := _wider(land, 4)          # a gap of less than 9 cells is no way out: cracks in the shore are closed, too
 	while next.size():
 		var i := next[-1]
 		next.resize(next.size() - 1)
-		if outside[i] or land[i]: continue
+		if outside[i] or tight[i]: continue
 		outside[i] = 1
 		var x := i % w
 		if x > 0: next.append(i - 1)
 		if x < w - 1: next.append(i + 1)
 		if i >= w: next.append(i - w)
 		if i < (h - 1) * w: next.append(i + w)
+	if above <= 10.0: outside = _wider(outside, 4)
 	for i in w * h:
 		if land[i] == 0 and outside[i] == 0: land[i] = 255
 	var img := Image.create_from_data(w, h, false, Image.FORMAT_L8, land)
@@ -195,6 +214,21 @@ func _field(above: float, calm: float) -> PackedFloat32Array:
 				var d := path_distance(FROM + Vector2(x + 0.5, y + 0.5) * CELL)
 				if d < REACH - 1.0 and _on(Vector2i(x, y), above): f[i] = maxf(f[i], 1.25 - d / 16.0)
 	return f
+
+
+# Everything that is not 0 grows by n cells to all sides.
+static func _wider(from: PackedByteArray, n: int) -> PackedByteArray:
+	var out := from.duplicate()
+	for turn in 2:                         # sideways, then up and down
+		var by := 1 if turn == 0 else SIZE.x
+		var was := out.duplicate()
+		for i in was.size():
+			if was[i] == 0: continue
+			for k in range(-n, n + 1):
+				var q := i + k * by
+				if q < 0 or q >= was.size() or turn == 0 and q / SIZE.x != i / SIZE.x: continue
+				out[q] = 1
+	return out
 
 
 # Is the DS ground around this cell as high as the layer, or a hole in it?
@@ -327,7 +361,7 @@ static func _outward(l: PackedVector2Array, i: int, closed: bool) -> Vector2:
 	var a := l[posmod(i - 1, n)] if closed or i > 0 else l[i]
 	var b := l[(i + 1) % n] if closed or i < n - 1 else l[i]
 	var d := (b - a).normalized()
-	return Vector2(-d.y, d.x)
+	return Vector2(d.y, -d.x)
 
 
 ## What hangs over the edge. "grass": two rows of pointed leaves, "snow" and "sand": a soft lip with drops. COLOR.r: how bright, UV as on the top.
@@ -342,7 +376,7 @@ func _rim(loops: Array, y0: float, kind: String) -> Array:
 				for i in steps.size() - 1:
 					var a := steps[i]; var b := steps[i + 1]
 					if row == 0: a = a.lerp(b, 0.5); b = b.lerp(b + (steps[i + 1] - steps[i]), 0.5)
-					var d := (b - a).normalized(); var o := Vector2(-d.y, d.x)
+					var d := (b - a).normalized(); var o := Vector2(d.y, -d.x)
 					var r := fposmod(sin(i * 12.9898 + row * 7.1) * 43758.5, 1.0)
 					var long := (9.0 if row == 0 else 6.0) + 3.0 * r
 					var mid := (a + b) * 0.5; var half := a.distance_to(b) * 0.62
@@ -363,7 +397,7 @@ func _rim(loops: Array, y0: float, kind: String) -> Array:
 			for i in steps.size():
 				var a := steps[i]; var b := steps[mini(i + 1, steps.size() - 1)]
 				if i == steps.size() - 1: b = a + (a - steps[i - 1])
-				var d := (b - a).normalized(); var o := Vector2(-d.y, d.x)
+				var d := (b - a).normalized(); var o := Vector2(d.y, -d.x)
 				var drop := 4.0 + 2.6 * absf(sin(i * 0.62)) + 1.6 * sin(i * 0.23 + 1.0)
 				var p := [[-2.0, 0.25, 1.0], [0.8, -0.4, 1.0], [2.2, -2.2, 0.92], [1.8, -drop, 0.72], [0.2, -drop - 0.8, 0.5]]
 				for q: Array in p:
@@ -465,6 +499,14 @@ func height(p: Vector2) -> float:
 	for i in range(layers.size() - 1, -1, -1):
 		if (layers[i][1] as PackedFloat32Array)[c.y * SIZE.x + c.x] > 0.5: return layers[i][0]
 	return NONE
+
+
+## Is there land of any height this close?
+func near_land(p: Vector2, r: float) -> bool:
+	if height(p) > NONE: return true
+	for a in 12:
+		if height(p + Vector2.from_angle(a * TAU / 12.0) * r) > NONE: return true
+	return false
 
 
 ## Is there level ground of this height all around?
