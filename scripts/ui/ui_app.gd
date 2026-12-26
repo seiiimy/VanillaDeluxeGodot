@@ -629,7 +629,8 @@ func _mouse(e: InputEventMouse) -> void:
 		elif b.pressed and b.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			top().mouse_wheel(-1 if b.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
 	elif view.game and b.button_index == MOUSE_BUTTON_LEFT:
-		view.click(b.position, b.pressed)
+		if b.pressed and view.hud.picking < 0 and view.hud.area_at(b.position) == "menu": open_menu()
+		else: view.click(b.position, b.pressed)
 
 
 # --- Files --------------------------------------------------------------------------------------

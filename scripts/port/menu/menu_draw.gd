@@ -866,6 +866,7 @@ func key(what: String, at: Vector2) -> float:
 				triangle(m + Vector2(8, 0), 8, Vector2.RIGHT, ink)
 			"cross", "circle", "square", "triangle":
 				icon("key_" + w, m, 24)
+			_ when skin == "wiiu" and not MenuSkinWiiu._font("text").is_empty(): HudWiiu.on_key(self, w, m, 0.4 if w.length() == 1 else 0.3, ink, wide - 8.0)
 			_:
 				text(w, m, 0.4 if w.length() == 1 else 0.3, [ink, ink], 1, 1, wide - 8.0, Color(0, 0, 0, 0), 0.0)
 		x += wide + 5

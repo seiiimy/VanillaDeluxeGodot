@@ -98,10 +98,13 @@ func draw_with(d: MenuDraw) -> void:
 	d.origin = area.position
 	d.k = unit(area.size, how, gap)
 	var v := area.size / d.k
+	var real := HudWiiu.usable()               # the display of the Wii U game, from its own files
 	if st.scene == "map":
-		_map(d, v)
+		if real and counters: HudWiiu.map(d, v, self)
+		else: _map(d, v)
 	else:
-		_level(d, v)
+		if real: HudWiiu.level(d, v, self)
+		else: _level(d, v)
 	if not friend.is_empty():
 		_friend(d, v)
 
