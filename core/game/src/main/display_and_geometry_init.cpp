@@ -955,10 +955,10 @@ RandomState::~RandomState() {}
 void InitGlobalDefaults(void) {
     SetRandomSeed(&gCountedRandomState, 1);
     gIrqsPerFrame = 1;
-    gButtonLayouts[0] = 1;
-    gButtonLayouts[1] = 1;
-    SetActionMasksByButtonLayout(gButtonLayouts[0], 0);
-    SetActionMasksByButtonLayout(gButtonLayouts[1], 1);
+    for (s32 i = 0; i < PLAYER_SLOTS; i++) {  // PORT: coop, players 3 and 4 have the same buttons
+        gButtonLayouts[i] = 1;
+        SetActionMasksByButtonLayout(gButtonLayouts[i], i);
+    }
     gWrapLevel = 0;
     gWrapLimit = 0;
     gCurrentViewLeft = 0;
