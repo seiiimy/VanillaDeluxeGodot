@@ -599,7 +599,10 @@ func _look_ahead(core: RefCounted) -> void:
 	if _rom == null: return
 	if _ready_world: _is_settled()        # asks again and again until the shaders are there
 	var s: Dictionary = core.get_state()
-	var next := HdFeed._name(int(s.get("world", 0)), int(s.get("level", 0)), 0)
+	var row: PackedInt32Array = feed.lists.get("state", PackedInt32Array())
+	if row.size() <= HdFeed.State.AREA: return
+	# The files are named after the game's own number of the course (sys_wide.cpp), not after the places of the map: "level" and "node" are others.
+	var next := HdFeed._name(int(s.get("world", 0)), row[HdFeed.State.AREA] + 1, 0)
 	if next == _coming or not _rom.has_file("/course/%s.bin" % next): return
 	_put_back()
 	_coming = next
