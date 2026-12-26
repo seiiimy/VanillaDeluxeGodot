@@ -42,6 +42,7 @@ The command says what is missing. It downloads the engine and its export templat
 | `nsmb_core.exe`, our part | `core/hw/`, `core/platform/`, `core/ext/host/` | MIT |
 | `nsmb_core.exe`, game code | `core/game/`: the decompilation [tylzars/nsmbds](https://github.com/tylzars/nsmbds) by Tyler Zars | Used with permission from its author. **Not** under our MIT licence |
 | C runtime | Linked into both native files, so players install nothing | Microsoft's terms for programs made with Visual Studio |
+| `recomplauncher.json` | The same file of this repository. It tells launchers how to set the game up. Keep its settings in step with `scripts/core/core_options.gd` | MIT |
 | Pictures, levels, models, music | **Not included.** The game reads them from the player's own ROM | |
 
 The permission for the decompilation comes from its author. It does not come from Nintendo.

@@ -43,12 +43,19 @@ static func why_not(i: int) -> String:
 	return UiText.t("style.wiiu.files") if i == WIIU and not WiiUFiles.has_style() else ""
 
 
+## A launcher writes the style it wants into the settings while the game is closed (recomplauncher.json). Called at the start.
+static func follow() -> void:
+	var i := UiSettings.num("look_wanted")
+	if i >= 0 and i != chosen() and why_not(i) == "": use(i)
+
+
 static func use(i: int) -> void:
 	var old := chosen()
 	var kept: Dictionary = UiSettings.values.get("kept", {})
 	if old >= 0: kept[IDS[old]] = _read()
 	UiSettings.values.kept = kept
 	UiSettings.values.look = i
+	UiSettings.values.look_wanted = i
 	var want: Dictionary = (FIRST[i] as Dictionary).merged(kept.get(IDS[i], {}), true)
 	want.graphics = FIRST[i].graphics          # that is the style itself
 	for key: String in want:

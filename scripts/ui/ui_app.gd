@@ -31,6 +31,12 @@ var _pads := {}                     # controllers that were used since they were
 
 
 func _ready() -> void:
+	if LaunchSetup.asked():             # set-up without a window: nothing of the program itself starts
+		set_process(false)
+		set_process_input(false)
+		for n: Node in [view, bug, _toast_view, egg]: n.free()
+		add_child(LaunchSetup.new())
+		return
 	GfxShaders.lay_out()
 	UiWork.stop = false
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -69,6 +75,7 @@ func _exit_tree() -> void:
 func _begin() -> void:
 	UiSettings.owns_window = get_tree().current_scene == self
 	GfxStart.settle()
+	UiStyles.follow()
 	UiSettings.apply()
 	resized.connect(_cursor)
 	_cursor()
@@ -91,6 +98,9 @@ func _cursor() -> void:
 func first_screen() -> void:
 	if not RomCheck.remembered():
 		show_only(FirstStart.new())
+		if LaunchSetup.value("--game") != "":
+			(top() as FirstStart).take_path(LaunchSetup.value("--game"))
+			return
 		if OS.has_feature("template"):       # a ROM beside the program is taken without a question
 			var beside := OS.get_executable_path().get_base_dir()
 			var found := Array(DirAccess.get_files_at(beside)).filter(func(f: String) -> bool: return f.get_extension().to_lower() == "nds")

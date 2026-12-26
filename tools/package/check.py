@@ -18,7 +18,7 @@ import zipfile
 from pathlib import Path
 
 EXPECTED = {"Vanilla Deluxe.exe", "nsmb_core.exe", "nsmb_core.windows.x86_64.dll", "nsmb_gfx.windows.x86_64.dll",
-            "nsmb_vk_layer.dll", "Read me.txt"}
+            "nsmb_vk_layer.dll", "Read me.txt", "recomplauncher.json"}
 # Files by NVIDIA that a package with DLSS holds: exactly these, signed by them, and nobody else's build of the same name
 NVIDIA = {"nvngx_dlss.dll": "d00b5b0ab29c3ca101b70c3a5ecb3a01b7ef33766a3383a28a18623083e6123e",
           "nvngx_dlssnr.dll": "2bc19bc09a7b89dd44f73e2ac0108fcc586e2154bdd0830f242f4f040e28789f"}
