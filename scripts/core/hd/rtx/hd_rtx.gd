@@ -35,6 +35,7 @@ var _kept := {}                  # what the scene had before
 var _looked := Vector3(INF, 0, 0)
 var _look_again := 0
 var _lamps := {}                 # OmniLight3D -> it was visible
+var _near := []                  # the lamps around the camera
 
 
 static func possible() -> bool: return HdRtxEffect.possible()
@@ -72,9 +73,16 @@ func show_moment(t: float) -> void:
 	if active or ready:
 		geometry.turn = _coin_turn()
 		geometry.place(scene.feed, scene.pieces, t)
-	if ready and not active: _take_over()
+	effect.set_lamps(_near)
+	if active and not geometry.good: _give_back()
+	elif ready and geometry.good and not active: _take_over()
 	if active: _follow_scene()
 	cost = (Time.get_ticks_usec() - from) / 1000.0
+
+
+## Another style can be finished while the game pauses. Nothing of the old scenery is used from that moment on.
+func _process(_delta: float) -> void:
+	if active and (scene == null or not is_instance_valid(_world) or scene.world != _world): _give_back()
 
 
 func _exit_tree() -> void:
@@ -138,6 +146,8 @@ func _follow_scene() -> void:
 
 
 func _give_back() -> void:
+	_near.clear()
+	if effect: effect.set_lamps([])
 	if not active: return
 	active = false
 	for l in _kept.lights: if is_instance_valid(l): l.visible = true
@@ -160,7 +170,7 @@ func _find_lamps() -> void:
 	var x: float = scene.camera.global_position.x
 	var near := _lamps.keys().filter(func(l): return l.light_energy > 0.0 and l.is_inside_tree())
 	near.sort_custom(func(a, b): return absf(a.global_position.x - x) < absf(b.global_position.x - x))
-	effect.lamps = near.slice(0, HdRtxEffect.MOST_LAMPS)
+	_near = near.slice(0, HdRtxEffect.MOST_LAMPS)
 
 
 func _read_light() -> void:

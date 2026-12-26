@@ -23,7 +23,8 @@ var sky := {}                    # high, middle, horizon, glow (Color), glow_siz
 var through_leaves := 0.45
 var least_light := 0.10
 var figure_light := 0.42        # soft light on characters, see rtx_trace.glsl
-var lamps := []                 # OmniLight3D nodes that shine now
+var lamps := 0                  # how many shine now
+var lamp_rows := PackedByteArray()   # 12 numbers each, see set_lamps. Never the nodes: they can be gone when the picture is drawn
 var hall := false               # under a roof: light from everywhere instead of a sky
 var haze_light := 0.46          # GUESS: chosen by eye so that far hills are as bright as in the normal picture
 var busy := false                # drew the last picture
@@ -98,7 +99,7 @@ func _run(name: String, size: Vector2i, sets: Array, push := PackedByteArray()) 
 func _render_callback(_type: int, data: RenderData) -> void:
 	busy = false
 	var buffers: RenderSceneBuffersRD = data.get_render_scene_buffers()
-	if buffers == null or geometry == null or not geometry.tlas.is_valid() or _pipes.is_empty(): return
+	if buffers == null or geometry == null or not geometry.good or _pipes.is_empty(): return
 	var size := buffers.get_internal_size()
 	if size.x == 0 or not buffers.has_texture(&"forward_clustered", &"normal_roughness"): return
 	var bits := RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_STORAGE_BIT \
@@ -151,15 +152,21 @@ func _render_callback(_type: int, data: RenderData) -> void:
 	busy = true
 
 
-func _write_lamps() -> void:
-	if lamps.is_empty(): return
+## Before every picture, with the lamps that are there now.
+func set_lamps(list: Array) -> void:
 	var f := PackedFloat32Array()
-	for l: OmniLight3D in lamps.slice(0, MOST_LAMPS):
+	for one: Variant in list:
+		if not is_instance_valid(one) or f.size() == MOST_LAMPS * 12: continue
+		var l: OmniLight3D = one
 		var at := l.global_position
 		var c := l.light_color.srgb_to_linear() * l.light_energy
 		f.append_array([at.x, at.y, at.z, l.omni_range, c.r, c.g, c.b, maxf(l.light_size, 2.5), l.omni_attenuation, 0.0, 0.0, 0.0])
-	var bytes := f.to_byte_array()
-	_rd.buffer_update(_lamp_buffer, 0, bytes.size(), bytes)
+	lamps = f.size() / 12
+	lamp_rows = f.to_byte_array()
+
+
+func _write_lamps() -> void:
+	if lamps: _rd.buffer_update(_lamp_buffer, 0, lamp_rows.size(), lamp_rows)
 
 
 func _write_settings(scene: RenderSceneData, size: Vector2i) -> void:
@@ -180,6 +187,6 @@ func _write_settings(scene: RenderSceneData, size: Vector2i) -> void:
 	var o := PackedFloat32Array()
 	for c in 4: o.append_array([_old[c].x, _old[c].y, _old[c].z, _old[c].w])
 	bytes.append_array(o.to_byte_array())
-	bytes.append_array(PackedInt32Array([mini(lamps.size(), MOST_LAMPS), int(hall), 0, 0]).to_byte_array())
+	bytes.append_array(PackedInt32Array([lamps, int(hall), 0, 0]).to_byte_array())
 	_old = now
 	_rd.buffer_update(_settings, 0, bytes.size(), bytes)
