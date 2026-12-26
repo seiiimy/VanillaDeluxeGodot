@@ -42,6 +42,18 @@ static func root() -> String:
 	return Library.folder_of("wiiu", r).get_base_dir() if r != "" else ""
 
 
+## Prepares all grounds once, out of the levels: that takes a while, later they are there at once. read: see WiiUFiles.
+static func make(read: Callable, folder: String) -> bool:
+	var list := []
+	for at: Array in GROUND.values():
+		if not at in list: list.append(at)
+	var fine := []
+	fine.resize(list.size())
+	var group := WorkerThreadPool.add_group_task(func(i: int) -> void: fine[i] = Ground.make(read, folder, list[i][0], list[i][1]), list.size(), mini(4, list.size()), true, "Wii U grounds")
+	WorkerThreadPool.wait_for_group_task_completion(group)
+	return fine.all(func(x: Variant) -> bool: return x == true)
+
+
 func open(from: HdCourse, style := "N_wiiu") -> void:
 	var files := root()
 	var place := from.tileset.get_slice("_M_", 1) if "_M_" in from.tileset else from.tileset
@@ -101,6 +113,9 @@ func _open_distance(files: String) -> void:
 	if background:
 		background.queue_free()
 		background = null
+
+
+func solid_cells() -> Dictionary: return super.solid_cells() if ground else _solid
 
 
 # --- Ground -------------------------------------------------------------------------------------

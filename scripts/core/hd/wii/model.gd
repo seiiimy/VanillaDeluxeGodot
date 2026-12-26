@@ -129,7 +129,35 @@ func texture(n: String, pal := "") -> Texture2D:
 	return _textures[key]
 
 
+## Set before build(): the materials get their shaders from somewhere else (wiiu_stages.gd). Own ones would be prepared by the graphics
+## card for nothing, a second each.
+var bare := false
+
+func _empty_material(i: int) -> ShaderMaterial:
+	var s: Dictionary = data.surfaces[i]
+	var m := ShaderMaterial.new()
+	m.set_shader_parameter("hd_hidden", _cells.get(data.bone_name[s.bone], -1) if s.bone < data.bone_name.size() else -1)
+	if s.bone < data.bone_shown.size() and data.bone_shown[s.bone] == 0 and m.get_shader_parameter("hd_hidden") < 0: m.set_shader_parameter("hd_off", 1.0)
+	if data.materials[s.material].soft: m.render_priority = clampi(int(s.order) / 4 + 1, 1, 100)
+	return m
+
+
+## The own material for one surface of a bare model after all.
+func own_material(i: int) -> ShaderMaterial:
+	var s: Dictionary = data.surfaces[i]
+	while _built.size() < data.materials.size(): _built.append({})
+	var d := data.materials[s.material]
+	if _built[s.material].is_empty(): _built[s.material] = Gx2Material.build(d) if d.kind == "gx2" else Plain.build(d)
+	materials[i] = _material(s.material, _cells.get(data.bone_name[s.bone], -1) if s.bone < data.bone_name.size() else -1, s)
+	materials[i].set_shader_parameter("hd_pose", _texture)
+	mesh.surface_set_material(i, materials[i])
+	return materials[i]
+
+
 func _make_materials() -> void:
+	if bare:
+		for i in data.surfaces.size(): materials.append(_empty_material(i))
+		return
 	var corners := {}                     # how bright the corner colours of each material are
 	for s in data.surfaces:
 		var all: Array = corners.get_or_add(s.material, [])

@@ -120,6 +120,7 @@ static func _import(path: String) -> Dictionary:
 	if fault != "": return _answer(fault)
 	_make_sounds(from, zip)
 	_make_menu(from, zip)
+	_make_scenery(from, zip)
 	_clear(COPY)
 	DirAccess.remove_absolute(mark)
 	if DirAccess.rename_absolute(PART, COPY) != OK or not _note(COPY): return _answer("space")
@@ -143,14 +144,24 @@ static func _make_menu(from: Dictionary, zip: RefCounted) -> void:
 		return zip.read(at) if zip else FileAccess.get_file_as_bytes(at), PART.path_join("menu"))
 
 
-## Levels and distant views the Wii U style takes its scenery from, below content/.
+# The grounds of the Wii U style, ready to use. One reader for all threads, so they take turns.
+static func _make_scenery(from: Dictionary, zip: RefCounted) -> void:
+	if not ResourceLoader.exists(STYLE): return
+	var turn := Mutex.new()
+	(load(STYLE) as GDScript).call("make", func(rel: String) -> PackedByteArray:
+		var at := _where(from, rel)
+		if at == "" or _stop: return PackedByteArray()
+		turn.lock()
+		var d: PackedByteArray = zip.read(at) if zip else FileAccess.get_file_as_bytes(at)
+		turn.unlock()
+		return d, PART.path_join("scenery"))
+
+
+## Distant views the Wii U style shows, below content/.
 static func style_files() -> Array[String]:
 	var out: Array[String] = []
 	if not ResourceLoader.exists(STYLE): return out
 	var c: Dictionary = (load(STYLE) as GDScript).get_script_constant_map()
-	for at: Array in c.GROUND.values():
-		var n: String = "Common/course_res_pack/%s.szs" % at[0]
-		if not n in out: out.append(n)
 	for v: String in c.DISTANCE.values():
 		var n: String = "Common/distant_view/dv_%s.szs" % v
 		if not n in out: out.append(n)
@@ -166,7 +177,7 @@ static func _where(from: Dictionary, rel: String) -> String:
 
 ## Can the Wii U style be used? Files that were read before 1.0.4 have to be chosen once more.
 static func has_style() -> bool:
-	return root() != "" and FileAccess.file_exists(root().path_join("menu/menu.json")) and FileAccess.file_exists(root().path_join("content/Common/distant_view/dv_Nohara.szs"))
+	return root() != "" and FileAccess.file_exists(root().path_join("menu/menu.json")) and FileAccess.file_exists(root().path_join("scenery/1-1_1.bin"))
 
 
 # Where the game is: {key, zip (path or ""), files (full names), root}. Changes nothing.
@@ -278,7 +289,7 @@ static func words(r: Dictionary) -> String:
 		"locked": return "This is an encrypted copy of the game (.wux, .wud or .app files). It needs an extracted dump: a folder or zip with \"content\", \"code\" and \"meta\" in it."
 		"switch": return "These files are from the Switch version. Only the Wii U version can be used."
 		"broken": return "The files could not be read. The zip or the folder may be damaged or incomplete."
-		"space": return "The files could not be saved. Please check that there is about 400 MB of free disk space."
+		"space": return "The files could not be saved. Please check that there is about 200 MB of free disk space."
 		"cancelled": return "Stopped. Choose the same files again to go on."
 	return ""
 

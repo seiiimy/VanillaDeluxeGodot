@@ -348,6 +348,27 @@ func clip(n: String, parts: Dictionary) -> Clip:
 	return c
 
 
+## Clouds behind a level drift for up to 30000 pictures along a few points. Those curves stay as they are in the file.
+const LONG := 900
+const LONG_PLACES := {0x04: 0, 0x08: 1, 0x0c: 2, 0x10: 6, 0x14: 7, 0x18: 8, 0x20: 3, 0x24: 4, 0x28: 5}
+
+func _parts_curve(o: int, times: float) -> Array:
+	var flags := _u16(o); var keys := _u16(o + 2)
+	var scale := _f(o + 0x10) * times; var add := _f(o + 0x14) * times
+	var new := version >= 0x03040000
+	var fo := _to(o + (0x1c if new else 0x18)); var ko := _to(o + (0x20 if new else 0x1c))
+	var per := 4 if flags >> 4 & 7 == 0 else 2
+	var from := PackedFloat32Array(); var x := PackedFloat32Array()
+	x.resize(keys * 4)
+	for i in keys:
+		from.append(_f(fo + 4 * i) if flags & 3 == 0 else _s16(fo + 2 * i) / 32.0 if flags & 3 == 1 else float(b[fo + i]))
+		for k in per:
+			var n := i * per + k
+			x[i * 4 + k] = (_f(ko + 4 * n) if flags >> 2 & 3 == 0 else float(_s16(ko + 2 * n)) if flags >> 2 & 3 == 1 else float(b.decode_s8(ko + n))) * scale
+		x[i * 4] += add
+	return [Clip.PARTS, from, x] if keys else [Clip.FIXED, add]
+
+
 func _bones_clip(c: Clip, o: int) -> void:
 	if version < OLD: o -= 0xc            # no mark and no names, the rest is the same
 	var flags := _u32(o + 0xc)
@@ -377,6 +398,11 @@ func _bones_clip(c: Clip, o: int) -> void:
 		var turn := [null, null, null, null]
 		for k in b[p + 0xa]:
 			var q := _to(p + 0x10) + (0x24 if new else 0x20) * k
+			var kind := _u16(q) >> 4 & 7
+			if c.frames > LONG and euler and kind in [0, 1]:
+				var place: int = LONG_PLACES.get(_u32(q + 4), -1)
+				if place >= 0: v[place] = _parts_curve(q, rad_to_deg(1.0) if place in [3, 4, 5] else 1.0)
+				continue
 			var values := _curve(q, c.frames + 1)
 			match _u32(q + 4):
 				0x04: v[0] = [Clip.EVERY, values]
@@ -391,7 +417,8 @@ func _bones_clip(c: Clip, o: int) -> void:
 				0x2c: turn[3] = values
 		if euler:
 			for k in 3:
-				if turn[k] == null: v[3 + k] = [Clip.FIXED, rad_to_deg(quat[k])]
+				if turn[k] == null:
+					if v[3 + k][0] != Clip.PARTS: v[3 + k] = [Clip.FIXED, rad_to_deg(quat[k])]
 				else:
 					var deg: PackedFloat32Array = turn[k]
 					for x in deg.size(): deg[x] = rad_to_deg(deg[x])

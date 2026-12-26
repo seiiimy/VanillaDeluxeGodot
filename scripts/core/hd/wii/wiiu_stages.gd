@@ -41,7 +41,11 @@ static func programs(d: PackedByteArray, wanted: Array) -> Dictionary:
 	return out
 
 
-static func _vec(v: Array) -> String: return "vec4(%f, %f, %f, %f)" % v
+## The numbers of a material are kept out of the code: the graphics card needs about a second for every new code, and most parts of a
+## view differ only in their numbers.
+static func _vec(v: Array, own: Array) -> String:
+	own.append(Vector4(v[0], v[1], v[2], v[3]))
+	return "k%d" % (own.size() - 1)
 
 
 ## One argument of a step: tex.rgb, reg0.aaa, konst_color.rgb, zero.rgb ..
@@ -54,11 +58,11 @@ static func _arg(s: String, colour: bool) -> String:
 	return s
 
 
-static func _konst(s: String, p: Dictionary, colour: bool) -> String:
+static func _konst(s: String, p: Dictionary, colour: bool, own: Array) -> String:
 	if s.begins_with("konst_"):             # an eighth: konst_4_8.rgb
 		var part := float(s.get_slice("_", 1)) / 8.0
-		return "vec3(%f)" % part if colour else "%f" % part
-	return "%s.%s" % [_vec(p.get(s.get_slice(".", 0), [1.0, 1.0, 1.0, 1.0])), s.get_slice(".", 1)]
+		return _vec([part, part, part, part], own) + (".rgb" if colour else ".a")
+	return "%s.%s" % [_vec(p.get(s.get_slice(".", 0), [1.0, 1.0, 1.0, 1.0]), own), s.get_slice(".", 1)]
 
 
 static func _step(kind: String, n: int, o: Dictionary) -> String:
@@ -76,21 +80,22 @@ static func _step(kind: String, n: int, o: Dictionary) -> String:
 	return "clamp(%s, 0.0, 1.0)" % sum
 
 
-## o: names and values of the program. m: the material of bfres.gd with "params". Returns {shader, samplers: name -> texture number}
+## o: names and values of the program. m: the material of bfres.gd with "params". Returns {shader, samplers: name -> texture number, numbers: k0, k1 ..}
 static func build(o: Dictionary, m: Dictionary) -> Dictionary:
 	var p: Dictionary = m.get("params", {})
 	var code := HEAD % ["blend_mix", ["cull_disabled", "cull_front", "cull_back", "cull_disabled"][m.cull]]
 	var samplers := {}
+	var own := []
 	var body := ""
 	var count := int(o.get("tev_stage_num", "0"))
 	if count < 1: return {}
-	body += "\tvec4 prev = vec4(0.0), reg0 = %s, reg1 = %s, reg2 = %s;\n" % [_vec(p.get("tev_color0", [0.0, 0.0, 0.0, 0.0])), _vec(p.get("tev_color1", [0.0, 0.0, 0.0, 0.0])), _vec(p.get("tev_color2", [0.0, 0.0, 0.0, 0.0]))]
+	body += "\tvec4 prev = vec4(0.0), reg0 = %s, reg1 = %s, reg2 = %s;\n" % [_vec(p.get("tev_color0", [0.0, 0.0, 0.0, 0.0]), own), _vec(p.get("tev_color1", [0.0, 0.0, 0.0, 0.0]), own), _vec(p.get("tev_color2", [0.0, 0.0, 0.0, 0.0]), own)]
 	body += "\tvec4 tex, ras; vec3 kc; float ka;\n"
 	var corner := []
 	for ch in 2:
-		var own: String = _vec(p.get("mat_color%d" % ch, [1.0, 1.0, 1.0, 1.0]))
-		var rgb: String = "in_col.rgb" if String(o.get("chan_ctrl%d_color" % ch, "")).begins_with("vtx") else own + ".rgb"
-		var alpha: String = "in_col.a" if String(o.get("chan_ctrl%d_alpha" % ch, "")).begins_with("vtx") else own + ".a"
+		var flat: String = _vec(p.get("mat_color%d" % ch, [1.0, 1.0, 1.0, 1.0]), own)
+		var rgb: String = "in_col.rgb" if String(o.get("chan_ctrl%d_color" % ch, "")).begins_with("vtx") else flat + ".rgb"
+		var alpha: String = "in_col.a" if String(o.get("chan_ctrl%d_alpha" % ch, "")).begins_with("vtx") else flat + ".a"
 		corner.append("vec4(%s, %s)" % [rgb, alpha])
 	for n in count:
 		var ras: String = o.get("stage%d_ras_order" % n, "")
@@ -104,50 +109,51 @@ static func build(o: Dictionary, m: Dictionary) -> Dictionary:
 		else:
 			samplers["t%d" % slot] = slot
 			var wrap: Array = m.textures[slot].wrap
-			body += "\ttex = hd_tex(t%d, %s, ivec2(%d, %d));\n" % [slot, _place(o, p, at), wrap[0], wrap[1]]
+			body += "\ttex = hd_tex(t%d, %s, ivec2(%d, %d));\n" % [slot, _place(o, p, at, own), wrap[0], wrap[1]]
 		var swap: String = o.get("swap_table" + str(o.get("stage%d_tex_map_swap" % n, "0")), "rgba")
 		if swap != "rgba" and swap.length() == 4: body += "\ttex = tex.%s;\n" % swap
-		body += "\tkc = %s; ka = %s;\n" % [_konst(o.get("stage_color%d_konst" % n, "konst_8_8.rgb"), p, true), _konst(o.get("stage_alpha%d_konst" % n, "konst_8_8.a"), p, false)]
+		body += "\tkc = %s; ka = %s;\n" % [_konst(o.get("stage_color%d_konst" % n, "konst_8_8.rgb"), p, true, own), _konst(o.get("stage_alpha%d_konst" % n, "konst_8_8.a"), p, false, own)]
 		var to_c: String = o.get("stage_color%d_out_reg" % n, "prev"); var to_a: String = o.get("stage_alpha%d_out_reg" % n, "prev")
 		body += "\t{ vec3 c = %s; float a = %s; %s.rgb = c; %s.a = a; }\n" % [_step("color", n, o), _step("alpha", n, o), to_c, to_a]
 	for s: String in samplers: code += "uniform sampler2D %s : filter_linear_mipmap_anisotropic, repeat_enable;\n" % s
 	code += "uniform int hd_hidden = -1;\nuniform float hd_off = 0.0;\nvarying vec4 in_col;\nvarying vec2 uv0;\nvarying vec2 uv1;\nvarying float world_up;\n"
 	code += "void vertex() {\n\tin_col = COLOR;\n\tuv0 = HD_UV0;\n\tuv1 = HD_UV1;\n\thd_skin(CUSTOM0, CUSTOM1, hd_hidden, VERTEX, NORMAL);\n\tworld_up = NORMAL.y;\n\tif (hd_off > 0.5) VERTEX = vec3(0.0);\n}\n"
+	if m.cutout: body += "\tif (prev.a < %s.x) discard;\n" % _vec([m.alpha_ref, 0.0, 0.0, 0.0], own)
+	for i in own.size(): code += "uniform vec4 k%d;\n" % i
 	code += "void fragment() {\n" + body
-	if m.cutout: code += "\tif (prev.a < %f) discard;\n" % m.alpha_ref
 	code += "\tALBEDO = hd_linear(prev.rgb);\n"
 	if m.soft: code += "\tALPHA = prev.a;\n"
-	return {"shader": code + "}\n", "samplers": samplers}
+	return {"shader": code + "}\n", "samplers": samplers, "numbers": own}
 
 
-static func _place(o: Dictionary, p: Dictionary, n: int) -> String:
+static func _place(o: Dictionary, p: Dictionary, n: int, own: Array) -> String:
 	var uv := "uv1" if o.get("tex_coord%d_src_param" % n, "src_tex0") == "src_tex1" else "uv0"
 	var name: String = o.get("tex_coord%d_mtx" % n, "")
 	if not p.has(name): return uv
 	var r := preload("tev.gd").layer_matrix(p[name].scale, p[name].turn, p[name].move, p[name].mode)
-	if r[0].is_equal_approx(Vector3(1, 0, 0)) and r[1].is_equal_approx(Vector3(0, 1, 0)): return uv
-	return "vec2(dot(vec3(%s, 1.0), vec3(%f, %f, %f)), dot(vec3(%s, 1.0), vec3(%f, %f, %f)))" % [uv, r[0].x, r[0].y, r[0].z, uv, r[1].x, r[1].y, r[1].z]
+	return "vec2(dot(vec3(%s, 1.0), %s.xyz), dot(vec3(%s, 1.0), %s.xyz))" % [uv, _vec([r[0].x, r[0].y, r[0].z, 0.0], own), uv, _vec([r[1].x, r[1].y, r[1].z, 0.0], own)]
 
 
-## Gives a finished model the materials of its archive.
-static func dress(model: RefCounted, archive: PackedByteArray) -> void:
-	var wanted := []
-	for m: Dictionary in model.data.materials: wanted.append(m.get("program", m.name))
-	var all := programs(archive, wanted)
+static var _shaders := {}               # code -> Shader
+
+## Gives a finished model (bare) the materials of its archive. all: from programs()
+static func dress(model: RefCounted, all: Dictionary) -> void:
 	for i in model.data.surfaces.size():
 		var s: Dictionary = model.data.surfaces[i]
 		var m: Dictionary = model.data.materials[s.material]
 		var made := build(all.get(m.get("program", m.name), {}), m)
 		var mat: ShaderMaterial = model.materials[i]
 		if made.is_empty():                 # as painted, without light
-			mat.set_shader_parameter("hd_glow", 1.0)
+			model.own_material(i).set_shader_parameter("hd_glow", 1.0)
 			continue
 		var code: String = made.shader
 		for k in 2:
 			var at: int = s.uv_set.find(k)
 			code = code.replace("HD_UV%d" % k, ["vec2(0.0)", "UV", "UV2", "CUSTOM2.xy", "CUSTOM2.zw"][mini(at + 1, 4)])
-		var sh := Shader.new()
-		sh.code = code
-		mat.shader = sh
+		if not _shaders.has(code):
+			_shaders[code] = Shader.new()
+			_shaders[code].code = code
+		mat.shader = _shaders[code]
+		for k in made.numbers.size(): mat.set_shader_parameter("k%d" % k, made.numbers[k])
 		for t: String in made.samplers:
 			mat.set_shader_parameter(t, model.texture(m.textures[made.samplers[t]].name))
