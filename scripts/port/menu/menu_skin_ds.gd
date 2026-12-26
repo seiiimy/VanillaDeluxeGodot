@@ -191,8 +191,8 @@ static func grain(scale: float, k: float) -> int:
 
 
 ## Titles and the words on plates have thick letters.
-static func is_thick(cols: Array) -> bool:
-	return cols == MenuDraw.ORANGE or cols[0] in [YELLOW, QUIET]
+static func is_thick(cols: Array, scale: float) -> bool:
+	return cols == MenuDraw.ORANGE and scale >= 0.9 or cols[0] in [YELLOW, QUIET]
 
 
 static func width(s: String, scale: float, k: float) -> float:

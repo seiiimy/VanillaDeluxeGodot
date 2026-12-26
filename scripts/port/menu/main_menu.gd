@@ -184,6 +184,7 @@ func _show(s: int, animate := true) -> void:
 
 ## The pieces of the screen that is shown now.
 func _fill() -> void:
+	MenuDraw._k = k           # the widths of letters in whole dots depend on it
 	_slide_counts.clear()
 	_hints = []
 	_header = ""

@@ -319,13 +319,16 @@ func choose_style(i: int) -> void:
 	else:
 		var open := top()
 		if open is MainMenu and view.game == null: show_only(MainMenu.at_state((open as MainMenu).state))
-		elif open: open.fit()
+		elif open:
+			open.opened()
+			open.fit()
 	view.refresh_all()
 
 
 ## The title, the file list and the options of the DS game: no progress is lost when it ends here.
 func at_title() -> bool:
-	return int(view.st.keys.get("kind", 0)) in [0, 4, 6] or view.st.scene in ["title", "none"]
+	var kind := int(view.st.keys.get("kind", -1))
+	return kind in [0, 4, 6] or kind < 0 and view.st.scene in ["title", "none"]
 
 
 func open_menu() -> void:

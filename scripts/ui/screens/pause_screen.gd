@@ -17,7 +17,7 @@ func build() -> void:
 			["menu", Color8(40, 150, 160), func(): _sure(leave, app.leave_game)],
 			["quit", Color8(90, 90, 100), func(): _sure(leave, app.quit)]]
 	if ds:              # its title has no way to what the DS game did not have: Deluxe mode, co-op, online
-		list[5][0] = "title.ds"
+		list[5][0] = "front"
 		if app.online_with == null: list.insert(2, ["modes", Color8(40, 120, 220), func(): app.push(MainMenu.modes())])
 	for e in list:
 		add(UiItem.make(e[0], UiText.t("pause." + e[0]), e[1], e[2]))

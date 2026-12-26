@@ -51,6 +51,7 @@ static func scale_for(view: Vector2) -> float:
 func fit() -> void:
 	k = scale_for(size)
 	V = size / k
+	MenuDraw._k = k
 	if wall:
 		MenuBack.prepare(k)
 	place()

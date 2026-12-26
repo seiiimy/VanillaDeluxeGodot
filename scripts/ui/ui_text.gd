@@ -239,7 +239,7 @@ const TABLES := {"en": {
 	# Menu over the game
 	"pad.gone": "Controller disconnected: %s",
 	"pause.title": "Menu", "pause.online": "The game goes on for your friend.", "pause.leave.online": "Leave the game? It ends for your friend too, and progress since the last save is lost.",
-	"pause.resume": "Continue", "pause.look": "Style", "pause.modes": "More Modes", "pause.title.ds": "Title Screen", "pause.options": "Options", "pause.controls": "Controls", "pause.bug": "Report a Bug", "pause.menu": "Main Menu", "pause.quit": "Quit Game",
+	"pause.resume": "Continue", "pause.look": "Style", "pause.modes": "More Modes", "pause.front": "Title Screen", "pause.options": "Options", "pause.controls": "Controls", "pause.bug": "Report a Bug", "pause.menu": "Main Menu", "pause.quit": "Quit Game",
 	"pause.leave": "Progress since your last save will be lost. Leave the game?",
 	# In the game
 	"hud.score": "Score", "hud.challenge": "Challenge", "node.ghost": "Ghost House", "node.tower": "Tower", "node.castle": "Castle",

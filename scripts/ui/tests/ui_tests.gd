@@ -30,6 +30,10 @@ func eq(a: Variant, b: Variant, what: String) -> bool:
 	return ok(a == b, "%s: got %s, expected %s" % [what, a, b])
 
 
+const STYLE := UiStyles.NEW_UI        # most tests are about the menus of this project
+var style := int(OS.get_environment("VD_STYLE")) if OS.get_environment("VD_STYLE") != "" else -1      # the layout tests can wear another skin
+
+
 func _ready() -> void:
 	var base := OS.get_environment("VD_OUT") + "/test_user" if OS.get_environment("VD_OUT") != "" else "user://ui_test"
 	UiSettings.path = base + "/settings.json"
@@ -39,6 +43,7 @@ func _ready() -> void:
 	for f in [UiSettings.path, RomCheck.keep_path, SaveVault.path("vanilla"), SaveVault.path("vanilla") + ".old", SaveVault.path("deluxe"), SaveVault.path("deluxe") + ".old"]:
 		if FileAccess.file_exists(f):
 			DirAccess.remove_absolute(f)
+	CoreOptions.reset()                    # nothing of an earlier run
 	_fake_input()
 	if not RomStore.is_ready() and OS.get_environment("VD_ROM") != "":
 		RomStore.load_rom_path(OS.get_environment("VD_ROM"))
@@ -49,9 +54,9 @@ func _ready() -> void:
 	for t in [_texts, _settings, _rom_files, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen]:
 		part = t.get_method()
 		t.call()
-	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_seats, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _consoles, _versus_here, _microphone]:
+	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_seats, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _consoles, _versus_here, _microphone, _styles_flow]:
 		part = t.get_method()
-		if OS.get_environment("VD_ONLY") in ["", part]:
+		if OS.get_environment("VD_ONLY") == "" or part in OS.get_environment("VD_ONLY").split(",") or OS.get_environment("VD_ONLY").begins_with("-") and not part in OS.get_environment("VD_ONLY").trim_prefix("-").split(","):
 			await t.call()
 	print("%d passed, %d failed" % [passed, failed])
 	get_tree().quit(1 if failed else 0)
@@ -63,7 +68,10 @@ func _make(size: Vector2i, scene := "", wide := false) -> void:
 	if port:
 		port.queue_free()
 		await get_tree().process_frame
-	UiSettings.values = UiSettings.DEFAULTS.duplicate()
+	UiSettings.values = UiSettings.DEFAULTS.duplicate(true)
+	UiSettings.values.look = STYLE
+	if style >= 0: UiStyles.use(style)
+	UiStyles.dress()
 	UiNav.device = "xbox"
 	port = SubViewport.new()
 	port.size = size
@@ -87,7 +95,7 @@ func _make(size: Vector2i, scene := "", wide := false) -> void:
 
 ## Every state of the main menu, and the screens around it.
 const SCREENS := ["title", "game", "files", "player", "online", "options0", "options1", "options2", "options3", "options4", "remap", "sound", "look",
-	"first_start", "wrong_file", "changed_file", "ask", "tell", "crash", "pause"]
+	"first_start", "wrong_file", "changed_file", "ask", "tell", "crash", "pause", "style"]
 
 
 func _open(name: String) -> UiScreen:
@@ -111,6 +119,8 @@ func _open(name: String) -> UiScreen:
 			app.show_only(AskScreen.choose("The game ended by itself (0xc0000005).\n" + UiText.t("crash.saved"), [[UiText.t("crash.again"), Color.GREEN, Callable()], [UiText.t("crash.menu"), Color.BLUE, Callable()]], 0, UiText.t("crash.head")))
 		"pause":
 			app.show_only(PauseScreen.new())
+		"style":
+			app.show_only(StyleScreen.make())
 		_:
 			app.show_only(MainMenu.at_state(states.get(name, MainMenu.S.OPTIONS)))
 			if name.begins_with("options"):
@@ -249,7 +259,8 @@ func _settings() -> void:
 		UiSettings.put(row, 10)
 	ok(UiSettings.SPLIT_SOUND, "music and effects can be set")
 	_ds_options()
-	UiSettings.values = UiSettings.DEFAULTS.duplicate()
+	UiSettings.values = UiSettings.DEFAULTS.duplicate(true)
+	UiSettings.values.look = STYLE
 
 
 ## Sound Mode and Button Layout are kept in the block of the DS save where the game keeps them.
@@ -433,7 +444,7 @@ func _nav_repeat() -> void:
 ## Placing of the two pictures, for every size, layout and option.
 func _plans() -> void:
 	for v: Vector2i in SIZES:
-		for layout in 3:
+		for layout in 4:
 			for scaling in 3:
 				for touch in 3:
 					for both in [false, true]:
@@ -628,6 +639,91 @@ func _hud_layout() -> void:
 
 
 # --- Flows --------------------------------------------------------------------------------------
+
+## The four styles: what each one starts with, what is kept, and where the game begins.
+func _styles_flow() -> void:
+	await _make(Vector2i(1280, 720))
+	var runs := [0]
+	app.make_source = func(): game = FakeGame.new(); runs[0] += 1; return game
+	UiSettings.values = UiSettings.DEFAULTS.duplicate(true)
+	CoreOptions.set_graphics(CoreOptions.Graphics.CLASSIC)
+	app.first_screen()
+	ok(app.top() is StyleScreen and (app.top() as StyleScreen).first, "the first time the player chooses a style")
+	eq(app.top().focus, UiStyles.ORIGINAL, "Original is offered first")
+	eq(MenuDraw.skin, "ds", "in the look of the DS game")
+	pad(JOY_BUTTON_B)
+	ok(app.top() is StyleScreen, "there is nothing to go back to")
+	pad(JOY_BUTTON_A)
+	eq(UiStyles.now(), UiStyles.ORIGINAL, "one press takes it")
+	ok(app.game_running() and app.stack.is_empty() and game.opened.is_empty(), "the DS game starts at its own title")
+	eq([UiSettings.num("layout"), UiSettings.num("picture"), UiSettings.num("graphics"), UiSettings.num("classic"), UiSettings.num("wall")], [3, 1, 0, 0, 1], "both screens, the exact picture, nothing around it")
+	game.auto = false
+	await frames(2)
+	ok(app.view.top.visible and app.view.bottom.visible and app.view.place.hud == "none", "both pictures and no HUD of ours")
+	ok(app.view.place.main.size.x >= app.view.place.sub.size.x, "the upper one is never the smaller one")
+	# The menu over it
+	game.show_scene("title")
+	await frames(2)
+	app.open_menu()
+	ok(app.top().item("modes") != null and app.top().item("front") != null, "the menu leads to what the DS game does not have, and to its title")
+	app.top().focus_id("modes")
+	pad(JOY_BUTTON_A)
+	ok(app.top() is MainMenu and _menu().state == MainMenu.S.GAME, "More Modes opens the pages of the PC version")
+	pad(JOY_BUTTON_B)
+	ok(app.top() is PauseScreen, "Back leaves them again")
+	app.resume()
+	# Looking for another DS
+	game.d.kind = 6
+	game.d.search = true
+	await _hold_frames(1.6)
+	ok(app.top() is MainMenu and _menu().state == MainMenu.S.WITH, "while the DS menu looks for somebody, the ways to play together are offered")
+	pad(JOY_BUTTON_B)
+	ok(app.stack.is_empty(), "Back returns to the DS menu")
+	await _hold_frames(1.6)
+	ok(app.stack.is_empty(), "it is offered once for each search")
+	game.d.search = false
+	game.show_scene("title")
+	# What a player changes stays with the style
+	UiSettings.put("layout", 1)
+	app.choose_style(UiStyles.NEW_UI)
+	ok(app.top() is MainMenu and not app.game_running(), "from the DS title the New UI begins with its own")
+	eq([UiSettings.num("layout"), UiSettings.num("picture"), MenuDraw.skin], [0, 0, ""], "with one wide screen and the menus of this project")
+	app.choose_style(UiStyles.DELUXE)
+	eq([UiSettings.num("graphics"), CoreOptions.deluxe_style()], [1, "clean"], "Deluxe begins with the clean scenery")
+	CoreOptions.set_deluxe_style("meadow")
+	UiSettings.load_file()
+	eq(UiStyles.now(), UiStyles.DELUXE, "the style is in the settings file")
+	app.choose_style(UiStyles.NEW_UI)
+	app.choose_style(UiStyles.DELUXE)
+	eq(CoreOptions.deluxe_style(), "meadow", "the scenery a player chose comes back")
+	var before: int = runs[0]
+	app.choose_style(UiStyles.ORIGINAL)
+	eq([UiSettings.num("layout"), runs[0]], [1, before + 1], "so do the screens of Original, and the DS title is there again")
+	# In a level nothing stops
+	app.choose_style(UiStyles.NEW_UI)
+	app.start_file("vanilla", 0, 0)
+	game.show_scene("level")
+	await frames(2)
+	var now := game
+	for n in 4: key(KEY_F8)
+	ok(app.game_running() and game == now and app.stack.is_empty(), "F8 goes through the styles without stopping a level")
+	if UiStyles.why_not(UiStyles.WIIU) != "":
+		var was := UiStyles.now()
+		app.open_menu()
+		app.push(StyleScreen.make())
+		app.top().set_focus(UiStyles.WIIU)
+		pad(JOY_BUTTON_A)
+		ok(app.top() is AskScreen and UiStyles.now() == was, "the Wii U style asks for the player's files first")
+		app.resume()
+	# Before 1.0.4 there was no such setting: nothing of it breaks, and the player is asked once
+	var f := FileAccess.open(UiSettings.path, FileAccess.WRITE)
+	f.store_string('{"mode": "vanilla", "music": 4, "kept": 7, "look": "x"}')
+	f.close()
+	UiSettings.load_file()
+	eq([UiStyles.chosen(), UiSettings.values.kept, UiSettings.num("music")], [-1, {}, CoreOptions.music()], "an older or damaged file only asks again")
+	UiSettings.values.look = STYLE
+	UiStyles.use(STYLE)
+
 
 func _first_start_flow() -> void:
 	await _make(Vector2i(1280, 720))
@@ -1139,13 +1235,18 @@ func _menu_flow() -> void:
 	ok(game.inputs > seen, "after letting go the game gets buttons again")
 	# Everything inside the menu
 	app.open_menu()
-	var was := UiSettings.num("graphics")
-	app.top().focus_id("graphics")
+	app.top().focus_id("look")
 	key(KEY_ENTER)
-	eq(UiSettings.num("graphics"), 1 - was, "Graphics switches between Classic and Deluxe")
-	ok(app.top().item("graphics").label.ends_with(["Classic", "Deluxe"][1 - was]), "and the button says so")
+	ok(app.top() is StyleScreen, "Style opens the page with the four styles")
+	eq(app.top().focus, UiStyles.now(), "the one in use is chosen")
+	app.top().set_focus(UiStyles.DELUXE)
+	key(KEY_ENTER)
+	eq([UiStyles.now(), UiSettings.num("graphics")], [UiStyles.DELUXE, 1], "Deluxe is one of them")
+	ok(app.top() is PauseScreen and app.top().item("look").label.ends_with("Deluxe"), "and the button says so")
+	ok(app.game_running(), "the game goes on")
 	key(KEY_F8)
-	eq(UiSettings.num("graphics"), was, "F8 does the same at any time")
+	eq([UiStyles.now(), UiSettings.num("graphics"), UiSettings.num("layout")], [UiStyles.ORIGINAL, 0, 3], "F8 goes to the next one at any time")
+	app.choose_style(STYLE)
 	for page in [["options", MainMenu.S.OPTIONS], ["controls", MainMenu.S.REMAP]]:
 		app.top().focus_id(page[0])
 		key(KEY_ENTER)

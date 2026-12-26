@@ -561,7 +561,7 @@ func _painted(s: String, at: Vector2, scale: float, cols: Array, align: int, val
 func _dots(s: String, at: Vector2, scale: float, cols: Array, align: int, valign: int, max_w: float, edge: Color) -> Vector2:
 	s = MenuSkinDs.plain(s)
 	var m := MenuSkinDs.grain(scale, k)
-	var thick := MenuSkinDs.is_thick(cols)
+	var thick := MenuSkinDs.is_thick(cols, scale)
 	var w := MenuSkinDs.run(s, thick) * m / k
 	while max_w > 0.0 and w > max_w and (m > 1 or thick or s.length() > 3):
 		if m > 1: m -= 1
