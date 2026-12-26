@@ -455,7 +455,7 @@ void Session::take_message(int q, const Message &m, Micros now) {
             p.said_bye = true;
             for (int i = 0; i < 3; i++) send(q, now);      // confirms it: this game may end now and send nothing more
             p.heard = now - (Micros) config_.lost_after * 1000 - 1;  // gone now, not after the wait
-            p.sign = 0;
+            p.sign = p.heard;
             if (state_ != State::Playing) end(p.name + " left. " + why);
             else if (!config_.go_on_alone) {                 // the others may have no way to him
                 const uint8_t who = (uint8_t) q;
@@ -469,7 +469,7 @@ void Session::take_message(int q, const Message &m, Micros now) {
             if (r.bad || who >= config_.players || who == config_.local || peer_[who].said_bye) return;
             peer_[who].said_bye = true;
             peer_[who].heard = now - (Micros) config_.lost_after * 1000 - 1;
-            peer_[who].sign = 0;
+            peer_[who].sign = peer_[who].heard;
             break;
         }
         case MSG_LEFT: {
@@ -569,7 +569,7 @@ void Session::watch(Micros now) {
     }
     if (state_ == State::Countdown && running_ && clock_ >= 0) {
         state_ = State::Playing;
-        for (auto &p : peer_) p.sign = p.said_bye ? 0 : now;      // from now on something new comes of everybody, directly or through others
+        for (auto &p : peer_) p.sign = p.said_bye ? p.heard : now;      // from now on something new comes of everybody, directly or through others
     }
     if (state_ != State::Playing) return;
 

@@ -352,6 +352,17 @@ static void test_four() {
     m.net.cut[1][2] = m.net.cut[2][1] = true;       // these two cannot reach each other: the others pass it on
     m.run(60);
     m.finish("4 players, 80 ms, P2 and P3 have no way to each other");
+    Config c;                                       // the same as in the program, where one who is lost ends it for all
+    c.go_on_alone = false;
+    c.names[1] = "P2";                              // from the room
+    Match k(4, bad(40, 10, 0.05), c);
+    k.net.cut[1][2] = k.net.cut[2][1] = true;
+    k.run(40);
+    for (int p = 0; p < 4; p++) CHECK(k.session[p]->status().state == State::Playing);
+    k.session[1]->leave("The player left the game.", k.clock(1));
+    k.frozen[1] = true;
+    k.run(1.5);
+    for (int p = 0; p < 4; p++) CHECK(p == 1 || (k.session[p]->status().state == State::Ended && k.session[p]->status().message == "P2 left the game."));
 }
 static void test_hitch() {
     Match m(2, bad(40, 5, 0.01));
