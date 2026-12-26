@@ -103,9 +103,10 @@ func fill() -> void:
 		var name := title(d0.get(part, d0[""]))
 		var piece: Dictionary = m._p(Rect2(m.M + 14, BAND + 4 + i * 56, LEFT - 28, 60), 1, "pop" if on else "", _row.bind(i, name, on, usable), Callable(), func(): m._hover(i), "look%d%s" % [i, name] if on else "")
 		piece.sig = [i, name, on, usable]
+		var left: float = piece.r.position.x
 		piece.act = func():
 			m.row = i
-			_change(-1 if m._last_mouse.x / m.k - piece.r.position.x < 300.0 else 1)
+			_change(-1 if m._last_mouse.x / m.k - left < 300.0 else 1)
 	var x: float = m.M + LEFT + 34
 	var w: float = m.V.x - m.M - x
 	m._p(Rect2(x, BAND - 8, w, 350), 2, "", _view.bind(w)).live = true
