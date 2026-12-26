@@ -239,7 +239,7 @@ static func far_picture(from: Node) -> Texture2D:
 	if from == null or not from.is_inside_tree(): return null
 	if _far == null or not is_instance_valid(_far):
 		var f := Distance.new()
-		if not f.open(WiiUFiles.root().path_join("content/Common"), "Nohara", {"eye": Vector3(0, 230, 900), "lens": 32.0}):
+		if not f.open(WiiUFiles.root().path_join("content/Common"), "Isiyama_3", Distance.TITLE) and not f.open(WiiUFiles.root().path_join("content/Common"), "Nohara", {"eye": Vector3(0, 230, 900), "lens": 32.0}):
 			f.free()
 			return null
 		_far = f
@@ -251,7 +251,7 @@ static func far_picture(from: Node) -> Texture2D:
 ## Every drawn frame of a page: the scene glides past slowly.
 static func glide(from: Node, now: float) -> void:
 	if MenuDraw.skin != "wiiu" or far_picture(from) == null: return
-	_far.glide(now * 14.0, from.get_viewport().get_visible_rect().size)
+	_far.glide(0.0, from.get_viewport().get_visible_rect().size)
 
 
 static func rest() -> void:

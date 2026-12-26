@@ -7,7 +7,10 @@ extends RefCounted
 
 const HEAD := "shader_type spatial;\nrender_mode unshaded, shadows_disabled, fog_disabled, %s, %s;\n#include \"res://scripts/core/hd/wii/shaders/hd_char.gdshaderinc\"\n"
 const LIGHT := "vec4(vec3(mix(0.62, 1.0, smoothstep(-0.6, 0.7, world_up))), 1.0)"
-const DARK := "vec4(0.0, 0.0, 0.0, 1.0)"
+## The second map only adds light. Its size was measured against the running game: about the same over near and far ground.
+const DARK := "vec4(0.13, 0.16, 0.15, 1.0)"
+## Haze of the view, from the file beside the model (.baglenv): it takes only what the light maps light, not the sky and the clouds.
+const HAZE := "\tfloat far = clamp((-VERTEX.z - air_from) / (air_to - air_from), 0.0, 1.0);\n\tprev.rgb = mix(prev.rgb, air.rgb, far * air.a);\n"
 const KEYS := ["chan_", "tex_", "tev_", "stage", "swap_table"]
 
 
@@ -120,7 +123,10 @@ static func build(o: Dictionary, m: Dictionary) -> Dictionary:
 	code += "void vertex() {\n\tin_col = COLOR;\n\tuv0 = HD_UV0;\n\tuv1 = HD_UV1;\n\thd_skin(CUSTOM0, CUSTOM1, hd_hidden, VERTEX, NORMAL);\n\tworld_up = NORMAL.y;\n\tif (hd_off > 0.5) VERTEX = vec3(0.0);\n}\n"
 	if m.cutout: body += "\tif (prev.a < %s.x) discard;\n" % _vec([m.alpha_ref, 0.0, 0.0, 0.0], own)
 	for i in own.size(): code += "uniform vec4 k%d;\n" % i
+	var lit := body.contains(LIGHT) or body.contains(DARK)
+	if lit: code += "uniform vec4 air = vec4(0.0);\nuniform float air_from = 0.0;\nuniform float air_to = 1.0;\n"
 	code += "void fragment() {\n" + body
+	if lit: code += HAZE
 	code += "\tALBEDO = hd_linear(prev.rgb);\n"
 	if m.soft: code += "\tALPHA = prev.a;\n"
 	return {"shader": code + "}\n", "samplers": samplers, "numbers": own}
@@ -137,7 +143,8 @@ static func _place(o: Dictionary, p: Dictionary, n: int, own: Array) -> String:
 static var _shaders := {}               # code -> Shader
 
 ## Gives a finished model (bare) the materials of its archive. all: from programs()
-static func dress(model: RefCounted, all: Dictionary) -> void:
+## air: from haze(), {} for none
+static func dress(model: RefCounted, all: Dictionary, air := {}) -> void:
 	for i in model.data.surfaces.size():
 		var s: Dictionary = model.data.surfaces[i]
 		var m: Dictionary = model.data.materials[s.material]
@@ -155,5 +162,32 @@ static func dress(model: RefCounted, all: Dictionary) -> void:
 			_shaders[code].code = code
 		mat.shader = _shaders[code]
 		for k in made.numbers.size(): mat.set_shader_parameter("k%d" % k, made.numbers[k])
+		if not air.is_empty() and code.contains("uniform vec4 air"):
+			mat.set_shader_parameter("air", air.colour)
+			mat.set_shader_parameter("air_from", air.from)
+			mat.set_shader_parameter("air_to", air.to)
 		for t: String in made.samplers:
 			mat.set_shader_parameter(t, model.texture(m.textures[made.samplers[t]].name))
+
+
+## The haze in a .baglenv: one list of settings after the other, each [length, kind, name as a number, value], numbers the other way
+## round than in the rest of the game. The last one that is switched on counts. {} when there is none.
+static func haze(d: PackedByteArray) -> Dictionary:
+	var out := {}
+	var now := {}
+	var i := 48
+	while i + 12 <= d.size():
+		var size := d.decode_u32(i)
+		var kind := d.decode_u32(i + 4)
+		var name := d.decode_u32(i + 8)
+		if size == 13 and kind == 0 and name == 0xf3a0c832: now = {"on": d[i + 12] != 0}
+		elif size == 16 and kind == 1 and name == 0x5eb87a8b: now.from = d.decode_float(i + 12)
+		elif size == 16 and kind == 1 and name == 0x38b17551: now.to = d.decode_float(i + 12)
+		elif size == 28 and kind == 6 and name == 0xa79767ed:
+			now.colour = Vector4(d.decode_float(i + 12), d.decode_float(i + 16), d.decode_float(i + 20), 1.0)
+			if now.get("on", false) and now.has("from") and now.has("to") and now.to > now.from: out = now
+		else:
+			i += 1
+			continue
+		i += size
+	return out

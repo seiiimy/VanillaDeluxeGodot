@@ -17,15 +17,17 @@ const GROUND := {"nohara": ["1-1", 1], "sabaku": ["2-1", 1], "sabaku_boss": ["2-
 	"chika": ["1-2", 2], "chika2": ["1-2", 2], "chika3": ["1-2", 2], "chika4": ["1-2", 2], "suichu": ["3-2", 2], "dokannaka": ["1-2", 2], "dokansoto": ["1-1", 1],
 	"toride": ["1-21", 1], "toride_boss": ["1-21", 2], "yakata": ["1-23", 1], "yakata2": ["1-23", 1], "yakata_boss": ["1-23", 1], "obakeyasiki": ["4-20", 1]}
 ## DS background -> distant view
-const DISTANCE := {"nohara": "Nohara", "nohara_W1_1": "Nohara", "nohara2": "Nohara", "nohara_VS": "Nohara", "dokansoto": "Nohara", "dokan_W1": "Nohara",
+## The levels of World 1 of the Wii U game name Isiyama_3 and Isiyama_2, those of the other worlds what stands here for them.
+const DISTANCE := {"nohara": "Isiyama_3", "nohara_W1_1": "Isiyama_3", "nohara2": "Isiyama_2", "nohara_VS": "Isiyama_3", "dokansoto": "Isiyama_3", "dokan_W1": "Isiyama_3",
 	"sabaku": "Sabaku", "sabaku2": "Sabaku_2", "sabaku3": "Sabaku_2", "sabaku4": "Sabaku", "sabaku5": "Sabaku", "sabaku_boss": "Sabaku", "dokan_W2": "Sabaku",
 	"kaigan": "Kaigan", "kaigan2": "Kaigan_2", "dokan_W3": "Kaigan", "setsugen": "Setugen", "setsugen2": "Setugen_2", "setsugen3": "Setugen", "dokan_W5": "Setugen",
 	"jungle": "Mori", "jungle2": "Mori_2", "dokan_W4": "Mori", "kazan": "Iwaba", "kazangake": "Iwaba", "kazangake2": "Iwaba_2",
 	"kumo": "KumoUe", "kumo2": "KumoUe", "koopa_heigen": "Yougan_Ue", "koopa_iwa": "Yougan_Ue", "yougan": "Yougan", "yougantate": "Yougan",
 	"chika": "Tika", "chika2": "Tika_2", "chika3": "Tika_3", "chika4": "Tika", "suichu": "Suityu", "dokannaka": "Tika",
 	"toride": "Toride", "toride_boss": "Toride", "yakata": "Siro", "yakata_boss": "Siro", "koopa_shiro": "Siro_2", "obakeyasiki": "Obake", "obake_soto": "Obake_Soto"}
-## Where its camera stands: eye, tilt, lens, and how much of the level's movement it follows
-const VIEWS := {"": {"eye": Vector3(0, 230, 900), "up": 0.0, "lens": 32.0, "rate": Vector2(0.35, 0.3)}}
+## Its camera is that of the level: a lens of 20 degrees, as near as the picture is high, and it moves along one to one. Where it stands at
+## the beginning, and how far the horizon is shifted, was measured in 1-1 of the running Wii U game (two places of the level and the title).
+const VIEWS := {"": {"eye": Vector3(-3870, -43, 0), "lens": 20.0, "rate": Vector2(1.0, 1.0), "shift": 0.112}}
 
 var _example: RefCounted
 var _far: Distance
@@ -103,7 +105,8 @@ func _open_distance(files: String) -> void:
 	if n == "": n = DISTANCE.get(course.tileset, "")
 	if n == "": return
 	var d := Distance.new()
-	if not d.open(files, n, (VIEWS[""] as Dictionary).merged(VIEWS.get(n, {}), true)):
+	var place := (VIEWS[""] as Dictionary).merged(VIEWS.get(n, {}), true)
+	if not d.open(files, n, place) and not (n.begins_with("Isiyama") and d.open(files, "Nohara", place)):      # files that were read before 1.0.5
 		d.free()
 		return
 	_far = d

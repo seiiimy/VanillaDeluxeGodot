@@ -9,7 +9,11 @@ const Character := preload("character.gd")
 const Stages := preload("wiiu_stages.gd")
 
 const FOLDER := "distant_view/dv_%s.szs"         # beside the folder "actor"
+const NEAR := 10.0
 const FAR := 9000.0                               # where the picture stands behind the level
+
+## The title screen of the Wii U game: where its camera stands.
+const TITLE := {"eye": Vector3(-1984, -14, 1187), "lens": 19.0, "shift": 0.114}
 
 static var _data := {}                            # path -> [model data, first clip or null, programs of its materials]
 static var _models := {}                          # path -> Model
@@ -17,7 +21,8 @@ static var _motions := {}                         # path -> Motion
 static var _lock := Mutex.new()
 
 var name_now := ""
-var place := {}                                   # {eye, up, lens, rate}: see style_N_wiiu.gd
+var place := {}                                   # {eye, lens, rate, shift}: see style_N_wiiu.gd
+var _shift := 0.0                                 # how far the horizon lies below the middle, share of half the height
 var _path := ""
 var _port: SubViewport
 var _camera: Camera3D
@@ -48,17 +53,32 @@ static func _read(path: String) -> Array:
 		if d == null: continue
 		var clips: Dictionary = r.clips()
 		var moves = r.clip(clips.keys()[0], clips.values()[0]) if clips.size() else null
-		return [d, moves, Stages.programs(files.get(f.get_basename() + ".sharc", PackedByteArray()), d.materials.map(func(m: Dictionary) -> String: return m.get("program", m.name)))]
+		return [d, moves, Stages.programs(files.get(f.get_basename() + ".sharc", PackedByteArray()), d.materials.map(func(m: Dictionary) -> String: return m.get("program", m.name))),
+			Stages.haze(files.get(f.get_basename() + ".baglenv", PackedByteArray())), _offset(files.get(f.get_basename() + ".camera", PackedByteArray()))]
 	return []
 
 
+## Every view has a small file about its camera. The only thing in it that is ever used: how far the horizon is shifted.
+static func _offset(d: PackedByteArray) -> float:
+	var at := d.hex_encode().find("mProjOffset".to_ascii_buffer().hex_encode())
+	return d.decode_float(at / 2 + 19) if at >= 0 and at / 2 + 23 <= d.size() else 0.0
+
+
+## The picture through a lens whose middle is shifted: the horizon moves, upright things stay upright.
+func _aim(size: Vector2) -> void:
+	var high := 2.0 * NEAR * tan(deg_to_rad(place.get("lens", 20.0)) * 0.5)
+	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	_camera.set_frustum(high, Vector2(0.0, _shift * high * 0.5), NEAR, 60000.0)
+
+
 func _ready() -> void:
+	_shift = place.get("shift", 0.0) + _data[_path][4]
 	if not _models.has(_path):
 		var m := Model.new()
 		m.data = _data[_path][0]
 		m.bare = true
 		m.build()
-		Stages.dress(m, _data[_path][2])
+		Stages.dress(m, _data[_path][2], _data[_path][3])
 		_models[_path] = m
 		_motions[_path] = Motion.new(m, _data[_path][1])
 	_port = SubViewport.new()
@@ -68,9 +88,7 @@ func _ready() -> void:
 	_port.positional_shadow_atlas_size = 0
 	add_child(_port)
 	_camera = Camera3D.new()
-	_camera.fov = place.get("lens", 30.0)
-	_camera.near = 10.0
-	_camera.far = 60000.0
+	_aim(Vector2(16, 9))
 	_port.add_child(_camera)
 	_camera.make_current()
 	var w := WorldEnvironment.new()
@@ -105,10 +123,15 @@ func glide(x: float, size: Vector2) -> void:
 	if _camera == null: return
 	_screen.visible = false
 	_port.size = Vector2i(size.max(Vector2(64, 64)))
-	_camera.position = place.get("eye", Vector3(0, 200, 700)) + Vector3(fposmod(x, 20000.0), 0, 0)
+	_camera.position = place.get("eye", TITLE.eye) + Vector3(x, 0, 0)
 
 
-## The camera of the level moves far less over there.
+## As at the beginning of a level that shows `high` dots of the DS.
+func look_at_start(high: float) -> void:
+	_camera.position = place.eye + Vector3(high * 8.0 / 9.0, 0.0, high * 0.5 / tan(deg_to_rad(place.lens) * 0.5))
+
+
+## The camera of the level, over there.
 func look(camera: Vector3, home: Vector2, time: float) -> void:
 	if _camera == null: return
 	var view := get_viewport()
@@ -116,10 +139,10 @@ func look(camera: Vector3, home: Vector2, time: float) -> void:
 	if view is SubViewport: size = (view as SubViewport).size
 	size = size.max(Vector2i(64, 64))
 	if _port.size != size: _port.size = size
-	var rate: Vector2 = place.get("rate", Vector2(0.3, 0.3))
-	var eye: Vector3 = place.get("eye", Vector3(0, 200, 700))
-	_camera.position = eye + Vector3((camera.x - home.x) * rate.x, (camera.y - home.y) * rate.y, 0.0)
-	_camera.rotation_degrees.x = place.get("up", 0.0)
+	var rate: Vector2 = place.get("rate", Vector2.ONE)
+	var eye: Vector3 = place.get("eye", TITLE.eye)
+	var away := camera.z * tan(deg_to_rad(HdCamera.VIEW_ANGLE * 0.5)) / tan(deg_to_rad(place.get("lens", 20.0)) * 0.5)      # as near as its lens needs for the same height
+	_camera.position = eye + Vector3((camera.x - home.x) * rate.x, (camera.y - home.y) * rate.y, away)
 	var high := 2.0 * (camera.z + FAR) * tan(deg_to_rad(HdCamera.VIEW_ANGLE * 0.5))
 	_screen.position = Vector3(camera.x, camera.y, -FAR)
 	_screen.scale = Vector3(high * size.x / size.y, high, 1.0)

@@ -10,7 +10,7 @@ extends Node
 ## One picture after the other, never while a game runs.
 
 const FOLDER := "user://pictures"
-const NAME := "v2"                          # new when the pictures would look different
+const NAME := "v3"                          # new when the pictures would look different
 const SIZE := Vector2i(1024, 576)
 const DOTS := Vector2i(342, 192)            # of the DS picture
 const AREA := "A01_1"
@@ -322,11 +322,12 @@ func _distance(n: int) -> bool:
 	var name: String = style.DISTANCE[["nohara", "sabaku", "kaigan", "jungle", "setsugen", "kazangake", "kumo", "koopa_heigen"][clampi(n, 0, 7)]]
 	var place: Dictionary = (style.VIEWS[""] as Dictionary).merged(style.VIEWS.get(name, {}), true)
 	var far := Distance.new()
-	if not far.open(WiiUFiles.root().path_join("content/Common"), name, place):
+	if not far.open(WiiUFiles.root().path_join("content/Common"), name, place) and not far.open(WiiUFiles.root().path_join("content/Common"), "Nohara", place):
 		far.free()
 		return false
 	_open(SIZE)
 	_port.add_child(far)
 	far.glide(0.0, SIZE)
+	far.look_at_start(DOTS.y)
 	_far = far
 	return true
