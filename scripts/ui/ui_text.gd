@@ -48,7 +48,7 @@ const TABLES := {"en": {
 	"menu.char": "Character", "menu.skin": "Skin", "menu.ready": "Ready!", "menu.setting": "Setting", "menu.song": "Song",
 	"menu.play": "Play", "menu.playing": "Playing",
 	"menu.erase.sure": "Erase File %d?", "menu.erased": "File %d erased", "menu.copied": "Copied to File %d", "menu.nofree": "No empty file",
-	"menu.quit.sure": "Quit the game?",
+	"menu.quit.sure": "Quit the game?", "name.mario": "Mario", "name.luigi": "Luigi",
 	"skin.classic": "Classic", "skin.fire": "Fire", "skin.retro": "Retro", "skin.gold": "Gold",
 	"mode.vanilla": "Vanilla", "mode.deluxe": "Deluxe", "mode.world": "World %d", "mode.new": "NEW!!",
 	"mode.deluxe.info": "The same game with Ice Flower, Propeller Mushroom and Super Acorn.",
@@ -129,6 +129,7 @@ const TABLES := {"en": {
 	"opt.render": "Deluxe Resolution", "opt.render.help": "Size of the 3D picture. Smaller runs faster on a slow graphics card. Menus stay sharp. Automatic fits the graphics to your PC.",
 	"opt.render.0": "Automatic",
 	"opt.quality.0": "Low", "opt.quality.1": "Medium", "opt.quality.2": "High", "opt.quality.3": "Ultra",
+	"opt.only.3d": "Only for the styles in 3D: Deluxe and Wii U. Choose one of them under Style, or press F8.",
 	"opt.dlss": "NVIDIA DLSS", "opt.dlss.help": "DLAA smooths edges at full size. The others draw a smaller picture and enlarge it, for slow cards or 4K. No added delay.",
 	"opt.ready.soon": "Getting the graphics card ready. It starts by itself in a moment, the game goes on meanwhile.",
 	"opt.dlss.1": "DLAA", "opt.dlss.2": "Quality", "opt.dlss.3": "Balanced", "opt.dlss.4": "Performance",
@@ -181,7 +182,7 @@ const TABLES := {"en": {
 	"opt.touch.big": "Large Bottom", "opt.touch.even": "Same Size", "opt.touch.stack": "Stacked",
 	"opt.boot": "On Start", "opt.boot.help": "Begin with the title screen, or go straight into the last file.",
 	"opt.boot.last": "Last File", "opt.boot.title": "Title Screen",
-	"opt.lang": "Language", "opt.lang.help": "Language of these menus.", "opt.lang.en": "English",
+	"opt.lang": "Language", "opt.lang.help": "Language of these menus.", "opt.lang.auto": "Automatic", "opt.lang.en": "English", "opt.lang.zh": "简体中文",
 	"opt.rom": "Game File", "opt.rom.help": "Choose a different copy of the DS game. Your save data stays.",
 	"opt.rom.sure": "Choose a different game file? Your save data stays.",
 	"opt.wiiu": "Own Wii U Files", "opt.wiiu.help": "Your own New Super Mario Bros. U files: detailed characters for the Deluxe graphics, and everything the Wii U style shows. Choose the folder or a zip of it.",
@@ -271,8 +272,22 @@ const TABLES := {"en": {
 static var language := "en"
 
 
+## The player's choice: 0 the language of Windows, 1 English, 2 Simplified Chinese. The texts of the DS game itself are those of its file.
+static func choose(n: int) -> void:
+	language = "zh" if n == 2 or n == 0 and OS.get_locale_language() == "zh" else "en"
+	if language == "zh" and not _told:
+		_told = true
+		var more := Translation.new()          # what the core player says is in the code, see tr()
+		more.locale = "zh"
+		for line: String in UiTextZh.CORE: more.add_message(line, UiTextZh.CORE[line])
+		TranslationServer.add_translation(more)
+	TranslationServer.set_locale("zh" if language == "zh" else "en")
+
+static var _told := false
+
+
 static func t(key: String) -> String:
-	var table: Dictionary = TABLES.get(language, TABLES.en)
+	var table: Dictionary = UiTextZh.TABLE if language == "zh" else TABLES.en
 	if table.has(key):
 		return table[key]
 	return TABLES.en.get(key, key)

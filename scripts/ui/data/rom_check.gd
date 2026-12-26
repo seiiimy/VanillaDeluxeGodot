@@ -65,7 +65,10 @@ static func check_bytes(bytes: PackedByteArray, name: String) -> Dictionary:
 	h.start(HashingContext.HASH_SHA1)
 	h.update(bytes)
 	if h.finish().hex_encode() != SHA1:
-		return {"ok": false, "key": "rom.changed", "args": [name], "bytes": bytes}
+		# A translation or a mod: what it moved is found by its name, like in the other versions
+		var r := RomVersions.to_usa(bytes)
+		keep_notes(r.notes)
+		return {"ok": false, "key": "rom.changed", "args": [name], "bytes": r.bytes if r.ok else bytes}
 	return {"ok": true, "key": "", "args": [name], "bytes": bytes}
 
 
@@ -125,6 +128,14 @@ static func take(bytes: PackedByteArray) -> String:
 	return ""
 
 
+## The kept copy was made by an older version that did not find all of it: it is made once more from itself. False: ask the player.
+static func mend() -> bool:
+	if not FileAccess.file_exists(keep_path) or RomVersions.is_whole(keep_path): return false
+	var r := RomVersions.to_usa(FileAccess.get_file_as_bytes(keep_path))
+	keep_notes(r.notes)
+	return r.ok and take(r.bytes) == "" and remembered()
+
+
 ## True when the next start can go on without asking.
 static func remembered() -> bool:
-	return FileAccess.file_exists(keep_path) and RomStore.is_ready()
+	return FileAccess.file_exists(keep_path) and RomStore.is_ready() and RomVersions.is_whole(keep_path)

@@ -75,6 +75,7 @@ func _exit_tree() -> void:
 func _begin() -> void:
 	UiSettings.owns_window = get_tree().current_scene == self
 	GfxStart.settle()
+	UiText.choose(UiSettings.num("lang"))
 	UiStyles.renew()
 	UiStyles.follow()
 	UiSettings.apply()
@@ -97,7 +98,7 @@ func _cursor() -> void:
 
 
 func first_screen() -> void:
-	if not RomCheck.remembered():
+	if not RomCheck.remembered() and not RomCheck.mend():
 		show_only(FirstStart.new())
 		if LaunchSetup.value("--game") != "":
 			(top() as FirstStart).take_path(LaunchSetup.value("--game"))

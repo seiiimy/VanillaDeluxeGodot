@@ -867,7 +867,7 @@ func _build_player() -> void:
 		_p(Rect2(cx - 200, 200, 400, 380), 0, "char" if on else "", func(d: MenuDraw):
 			for p in range(many - 1, -1, -1): _draw_character(d, p if many > 1 else i, Vector2(x.call(p), ground - 200), big, not on))
 		_p(Rect2(cx - step / 2.0, 200, step, 380), 0, "", func(_d: MenuDraw): pass, _accept if on else _hover.bind(i), _hover.bind(i))
-		var name: String = ["Mario", "Luigi", UiText.t("menu.two"), UiText.t("menu.three"), UiText.t("menu.four")][i]
+		var name: String = [UiText.t("name.mario"), UiText.t("name.luigi"), UiText.t("menu.two"), UiText.t("menu.three"), UiText.t("menu.four")][i]
 		if on:
 			_p(Rect2(cx - 125, 512, 250, 70), 3, "pop", _draw_plate.bind(name), Callable(), Callable(), "plate%d_%d" % [i, skin])
 			if i < 2 and SKINS.size() > 1: _skins(i, cx + 215)
@@ -983,26 +983,27 @@ func _all_rows(c: int) -> Array[Dictionary]:
 		"video":
 			add_row.call("look", [UiStyles.title(UiStyles.now())], true, func(): app.push(StyleScreen.make()))
 			var deluxe := UiSettings.num("graphics") == 1
+			var only := "" if deluxe else UiText.t("opt.only.3d")                # why these rows are grey
 			var own_scenery := deluxe and UiStyles.now() == UiStyles.DELUXE        # the Wii U style has its own
 			add_row.call("style", MenuLook.styles().map(MenuLook.title), own_scenery)
 			if out[-1].value < out[-1].words.size() and CoreOptions.deluxe_style().contains("="):
 				out[-1].words[out[-1].value] = MenuLook.word(CoreOptions.deluxe_style())
 			add_row.call("mix", [UiText.t("opt.open")], own_scenery, func(): _go(S.LOOK, 0))
-			add_row.call("quality", t.call(["opt.quality.0", "opt.quality.1", "opt.quality.2", "opt.quality.3"]), UiSettings.num("graphics") == 1)
+			add_row.call("quality", t.call(["opt.quality.0", "opt.quality.1", "opt.quality.2", "opt.quality.3"]), deluxe, Callable(), only)
 			# DLSS chooses the size itself
-			add_row.call("render", UiSettings.SHARES.map(func(s: int): return UiText.t("opt.render.0") if s == 0 else "%d %%" % s), deluxe and CoreOptions.upscale() == 0)
+			add_row.call("render", UiSettings.SHARES.map(func(s: int): return UiText.t("opt.render.0") if s == 0 else "%d %%" % s), deluxe and CoreOptions.upscale() == 0, Callable(), only)
 			# Only what this PC can really do. Nothing is said about features the card or the build does not have.
 			# The one exception: a card that could, with a newer driver.
 			var no_dlss := GfxUpscale.why_not()
 			if no_dlss == "" or GfxUpscale.worth_telling(no_dlss):
 				var why := no_dlss if no_dlss != "" else UiText.t("opt.ready.soon") if GfxReady.waiting() or CoreOptions.upscale() > 0 and GfxUpscale.is_preparing() else GfxUpscale.trouble
-				add_row.call("dlss", t.call(["off", "opt.dlss.1", "opt.dlss.2", "opt.dlss.3", "opt.dlss.4"]) if no_dlss == "" else [UiText.t("off")], deluxe and no_dlss == "", Callable(), why)
+				add_row.call("dlss", t.call(["off", "opt.dlss.1", "opt.dlss.2", "opt.dlss.3", "opt.dlss.4"]) if no_dlss == "" else [UiText.t("off")], deluxe and no_dlss == "", Callable(), only if only != "" else why)
 			var no_neural := GfxUpscale.neural_why_not() if no_dlss == "" else no_dlss
 			if no_neural == "" or no_dlss == "" and GfxUpscale.worth_telling(no_neural):
 				add_row.call("neural", t.call(["off", "opt.neural.1", "opt.neural.2", "opt.neural.3"]) if no_neural == "" else [UiText.t("off")], deluxe and CoreOptions.upscale() > 0 and no_neural == "",
-					Callable(), no_neural if no_neural != "" else GfxUpscale.neural_trouble())
+					Callable(), only if only != "" else no_neural if no_neural != "" else GfxUpscale.neural_trouble())
 			if HdRtx.possible():
-				add_row.call("rays", t.call(["off", "opt.rays.1", "opt.rays.2", "opt.rays.3"]), deluxe, Callable(), UiText.t("opt.ready.soon") if GfxReady.waiting() else "")
+				add_row.call("rays", t.call(["off", "opt.rays.1", "opt.rays.2", "opt.rays.3"]), deluxe, Callable(), only if only != "" else UiText.t("opt.ready.soon") if GfxReady.waiting() else "")
 			if UiSettings.classic_looks():
 				add_row.call("classic", t.call(["opt.classic.0", "opt.classic.1", "opt.classic.2"]))
 				add_row.call("picture", t.call(["opt.picture.0", "opt.picture.1"]), UiSettings.num("layout") in [0, 4])
@@ -1046,7 +1047,7 @@ func _all_rows(c: int) -> Array[Dictionary]:
 			add_row.call("split", t.call(["opt.split.side", "opt.split.over"]))
 			add_row.call("touch", t.call(["opt.touch.big", "opt.touch.even", "opt.touch.stack"]))
 			add_row.call("boot", t.call(["opt.boot.title", "opt.boot.last"]))
-			add_row.call("lang", [UiText.t("opt.lang.en")])
+			add_row.call("lang", t.call(["opt.lang.auto", "opt.lang.en", "opt.lang.zh"]))
 			add_row.call("rom", [UiText.t("change")], true, _change_rom)
 			add_row.call("wiiu", [UiText.t("opt.wii.no" if WiiUFiles.root() == "" else "opt.wii.yes")], true, _choose_wiiu)
 			add_row.call("wii", [UiText.t("opt.wii.yes" if PortWiiAssets.available() else "opt.wii.no")], true, _choose_wii)

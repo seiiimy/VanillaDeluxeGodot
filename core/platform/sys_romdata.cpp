@@ -137,6 +137,8 @@ extern "C" BOOL rom_has_extras(void) { return hw_rom_size >= 0x200 && word(0x1f8
 // The Chinese font is far larger than the heaps of the USA version expect: such a font gets a place of its own. NULL: load it as usual.
 extern "C" void MI_UncompressLZ8(void *from, void *to);
 extern u8 gMessageCommonArchiveMemory[];
+extern "C" u32 rom_last_file;
+u32 rom_last_file;                      // what the game asked for last, for the message when it stops
 extern "C" void *rom_large_font(u32 file) {
     alignas(32) static u8 room[2][0x100000];
     const u8 *d = gMessageCommonArchiveMemory;

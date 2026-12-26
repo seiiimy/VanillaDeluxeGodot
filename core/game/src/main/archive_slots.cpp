@@ -15,6 +15,7 @@
 #include "file_archive_access_4.h"
 #include "overlay_rom_loader.h"
 #include "flush_memcmp_raise_and_string_copy.h"
+extern "C" u32 rom_last_file;  // PORT: core/platform/sys_romdata.cpp
 
 s8 gLookupLoadedArchiveSlot = -1;
 char gVsTamaireArchiveName[] = "m20";
@@ -393,6 +394,7 @@ void UnloadLookupLoadedArchive(void) {
 void *FindOrLoadArchiveFile(u32 fileId) {
     u32 i;
     ArchiveSlot *slot;
+    rom_last_file = fileId;  // PORT
 
     if (fileId < 0x8000) {
         return NULL;
@@ -422,6 +424,7 @@ BOOL OpenFileByIdOrHalt(FSFile *file, u32 fileId) {
     ArchiveSlot *slot;
     FSFileID id;
 
+    rom_last_file = fileId;  // PORT
     result = FALSE;
     FS_InitFile(file);
     if (fileId < 0x8000) {

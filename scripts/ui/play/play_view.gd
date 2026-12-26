@@ -62,6 +62,7 @@ void fragment() {
 	COLOR = vec4(all.rgb / max(all.a, 0.001) / max(fade, 0.05), all.a * see) * tint;
 }"
 const BOTH_WIDE := 4         # "Screens": both of them in widescreen, see strip()
+const CARD := 13              # scene number of the card before a level
 ## The lower screen as a strip: its upper part with the road or the map of the world, and beside it the rest. [part of it, place in the
 ## strip], in dots. Between the two parts the game has only the wall.
 const HALVES := [[Rect2(0, 0, 256, 100), Vector2(0, 0)], [Rect2(0, 100, 256, 92), Vector2(256, 4)]]
@@ -183,12 +184,16 @@ func lies_over() -> bool:
 ## Both screens in widescreen, in a level and on the map: the picture shows more at its sides, and the lower screen of the DS lies below it
 ## as a wide strip on its own wall. Very wide windows have room for both beside each other, and other pages need the whole lower screen.
 func strip() -> bool:
-	return UiSettings.num("layout") == BOTH_WIDE and game != null and st.scene in ["level", "map"] and st.sub not in ["touch", "picture"] \
-		and st.battle.is_empty() and game.main_on_top() and size.x > size.y * 1.3 and size.x < size.y * 2.0
+	return UiSettings.num("layout") == BOTH_WIDE and game != null and (st.scene in ["level", "map"] and st.sub not in ["touch", "picture"] and game.main_on_top() or card()) \
+		and st.battle.is_empty() and size.x > size.y * 1.3 and size.x < size.y * 2.0
+
+
+## "World 1-1" between the map and a level: on the upper screen, the lower one is black.
+func card() -> bool: return game != null and int(game.state().get("kind", 0)) == CARD
 
 
 ## The part of the lower screen the strip shows right now. A menu of the game lies over the picture instead.
-func in_strip() -> bool: return place.has("strip") and st.sub in ["panel", "map"] and not lies_over()
+func in_strip() -> bool: return place.has("strip") and st.sub in ["panel", "map"] and not lies_over() and not card()
 
 
 ## The page Select a Game has its pipes in the lower right corner, below the title of the game. All other pages are shown whole, in the
@@ -476,12 +481,13 @@ func refresh() -> void:
 		hud.picking = -1
 	# One Screen and the large picture follow the action. The other two keep the screens where they are on a DS.
 	var follow := UiSettings.num("layout") in [0, 3, BOTH_WIDE] or game.main_on_top()
+	if place.has("strip") and card(): follow = game.main_on_top()      # it does not change sides when the game prepares the level
 	top.texture = game.main_picture() if follow else game.sub_picture()
 	bottom.texture = game.sub_picture() if follow else game.main_picture()
 	if lies_over(): _look_below()
 	else: see = 0.0
 	if place.has("strip"): _look_at_strip()
-	var key := "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [strip(), wall_behind(), lies_over(), game.draws_itself(), st.sub, st.mic, peek, size, game.main_size(), st.hud_in_picture, game.main_on_top(), side_paper(), st.crew.size()]
+	var key := "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [card(), strip(), wall_behind(), lies_over(), game.draws_itself(), st.sub, st.mic, peek, size, game.main_size(), st.hud_in_picture, game.main_on_top(), side_paper(), st.crew.size()]
 	if key != _key:
 		_key = key
 		arrange()
@@ -687,6 +693,7 @@ func _look_at_strip() -> void:
 			if wall.get_pixel(x, y).v > wall.get_pixelv(best).v: best = Vector2i(x, y)
 	var o := (best.y * 256 + best.x) * 4
 	light = clampf(maxf(dots[o], maxf(dots[o + 1], dots[o + 2])) / 255.0 / maxf(wall.get_pixelv(best).v, 0.05), 0.0, 1.0)
+	if card(): light = 0.0
 	var m := low.material as ShaderMaterial
 	m.set_shader_parameter("light", light)
 	m.set_shader_parameter("wall", MenuWall.texture(st.wallpaper))

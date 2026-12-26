@@ -30,6 +30,8 @@ static func to_usa(rom: PackedByteArray) -> Dictionary:
 	# ---- which file is which
 	var mine := {}                       # check number of the name -> path
 	for p: String in from._paths: mine[number(p)] = p
+	for p: String in from._paths:        # the folder of the region may have any name
+		for n in _elsewhere(p): if not mine.has(n): mine[n] = p
 	var first: int = list.first
 	var paths := PackedStringArray()     # in the order of the USA version, "" = this version has no such file
 	for n in list.files: paths.append(mine.get(int(n), ""))
@@ -79,6 +81,8 @@ static func to_usa(rom: PackedByteArray) -> Dictionary:
 	# ---- what is inside the program
 	var inside := _inside(from, list, notes)
 	if not (inside.has(0) and inside.has(1) and inside.has(2)): return out
+	for i in KINDS.message.size():       # without its texts and fonts the game does not start
+		if KINDS.message[i] != "" and not _has_file(inside[1], i): notes.append("no text or font for file %d" % i); return out
 	var rows := PackedInt32Array([inside.size()])
 	for n: int in inside: rows.append_array(PackedInt32Array([n, put.call(inside[n]), inside[n].size()]))
 	var places: int = put.call(rows.to_byte_array())
@@ -93,6 +97,28 @@ static func to_usa(rom: PackedByteArray) -> Dictionary:
 	out.ok = true
 	out.bytes = bytes
 	return out
+
+
+## False when a file that to_usa() made has no texts or fonts: up to 1.0.5 they were not found when the folder of the region had another
+## name, and the game stopped at its start. RomCheck.mend() puts that right.
+static func is_whole(path: String) -> bool:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null or f.get_length() < 0x200: return false
+	f.seek(MARK)
+	if f.get_buffer(4).get_string_from_ascii() != "VDX1": return true
+	f.seek(f.get_32())
+	var count := f.get_32()
+	if count > 64: return false
+	var rows := f.get_buffer(count * 12)
+	for i in rows.size() / 12:
+		if rows.decode_u32(i * 12) != 1: continue
+		f.seek(rows.decode_u32(i * 12 + 4))
+		var pack := f.get_buffer(rows.decode_u32(i * 12 + 8))
+		if _archive_names(pack).is_empty(): return false
+		for k in KINDS.message.size():
+			if KINDS.message[k] != "" and not _has_file(pack, k): return false
+		return true
+	return false
 
 
 ## Made by to_usa().
@@ -115,6 +141,33 @@ static func number(path: String) -> int:
 	var h := 0x811c9dc5
 	for c in "/".join(parts).to_ascii_buffer(): h = (h ^ c) * 0x01000193 & 0xffffffff
 	return h
+
+
+## The numbers this file would have if one of its folders were the region of the USA version.
+static func _elsewhere(path: String) -> PackedInt64Array:
+	var out := PackedInt64Array()
+	var parts := path.trim_prefix("/").split("/")
+	for i in parts.size() - 1:
+		var other := parts.duplicate()
+		other[i] = "USA"
+		out.append(number("/".join(other)))
+	return out
+
+
+## What the files of these archives are, by number. A font or a text file with another name is still the font: a game that asks for a file
+## that is not there stops at once.
+const KINDS := {"message": ["", "", "bmg", "nftr", "nftr", ""]}
+
+static func _same_kind(order: PackedInt32Array, names: PackedStringArray, kinds: Array, notes: PackedStringArray, title: String) -> void:
+	for i in mini(order.size(), kinds.size()):
+		if order[i] >= 0 or kinds[i] == "": continue
+		var all := range(names.size()).filter(func(k: int) -> bool: return names[k].get_extension().to_lower() == kinds[i])
+		var free := all.filter(func(k: int) -> bool: return not k in order)
+		if all.is_empty(): continue
+		var by_name := func(a: int, b: int) -> bool: return names[a].get_file().naturalnocasecmp_to(names[b].get_file()) < 0
+		all.sort_custom(by_name); free.sort_custom(by_name)
+		order[i] = free[0] if free.size() else all[0]
+		notes.append("%s: file %d is %s" % [title, i, names[order[i]]])
 
 
 # ---------------------------------------------------------------- names
@@ -190,8 +243,11 @@ static func _sort_archive(d: PackedByteArray, want: Array, notes: PackedStringAr
 	if got.is_empty(): notes.append("%s is no archive" % title); return d
 	var mine := {}
 	for i in got[0].size(): mine[number(got[0][i])] = i
+	for i in got[0].size():
+		for n in _elsewhere(got[0][i]): if not mine.has(n): mine[n] = i
 	var order := PackedInt32Array()
 	for n in want: order.append(mine.get(int(n), -1))
+	_same_kind(order, got[0], KINDS.get(title, []), notes, title)
 	var plain: bool = got[0].size() >= order.size()
 	for i in order.size():
 		if order[i] < 0: notes.append("%s: file %d is not there" % [title, i])
@@ -207,6 +263,11 @@ static func _sort_archive(d: PackedByteArray, want: Array, notes: PackedStringAr
 		out.encode_u32(row + i * 8, d.decode_u32(row + k * 8) if k >= 0 else 0)
 		out.encode_u32(row + i * 8 + 4, d.decode_u32(row + k * 8 + 4) if k >= 0 else 0)
 	return out
+
+
+static func _has_file(d: PackedByteArray, i: int) -> bool:
+	var row: int = _archive_names(d)[1] + i * 8
+	return row + 8 <= d.size() and d.decode_u32(row + 4) > d.decode_u32(row)
 
 
 # Fewer files than the USA version: the table of places gets longer. The game never asks an archive for a name.
@@ -273,7 +334,9 @@ static func _inside(from: NdsRom, list: Dictionary, notes: PackedStringArray) ->
 				if names.is_empty() or names[0].is_empty(): continue
 				for k in 2:
 					var title: String = ["menu", "message"][k]
-					if names[0][0].begins_with(title + "/") and not out.has(k): out[k] = _sort_archive(pack, list.packs[title], notes, title); notes.append("%s archive: %d bytes at %x" % [title, size, i])
+					if names[0][0].begins_with(title + "/") and not out.has(k):
+						out[k] = _sort_archive(pack, list.packs[title], notes, title)
+						notes.append("%s archive: %d bytes at %x: %s" % [title, size, i, ", ".join(names[0])])
 		elif word == 0x54414453 and not out.has(2):      # SDAT, the table of all sounds
 			var size := main.decode_u32(i + 8)
 			if size > 64 and i + size <= main.size(): out[2] = main.slice(i, i + size); notes.append("sound table: %d bytes at %x" % [size, i])

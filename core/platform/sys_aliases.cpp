@@ -24,6 +24,8 @@ ZeroRotation::~ZeroRotation() {}
 extern "C" void *AllocBufferFromCurrentHeap(u32 size);
 extern "C" void ForwardFreeToCurrentHeap(void *memory);
 extern u32 rtcWork[], micWork[];
+extern "C" u32 rom_last_file;                          // sys_romdata.cpp
+extern "C" void host_where(char *out, unsigned size);  // host_win.cpp
 
 // Arrays with a destructor carry their length in front. The original reserved 8 bytes for it, Clang 4: the extra 4
 // keep the heap as full as on the DS.
@@ -100,7 +102,9 @@ void DGTi_hash2_arm4_small(u32 *state, const u8 *data, u32 size) {
 
 // The register dump of the halt screen. The report goes to the log as well.
 void HaltWithStackSnapshot(void) {
-    hw_panic("the game stopped itself (HaltWithRegisters)");
+    char where[80];
+    host_where(where, sizeof where);
+    hw_panic("the game stopped itself (HaltWithRegisters, file %x, at%s)", rom_last_file, where);
 }
 
 }  // extern "C"

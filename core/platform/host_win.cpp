@@ -256,6 +256,29 @@ static void print_stack(CONTEXT c) {
     fflush(stderr);
 }
 
+// The last places in the code before this one, so that a photo of the message is enough: 1000 = the first byte of the code.
+extern "C" void host_where(char *out, unsigned size) {
+    DWORD top;
+    __asm mov top, esp
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR) &host_where, &self);
+    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *) ((BYTE *) self + ((IMAGE_DOS_HEADER *) self)->e_lfanew);
+    const DWORD base = (DWORD) (UINT_PTR) self, lo = base + nt->OptionalHeader.BaseOfCode, hi = lo + nt->OptionalHeader.SizeOfCode;
+    MEMORY_BASIC_INFORMATION m;
+    unsigned at = 0;
+    out[0] = 0;
+    if (!VirtualQuery((void *) (UINT_PTR) top, &m, sizeof m)) return;
+    const DWORD end = (DWORD) (UINT_PTR) m.BaseAddress + (DWORD) m.RegionSize;
+    int shown = 0;
+    for (DWORD *p = (DWORD *) (UINT_PTR) (top & ~3u); (DWORD) (UINT_PTR) p + 4 <= end && shown < 6 && at + 12 < size; p++) {
+        if (*p < lo + 8 || *p >= hi) continue;
+        const BYTE *r = (const BYTE *) (UINT_PTR) *p;
+        if (r[-5] != 0xe8 && r[-2] != 0xff && r[-3] != 0xff && r[-6] != 0xff) continue;
+        at += (unsigned) snprintf(out + at, size - at, " %lx", (unsigned long) (*p - base));
+        shown++;
+    }
+}
+
 extern "C" void host_print_stack(const char *reason) {
     // Not RtlCaptureContext: it wants a frame pointer, which the game's code does not keep.
     CONTEXT c = {};

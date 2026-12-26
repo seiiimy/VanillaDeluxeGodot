@@ -447,7 +447,26 @@ static func font() -> FontFile:
 		_font.hinting = TextServer.HINTING_NONE
 		_font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_ONE_QUARTER
 		_font.fallbacks = [ThemeDB.fallback_font]        # for letters of file and device names it does not have
+		if UiText.language == "zh":
+			var signs := SystemFont.new()                # nothing is shipped: Windows has them
+			signs.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "WenQuanYi Micro Hei"])
+			signs.font_weight = 700
+			signs.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+			signs.hinting = TextServer.HINTING_NONE
+			signs.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_ONE_QUARTER
+			_font.fallbacks = [signs, ThemeDB.fallback_font]
 	return _font
+
+
+## The words are in another language from now on.
+static func other_language() -> void:
+	_font = null
+	_runs.clear()
+	_line_cache.clear()
+
+
+## Chinese is drawn with the letters of Windows in every style: the games do not have these signs.
+static func _signs(s: String) -> bool: return UiText.language == "zh" and UiTextZh.is_in(s)
 
 
 ## One line, ready for the graphics card: {w: width in pixels, parts: [[texture, points, uvs, indices], ...]}
@@ -457,7 +476,7 @@ static func _run(s: String, size: int, edge: int) -> Dictionary:
 		return _runs[key]
 	if _runs.size() > 2500:
 		_runs.clear()
-	var out := _wii_run(s, size, edge) if source() == "wii" else _font_run(s, size, edge)
+	var out := _wii_run(s, size, edge) if source() == "wii" and not _signs(s) else _font_run(s, size, edge)
 	_runs[key] = out
 	return out
 
@@ -495,8 +514,9 @@ static func _font_run(s: String, size: int, edge: int) -> Dictionary:
 
 ## Width of a line in units.
 static func text_w(s: String, scale: float) -> float:
-	if skin == "ds": return MenuSkinDs.width(MenuSkinDs.plain(s), scale, _k)
-	if skin == "wiiu": return MenuSkinWiiu.width(MenuSkinWiiu.plain(s), scale)
+	if not _signs(s):
+		if skin == "ds": return MenuSkinDs.width(MenuSkinDs.plain(s), scale, _k)
+		if skin == "wiiu": return MenuSkinWiiu.width(MenuSkinWiiu.plain(s), scale)
 	return _run(s, roundi(EM), 0).w * scale
 
 
@@ -511,8 +531,9 @@ func text(s: String, at: Vector2, scale: float, cols: Array = ORANGE, align := 0
 		drop = halo
 	if s == "":
 		return Vector2.ZERO
-	if skin == "ds": return _dots(s, at, scale, cols, align, valign, max_w, edge)
-	if skin == "wiiu": return _painted(s, at, scale, cols, align, valign, max_w)
+	if not _signs(s):
+		if skin == "ds": return _dots(s, at, scale, cols, align, valign, max_w, edge)
+		if skin == "wiiu": return _painted(s, at, scale, cols, align, valign, max_w)
 	var w := text_w(s, scale)
 	if max_w > 0.0 and w > max_w:
 		scale *= max_w / w
@@ -669,6 +690,14 @@ static func lines_of(s: String, scale: float, max_w: float) -> PackedStringArray
 	var out := PackedStringArray()
 	for para in s.split("\n"):
 		var now := ""
+		if _signs(para):
+			for piece in UiTextZh.pieces(para):
+				if now != "" and text_w(now + piece, scale) > max_w:
+					out.append(now)
+					now = piece.lstrip(" ")
+				else: now += piece
+			out.append(now)
+			continue
 		for word in para.split(" "):
 			var next := word if now == "" else now + " " + word
 			if now != "" and text_w(next, scale) > max_w:
