@@ -1,10 +1,11 @@
 class_name StyleScreen
 extends UiScreen
-## The four styles side by side, each with a small picture of its own menu. Shown once at the first start, later from the options
-## and from the menu over the game.
+## The styles one below the other, and beside them a large picture of the chosen one: the beginning of World 1-1 as it looks there,
+## with its own buttons or symbols on it (StylePreview). Shown once at the first start, later from the options and from the menu
+## over the game.
 
+const ROW := 71.0
 const WORDS := 0.34
-const CARD_H := 372.0
 
 var first := false          # the player was never asked: there is no way back, only a choice
 
@@ -17,21 +18,16 @@ static func make(at_first := false) -> StyleScreen:
 
 func build() -> void:
 	title = UiText.t("style.title")
-	for i in UiStyles.IDS.size():
-		var n := i
-		var c := StyleCard.new()
-		c.id = UiStyles.IDS[i]
-		c.which = i
-		c.label = UiStyles.title(i)
-		c.color = UiStyles.COLOURS[i]
-		c.press = func(): take(n)
-		add(c)
-	prompts = [["sides", "select"], ["accept", "ok"]]
+	for i: int in UiStyles.ORDER:
+		var b := UiItem.make(UiStyles.IDS[i], UiStyles.title(i), UiStyles.COLOURS[i], take.bind(i))
+		b.scale = 0.52
+		add(b)
+	prompts = [["updown", "select"], ["accept", "ok"]]
 	if not first: prompts.append(["back", "back"])
 
 
 func first_focus() -> int:
-	return UiStyles.now()
+	return UiStyles.ORDER.find(UiStyles.now())
 
 
 func opened() -> void:
@@ -57,14 +53,45 @@ func _read(path: String) -> void:
 		else: app.push(AskScreen.tell(r.get("text", "")))))
 
 
+func _list_width() -> float: return clampf(V.x * 0.34, 320.0, 440.0)
+
+
+## The picture is 16 : 9, as wide as there is room and never higher than the list.
+func _picture() -> Rect2:
+	var x := MenuDraw.M + _list_width() + 40.0
+	var w := minf(V.x - MenuDraw.M - x, (ROW * 5.0 - 73.0) * 16.0 / 9.0)
+	return Rect2(x + (V.x - MenuDraw.M - x - w) / 2.0, y0() + MenuDraw.BAND_T, w, w * 9.0 / 16.0)
+
+
 func place() -> void:
-	var gap := 22.0
-	var w := (V.x - MenuDraw.M * 2.0 - gap * 3.0) / 4.0
-	for i in items.size():
-		items[i].rect = Rect2(MenuDraw.M + i * (w + gap), y0() + 196.0, w, CARD_H)
+	for i in items.size(): items[i].rect = Rect2(MenuDraw.M, y0() + MenuDraw.BAND_T + i * ROW, _list_width(), 60.0)
+
+
+func chosen() -> int: return UiStyles.ORDER[clampi(focus, 0, UiStyles.ORDER.size() - 1)]
+
+
+## The picture changes with the choice, and appears as soon as it is there when it is still being made.
+func animate() -> void:
+	super()
+	var beat := int(now * 4.0)
+	if focus != _shown or _waits and beat != _beat: face_part.queue_redraw()
+	_beat = beat
+
+var _shown := -1
+var _waits := false
+var _beat := 0
 
 
 func paint(d: MenuDraw) -> void:
+	var r := _picture()
+	d.card(r.grow(9.0), 22)
+	_shown = focus
+	_waits = StylePreview.draw(d, r, chosen())
+	var box := Rect2(r.position.x - 9.0, r.end.y + 16.0, r.size.x + 18.0, 52.0)
+	d.plate(box)
+	var words := UiText.t("style." + UiStyles.IDS[chosen()] + ".info")
+	var n := MenuDraw.lines_of(words, WORDS, box.size.x - 30.0).size()
+	d.text_box(words, Vector2(box.get_center().x, box.get_center().y - n * 11.0), WORDS, box.size.x - 30.0, 22.0, MenuDraw.WHITE2, 1)
 	d.text(UiText.t("style.hint"), Vector2(V.x / 2.0, y0() + 603), 0.38, MenuDraw.WHITE2, 1, 1, V.x - 200.0)
 
 
@@ -72,21 +99,3 @@ func back() -> void:
 	if first: return
 	UiSound.play("back")
 	app.pop()
-
-
-## A card draws its picture in the skin of its own style.
-class StyleCard extends UiItem:
-	var which := 0
-
-	func draw(d: MenuDraw, focused: bool) -> void:
-		var r := Rect2(Vector2.ZERO, rect.size)
-		d.card(r, 22, focused)
-		var pic := Rect2(12, 12, r.size.x - 24, 190)
-		var there := UiStyles.why_not(which) == ""
-		var worn := MenuDraw.skin
-		MenuDraw.wear(UiStyles.SKINS[which] if which != UiStyles.WIIU or there else "")
-		d.sample(pic, which)
-		MenuDraw.wear(worn)
-		if MenuDraw.skin == "wiiu": d.plate(Rect2(14, 208, r.size.x - 28, r.size.y - 222), MenuDraw.DARK, 0.9)
-		d.text(label, Vector2(r.size.x / 2.0, 232), 0.46, MenuDraw.GOLD if focused else MenuDraw.WHITE2, 1, 1, r.size.x - 24)
-		d.text_box(UiText.t("style." + id + ".info"), Vector2(r.size.x / 2.0, 256), 0.31, r.size.x - 44, 28, MenuDraw.WHITE2 if there else MenuDraw.GREY, 1)

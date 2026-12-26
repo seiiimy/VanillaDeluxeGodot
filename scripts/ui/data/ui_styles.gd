@@ -1,26 +1,30 @@
 class_name UiStyles
-## The four styles of the game. Each one is a look of the picture and the menus that belong to it. The game itself, its rules
+## The five styles of the game. Each one is a look of the picture and the menus that belong to it. The game itself, its rules
 ## and the save data are the same in all of them.
 ##
 ##   ORIGINAL  the DS game as it is: its own title, menus and both screens, the exact picture. The pages only a PC needs
 ##             (options, controls, online) are drawn with the menu graphics of the DS game
+##   WIDE      the same on one wide screen: the DS picture fills the window, what the lower screen shows lies over it, in the
+##             game's own pictures
 ##   NEW_UI    the exact DS picture, wide and in one screen, with the menus of this project
 ##   WIIU      models, scenery and menu pictures out of the player's own New Super Mario Bros. U
 ##   DELUXE    the scenery and the menus of this project
 ##
 ## What a player changes inside a style (screens, scenery, ...) is kept for that style.
 
-enum { ORIGINAL, NEW_UI, WIIU, DELUXE }
+enum { ORIGINAL, NEW_UI, WIIU, DELUXE, WIDE }      # the numbers are in the settings files: new ones come at the end
 
-const IDS := ["original", "new", "wiiu", "deluxe"]
-const SKINS := ["ds", "", "wiiu", ""]            # drawing of the menus, see MenuDraw.skin
-const COLOURS := [Color8(40, 150, 60), Color8(40, 120, 220), Color8(30, 160, 200), Color8(170, 60, 160)]
+const IDS := ["original", "new", "wiiu", "deluxe", "wide"]
+const ORDER := [ORIGINAL, WIDE, NEW_UI, WIIU, DELUXE]      # as they are offered
+const SKINS := ["ds", "", "wiiu", "", "ds"]            # drawing of the menus, see MenuDraw.skin
+const COLOURS := [Color8(40, 150, 60), Color8(40, 120, 220), Color8(30, 160, 200), Color8(170, 60, 160), Color8(20, 140, 110)]
 ## What each style starts with. Only these settings belong to a style.
 const FIRST := [
 	{"graphics": 0, "layout": 3, "picture": 1, "classic": 0, "wall": 1},
 	{"graphics": 0, "layout": 0, "picture": 0, "classic": 0, "wall": 0},
 	{"graphics": 1, "layout": 0, "picture": 0, "classic": 0, "wall": 0, "scenery": "N_wiiu"},
-	{"graphics": 1, "layout": 0, "picture": 0, "classic": 0, "wall": 0, "scenery": "clean"}]
+	{"graphics": 1, "layout": 0, "picture": 0, "classic": 0, "wall": 0, "scenery": "clean"},
+	{"graphics": 0, "layout": 0, "picture": 0, "classic": 0, "wall": 1}]
 
 
 ## -1 as long as the player was never asked.
@@ -33,6 +37,14 @@ static func now() -> int:
 	var i := chosen()
 	if i < 0: return ORIGINAL
 	return NEW_UI if i in [WIIU, DELUXE] and CoreOptions.graphics() == CoreOptions.Graphics.CLASSIC else i
+
+
+## Styles that open with the title of the DS game itself and have its menus.
+static func is_ds(i: int) -> bool: return i == ORIGINAL or i == WIDE
+
+
+## One wide screen, and the lower screen of the DS over it.
+static func is_wide() -> bool: return now() == WIDE and UiSettings.num("layout") == 0
 
 
 static func title(i: int) -> String: return UiText.t("style." + IDS[i])
@@ -74,8 +86,8 @@ static func had() -> int:
 
 
 static func next(from: int) -> int:
-	for n in range(1, IDS.size()):
-		var i := (from + n) % IDS.size()
+	for n in range(1, ORDER.size()):
+		var i: int = ORDER[(ORDER.find(from) + n) % ORDER.size()]
 		if why_not(i) == "": return i
 	return from
 

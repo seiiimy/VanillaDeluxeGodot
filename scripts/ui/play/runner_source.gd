@@ -123,6 +123,7 @@ var _page := false           # and its first page was shown
 var _more: Array[ImageTexture] = [null, null, null, null, null, null]      # the screens of players 2 to 4
 var _seen := -1              # step of the pictures and the state above
 var _main_on_top := true
+var _dots := PackedByteArray()      # of the lower picture
 var _black := PackedByteArray()
 var _blank_since := -1       # step at which the picture without the action turned black
 
@@ -257,6 +258,7 @@ func collect() -> void:
 		if b.is_empty():
 			continue
 		if i == (1 if _main_on_top else 0):
+			_dots = b
 			_blank_since = -1 if b != _black else (_seen if _blank_since < 0 else _blank_since)
 		var img := Image.create_from_data(256, 192, false, Image.FORMAT_RGBA8, b)
 		if _tex[i] == null:
@@ -296,9 +298,16 @@ func sub_picture() -> Texture2D:
 	return _tex[1 if _main_on_top else 0]
 
 
+func sub_dots() -> PackedByteArray: return _dots
+
+
+func whole_dots(on: bool) -> void:
+	if player: player.view.whole_dots = on
+
+
 func state() -> Dictionary:
 	# In the wide picture the counters stand at its borders, so the HUD has them
-	if player and player.view.logical_size.x > CoreView.DS.x: _state = _state.merged({"hud_in_picture": false}, true)
+	if player and player.view.counters_gone: _state = _state.merged({"hud_in_picture": false}, true)
 	elif _state.has("hud_in_picture"): _state.erase("hud_in_picture")
 	return told(_state, _blank_since >= 0 and _seen - _blank_since >= BLANK_STEPS)
 

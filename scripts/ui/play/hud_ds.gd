@@ -1,0 +1,139 @@
+class_name HudDs
+## What the lower screen of the DS shows during a level, over the one wide picture and in the game's own pictures (MenuDsParts).
+## Coins and time stand where the game has them, as far from the edges as on the DS. Everything is measured in dots of the DS.
+##
+##   level(d, area, p, hud)     area: the picture in screen pixels, p: screen pixels of one dot, hud: its HudView
+##   map(d, area, p, hud)
+
+const COIN := Vector2(13, 0)            # places of the game on the upper screen, from the left edge
+const TIMES := Vector2(26, 0)
+const COINS := Vector2(42, 0)
+const CLOCK := 54.0                     # from the right edge
+const TIME := 38.0
+const HALF := 0.5                       # the things of the lower screen are as large as half of it
+const SECOND := 17.0                    # line below the counters
+
+
+static func level(d: MenuDraw, area: Rect2, p: float, hud: HudView) -> void:
+	var st := hud.st
+	var left := area.position
+	var right := Vector2(area.end.x, area.position.y)
+	if hud.counters:                     # the wide picture comes without them
+		MenuDsParts.put(d, "coin", left + COIN * p, p)
+		MenuDsParts.put(d, "times", left + TIMES * p, p)
+		MenuDsParts.number(d, st.coins, 2, left + COINS * p, p)
+		if st.battle.is_empty():
+			MenuDsParts.put(d, "clock", right + Vector2(-CLOCK, 0) * p, p)
+			MenuDsParts.number(d, st.time, 3, right + Vector2(-TIME, 0) * p, p)
+	_lives(d, left + Vector2(13, SECOND) * p, p, st)
+	if st.battle.is_empty(): _stars(d, right + Vector2(-14.0, SECOND + 9.0) * p, p, hud)
+	else: _battle(d, right + Vector2(-14.0, 9.0) * p, p, st)
+	if st.has_course():
+		_name(d, Vector2(left.x + 13.0 * p, area.end.y - 41.0 * p), p, st)
+		_road(d, Vector2(left.x + 13.0 * p, area.end.y - 20.0 * p), p, hud)
+	var middle := Vector2(area.get_center().x, area.position.y + 19.0 * p)
+	if st.second.is_empty(): _item(d, middle, p, hud, 0)
+	else:
+		_item(d, middle - Vector2(18.0 * p, 0), p, hud, 0)
+		_item(d, middle + Vector2(18.0 * p, 0), p, hud, 1)
+
+
+## A face with the left upper corner of its 24 x 24 dots at a place.
+static func _face(d: MenuDraw, who: int, corner: Vector2, p: float) -> void:
+	MenuDsParts.put(d, "head%d" % who, corner + MenuDsParts.middle("head0") * p, p)
+
+
+## at: the corner of the line. Cross and number stand below those of the coins.
+static func _lives(d: MenuDraw, at: Vector2, p: float, st: GameState) -> void:
+	var step := 0.0
+	_face(d, st.character, at + Vector2(-5.0, -3.0) * p, p)
+	if not st.second.is_empty():
+		step = 18.0
+		_face(d, st.second.character, at + Vector2(-5.0 + step, -3.0) * p, p)
+	MenuDsParts.put(d, "times", at + Vector2(TIMES.x - COIN.x + step, 0) * p, p)
+	MenuDsParts.number(d, st.lives, 2, at + Vector2(COINS.x - COIN.x + step, 0) * p, p)
+
+
+## at: middle of the right one's right edge.
+static func _stars(d: MenuDraw, at: Vector2, p: float, hud: HudView) -> void:
+	if hud._stars() == 0: return
+	for i in 3:
+		var spot := at + Vector2(-8.0 - (2 - i) * 18.0, 0) * p
+		var got: bool = hud.st.star_coins[i]
+		MenuDsParts.put(d, "hole", spot, p * HALF)
+		if not got: continue
+		var g := float(hud.st.panel[i]) / 4096.0 if not hud.st.panel.is_empty() else hud._star_scale(i)
+		if g > 0.0: MenuDsParts.put(d, "star", spot, p * HALF * g)
+
+
+static func _battle(d: MenuDraw, at: Vector2, p: float, st: GameState) -> void:
+	for who in 2:
+		var y := who * 19.0
+		_face(d, st.character ^ who, at + Vector2(-48.0, y - 11.0) * p, p)
+		MenuDsParts.number(d, int(st.battle[who]), 1, at + Vector2(-18.0, y - 8.0) * p, p)
+
+
+## "W 1-1", as at the top of the lower screen.
+static func _name(d: MenuDraw, at: Vector2, p: float, st: GameState) -> void:
+	var m := at + Vector2(25.0, 9.0) * p
+	MenuDsParts.put(d, "world", m, p)
+	MenuDsParts.put(d, "place%d" % st.world, m + Vector2(1.0, 0) * p, p)
+	MenuDsParts.put(d, "node%d" % st.node, m + Vector2(32.0, 0) * p, p)
+
+
+## The road of the course with the face on it, half as large as on the lower screen.
+static func _road(d: MenuDraw, at: Vector2, p: float, hud: HudView) -> void:
+	var st := hud.st
+	var q := p * HALF
+	MenuDsParts.put(d, "course0", at, q)
+	if st.checkpoint >= 0.0: MenuDsParts.put(d, "flag", at + Vector2(4.0 + 212.0 * st.checkpoint, 24.0) * q, q)
+	if st.alive or fmod(hud.now, 8 * HudView.FRAME) >= 4 * HudView.FRAME:
+		var x := 4.0 + 212.0 * clampf(st.progress, 0.0, 1.0)
+		MenuDsParts.put(d, "arrow", at + Vector2(x, 6.0) * q, q)
+		_face(d, st.character, at + Vector2(x - 11.0, -18.0) * q, q)
+
+
+## The ring with the item that is kept. It grows, wobbles and flies up exactly as the game moves it.
+static func _item(d: MenuDraw, m: Vector2, p: float, hud: HudView, who: int) -> void:
+	var st := hud.st
+	var q := p * HALF
+	var what: int = st.reserve if who == 0 else st.second.reserve
+	MenuDsParts.put(d, "ring", m, q)
+	if what == 0: MenuDsParts.put(d, "none", m, q)
+	if what > 0 and d.ci:
+		var g := 1.0; var turn := 0.0; var up := 0.0
+		if who == 0 and not st.panel.is_empty():
+			g = float(st.panel[3]) / 4096.0
+			turn = float(st.panel[4]) * TAU / 65536.0
+			up = float(st.panel[5])
+		if is_zero_approx(turn): MenuDsParts.put(d, "item%d" % what, m + Vector2(0, up) * q, q * g)
+		else:
+			d.ci.draw_set_transform(m + Vector2(0, up) * q, turn)
+			MenuDsParts.put(d, "item%d" % what, Vector2.ZERO, q * g)
+			d.ci.draw_set_transform(Vector2.ZERO)
+	if not st.second.is_empty():
+		var face: int = st.character if who == 0 else st.second.character
+		_face(d, face, m + Vector2(-38.0, -36.0) * q, q)
+	hud.areas["item" if who == 0 else "item2"] = Rect2(m - Vector2(32, 32) * q, Vector2(64, 64) * q)
+
+
+static func map(d: MenuDraw, area: Rect2, p: float, hud: HudView) -> void:
+	if hud.picking >= 0 and hud.below.has_area():      # the lower screen lies over the map: which of its worlds is chosen
+		var q := hud.below.size.y / 192.0
+		for i in 8:
+			hud.areas["world%d" % i] = Rect2(hud.below.position + (Vector2(HudView.WORLD_SPOTS[i]) - Vector2(21, 19)) * q, Vector2(42, 38) * q)
+		var spot := hud.below.position + Vector2(HudView.WORLD_SPOTS[hud.picking]) * q
+		MenuDsParts.put(d, "arrow", spot + Vector2(0, -34.0 - 3.0 * absf(sin(hud.now * 5.0))) * q, q)
+		return
+	_lives(d, Vector2(area.end.x - 58.0 * p, area.position.y + 5.0 * p), p, hud.st)
+	if hud.friend.is_empty() or hud.friend.get("message", "") == "":
+		var word := UiText.t("hud.worlds")             # the button that opens the list of the worlds
+		var k := p * 192.0 / MenuDraw.H
+		d.origin = area.position
+		d.k = k
+		var v := area.size / k
+		var at := Vector2(v.x - 26.0 - MenuDraw.text_w(word, 0.36), 112.0)
+		d.text(word, at, 0.36, MenuDraw.WHITE2, 0, 1)
+		var kw := d.key_width("touch") * 34.0 / 42.0
+		hud._key(d, "touch", Vector2(at.x - kw - 10.0, at.y - 17.0), 34.0)
+		hud.areas["worlds"] = d.px(Rect2(at.x - kw - 14.0, at.y - 22.0, v.x - at.x + kw + 14.0, 44.0))

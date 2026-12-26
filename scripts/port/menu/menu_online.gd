@@ -282,14 +282,14 @@ func test_connection() -> void:
 func _picture(d: MenuDraw) -> void:
 	var r := Rect2(10, 10, 620, 256)
 	d.card(r.grow(10), 26)
-	MenuBack.view(d, r, 1 if game == 0 else 0, m.now)
+	var real := MenuBack.picture_of(d, r, 1 if game == 0 else 0, UiStyles.now(), m.now)
 	m._draw_character(d, 0, Vector2(150 if game == 0 else 210, 236), 0.19, false)
 	m._draw_character(d, 1, Vector2(490 if game == 0 else 330, 236), 0.19, false)
 	if game == 0:
 		d.text("VS", Vector2(320, 132), 1.5, [Color8(255, 246, 130), Color8(255, 120, 0)], 1, 1)
 	else:
-		for n in 3:
-			d.icon("block" if n == 1 else "brick", Vector2(446 + n * 48, 104), 48)
+		if not real:
+			for n in 3: d.icon("block" if n == 1 else "brick", Vector2(446 + n * 48, 104), 48)
 	d.line(r.grow(10), 26, 10, Color.WHITE, Color8(222, 232, 246))
 	d.line(r, 16, 2, Color(0, 0.1, 0.3, 0.35), Color(0, 0.1, 0.3, 0.12))
 

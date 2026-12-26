@@ -15,21 +15,14 @@ const QUIET := Color8(196, 196, 180)               # letters of a plate that is 
 const FIRST := 32
 const LAST := 126
 
-## The backgrounds of the eight worlds: name of tiles and colours, map of the far and of the near picture.
-const WORLDS := [
-	["I_M_%s_nohara", "d_2d_I_M_back_nohara_UR", "d_2d_I_M_free_nohara_UR"],
-	["I_M_%s_sabaku", "d_2d_I_M_back_sabaku_UR", "d_2d_I_M_free_sabaku_UR"],
-	["W_M_%s_kaigan", "d_2d_W_M_back_kaigan_SR", "d_2d_W_M_free_kaigan_SR"],
-	["W_M_%s_jungle", "d_2d_W_M_back_jungle", "d_2d_W_M_free_jungle"],
-	["I_M_%s_setsugen", "d_2d_I_M_back_setsugen_UR", "d_2d_I_M_free_setsugen_UR"],
-	["W_M_%s_kazangake", "d_2d_W_M_back_kazangake", "d_2d_W_M_free_kazangake_01"],
-	["I_M_%s_kumo", "d_2d_I_M_back_kumo_R", "d_2d_I_M_free_kumo_R"],
-	["I_M_%s_koopa_heigen", "d_2d_I_M_back_koopa_heigen_UR", "d_2d_I_M_free_koopa_heigen_UR"]]
-const FIRST_TILE := [576, 256]
-const VIEW := Rect2(0, 296, 512, 200)      # the part of a background of 512 x 512 dots that a level shows
+## A look into a world shows the two backgrounds of its first level, where the game has them.
+const LEVELS := ["A01_1", "B01_1", "C01_1", "D01_1", "E01_1", "F01_1", "G01_1", "H01_1"]
+const VIEW := Rect2(0, 288, 512, 192)      # the part of a background of 512 x 512 dots that is on the screen at the start
 
 static var _views := {}
 static var _wall: ImageTexture
+static var _menu_wall: ImageTexture
+static var _dots: Image
 static var _atlas := {}         # size in dots -> {fill, edge: textures, cell}
 static var _cap := 0            # height of a capital letter in dots, and where it begins
 static var _cap_top := 0
@@ -37,6 +30,7 @@ static var _cap_top := 0
 
 static func refresh() -> void:
 	_wall = null
+	_menu_wall = null
 	_views.clear()
 	_atlas.clear()
 	_cap = 0
@@ -57,6 +51,17 @@ static func wall() -> Texture2D:
 		var img := MenuWall.compose(WALL_TILES, WALL_COLOURS, WALL_MAP)
 		if img: _wall = ImageTexture.create_from_image(img)
 	return _wall
+
+
+## The wall of the game's own menus on the lower screen: Select a Game, the files, the options.
+static func menu_wall() -> Texture2D:
+	if _menu_wall == null:
+		_dots = MenuWall.compose("/uiStudio/d_2d_UI_O_menu_common_b_d_ncg.bin", "/uiStudio/d_2d_UI_O_menu_common_b_d_ncl.bin", "/uiStudio/d_2d_UI_O_menu_common_kabe_b_d_nsc.bin", false, 13)
+		if _dots: _menu_wall = ImageTexture.create_from_image(_dots)
+	return _menu_wall
+
+
+static func wall_dot(at: Vector2i) -> Color: return _dots.get_pixelv(at) if menu_wall() else Color.WHITE
 
 
 static func _bricks(d: MenuDraw, r: Rect2, rows: Rect2) -> void:
@@ -85,39 +90,57 @@ static func back(d: MenuDraw, v: Vector2, what: String) -> void:
 	_bricks(d, Rect2(0, y0 + 618.0, v.x, v.y - y0 - 618.0), DARK_ROWS)
 
 
-## A look into a world: its two backgrounds, as the first level of the world has them.
 static func view(d: MenuDraw, r: Rect2, world: int) -> void:
 	if d.ci == null: return
-	if not _views.has(world):
-		var img := Image.create_empty(512, 512, false, Image.FORMAT_RGBA8)
-		for layer in 2: _layer(img, WORLDS[world], layer)
-		_views[world] = ImageTexture.create_from_image(img)
+	var t := scenery(world)
+	if t == null: return
 	var b := d.px(r)
 	b = Rect2(b.position.round(), b.size.round())
 	var p := maxf(1.0, roundf(b.size.y / VIEW.size.y * 1.2))
 	var part := b.size / p
-	d.ci.draw_texture_rect_region(_views[world], b, Rect2(VIEW.position.x, VIEW.end.y - part.y, minf(part.x, 512.0), part.y), d.c(Color.WHITE), false, true)
+	d.ci.draw_texture_rect_region(t, b, Rect2(VIEW.position.x, VIEW.end.y - part.y, minf(part.x, 512.0), part.y), d.c(Color.WHITE), false, true)
 
 
-static func _layer(img: Image, names: Array, layer: int) -> void:
-	var name: String = names[0] % ["back", "free"][layer]
-	var g := NdsRom.lz77(RomStore.get_file("/BG_ncg/d_2d_%s_ncg.bin" % name))
-	var p := NdsRom.lz77(RomStore.get_file("/BG_ncl/d_2d_%s_ncl.bin" % name))
-	var m := NdsRom.lz77(RomStore.get_file("/BG_nsc/%s_nsc.bin" % names[1 + layer]))
-	var cols: Array[Color] = []
-	for i in p.size() / 2:
-		var v := p.decode_u16(i * 2)
-		cols.append(Color8((v & 31) << 3 | (v & 31) >> 2, (v >> 5 & 31) << 3 | (v >> 5 & 31) >> 2, (v >> 10 & 31) << 3 | (v >> 10 & 31) >> 2))
-	if layer == 0 and cols.size(): img.fill(cols[0])
-	for t in mini(m.size() / 2, 4096):
-		if t / 64 * 8 + 8 < VIEW.position.y: continue
-		var v := m.decode_u16(t * 2)
-		var from: int = ((v & 1023) - FIRST_TILE[layer]) * 64
-		if from < 0 or from + 64 > g.size(): continue
-		for i in 64:
-			var n := g[from + i]
-			if n == 0 or n >= cols.size(): continue
-			img.set_pixel(t % 64 * 8 + (7 - i % 8 if v & 0x400 else i % 8), t / 64 * 8 + (7 - i / 8 if v & 0x800 else i / 8), cols[n])
+static func scenery(world: int) -> Texture2D:
+	if not _views.has(world):
+		var img := backgrounds(world)
+		_views[world] = ImageTexture.create_from_image(img) if img else null
+	return _views[world]
+
+
+## Both pictures draw from the same store of tiles, as in the memory of the DS: 256 to 575 those of the near one, from 576 those of
+## the far one, and the far one has its sky from the tiles of the other. Rows 8 and 9 are the colours of the near one, 10 and 11 of the far one.
+static func backgrounds(world: int) -> Image:
+	var cfg := NsmbLevelBuilder.config_for(LEVELS[clampi(world, 0, 7)])
+	if cfg.is_empty(): return null
+	var tiles := {}
+	var colours := {}
+	for b: Dictionary in cfg.backgrounds:
+		tiles[int(b.tile_offset)] = NdsRom.lz77(RomStore.get_file(b.ncg))
+		colours[int(b.palette_base)] = NdsRom.lz77(RomStore.get_file(b.ncl))
+	var out := PackedByteArray()
+	out.resize(512 * 512 * 4)
+	for b: Dictionary in cfg.backgrounds:
+		var m := NdsRom.lz77(RomStore.get_file(b.nsc))
+		for k in range(int(VIEW.position.y) / 8 * 64, mini(m.size() / 2, 64 * 64)):
+			var v := m.decode_u16(k * 2)
+			var first := 576 if v & 1023 >= 576 else 256
+			var base := 10 if v >> 12 >= 10 else 8
+			var g: PackedByteArray = tiles.get(first, PackedByteArray())
+			var c: PackedByteArray = colours.get(base, PackedByteArray())
+			var from := ((v & 1023) - first) * 64
+			var row := ((v >> 12) - base) * 512
+			if from < 0 or from + 64 > g.size() or row < 0: continue
+			for i in 64:
+				var n := g[from + i]
+				if n == 0 or row + n * 2 + 1 >= c.size(): continue
+				var col := c.decode_u16(row + n * 2)
+				var at := ((k / 64 * 8 + (7 - i / 8 if v & 0x800 else i / 8)) * 512 + k % 64 * 8 + (7 - i % 8 if v & 0x400 else i % 8)) * 4
+				for part in 3:
+					var x := col >> (5 * part) & 31
+					out[at + part] = x << 3 | x >> 2
+				out[at + 3] = 255
+	return Image.create_from_data(512, 512, false, Image.FORMAT_RGBA8, out)
 
 
 # --- Plates -------------------------------------------------------------------------------------

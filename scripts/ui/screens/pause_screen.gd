@@ -9,7 +9,7 @@ const ROW := 62.0
 
 func build() -> void:
 	wall = false
-	var ds := UiStyles.now() == UiStyles.ORIGINAL
+	var ds := UiStyles.is_ds(UiStyles.now())
 	var leave := UiText.t("pause.leave.online" if app.online_with else "pause.leave")
 	var list := [["resume", Color8(70, 180, 40), func(): app.resume()], ["look", Color8(220, 120, 40), func(): app.push(StyleScreen.make())],
 			["options", Color8(110, 90, 210), func(): app.push(MainMenu.options())], ["controls", Color8(40, 160, 90), func(): app.push(MainMenu.controls())],

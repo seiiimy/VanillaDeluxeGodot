@@ -277,12 +277,12 @@ func do_die(_a := "") -> bool:
 	return true
 
 
-## The menus of the port: the style 0 to 3 of UiStyles, on the page that asks for it or anywhere else.
+## The menus of the port: the style 0 to 4 of UiStyles, on the page that asks for it or anywhere else.
 func style(i: int) -> void:
 	var app := get_tree().current_scene
 	if app is UiApp and UiStyles.chosen() >= 0 and UiStyles.now() != i: app.choose_style(i)
 	elif app is UiApp and app.top() is StyleScreen:
-		app.top().set_focus(i, false)
+		app.top().set_focus(UiStyles.ORDER.find(i), false)
 		await tap(KEY_ENTER)
 
 
@@ -334,7 +334,7 @@ func do_keys(_a := "") -> bool:
 	var ok := get_window().mode != before
 	await tap(KEY_F11)
 	var first := UiStyles.now()
-	for i in 3:                              # without Wii U files there are three
+	for i in 4:                              # without Wii U files there are four
 		var from := UiStyles.now()
 		await tap(KEY_F8)
 		await get_tree().create_timer(4.0).timeout

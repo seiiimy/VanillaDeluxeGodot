@@ -26,6 +26,8 @@ var _touching := false
 var _touch_used := true         # false: this press was not part of a game step yet
 const HOLD := 6                 # steps that a wide picture stays when its parts are missing
 var _held := 0
+var whole_dots := false         # clouds and hills far behind move from dot to dot as on the DS, instead of gliding
+var counters_gone := false      # the wide picture of a level comes without coins and time, the UI shows them at its edges
 var _before := {}               # layers of the step before the last one
 var _now := {}
 
@@ -61,6 +63,8 @@ func _show_clean(core: RefCounted, lists: Dictionary) -> void:
 	var wide := wants_wide()
 	var before := logical_size
 	logical_size = DS
+	var had := counters_gone
+	counters_gone = false
 	var shown := false
 	if (look > 0 or wide) and ClassicDraw.available():
 		if _clean == null:
@@ -82,15 +86,18 @@ func _show_clean(core: RefCounted, lists: Dictionary) -> void:
 				_clean.position = rect.position
 				_clean.size = rect.size
 			if look > 0: to = rect.size if hosted else (rect.size * get_viewport().get_final_transform().get_scale()).round()
-			_clean.fine = ceili(rect.size.y / DS.y - 0.01)
+			_clean.whole_dots = whole_dots
+			_clean.fine = 1 if whole_dots else ceili(rect.size.y / DS.y - 0.01)
 			if to.x >= 1.0 and to.y >= 1.0:
-				shown = _clean.show_parts(core, block, look, Vector2i(to), core.get_screen(main) if look == 0 else PackedByteArray(), hosted and wide)
+				shown = _clean.show_parts(core, block, look, Vector2i(to), core.get_screen(main) if look == 0 else PackedByteArray(), hosted and wide and ClassicView.has_counters(block))
+				counters_gone = shown and hosted and wide and ClassicView.has_counters(block)
 	elif _clean:
 		_clean.rest()
 	# Inside a level the picture never jumps to the small one because of a few steps without parts
 	if not shown and wants_wide() and before.x > DS.x and _clean and _clean.visible and _held < HOLD and ClassicView.only_missing(lists):
 		_held += 1
 		logical_size = before
+		counters_gone = had
 		return
 	_held = 0
 	if not shown: logical_size = DS

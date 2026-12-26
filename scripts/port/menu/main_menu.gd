@@ -483,6 +483,9 @@ func _character(who: int, px: int, cam := 34.0, cam_y := 14.0) -> Dictionary:
 	var name: String = ["mario", "luigi"][who]
 	var key := "%s%.1f" % [name, cam]
 	var v: Dictionary = _live.get(key, {})
+	if _own_figures():
+		var own := _figure(who, px, cam, cam_y)
+		if not own.is_empty(): return own
 	if v.is_empty():
 		var body := RomStore.get_model("/player/%s_model_LZ.bin" % name, 1)
 		var head := RomStore.get_model("/player/%s_head_cap_LZ.bin" % name, 1, {"@texmtx": 1})
@@ -505,7 +508,30 @@ func _character(who: int, px: int, cam := 34.0, cam_y := 14.0) -> Dictionary:
 	return v
 
 
+## The Wii U style shows the figures of the Wii U game, and so does Deluxe when the player has them: then those play in it too.
+func _own_figures() -> bool:
+	return UiStyles.now() in [UiStyles.WIIU, UiStyles.DELUXE] and WiiUFiles.root() != "" and StylePicture._can_draw()
+
+
+## Empty while they are still being read: until then the figure of the DS stands there.
+func _figure(who: int, px: int, cam: float, cam_y: float) -> Dictionary:
+	var key := "own %d %.1f" % [who, cam]
+	var v: Dictionary = _live.get(key, {})
+	if v.is_empty():
+		var body := MenuFigure.make(who)
+		if body == null: return {}
+		var sv := _viewport(px, cam, Vector3(0, cam_y, 100), 0.55, true)
+		sv.add_child(body)
+		v = {"sv": sv, "own": body}
+		_live[key] = v
+	if v.sv.size.x != px: v.sv.size = Vector2i(px, px)
+	return v
+
+
 func _pose_character(v: Dictionary) -> void:
+	if v.has("own"):
+		(v.own as MenuFigure).show_at(now * 60.0)
+		return
 	var poses: Array = v.anim.sample(v.name, int(now * 60.0) % v.frames, v.rests)
 	for i in poses.size():
 		v.skel.set_bone_pose(i, poses[i])
@@ -563,16 +589,23 @@ func _star_counter() -> void:
 		d.text("/240", Vector2(98 + tw, 49), 0.42, MenuDraw.WHITE2, 0, 1)).live = true
 
 
+## The small pictures are made of what the style itself is made of: DS symbols and the DS picture, Wii U, or the Deluxe scenery.
 func _draw_preview(d: MenuDraw, i: int) -> void:
+	MenuDraw.art = "ds" if UiStyles.now() == UiStyles.NEW_UI and MenuDsParts.usable() else ""
+	_preview(d, i)
+	MenuDraw.art = ""
+
+
+func _preview(d: MenuDraw, i: int) -> void:
 	var r := Rect2(10, 10, 620, 256)
 	d.card(r.grow(10), 26)
 	match i:
 		0:
-			MenuBack.view(d, r, 0, now)
-			for n in 3:
-				d.icon("block" if n == 1 else "brick", Vector2(330 + n * 48, 92), 48)
-			for n in 3:
-				d.icon("im_coin_01", Vector2(482 + n * 46, 92 - 3.0 * sin(now * 3.0 + n)), 42, Color.WHITE, absf(cos(now * 2.6 + n * 0.5)) * 0.92 + 0.08)
+			if not MenuBack.picture_of(d, r, 0, UiStyles.now(), now):      # the real one has its own blocks
+				for n in 3:
+					d.icon("block" if n == 1 else "brick", Vector2(330 + n * 48, 92), 48)
+				for n in 3:
+					d.icon("im_coin_01", Vector2(482 + n * 46, 92 - 3.0 * sin(now * 3.0 + n)), 42, Color.WHITE, absf(cos(now * 2.6 + n * 0.5)) * 0.92 + 0.08)
 			_draw_character(d, 0, Vector2(140, 232), 0.17, false)
 		1:
 			MenuBack.view(d, r, 1, now)

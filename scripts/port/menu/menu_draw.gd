@@ -58,6 +58,7 @@ static var _runs := {}          # shaped lines
 static var _font: FontFile
 static var _source := ""
 static var skin := ""           # "" the design of this project, "ds" the DS game (menu_skin_ds.gd), "wiiu" the Wii U game (menu_skin_wiiu.gd)
+static var art := ""            # "ds": small pictures are those of the DS game although the menu has another drawing
 static var _k := 1.0            # scale of the last drawing: letters made of whole dots need it to know their width
 
 
@@ -86,6 +87,7 @@ static func wear(name: String) -> void:
 ## Call after the ROM or the Wii files changed.
 static func refresh() -> void:
 	MenuSkinDs.refresh()
+	MenuDsParts.refresh()
 	_tex.clear()
 	_runs.clear()
 	_line_cache.clear()
@@ -366,6 +368,9 @@ static func pic(name: String, px_h: int) -> Texture2D:
 	if skin == "wiiu":
 		var own := MenuSkinWiiu.pic(name)
 		if own: return own
+	if skin == "ds" or art == "ds":
+		var own := MenuDsParts.icon(name)
+		if own: return own
 	if source() == "wii":
 		if not _tex.has(name):
 			_tex[name] = null
@@ -394,6 +399,9 @@ static func icon_w(name: String, h: float) -> float:
 	if skin == "wiiu":
 		var own := MenuSkinWiiu.pic(name)
 		if own: return h * own.get_width() / own.get_height()
+	if skin == "ds" or art == "ds":
+		var own := MenuDsParts.icon(name)
+		if own: return h * own.get_width() / own.get_height()
 	if source() == "wii":
 		var t := pic(name, 64)
 		if t:
@@ -412,7 +420,7 @@ func icon(name: String, at: Vector2, h: float, mod := Color.WHITE, squeeze := 1.
 	var s := Vector2(icon_w(name, h) * squeeze, h)
 	var r := px(Rect2(at - s / 2.0, s))
 	if snap and squeeze == 1.0 and zoom == 1.0:
-		r = Rect2(r.position.round(), Vector2(t.get_size()) if source() == "own" and not (skin == "wiiu" and MenuSkinWiiu.pic(name)) else r.size)
+		r = Rect2(r.position.round(), Vector2(t.get_size()) if source() == "own" and not (skin == "wiiu" and MenuSkinWiiu.pic(name)) and not ((skin == "ds" or art == "ds") and MenuDsParts.icon(name)) else r.size)
 	ci.draw_texture_rect(t, r, false, c(mod))
 
 
@@ -897,19 +905,6 @@ func window(b: Rect2) -> void:
 	card(b.grow(8), 40)
 	fill(b, 32, [[0.0, Color8(40, 66, 138)], [1.0, Color8(22, 34, 82)]])
 	line(b, 32, 1.5, Color8(12, 18, 50), Color8(12, 18, 50))
-
-
-## A small picture of a style for the page that offers them.
-func sample(r: Rect2, which: int) -> void:
-	if ci == null: return
-	if skin == "ds":
-		MenuSkinDs._bricks(self, r, MenuSkinDs.LIGHT_ROWS)
-	else:
-		MenuBack.view(self, r, [0, 0, 2, 4][which])
-	var w := r.size.x * 0.72
-	for i in 3:
-		button(UiText.t(["menu.story", "menu.mini", "menu.options"][i]), [Color8(70, 180, 40), Color8(40, 150, 160), Color8(110, 90, 210)][i],
-			Rect2(r.position.x + (r.size.x - w) / 2.0, r.position.y + 22 + i * 52, w, 40), i == 0, 0.36)
 
 
 func card(r: Rect2, radius: float, on_it := false) -> void:

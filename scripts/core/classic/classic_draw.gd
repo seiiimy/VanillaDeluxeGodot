@@ -34,6 +34,7 @@ var sprite_edge := 0.5
 var antialias := 4            # samples per pixel for the 3D part: 1, 2, 4, 8
 var net_strength := 1.0       # Redrawn: 0 = like Smooth
 var max_scale := 12           # largest size the redrawn pictures are kept at: less memory when smaller
+var glides := true            # distant backgrounds between the pixels, see _glide. false: from dot to dot as on the DS
 var hide_counters := false    # without the game's coins and time
 var texture := Texture2DRD.new()
 var size := Vector2i.ZERO
@@ -146,6 +147,7 @@ const GLIDE := 8
 const GLIDE_JUMP := 6.0          # more than this in one step is another place, not a movement
 func _glide(bytes: PackedByteArray) -> PackedByteArray:
 	_far_bits = 0
+	if not glides: return bytes
 	for n in 4:
 		var o := n * LAYER_WORDS
 		var far: Dictionary = _far[n]

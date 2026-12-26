@@ -201,11 +201,34 @@ static func _scene(d: MenuDraw, r: Rect2, now: float, dark: float, what := "") -
 
 
 ## A small window into one of the 8 worlds, in focus.
+## Each style shows it with its own graphics.
 static func view(d: MenuDraw, r: Rect2, world: int, now := 0.0) -> void:
+	picture_of(d, r, world, UiStyles.now(), now)
+
+
+## True when the beginning of a level is shown there, with blocks and a ground to stand on.
+static func picture_of(d: MenuDraw, r: Rect2, world: int, style: int, now := 0.0) -> bool:
 	world = clampi(world, 0, 7)
 	if MenuDraw.skin == "ds":
 		MenuSkinDs.view(d, r, world)
-		return
+		return false
+	var real: Texture2D = null
+	if d.ci and style in [UiStyles.NEW_UI, UiStyles.WIIU, UiStyles.DELUXE]:
+		if world == 0: real = StylePicture.level(d.ci, style)
+		elif style == UiStyles.WIIU: real = StylePicture.world(d.ci, world)
+		elif style == UiStyles.NEW_UI:
+			MenuSkinDs.view(d, r, world)
+			return false
+	if real:                              # as wide as the place, its lower part
+		var part := minf(1.0, real.get_width() * r.size.y / (r.size.x * real.get_height()))
+		var wide := minf(1.0, r.size.x * real.get_height() / (real.get_width() * r.size.y))
+		d.photo(real, r, 0.0, Rect2((1.0 - wide) * 0.5, 1.0 - part, wide, part))
+		return world == 0
+	_drawn(d, r, world, now)
+	return false
+
+
+static func _drawn(d: MenuDraw, r: Rect2, world: int, now: float) -> void:
 	if d.ci == null:
 		d.jobs["v|%d|%d" % [world, r.size.y]] = [world, r.size.y]
 		return

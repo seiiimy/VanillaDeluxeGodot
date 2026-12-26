@@ -22,11 +22,53 @@ void fragment() {
 	COLOR = texture(TEXTURE, (cell + edge) / size) * tint;
 }"
 
+## The lower screen over the wide picture (style Original Widescreen). Its brick wall is taken away where `clear` is 1: what lies on
+## it stays, dot by dot. The wall is known from the ROM. `light`: how bright the game shows the screen right now.
+const OVER := "shader_type canvas_item;
+uniform sampler2D wall : filter_nearest;
+uniform float zoom = 1.0;
+uniform float clear = 0.0;
+uniform float light = 1.0;
+uniform float fade = 1.0;
+uniform float see = 1.0;
+uniform float from = 0.0;
+varying vec4 tint;
+void vertex() { tint = COLOR; }
+bool bare(sampler2D t, ivec2 p) {
+	p = clamp(p, ivec2(0), ivec2(255, 191));
+	vec3 d = abs(texelFetch(t, p, 0).rgb - texelFetch(wall, p, 0).rgb * light);
+	return max(d.r, max(d.g, d.b)) < 0.035;
+}
+void fragment() {
+	vec2 at = vec2(UV.x * 256.0, from + UV.y * (192.0 - from));
+	vec2 cell = floor(at) + 0.5;
+	vec2 far = at - cell;
+	float flat_part = 0.5 - 0.5 / zoom;
+	vec2 edge = (far - clamp(far, -flat_part, flat_part)) * zoom;
+	vec4 all = vec4(0.0);
+	for (int i = 0; i < 4; i++) {
+		vec2 side = vec2(float(i & 1), float(i >> 1));
+		vec2 share = mix(1.0 - abs(edge), abs(edge), side);
+		ivec2 p = ivec2(floor(cell + sign(edge) * side));
+		float solid = 1.0;
+		if (clear > 0.5 && bare(TEXTURE, p)) {      // a dot of a letter that has the colour of the wall by chance stays
+			int n = 0;
+			for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) if (bare(TEXTURE, p + ivec2(x, y))) n++;
+			if (n > 4) solid = 0.0;
+		}
+		vec3 c = texelFetch(TEXTURE, clamp(p, ivec2(0), ivec2(255, 191)), 0).rgb;
+		all += vec4(c * solid, solid) * share.x * share.y;
+	}
+	COLOR = vec4(all.rgb / max(all.a, 0.001) / max(fade, 0.05), all.a * see) * tint;
+}"
+const PIPES := 36.0           # the page Select a Game without its head: only the pipes
+
 var game: GameSource
 var st := GameState.new()
 var hud := HudView.new()
 var top := TextureRect.new()
 var bottom := TextureRect.new()
+var veil := Control.new()          # between them: what lies behind the lower screen when it is over the wide picture
 var walters := Control.new()       # a secret (UiEgg): Walter in place of every Super Mushroom, over the Classic picture
 var over := Control.new()          # pointer, on top of everything
 var help := Control.new()          # help bar, above the pictures
@@ -37,6 +79,13 @@ var pointer_down := false
 var mouse_down := false
 var mouse_at := Vector2(-1, -1)    # on the bottom screen
 var place := {}
+var pipes := false                 # the lower screen shows Select a Game, see lies_over
+var first_line := 0.0              # of the lower screen that is shown
+var light := 1.0
+var see := 0.0
+var _dressed := false
+const DIM := 0.93                 # so bright is the lower screen of the DS at its brightest (BLDY 1)
+const WALL_DOT := Vector2i(6, 60)  # shows the wall on the page with the pipes, whatever is chosen there
 var paper := Control.new()         # the wallpaper of the lower screen, behind everything
 var own := false                   # the game draws the whole window itself (Deluxe graphics)
 var now := 0.0
@@ -62,6 +111,11 @@ func _init() -> void:
 		m.shader.code = SHARP
 		t.material = m
 		add_child(t)
+		if t == top:
+			veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			veil.set_anchors_preset(Control.PRESET_FULL_RECT)
+			veil.draw.connect(_draw_veil)
+			add_child(veil)
 	walters.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	walters.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	walters.draw.connect(_draw_walters)
@@ -101,6 +155,25 @@ func _init() -> void:
 ## True when the bottom picture must be visible in one-screen play.
 func wants_sub() -> bool:
 	return peek or st.sub in ["menu", "touch", "picture"]
+
+
+## Style Original Widescreen: the lower screen of the DS lies over the wide picture instead of beside it, wherever the game has a menu
+## there, and on the map when another world is chosen.
+func lies_over() -> bool:
+	return UiStyles.is_wide() and (st.sub == "menu" or peek or hud.picking >= 0) and st.sub not in ["touch", "picture"]
+
+
+## The page Select a Game has its pipes in the lower right corner, below the title of the game. All other pages are shown whole, in the
+## middle. at: the wide picture. Returns [place, its first line of the lower screen].
+func over_place(at: Rect2) -> Array:
+	var dot := at.size.y / 192.0
+	if pipes:
+		var high := (192.0 - PIPES) * dot * 0.487
+		var wide := high / (192.0 - PIPES) * 256.0
+		return [Rect2(at.end - Vector2(wide, high), Vector2(wide, high)), PIPES]
+	var k := 0.8 * dot
+	var size := Vector2(256, 192) * k
+	return [Rect2((at.get_center() - size / 2.0).round(), size.round()), 0.0]
 
 
 ## The picture that matters more gets more room.
@@ -184,12 +257,19 @@ func arrange() -> void:
 	var sb := b.get_size() if b else Vector2(256, 192)
 	var layout := UiSettings.num("layout")
 	var scaling := UiSettings.num("scale")
-	place = plan(size, sa, sb, layout, scaling, UiSettings.num("touch"), wants_sub(), sub_first())
+	var over_it := lies_over()
+	place = plan(size, sa, sb, layout, scaling, UiSettings.num("touch"), wants_sub() and not over_it, sub_first())
+	first_line = 0.0
+	if over_it:
+		var spot := over_place(place.main)
+		place.sub = spot[0]
+		first_line = spot[1]
 	own = game != null and game.draws_itself() and layout == 0 and not wants_sub()
 	if game:
 		game.need_pictures(not own)
+		game.whole_dots(UiStyles.is_wide())
 		var swapped := layout in [1, 2] and not game.main_on_top()
-		game.fit(size if layout == 0 and not wants_sub() else Vector2.ZERO, place.sub.size if swapped else place.main.size)
+		game.fit(size if layout == 0 and (over_it or not wants_sub()) else Vector2.ZERO, place.sub.size if swapped else place.main.size)
 	if own:
 		place.merge({"main": Rect2(Vector2.ZERO, size), "hud": "over", "area": Rect2(Vector2.ZERO, size), "gap": 0.0}, true)
 	for pair in [[top, place.main, sa], [bottom, place.sub, sb]]:
@@ -200,6 +280,7 @@ func arrange() -> void:
 		t.visible = r.has_area() and not own
 		t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if scaling > 0 else CanvasItem.TEXTURE_FILTER_NEAREST
 		(t.material as ShaderMaterial).set_shader_parameter("zoom", 1.0 if scaling == 2 else maxf(1.0, r.size.x / maxf(1.0, pair[2].x)))
+	_dress(over_it)
 	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	over.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	help.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -207,12 +288,59 @@ func arrange() -> void:
 	hud.how = place.hud
 	hud.area = place.area
 	hud.gap = place.gap
+	hud.below = place.sub if over_it and not pipes else Rect2()
 	hud.taken = 18.0 * place.main.size.y / maxf(1.0, sa.y) if st.hud_in_picture and not own else 0.0
 	hud.counters = own or not st.hud_in_picture
 	hud._drawn = []
 	paper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	paper.queue_redraw()
 	queue_redraw()
+
+
+## The lower screen gets the shader that can take its wall away, or its usual one back.
+func _dress(over_it: bool) -> void:
+	if over_it != _dressed:
+		_dressed = over_it
+		var sh := Shader.new()
+		sh.code = OVER if over_it else SHARP
+		var fresh := ShaderMaterial.new()
+		fresh.shader = sh
+		fresh.set_shader_parameter("zoom", (bottom.material as ShaderMaterial).get_shader_parameter("zoom"))
+		bottom.material = fresh
+	var m := bottom.material as ShaderMaterial
+	if over_it:
+		bottom.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		m.set_shader_parameter("zoom", maxf(1.0, bottom.size.x / 256.0))
+		m.set_shader_parameter("from", first_line)
+		m.set_shader_parameter("clear", 1.0 if pipes else 0.0)
+		m.set_shader_parameter("wall", MenuSkinDs.menu_wall())
+	veil.queue_redraw()
+
+
+## What is on the lower screen right now: nothing (black, or only the wall while pages change), the page with the pipes, or another
+## one. Changes between the two are made while nothing is on it, so nothing jumps.
+func _look_below() -> void:
+	var dots := game.sub_dots()
+	if dots.size() < 256 * 192 * 4: return
+	var at := func(x: int, y: int) -> Color:
+		var o := (y * 256 + x) * 4
+		return Color8(dots[o], dots[o + 1], dots[o + 2])
+	var wall := MenuSkinDs.wall_dot(WALL_DOT)
+	var there: Color = at.call(WALL_DOT.x, WALL_DOT.y)
+	light = clampf(there.g / maxf(wall.g, 0.01), 0.0, 1.0)
+	var m := bottom.material as ShaderMaterial
+	var head: Color = at.call(4, 4)
+	var is_pipes := head.r > 0.8 * light and head.g > 0.65 * light and head.b < 0.2 * light and light > 0.05
+	var dark := head.r + head.g + head.b + there.r + there.g + there.b < 0.06
+	if is_pipes != pipes and not dark:
+		pipes = is_pipes
+		_key = ""
+	see = move_toward(see, 0.0 if dark else 1.0, 0.2) if not dark else 0.0
+	var fade := clampf(light / DIM, 0.0, 1.0)      # while the game fades a page in or out it becomes see-through instead of dark
+	m.set_shader_parameter("light", light)
+	m.set_shader_parameter("fade", fade if pipes else 1.0)
+	m.set_shader_parameter("see", see * fade if pipes else see)
+	veil.modulate.a = 0.0 if pipes else see
 
 
 # --- Running ------------------------------------------------------------------------------------
@@ -293,7 +421,9 @@ func refresh() -> void:
 	var follow := UiSettings.num("layout") in [0, 3] or game.main_on_top()
 	top.texture = game.main_picture() if follow else game.sub_picture()
 	bottom.texture = game.sub_picture() if follow else game.main_picture()
-	var key := "%s|%s|%s|%s|%s|%s|%s|%s|%s" % [game.draws_itself(), st.sub, st.mic, peek, size, game.main_size(), st.hud_in_picture, game.main_on_top(), side_paper()]
+	if lies_over(): _look_below()
+	else: see = 0.0
+	var key := "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [lies_over(), game.draws_itself(), st.sub, st.mic, peek, size, game.main_size(), st.hud_in_picture, game.main_on_top(), side_paper()]
 	if key != _key:
 		_key = key
 		arrange()
@@ -352,7 +482,7 @@ func to_sub(px: Vector2) -> Vector2:
 	var r: Rect2 = place.get("sub", Rect2())
 	if not r.has_area() or not r.has_point(px):
 		return Vector2(-1, -1)
-	return ((px - r.position) / r.size * Vector2(256, 192)).clamp(Vector2.ZERO, Vector2(255, 191))
+	return ((px - r.position) / r.size * Vector2(256, 192 - first_line) + Vector2(0, first_line)).clamp(Vector2.ZERO, Vector2(255, 191))
 
 
 func _move_pointer(delta: float, input: bool) -> void:
@@ -478,6 +608,16 @@ func _draw_paper() -> void:
 		paper.draw_texture_rect_region(MenuWall.texture(which), one[0], one[1], MenuWall.SHADE, false, false)
 
 
+## Behind a page that lies over the picture: the picture darker, and the frame of the DS around the page.
+func _draw_veil() -> void:
+	if not lies_over() or pipes or not place.sub.has_area(): return
+	veil.draw_rect(place.main, Color(0, 0, 0, 0.45))
+	var dot := maxf(1.0, roundf(place.sub.size.y / 192.0))
+	veil.draw_rect(place.sub.grow(dot * 3.0), Color.BLACK)
+	veil.draw_rect(place.sub.grow(dot * 2.0), Color.WHITE)
+	veil.draw_rect(place.sub.grow(dot), Color.BLACK)
+
+
 ## Beside the pictures: the wallpaper, the scene of the menu out of focus and dark, or black.
 func _draw() -> void:
 	var over_all: bool = place.get("hud", "none") == "over" and place.main.size.x >= size.x - 2.0 and place.main.size.y >= size.y - 2.0
@@ -517,7 +657,7 @@ func _draw_told() -> void:
 
 
 func _draw_help() -> void:
-	if wants_sub() and UiSettings.num("layout") == 0:
+	if wants_sub() and UiSettings.num("layout") == 0 and not lies_over():
 		var d := MenuDraw.on(help, UiScreen.scale_for(size))
 		if st.mic:
 			var words := blow_words()
@@ -531,7 +671,7 @@ func _draw_pointer() -> void:
 		return
 	var r: Rect2 = place.sub
 	var d := MenuDraw.on(over, UiScreen.scale_for(size))
-	var at := (r.position + pointer / Vector2(256, 192) * r.size) / d.k
+	var at := (r.position + (pointer - Vector2(0, first_line)) / Vector2(256, 192 - first_line) * r.size) / d.k
 	d.snap = false
 	if pointer_down:
 		d.line(Rect2(at - Vector2(17, 17), Vector2(34, 34)), 17, 3.5, Color(1, 1, 1, 0.9), Color(1, 1, 1, 0.9))

@@ -23,6 +23,7 @@ var friend := {}           # GameSource.connection()
 var picking := -1: set = _pick          # world under the cursor in the world list, -1 when closed
 var pick_at := -9.0
 var areas := {}            # name -> Rect2
+var below := Rect2()       # style Original Widescreen: where the lower screen lies over the picture right now
 var now := 0.0
 var star_at := [-9.0, -9.0, -9.0]
 var item_at := -9.0        # last change of the item box
@@ -83,6 +84,15 @@ func shown() -> bool:
 func draw_with(d: MenuDraw) -> void:
 	areas.clear()
 	if not shown():
+		return
+	if UiStyles.is_wide() and MenuDsParts.usable() and d.ci:      # the DS game's own pictures
+		var dot := area.size.y / 192.0
+		if st.scene == "map": HudDs.map(d, area, dot, self)
+		else: HudDs.level(d, area, dot, self)
+		if not friend.is_empty():
+			d.origin = area.position
+			d.k = unit(area.size, how, gap)
+			_friend(d, area.size / d.k)
 		return
 	d.halo = 0.75
 	d.origin = area.position

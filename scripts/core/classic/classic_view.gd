@@ -5,12 +5,14 @@ extends TextureRect
 
 const FIRST := 8               # steps with the DS picture after switching on: the core's 3D list starts a little later
 const LEVEL := 3               # core/hw/wide.h: WIDE_LEVEL and WIDE_WIDEN, a level with something beside the DS picture
+const WIDEN := 2               # the title and the world map have that too
 const WIDE_PLAIN := 8          # and no layers this time
 const BATCHES := 128           # place of ClassicHead.batch_count: pieces of the 3D picture
 const DS := Vector2i(256, 192)
 const COUNTERS := [Rect2i(0, 0, 96, 24), Rect2i(160, 0, 96, 24)]   # where the game writes coins and time
 
 var draws := 0                 # pictures drawn so far, for tests
+var whole_dots := false        # nothing moves between the dots of the DS
 var fine := 1                  # pixels of the screen for one of the DS, see ClassicDraw.fine
 var _draw: ClassicDraw
 var _look := -1
@@ -43,6 +45,11 @@ static func only_missing(lists: Dictionary) -> bool:
 
 ## True when there is more of the level than the DS picture shows.
 static func is_wide(block: PackedByteArray) -> bool:
+	return block.size() >= 256 and block.decode_u32(12) & WIDEN != 0
+
+
+## Only a level has the game's counters at the top. On the map the name of the course stands there.
+static func has_counters(block: PackedByteArray) -> bool:
 	return block.size() >= 256 and block.decode_u32(12) & LEVEL == LEVEL
 
 
@@ -55,6 +62,7 @@ func show_parts(core: Object, block: PackedByteArray, look: int, to: Vector2i, d
 		_look = look
 		_draw.look = look as ClassicDraw.Look
 	_draw.hide_counters = hide
+	_draw.glides = not whole_dots
 	if look == ClassicDraw.Look.PIXELS:
 		if hide and not ds_picture.is_empty():     # there the sides' way of drawing goes on
 			var image := Image.create_from_data(DS.x, DS.y, false, Image.FORMAT_RGBA8, ds_picture)

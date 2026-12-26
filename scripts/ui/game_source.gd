@@ -40,6 +40,10 @@ func stop(_keep_save := true) -> void: pass
 ## Picture with the action: 256 x 192, or wider when the core draws more of the level. The other one is the "sub" picture.
 func main_picture() -> Texture2D: return null
 func sub_picture() -> Texture2D: return null
+## Clouds and hills of the wide DS picture move from dot to dot as on the DS.
+func whole_dots(_on: bool) -> void: pass
+## The dots of the lower picture, four bytes each. Empty when they are not known.
+func sub_dots() -> PackedByteArray: return PackedByteArray()
 ## Its size in DS pixels. The texture may have more pixels than that.
 func main_size() -> Vector2:
 	var t := main_picture()

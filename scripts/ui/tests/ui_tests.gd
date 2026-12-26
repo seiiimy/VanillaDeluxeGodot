@@ -668,7 +668,7 @@ func _hud_layout() -> void:
 
 # --- Flows --------------------------------------------------------------------------------------
 
-## The four styles: what each one starts with, what is kept, and where the game begins.
+## The five styles: what each one starts with, what is kept, and where the game begins.
 func _styles_flow() -> void:
 	await _make(Vector2i(1280, 720))
 	var runs := [0]
@@ -678,7 +678,8 @@ func _styles_flow() -> void:
 	CoreOptions.set_graphics(CoreOptions.Graphics.CLASSIC)
 	app.first_screen()
 	ok(app.top() is StyleScreen and (app.top() as StyleScreen).first, "the first time the player chooses a style")
-	eq(app.top().focus, UiStyles.ORIGINAL, "Original is offered first")
+	eq([app.top().focus, app.top().items.size()], [0, 5], "five are offered, Original first")
+	for i in 5: eq(app.top().items[i].id, UiStyles.IDS[UiStyles.ORDER[i]], "in their order")
 	eq(MenuDraw.skin, "ds", "in the look of the DS game")
 	pad(JOY_BUTTON_B)
 	ok(app.top() is StyleScreen, "there is nothing to go back to")
@@ -728,19 +729,47 @@ func _styles_flow() -> void:
 	var before: int = runs[0]
 	app.choose_style(UiStyles.ORIGINAL)
 	eq([UiSettings.num("layout"), runs[0]], [1, before + 1], "so do the screens of Original, and the DS title is there again")
+	# The same DS game on one wide screen, and back, without leaving it
+	before = runs[0]
+	game.show_scene("title")
+	await frames(2)
+	app.choose_style(UiStyles.WIDE)
+	ok(app.game_running() and runs[0] == before and app.stack.is_empty(), "from both screens to the wide one the game goes on, at its title too")
+	eq([UiSettings.num("layout"), UiSettings.num("picture"), UiSettings.num("graphics"), MenuDraw.skin], [0, 0, 0, "ds"], "one wide screen, the DS picture and the menus of the DS")
+	await frames(2)
+	ok(app.view.lies_over() and app.view.bottom.visible and app.view.place.main.encloses(app.view.place.sub), "the menu of the lower screen lies over the picture")
+	for at: Vector2 in [Vector2(20, 60), Vector2(128, 100), Vector2(250, 185)]:
+		var r: Rect2 = app.view.place.sub
+		var px := r.position + (at - Vector2(0, app.view.first_line)) / Vector2(256, 192 - app.view.first_line) * r.size
+		ok(app.view.to_sub(px).distance_to(at) < 1.01, "a click there meets the dot %s of the lower screen" % at)
+	game.show_scene("level")
+	await frames(2)
+	ok(not app.view.lies_over() and not app.view.bottom.visible and app.view.hud.shown(), "in a level only its symbols are there")
+	ok(app.view.hud.areas.has("item") or DisplayServer.get_name() == "headless", "the item can be clicked")
+	game.show_scene("map")
+	await frames(2)
+	app.view.pick(true)
+	await frames(2)
+	ok(app.view.lies_over() and app.view.bottom.visible, "another world is chosen on the lower screen of the DS")
+	app.view.pick(false)
+	game.show_scene("title")
+	await frames(2)
+	app.choose_style(UiStyles.ORIGINAL)
+	await frames(2)
+	ok(not app.view.lies_over() and runs[0] == before, "and back to both screens")
 	# In a level nothing stops
 	app.choose_style(UiStyles.NEW_UI)
 	app.start_file("vanilla", 0, 0)
 	game.show_scene("level")
 	await frames(2)
 	var now := game
-	for n in 4: key(KEY_F8)
+	for n in 5: key(KEY_F8)
 	ok(app.game_running() and game == now and app.stack.is_empty(), "F8 goes through the styles without stopping a level")
 	if UiStyles.why_not(UiStyles.WIIU) != "":
 		var was := UiStyles.now()
 		app.open_menu()
 		app.push(StyleScreen.make())
-		app.top().set_focus(UiStyles.WIIU)
+		app.top().set_focus(UiStyles.ORDER.find(UiStyles.WIIU))
 		pad(JOY_BUTTON_A)
 		ok(app.top() is AskScreen and UiStyles.now() == was, "the Wii U style asks for the player's files first")
 		app.resume()
@@ -1266,9 +1295,9 @@ func _menu_flow() -> void:
 	app.open_menu()
 	app.top().focus_id("look")
 	key(KEY_ENTER)
-	ok(app.top() is StyleScreen, "Style opens the page with the four styles")
-	eq(app.top().focus, UiStyles.now(), "the one in use is chosen")
-	app.top().set_focus(UiStyles.DELUXE)
+	ok(app.top() is StyleScreen, "Style opens the page with the styles")
+	eq(app.top().focus, UiStyles.ORDER.find(UiStyles.now()), "the one in use is chosen")
+	app.top().set_focus(UiStyles.ORDER.find(UiStyles.DELUXE))
 	key(KEY_ENTER)
 	eq([UiStyles.now(), UiSettings.num("graphics")], [UiStyles.DELUXE, 1], "Deluxe is one of them")
 	ok(app.top() is PauseScreen and app.top().item("look").label.ends_with("Deluxe"), "and the button says so")

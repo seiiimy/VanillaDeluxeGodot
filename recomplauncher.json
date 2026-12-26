@@ -62,10 +62,11 @@
   "settings": [
     {
       "id": "style", "label": "Style", "group": "Picture", "in": "menu",
-      "help": "Original is the DS game as it was. New UI has the DS picture with new menus. Wii U needs your Wii U files. Deluxe is in 3D. F8 changes it in the game.",
+      "help": "Original is the DS game as it was, on both screens or on one wide one. New UI has the DS picture with new menus. Wii U needs your Wii U files. Deluxe is in 3D. F8 changes it in the game.",
       "choices": [
         { "label": "Ask in the game", "set": { "look_wanted": "-1" } },
-        { "label": "Original", "set": { "look_wanted": "0" } },
+        { "label": "Original (both DS screens)", "set": { "look_wanted": "0" } },
+        { "label": "Original Widescreen", "set": { "look_wanted": "4" } },
         { "label": "Original + New UI", "set": { "look_wanted": "1" } },
         { "label": "Wii U", "set": { "look_wanted": "2" } },
         { "label": "Deluxe", "set": { "look_wanted": "3" } }

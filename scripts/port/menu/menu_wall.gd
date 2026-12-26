@@ -58,8 +58,9 @@ static func _read(which: int) -> Image:
 	return compose(TILES, COLOURS, "/uiStudio/d_2d_UI_O_1P_game_in_%s_d_nsc.bin" % MAPS[which])
 
 
-## A picture of 256 x 192 dots out of tiles, their colours and the map of the tiles.
-static func compose(tiles: String, colours: String, map: String) -> Image:
+## A picture of 256 x 192 dots out of tiles, their colours and the map of the tiles. clear: colour 0 is see-through. row: where the
+## game puts the first of the colours, 16 in a row.
+static func compose(tiles: String, colours: String, map: String, clear := false, row := 0) -> Image:
 	var g := NdsRom.lz77(RomStore.get_file(tiles))
 	var p := NdsRom.lz77(RomStore.get_file(colours))
 	var m := NdsRom.lz77(RomStore.get_file(map))
@@ -84,10 +85,10 @@ static func compose(tiles: String, colours: String, map: String) -> Image:
 				var c := g[from + ty * 4 + tx / 2]
 				c = c >> 4 if tx & 1 else c & 15
 				var at := ((t / 32 * 8 + y) * 256 + t % 32 * 8 + x) * 4
-				var col := ((v >> 12) * 16 + c) * 3 if c else 0      # dot 0 lets the first colour through
+				var col := (((v >> 12) - row) * 16 + c) * 3 if c else 0      # dot 0 lets the first colour through
 				for n in 3:
 					out[at + n] = cols[col + n] if col + n < cols.size() else 0
-				out[at + 3] = 255
+				out[at + 3] = 0 if clear and c == 0 else 255
 	return Image.create_from_data(256, 192, false, Image.FORMAT_RGBA8, out)
 
 

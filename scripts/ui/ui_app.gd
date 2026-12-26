@@ -121,7 +121,7 @@ func front(first := false, state := MainMenu.S.TITLE) -> void:
 	var last := UiSettings.mode()
 	if first and UiSettings.num("boot") == 1 and last != "" and (last != "deluxe" or MainMenu.DELUXE_READY):
 		start_file(last, UiSettings.num("file"), UiSettings.num("who"))
-	elif UiStyles.now() == UiStyles.ORIGINAL:
+	elif UiStyles.is_ds(UiStyles.now()):
 		play_mode("vanilla")
 		if first and view.game and UiSettings.num("hinted") == 0:      # once. After that it opens like the DS game, without a word of ours
 			UiSettings.put("hinted", 1)
@@ -324,10 +324,10 @@ func switch_graphics() -> void:
 func choose_style(i: int) -> void:
 	var was := UiStyles.now()
 	UiStyles.use(i)
-	if online_with == null and view.game and was == UiStyles.ORIGINAL and i != UiStyles.ORIGINAL and at_title():
+	if online_with == null and view.game and UiStyles.is_ds(was) and not UiStyles.is_ds(i) and at_title():
 		_close_game()
 		show_only(MainMenu.new())
-	elif view.game == null and i == UiStyles.ORIGINAL:
+	elif view.game == null and UiStyles.is_ds(i):
 		front()
 	else:
 		var open := top()
