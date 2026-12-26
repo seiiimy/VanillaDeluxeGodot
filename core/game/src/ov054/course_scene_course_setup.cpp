@@ -210,8 +210,7 @@ void CourseScene::InitCourseSetup() {
         for (s32 i = 2; coop_campaign() && i < coop_players; i++) SetSlotPositionAndCopyFlag(i, 0, 0);  // PORT: coop
         LoadGroupWhenIdDiffers();
     }
-    gVerticalScrollOffsets[0] = 0;
-    gVerticalScrollOffsets[1] = 0;
+    for (s32 i = 0; i < PLAYER_SLOTS; i++) gVerticalScrollOffsets[i] = 0;  // PORT: coop
     ClearFlagRangesAndStoreCourseValue(gIsChildCreatePending);
     gLayoutFiles[0] = gAcquiredLayoutFile;
     gExecuteBlockedMask = 6;
@@ -236,8 +235,7 @@ void CourseScene::InitCourseSetup() {
     gUnreadClearedWithCourseEndFlags = 0;
     gUnreadSetupFlagCopy = 0;
     gMenuCursorRow = 0;
-    mInputClearPending[0] = 0;
-    mInputClearPending[1] = 0;
+    for (s32 i = 0; i < PLAYER_SLOTS; i++) mInputClearPending[i] = 0;  // PORT: coop
     mMenuScale = 0;
     mCounterOffset = 0;
     mPulseScale.mX = 0x1000;

@@ -317,8 +317,7 @@ void ResetSoundState(void) {
     gSoundRequest = -2;
     gLastSoundRequest = -1;
     gSeqResumeTimer = 0;
-    gIsSoundRequestSkippedForSlot[0] = 0;
-    gIsSoundRequestSkippedForSlot[1] = 0;
+    for (s32 i = 0; i < PLAYER_SLOTS; i++) gIsSoundRequestSkippedForSlot[i] = 0;  // PORT: coop
     gForcedSeqStartCount = 0;
     gIsSeqResumeAllowed = 1;
 }
