@@ -43,6 +43,7 @@ typedef struct CoopRules {
     int32_t no_carry;       // 1 = players cannot pick each other up
     int32_t no_zoom;        // 1 = the shared camera never zooms out
     int32_t deluxe;         // 1 = the Deluxe mode with its power-ups, core/deluxe
+    int32_t alone;          // 1 = as up to 1.0.5: who has the flag or goes into a pipe stops the others. For recordings of that time
 } CoopRules;
 
 typedef struct CoopPad {
@@ -104,6 +105,7 @@ int coop_purse(int slot);         // whose lives, coins and score
 void *coop_zone_player(int which, int zone);  // things that know two players: 0 = the first of them, 1 = the second
 extern int hw_paint;                // the 3D pictures: 0 = as they are, 1 = the colours of player 3, 2 = those of player 4 (core/hw/gfx3d.cpp)
 int coop_view_of(int slot);         // whose view shows this player: with one picture for all the first one's
+int coop_panel(int slot);           // 1 = the lower screen of this console is the one of this player: the campaign has one for all
 int coop_slots(void);               // how many can own something: 2 as in the original, or the players of the campaign
 int coop_nobody(void);              // whose it is when nobody did it: 3 as in the original, 7 when that is the fourth player
 int coop_in_rect(int rect);        // 1 = one of the players of this level is in this part of it (what the original asks for two)
@@ -128,6 +130,13 @@ void *coop_player_object(int slot);
 void coop_after_player(void *player);
 int coop_falls_free(void *player);
 void coop_travel(void *player);   // through a pipe or door to another place of the same level
+int coop_waits_in_pipe(void *player);     // 1 = the first one waits in the pipe for the others
+int coop_pipe_stops_nobody(int slot);     // 1 = the world goes on while he goes into a pipe
+// The flag, coop_goal.cpp. Returns 0 when it is not the campaign for several
+int coop_goal_begin(int first, int32_t x, int32_t bottom, int32_t top, int broken);
+int coop_goal_goes_on(int slot);          // this other player may still come to the pole
+int coop_goal_award(int slot, int32_t *x, int32_t *y);
+void coop_goal_after_player(void *player);
 int coop_contact(void *first, void *second);
 uint32_t coop_bot(int player);     // buttons of a simple test player, coop_bot.cpp
 uint32_t coop_bot_grab(int player, uint32_t seed);  // one who picks up and throws the other all the time

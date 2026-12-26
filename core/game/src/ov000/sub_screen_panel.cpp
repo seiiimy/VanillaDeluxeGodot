@@ -193,7 +193,7 @@ void SubScreenPanel::LoadSubScreenGraphics(s32 slot) {
     s32 isLinkSession;
     s32 nodeKind;
 
-    if (slot == gCurrentSlot) {
+    if (coop_panel(slot)) {  // PORT: coop, was slot == gCurrentSlot
         reg_G2S_DB_BG0CNT = (reg_G2S_DB_BG0CNT & 0x43) | 0xa00;
         reg_G2S_DB_BG3CNT = (reg_G2S_DB_BG3CNT & 0x43) | 0xb00;
         isLinkSession = gLinkSessionKind != 0;
@@ -316,6 +316,8 @@ const s32 gPickLimitsMoreCoinsGoalCount3[12] = {0x3, 0xa, 0xe, 0xf,  0x10, 0x10,
                                                            0x8, 0xe, 0xf, 0x10, 0x10, 0x10};
 u32 gBoxYOffsets[PLAYER_PLACES];
 u16 gBoxAngles[PLAYER_PLACES];
+static s32 PanelCharacter(void) { return coop_campaign() ? GetSlotCharacter(coop_own) : gCharacterIndex; }  // PORT: coop
+
 void SubScreenPanel::RefreshSlotPanel(s32 slot) {
     u8 slotWins;
     u8 otherSlotWins;
@@ -328,11 +330,12 @@ void SubScreenPanel::RefreshSlotPanel(s32 slot) {
 
     if (slot != 0 && coop_campaign()) {  // PORT: coop, the second player has a stored item, too. The rest of the panel is shared
         AdvanceBoxState(slot);
+        if (gSlotProgress[slot] >= 0) gLastNonNegativeSlotProgress[slot] = gSlotProgress[slot];
         goto boxTouch;
     }
     if (!IsLinkSessionForSlotPanel()) {
         WriteDecimalDigitTiles(gScoreDigitEntries, gDecimalDigitEntryLists, GetScore(slot), 8, 1);
-        WriteDecimalDigitTiles(gLivesDigitEntriesByCharacter[gCharacterIndex], gDecimalDigitEntryLists,
+        WriteDecimalDigitTiles(gLivesDigitEntriesByCharacter[PanelCharacter()], gDecimalDigitEntryLists,
                                GetSlotLivesRemaining(slot), 2, 3);
     } else {
         slotWins = gWinsBySlot[slot];
@@ -448,7 +451,7 @@ void SubScreenPanel::MoveButtonIn(s32 slot) {
 void SubScreenPanel::StartIfTouchedOrPressed(s32 slot) {
     s32 touchedOrPressed = 0;
 
-    if (slot != gCurrentSlot) {
+    if (!coop_panel(slot)) {  // PORT: coop
         return;
     }
     if (IsTouchDownChangedAtSlot(0)) {
@@ -538,7 +541,7 @@ void SubScreenPanel::DrawByButtonState(s32 slot) {
                                                     HandlerForGroup2(HANDLER_DRAW_BOX_PROGRESS_AND_BUTTON_FOR_FADE_OUT),
                                                     HandlerForGroup2(HANDLER_DRAW_BOX_AND_PROGRESS_BAR_WRAPPER)};
 
-    if (slot != gCurrentSlot) {
+    if (!coop_panel(slot)) {  // PORT: coop
         return;
     }
     (this->*drawHandlers[mButtonState[slot]])(slot);
@@ -954,7 +957,7 @@ void SubScreenPanel::DrawPanel(s32 slot) {
     if ((s32) gSelectionScreenState >= 2 && (s32) gSelectionScreenState <= 9) {
         return;
     }
-    DrawBoxAndContent(slot);
+    DrawBoxAndContent(coop_campaign() ? coop_own : slot);  // PORT: coop, each view shows its own player's item
     DrawWorldAndNodeKindEntries();
     if (gNodeKind != 12 && gNodeKind != 16 && (gSceneStateFlags & 0x20) == 0) {
         DrawAndAdvanceProgressMarkers();
@@ -986,20 +989,21 @@ void SubScreenPanel::DrawAndAdvanceProgressMarkers() {
     s32 savedMarkerX;
 
     markerMask = -1;
-    if (gSlotProgress[0] < 0) {
-        slotMarkerX = gLastNonNegativeSlotProgress[0] * 212 / 4096;
+    const s32 own = coop_campaign() ? coop_own : 0;  // PORT: coop, was player 1
+    if (gSlotProgress[own] < 0) {
+        slotMarkerX = gLastNonNegativeSlotProgress[own] * 212 / 4096;
         markerMask = 24;
     } else {
-        slotMarkerX = gSlotProgress[0] * 212 / 4096;
+        slotMarkerX = gSlotProgress[own] * 212 / 4096;
     }
-    if (IsDeathStarted(0) == 1) {
+    if (IsDeathStarted(own) == 1) {
         markerMask = 4;
     }
     if (slotMarkerX > 212) {
         slotMarkerX = 212;
     }
     if ((markerMask & gCourseSceneFrames) != 0) {
-        AddSubOamEntriesAtEntryPos(7, gProgressMarkerEntriesByCharacter[gCharacterIndex], 0, 0, 0, 0, 0, NULL, 0,
+        AddSubOamEntriesAtEntryPos(7, gProgressMarkerEntriesByCharacter[PanelCharacter()], 0, 0, 0, 0, 0, NULL, 0,
                                    slotMarkerX - gSubBgScrollHorizontal, 6);
     }
     if (IsRememberedCourseCurrent() == 0) {
@@ -1033,7 +1037,7 @@ void SubScreenPanel::DrawAndAdvanceProgressMarkers() {
 }
 
 void SubScreenPanel::DrawLivesDigits() {
-    AddSubOamEntriesAtEntryPos(6, gLivesDigitEntriesByCharacter[gCharacterIndex], 0, 0, 0, 0, 0, NULL, 0,
+    AddSubOamEntriesAtEntryPos(6, gLivesDigitEntriesByCharacter[PanelCharacter()], 0, 0, 0, 0, 0, NULL, 0,
                                -gSubBgScrollHorizontal, 0);
 }
 

@@ -8,6 +8,7 @@
 #include "group.h"
 #include "platform.h"
 #include "state.h"
+#include "../deluxe/deluxe.h"
 
 namespace {
 
@@ -28,6 +29,8 @@ struct Memory {
     uint32_t magic, size, rom_size;
     int32_t draws;                       // bit p = console p draws
     CoopSession session;
+    int32_t file, fresh;                 // the campaign: which file of the save memory
+    uint8_t save[0x2000];
     volatile uint32_t posted;
     Op op[OPS];
     Seat seat[SEATS];
@@ -42,6 +45,7 @@ bool sLeads, sFollows;
 uint32_t sOrder;                         // the one this console works on, or did last
 uint32_t sExchange;
 uint32_t sLastRun;
+struct { uint8_t save[0x2000]; int file, fresh; } sFile;
 char sError[200];
 
 [[noreturn]] void give_up(const char *why) {
@@ -117,10 +121,13 @@ int start_own(const uint8_t *rom, uint32_t rom_size) {
     if (state_is_open()) state_close();
     hw_shutdown();
     hw_fixed_clock = 1;
-    if (hw_save_set(blank, sizeof blank)) return 1;
+    const bool story = sMemory->session.mode == COOP_CAMPAIGN;
+    if (hw_save_set(story ? sMemory->save : blank, sizeof blank)) return 1;
     if (hw_boot(rom, rom_size)) return 2;
     CoopSession s = sMemory->session;
     if (s.mode == COOP_MINIGAMES && core_start_minigames()) return 3;
+    if (story && core_start(sMemory->file, 0, sMemory->fresh)) return 3;
+    if (story) deluxe_reset(s.rules.deluxe);
     s.view = sOwn;
     return coop_start(&s) ? 4 : 0;
 }
@@ -198,10 +205,15 @@ extern "C" {
 const char *group_error(void) { return sError; }
 int group_leads(void) { return sLeads; }
 int group_running(void) { return sMemory != nullptr; }
+void group_file(const uint8_t *save, uint32_t size, int file, int fresh) {
+    memset(sFile.save, 0xff, sizeof sFile.save);
+    memcpy(sFile.save, save, size < sizeof sFile.save ? size : sizeof sFile.save);
+    sFile.file = file, sFile.fresh = fresh;
+}
 void group_rom(void *handle, uint32_t size) { sGivenRom = handle, sGivenRomSize = size; }
 
 int group_start(const CoopSession *session, int pictures) {
-    if ((session->mode != COOP_MINIGAMES && session->mode != COOP_VERSUS) || session->players < 2 || session->players > SEATS || session->view < 0 || session->view >= session->players) return 1;
+    if ((session->mode != COOP_MINIGAMES && session->mode != COOP_VERSUS && (session->mode != COOP_CAMPAIGN || session->rules.camera != COOP_CAMERA_OWN)) || session->players < 2 || session->players > SEATS || session->view < 0 || session->view >= session->players) return 1;
     if (!hw_rom) return 2;
     if (sLeads && (sPlayers != session->players || sOwn != session->view)) group_end();
     if (!sLeads) {
@@ -233,12 +245,14 @@ int group_start(const CoopSession *session, int pictures) {
     wait_for_all(sMemory->posted);
     sMemory->session = *session;
     sMemory->draws = pictures;
+    memcpy(sMemory->save, sFile.save, sizeof sMemory->save);
+    sMemory->file = sFile.file, sMemory->fresh = sFile.fresh;
     sLastRun = 0;
     const uint32_t n = post(START, 0, nullptr);
     const int error = start_own(hw_rom, hw_rom_size);
     sMemory->seat[sOwn].done = n;
     if (error) {
-        snprintf(sError, sizeof sError, "The minigames could not be started (%d).", error);
+        snprintf(sError, sizeof sError, "The consoles could not be started (%d).", error);
         group_end();
         return 5;
     }

@@ -107,6 +107,7 @@ static BOOL in_zone(SlotPlayer *p, int zone) {
     return r[0] <= p->mPos.x && p->mPos.x <= r[0] + r[2] && r[1] >= p->mPos.y && p->mPos.y >= r[1] - r[3];
 }
 
+int coop_panel(int slot) { return slot == (coop_campaign() ? 0 : gCurrentSlot); }
 int coop_view_of(int slot) { return coop_campaign() && coop_rules.camera == COOP_CAMERA_SHARED ? 0 : slot; }
 int coop_slots(void) { return coop_campaign() && coop_players > 2 ? coop_players : 2; }
 int coop_nobody(void) { return coop_slots() > 3 ? 7 : 3; }

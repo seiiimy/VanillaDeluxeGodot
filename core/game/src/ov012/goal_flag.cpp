@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov012/goal_flag.h"
 #include "ov012/yajirusi.h"
 #include "types.h"
@@ -167,6 +168,8 @@ BOOL GoalFlag::TryStartGrabAndAward() {
                 SetCurrentFunc(&gGoalFlagLowerFlagFuncEntry);
             }
             gCourseEndFlags |= 1 << SLOT_OF_TWO(mGrabSlot);
+            // PORT: coop, the others may still come to the pole
+            if (!coop_goal_begin(mGrabSlot, mPos.x, mFlagBottomPosY, mPoleTopPosY, isPowerThree))
             for (s32 slot = 0; slot < GetSlotCount(); slot++) {  // PORT: coop, was the other one of two
                 if (slot != mGrabSlot) GetObjectBySlot(slot)->TryEnterInertAction(1);
             }
@@ -423,6 +426,10 @@ s32 GoalFlag::DrawObject() {
             AddMainOamEntriesScrolled(gHandleOrKindEntries[mAwardHandle - 1], scoreIconPos.x, scoreIconPos.y, 12, 0, 1,
                                       NULL, 0, NULL, 0);
         }
+        s32 awardX, awardY;
+        for (s32 slot = 0; slot < PLAYER_SLOTS; slot++)  // PORT: coop, the points of the others
+            if (s32 award = coop_goal_award(slot, &awardX, &awardY))
+                AddMainOamEntriesScrolled(gHandleOrKindEntries[award - 1], awardX, awardY, 12, 0, 1, NULL, 0, NULL, 0);
     }
     return 1;
 }

@@ -1452,6 +1452,7 @@ void SlotPlayer::StartActionOnOtherSlots() {
     for (s32 slotIndex = 0; slotIndex < PLAYER_SLOTS; slotIndex++) {
         SlotPlayer *otherObject = gObjectBySlot[slotIndex];
         if (otherObject != NULL && mOwnerSlot != otherObject->mOwnerSlot) {
+            if (coop_goal_goes_on(slotIndex)) continue;  // PORT: coop
             otherObject->StartBlockedThenStoreShapeIndex();
         }
     }
@@ -1869,7 +1870,7 @@ BOOL SlotPlayer::AdvanceEnterPipeDown(s32 funcArgument) {
         mRotation.mAngleY = ComputeFacingAngle(mFacing);
         StartSoundStacked(0x16a, &mPos);
         BlockActions();
-        RequestPauseOtherSlotObjects();
+        if (!coop_pipe_stops_nobody(mOwnerSlot)) RequestPauseOtherSlotObjects();  // PORT: coop
         gScrollCatchUpRequested[mOwnerSlot] = 1;
     } else if (mActionFuncStep == SLOT_PLAYER_PIPE_DOWN_STEP_APPROACH_X) {
         if (ApproachTargetPosXWithinRange(0x1000, mTargetRangeHalfWidth) != 0) {
@@ -2071,7 +2072,7 @@ BOOL SlotPlayer::AdvanceEnterPipeUp(s32 funcArgument) {
             mRotation.mAngleY = ComputeFacingAngle(mFacing);
             StartSoundStacked(0x16a, &mPos);
             BlockActions();
-            RequestPauseOtherSlotObjects();
+            if (!coop_pipe_stops_nobody(mOwnerSlot)) RequestPauseOtherSlotObjects();  // PORT: coop
             gScrollCatchUpRequested[mOwnerSlot] = 1;
             break;
         case -1:
@@ -2243,7 +2244,7 @@ BOOL SlotPlayer::AdvanceEnterPipeRight(s32 funcArgument) {
             mRotation.mAngleX = 0;
             StartSoundStacked(0x16a, &mPos);
             BlockActions();
-            RequestPauseOtherSlotObjects();
+            if (!coop_pipe_stops_nobody(mOwnerSlot)) RequestPauseOtherSlotObjects();  // PORT: coop
             gScrollCatchUpRequested[mOwnerSlot] = 1;
             break;
         case -1:
@@ -2429,7 +2430,7 @@ BOOL SlotPlayer::AdvanceEnterPipeLeft(s32 funcArgument) {
             mRotation.mAngleX = 0;
             StartSoundStacked(0x16a, &mPos);
             BlockActions();
-            RequestPauseOtherSlotObjects();
+            if (!coop_pipe_stops_nobody(mOwnerSlot)) RequestPauseOtherSlotObjects();  // PORT: coop
             gScrollCatchUpRequested[mOwnerSlot] = 1;
             break;
         case -1:
@@ -2606,7 +2607,7 @@ void SlotPlayer::StartEnterDoor(s32 kind) {
     mDrawScaleFactor = 0x1000;
     mRotation.mAngleX = 0;
     BlockActions();
-    RequestPauseOtherSlotObjects();
+    if (!coop_pipe_stops_nobody(mOwnerSlot)) RequestPauseOtherSlotObjects();  // PORT: coop
     mUnk_b68 = kind;
     mUnk_b6a = 0;
     Vector point(mTargetPos.x, mTargetPos.y, 0);
@@ -2974,7 +2975,7 @@ BOOL SlotPlayer::AdvanceStopThenEntranceOrEndLevel(s32 funcArgument) {
             mVelocity.y = 0;
             mVelocity.z = 0;
             BlockActions();
-            RequestPauseOtherSlotObjects();
+            if (!coop_pipe_stops_nobody(mOwnerSlot)) RequestPauseOtherSlotObjects();  // PORT: coop
             break;
         case -1:
             break;
@@ -4350,6 +4351,7 @@ BOOL SlotPlayer::AdvanceDeathAtFixedDepth(s32 funcArgument) {
 }
 
 void SlotPlayer::StartEntranceOrEndLevel(s32 unusedValue) {
+    if (coop_waits_in_pipe(this)) return;  // PORT: coop, for the others
     s32 destinationNumber = gSlotEntries[mOwnerSlot]->mNextCourseNumber;
     if (destinationNumber != 0) {
         if (destinationNumber != 0xff) {

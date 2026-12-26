@@ -10,7 +10,7 @@
 //   --grab SEED         both players pick each other up and throw all the time. Counts it, and players inside walls
 //   --no-carry         rule: nobody can be picked up
 //   --mash SEED        all players press random buttons in levels
-//   --own-camera, --contact 0|1|2, --separate     rules of the campaign, see coop.h
+//   --own-camera, --contact 0|1|2, --separate, --alone     rules of the campaign, see coop.h
 //   --steps N          stops after N steps (default 600)
 //   --shots EVERY PREFIX, --shot STEP FILE     pictures, upper screen first
 //   --hash-log FILE    the parts of coop_hash() after every step, for comparing two cores or two runs
@@ -318,6 +318,7 @@ int main(int argc, char **argv) {
         else if (a == "--save") savePath = next();
         else if (a == "--no-draw") hw_no_draw = 1;
         else if (a == "--continue") on_map = true;
+        else if (a == "--alone") r.alone = 1;
         else if (a == "--goal") goalPrefix = next();
         else if (a == "--bot") sBot = atoi(next());
         else if (a == "--mash") sMash = strtoul(next(), nullptr, 0);
@@ -455,7 +456,7 @@ int main(int argc, char **argv) {
         if (!goalPrefix.empty()) {
             if (sScene.kind != 3) goalAt = -1;
             else if (goalAt < 0 && gCourseEndFlags & 3) goalAt = step, printf("goal at step %d by player %d\n", step, gSharedSlotIndex + 1);
-            if (goalAt >= 0 && (step - goalAt) % 60 == 30 && step - goalAt < 600) write_bmp((goalPrefix + std::to_string(goalAt) + "_" + std::to_string(step - goalAt) + ".bmp").c_str());
+            if (goalAt >= 0 && (step - goalAt) % 30 == 0 && step - goalAt < 600) write_bmp((goalPrefix + std::to_string(goalAt) + "_" + std::to_string(step - goalAt) + ".bmp").c_str());
         }
         if (every && step % every == 0) {
             char name[32];

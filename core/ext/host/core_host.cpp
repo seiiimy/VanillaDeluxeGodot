@@ -50,6 +50,7 @@ extern "C" {
 int host_no_group(int, char **) { return -1; }
 void host_no_rom(void *, uint32_t) {}
 int host_no_group_start(const CoopSession *, int) { return 1; }
+void host_no_group_file(const uint8_t *, uint32_t, int, int) {}
 const char *host_no_error(void) { return ""; }
 int host_no_minigames(void) { return 1; }
 }
@@ -59,6 +60,7 @@ extern "C" int host_not_running(void) { return 0; }
 #pragma comment(linker, "/alternatename:_group_rom=_host_no_rom")
 #pragma comment(linker, "/alternatename:_group_end=_host_no_stop")
 #pragma comment(linker, "/alternatename:_group_start=_host_no_group_start")
+#pragma comment(linker, "/alternatename:_group_file=_host_no_group_file")
 #pragma comment(linker, "/alternatename:_group_error=_host_no_error")
 #pragma comment(linker, "/alternatename:_core_start_minigames=_host_no_minigames")
 extern "C" void host_no_deluxe(int) {}
@@ -111,6 +113,18 @@ static int run(const LinkCommand *c) {
         case LINK_START: {
             group_end();
             host_ahead_stop();  // its saves belong to the game that ends here. The display sends LINK_RUN again
+            if (c->arg[1] == LINK_OWN_CAMERAS) {  // two, each with a console and a camera of his own: this process shows both and plays the first
+                CoopSession two = {COOP_CAMPAIGN, 2, 0, COOP_START_MAP, 1, 0, {}, {}};
+                two.rules.camera = COOP_CAMERA_OWN;
+                two.rules.deluxe = c->arg[3];
+                uint32_t size = 0;
+                const uint8_t *save = hw_save_get(&size);
+                group_file(save, size, c->arg[0], c->arg[2]);
+                const int error = group_start(&two, -1);
+                if (error) snprintf(host_link->message, sizeof host_link->message, "%s", group_error());
+                else host_link->status = LINK_RUNNING;
+                return error;
+            }
             const int many = c->arg[1] >= 2 && c->arg[1] <= COOP_MAX_PLAYERS ? c->arg[1] : 1;  // 2 to 4 play the campaign together on this PC, Mario first
             int result = core_start(c->arg[0], many > 1 ? 0 : c->arg[1], c->arg[2]);
             if (result == 0) deluxe_reset(c->arg[3]);

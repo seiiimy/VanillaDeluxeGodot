@@ -1,4 +1,5 @@
-// Several consoles on one PC, one process each: the minigames with 2 to 4 players, and Mario vs. Luigi for two on one PC.
+// Several consoles on one PC, one process each: the minigames with 2 to 4 players, Mario vs. Luigi for two on one PC, and the
+// campaign for two on one PC when each has a camera of his own.
 //
 // In Mario vs. Luigi both consoles do the same work, so one core can stand for both. In the minigames every console also
 // sends bytes that only it knows: its own result, its "ready", what its own board did. So each of them really runs.
@@ -17,6 +18,8 @@ extern "C" {
 // Starts the game anew on all consoles of the session (mode COOP_MINIGAMES or COOP_VERSUS), session->view is the leader's own. The ROM is
 // the one of the last hw_boot. pictures: one bit for each console besides the leader's that draws, too, -1 = all. Returns 0 = ok, else the reason below.
 int group_start(const CoopSession *session, int pictures);
+// Before group_start with mode COOP_CAMPAIGN: the save memory (8 KB), the file 0..2 in it, 1 = a new game. Also as core_start() takes them
+void group_file(const uint8_t *save, uint32_t size, int file, int fresh);
 const char *group_error(void);
 int group_leads(void);                  // 1 while followers run
 void group_end(void);                   // ends the followers. The own game is not touched

@@ -42,7 +42,7 @@ enum : uint32_t {
     LINK_NET,       // online play: the text in net_line, see core/net/net_api.h
     LINK_MINIGAMES, // arg: number of players 1..4, a number for the luck, 1 = Mario vs. Luigi instead of the minigames. With 2 or more players
                     // everybody has a console of his own on this PC
-    LINK_START,     // arg: save file 0..2, character 0..1 or 2..4 = so many players together, 0 = continue 1 = new, 1 = Deluxe mode: starts on the world map (core_start)
+    LINK_START,     // arg: save file 0..2, character 0..1 or 2..4 = so many players together, 5 = LINK_OWN_CAMERAS, 0 = continue 1 = new, 1 = Deluxe mode: starts on the world map (core_start)
 };
 enum : uint32_t {
     LINK_ASK_TILES,          // arg 1..4: first column, first row, columns, rows (wide_tiles)
@@ -117,6 +117,7 @@ typedef struct LinkPast {
 } LinkPast;
 
 // ---------------------------------------------------------------- everything
+enum { LINK_OWN_CAMERAS = 5 };   // LINK_START: two players, each with a camera of his own
 enum : uint32_t { LINK_STARTING, LINK_READY, LINK_RUNNING, LINK_FAILED };
 typedef struct LinkMemory {
     uint32_t magic, version, size, status;     // status: LINK_STARTING .., written by the core

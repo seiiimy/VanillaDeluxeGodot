@@ -121,7 +121,9 @@ static struct {
 } sState[COOP_MAX_PLAYERS];
 
 // A new game: nothing of the one before. Online the others may not have played it.
+extern "C" void coop_goal_reset(void);
 extern "C" void coop_player_reset(void) {
+    coop_goal_reset();
     for (s32 i = 0; i < COOP_MAX_PLAYERS; i++) sState[i] = {};
 }
 
@@ -463,6 +465,7 @@ void coop_after_player(void *player) {
     SlotPlayer *p = (SlotPlayer *) player;
     if (!coop_campaign()) return;
     carry_after_player(p);
+    coop_goal_after_player(p);
     s32 slot = p->mOwnerSlot;
     // Nobody may be stuck for ever. No scene of the game, pipe or enemy holds a player this long.
     sState[slot].held = coop_player_plays(p) && p->mActionsBlocked ? sState[slot].held + 1 : 0;
