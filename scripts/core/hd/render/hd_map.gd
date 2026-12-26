@@ -329,7 +329,7 @@ func step(feed: HdFeed) -> void:
 	pieces.update(feed)
 	if ends.waits: ends.update(pieces, feed, _number)
 	keep.watch(self)
-	can_show = (_number != 0 or _grown_once) and (wiiu == null or wiiu.shown == _number and wiiu.complete or wiiu.shown == -2)
+	can_show = wiiu.complete if wiiu and wiiu.shown == _number else (_number != 0 or _grown_once) and (wiiu == null or wiiu.shown == -2)
 
 
 const WIIU := preload("../wii/wiiu_map.gd")
