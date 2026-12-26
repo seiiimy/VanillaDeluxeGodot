@@ -473,6 +473,7 @@ func refresh() -> void:
 		return
 	hud.happened(ev, old)
 	fixed.on = game.draws_itself() and st.scene == "level"
+	fixed.lower = 20.0 if UiStyles.now() == UiStyles.WIIU else 0.0
 	if not fixed.on: fixed.clear()
 	hud.menu_here = st.paused and (fixed.on or hud.menu_here and st.page[0] > 3)
 	game.show_over(fixed, hud.menu_here and st.page[0] > 3)       # messages in the words of the game

@@ -34,6 +34,7 @@ void fragment() {
 }"
 
 var on := false                # a 3D style draws the level now
+var lower := 0.0               # what the DS has at the upper edge stands so many dots lower: there the HUD of the Wii U style has its score
 var _pictures := {}            # key -> Image
 var _sig := 0
 var _flat: ImageTexture        # all that is not turned or enlarged, as one picture: no seams between its parts
@@ -77,7 +78,7 @@ func take(lists: Dictionary) -> void:
 		clear()
 		return
 	var mine := []
-	var sig := 17
+	var sig := hash(lower)
 	for i in key.size():
 		var o := i * C.SIZE
 		var flags := s[o + C.FLAGS]
@@ -102,6 +103,7 @@ func take(lists: Dictionary) -> void:
 		var flags := s[o + C.FLAGS]
 		var image: Image = _pictures[key[i]]
 		var at := Vector2(s[o + C.X], s[o + C.Y]) / 4096.0
+		if at.y + s[o + C.BOX_H] <= 28.0: at.y += lower
 		var alpha := (s[o + C.ALPHA] + 1) / 16.0 if s[o + C.ALPHA] else 0.6 if flags & HdSprites.Flag.BLEND else 1.0
 		if flags & HdSprites.Flag.AFFINE and [s[o + C.PA], s[o + C.PB], s[o + C.PC], s[o + C.PD]] != [256, 0, 0, 256] or alpha < 1.0:
 			var turn := Transform2D()
