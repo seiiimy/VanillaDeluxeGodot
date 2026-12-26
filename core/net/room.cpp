@@ -7,6 +7,7 @@ namespace net {
 
 namespace {
 enum { ROOM_FULL = 255 };                    // instead of a number of seats: this PC finds none
+enum { SHORT_NAME = 14 };                    // letters of a name that the host tells the others, as many as the menu shows
 void write_addresses(Writer &w, const std::vector<Address> &list) {
     const int n = (int) std::min(list.size(), (size_t) 6);
     w.u8((uint32_t) n);
@@ -223,6 +224,13 @@ void Room::tick(Micros now) {
         }
         if (r.left()) t.wish = std::min(std::max((int) r.u8(), 1), (int) MAX_PLAYERS);       // other versions do not say it
         if (from_host && r.left()) for (int &v : seats) v = (int) r.u8();
+        struct { bool here = false, ready = false; std::string name; } told[MAX_PLAYERS];     // the host knows everybody. Two friends may have no way
+        const bool all_told = from_host && r.left() > 0;                                      // to each other yet, or only at the same place
+        for (int p = 1; p < MAX_PLAYERS && all_told; p++) {
+            const uint32_t f = r.u8();
+            told[p].here = f & 1, told[p].ready = f & 2;
+            if (f & 1) told[p].name = read_text(r, SHORT_NAME);
+        }
         if (r.bad || from_host != (q == 0)) continue;
         t.here = true;
         t.heard = at;
@@ -241,6 +249,14 @@ void Room::tick(Micros now) {
             return;
         }
         if (!started_) for (int p = 0; p < MAX_PLAYERS; p++) member_[p].seats = seats[p] <= MAX_PLAYERS ? seats[p] : 0;
+        for (int p = 1; p < MAX_PLAYERS && all_told && !started_; p++) {
+            if (p == place_) continue;
+            RoomMember &o = member_[p];
+            o.here = told[p].here, o.ready = told[p].ready;
+            if (o.here) o.heard = at;
+            if (!o.here) o.name.clear();
+            else if (o.name.empty()) o.name = told[p].name;               // his own word is the longer one
+        }
         for (int p = 1; p < MAX_PLAYERS; p++)
             for (auto &a : list[p]) if (p != place_) hub_.add_address(p, a);
         if (players >= 2 && players <= MAX_PLAYERS && !started_) {
@@ -278,6 +294,12 @@ void Room::tick(Micros now) {
     w.u8((uint32_t) wish);
     if (place_ == 0)
         for (auto &m : member_) w.u8(m.here && !m.seats ? ROOM_FULL : (uint32_t) m.seats);
+    if (place_ == 0 && !w.bad && (int) sizeof d - w.at >= (MAX_PLAYERS - 1) * (3 + SHORT_NAME))
+        for (int p = 1; p < MAX_PLAYERS; p++) {
+            const RoomMember &m = member_[p];
+            w.u8((m.here && m.seats ? 1u : 0u) | (m.ready ? 2u : 0u));
+            if (m.here && m.seats) write_text(w, m.name, SHORT_NAME);
+        }
     if (w.bad) return;
     for (int p = 0; p < MAX_PLAYERS; p++)
         if (p != place_) hub_.send_room(p, d, w.at, now);

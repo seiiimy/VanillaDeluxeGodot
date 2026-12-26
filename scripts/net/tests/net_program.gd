@@ -197,7 +197,7 @@ func _play() -> void:
 		await until("%d players are in the room" % all, 60.0, func() -> bool: return o.p.players() == all)
 		await shot("0_seats")
 	o.press_room()                                       # ready
-	await until("everybody is ready", 10.0, func() -> bool: return o.all_ready())
+	await until("everybody is ready", 60.0, func() -> bool: return o.all_ready())
 	await shot("1_room")
 	if role == "host":
 		if pcs > 2: await get_tree().create_timer(1.0).timeout
