@@ -90,7 +90,7 @@ func update(feed: HdFeed) -> void:
 	for t: Thing in objects.values():
 		t.seen = false
 	pieces = 0
-	if wipe: wipe.clear()
+	if wipe: wipe.begin(feed)
 	var row := 0                    # place of a particle in the list
 	var b: PackedInt32Array = l.d3_batch
 	var f: PackedFloat32Array = l.d3_batch_f

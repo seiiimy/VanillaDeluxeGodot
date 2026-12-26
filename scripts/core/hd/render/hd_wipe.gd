@@ -10,6 +10,7 @@ var _uvs := PackedVector2Array()
 var _index := PackedInt32Array()
 var _picture: Texture2D
 var _repeat := RenderingServer.CANVAS_ITEM_TEXTURE_REPEAT_DISABLED
+var _closed := false          # all black: then the game draws no mask
 
 
 ## Among all pieces of the game only this one belongs to no object and is many screens wide.
@@ -24,6 +25,14 @@ func _init() -> void:
 
 func clear() -> void:
 	_points.clear()
+	_closed = false
+
+
+## Once per step, before the pieces: w_wipe = active, closing, mode, shape, character, level (4096: closed) ..
+func begin(feed: HdFeed) -> void:
+	clear()
+	var w: PackedInt32Array = feed.lists.get("w_wipe", PackedInt32Array())
+	_closed = w.size() > 5 and w[0] != 0 and w[5] >= 4096
 
 
 func take(feed: HdFeed, b: PackedInt32Array, o: int, picture: Texture2D) -> void:
@@ -57,12 +66,14 @@ func show_moment(feed: HdFeed, t: float, window: Vector2) -> void:
 		RenderingServer.canvas_item_set_parent(_item, get_canvas())
 	RenderingServer.canvas_item_clear(_item)
 	if _points.is_empty() or _index.is_empty():
+		if _closed: RenderingServer.canvas_item_add_rect(_item, Rect2(Vector2.ZERO, window), Color.BLACK)
 		return
 	var width := minf(HdCamera.DS.y * window.x / maxf(window.y, 1.0), HdCamera.MAX_WIDTH)
 	var left := HdCamera.wide_left(width, feed.last_room.lerp(feed.room, t))
+	var zoom := maxf(lerpf(feed.last_zoom, feed.zoom, t), 0.1)      # as in HdCamera: the DS screen shows more or less than its own size
 	var out := PackedVector2Array()
 	for i in _points[0].size():
-		var p: Vector2 = (_points[1][i] as Vector2).lerp(_points[0][i], t)
+		var p: Vector2 = (_points[1][i] as Vector2).lerp(_points[0][i], t) / zoom
 		out.append(Vector2((p.x - left) / width * window.x, p.y / HdCamera.DS.y * window.y))
 	RenderingServer.canvas_item_set_default_texture_repeat(_item, _repeat)
 	RenderingServer.canvas_item_set_default_texture_filter(_item, RenderingServer.CANVAS_ITEM_TEXTURE_FILTER_LINEAR)
