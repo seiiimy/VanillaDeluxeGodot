@@ -1,6 +1,6 @@
 # Status
 
-_Updated 2026-12-25 (US Arizona), version 1.0.4. Only what was checked is written as done._
+_Updated 2026-12-25 (US Arizona), version 1.0.5. Only what was checked is written as done._
 
 **The whole game runs, all eight worlds, from the first screen to the credits.** Versions to download are on the Releases page of this repository. How to play: `docs/PLAYING.md`.
 

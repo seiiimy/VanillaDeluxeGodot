@@ -95,7 +95,7 @@ The game saves by itself when the original game saves. Your files are here, past
 
 A new version of the game uses the same folder, so your progress stays. Delete the folder to start from zero.
 
-If you start the game with RecompLauncher, everything is in the game's own folder instead: `recompdata\VanillaDeluxe`.
+[RecompLauncher](https://recomplauncher.com) can install the game, set it up with your files, start it and keep it up to date. Then everything is in the game's own folder instead: `recompdata\VanillaDeluxe`. Your files from before stay in the folder above, copy them over if you want to go on with them.
 
 ## Good to know
 - Programs played it from the first screen to the credits and compared every level with the DS. Nobody has played it from start to finish by hand yet.

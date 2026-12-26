@@ -1,6 +1,6 @@
 # Seimy: start here
 
-The handoff for Vanilla Deluxe. State: version 1.0.4, 25 December 2026. This page replaces every older handoff. You can work on every part of the project.
+The handoff for Vanilla Deluxe. State: version 1.0.5, 25 December 2026. This page replaces every older handoff. You can work on every part of the project.
 
 ## Where things are
 | What | Where |
@@ -69,12 +69,13 @@ Hero has the big test set and an RTX 5070. Ask him before a public release: he r
 - Credit is always "Seimy and Hero88go".
 
 ## What the last versions brought
+- **1.0.5:** RecompLauncher can install, set up and start the game (pull request 14). `recomplauncher.json` tells it how: keep its settings in step with the options.
 - **1.0.4:** four styles (Original as the first choice, Original + New UI, Wii U, Deluxe), the Chinese version (iQue), a crash with ray tracing fixed, knocked Goombas, shorter options, easier invitations, portable data, and pull requests 15 and 17 to 22.
 - **1.0.3:** against false virus alarms. All of our DLLs show name, author and version, and `nsmb_vk_layer.dll` went from 120 KB to 11 KB (pull requests 11 and 12).
 - **1.0.2:** the Super Acorn moves like in the Wii U game, original sounds for the three extra power-ups, castle roof closed. Players choose their Wii U files once more to get the sounds.
 - **1.0.1:** full styles in 1-1, calmer backgrounds, sky when flying high, lighter faces and hair.
 
-Tested for 1.0.4: both downloads with the package tests, online between two copies on one PC, and on an RTX 5070 low delay, all DLSS modes, DLSS 5, window sizes, full screen and F8.
+Tested for 1.0.5: both downloads with the package tests, online between two copies on one PC, and on an RTX 5070 low delay, all DLSS modes, DLSS 5, window sizes, full screen and F8.
 
 ## Open
 **Virus alarms**
