@@ -268,7 +268,8 @@ class Try:
         rows, sizes = [], []
 
         def write_down(_, now):
-            if now and (not rows or time.time() - rows[-1] >= 10):
+            closing = rows and len(sizes) > 2 and not any(exe == "nsmb_core.exe" for exe, *_ in now.values())      # the last moment counts for nothing
+            if now and not closing and (not rows or time.time() - rows[-1] >= 10):
                 rows.append(time.time())
                 sizes.append(sum(used for _, used, _ in now.values()))
                 print(f"   {rows[-1] - rows[0]:4.0f} s  " + "  ".join(f"{exe} {used} MB" for exe, used, _ in now.values()), flush=True)
