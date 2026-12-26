@@ -281,7 +281,7 @@ func _side() -> void:
 		p.sig = [id, on, col if on else 0, _row_state(id), capture.active and on, picked]
 		if tab == Tab.ACTIONS:
 			p.watch = func() -> Array: return [dev.pressed(dev.profile.binding(id, 0)), dev.pressed(dev.profile.binding(id, 1))]
-		p.act = _click_row.bind(n, p)
+		p.act = _click_row.bind(n, p.r.position.x)
 	var h := ROWS * ROW
 	if list.size() > ROWS:
 		m._p(Rect2(x + LIST_W - 7, BAND + 22, 6, h), 0, "", func(d: MenuDraw):
@@ -421,8 +421,8 @@ func _differs() -> bool:
 	return dev.profile.bindings[a] != CoreNames.default_bindings(dev.kind)[a]
 
 
-func _click_row(n: int, p: Dictionary) -> void:
-	var x: float = m._last_mouse.x / m.k - p.r.position.x
+func _click_row(n: int, left: float) -> void:
+	var x: float = m._last_mouse.x / m.k - left
 	m.row = n
 	if tab == Tab.ACTIONS:
 		col = 1 if x > LIST_W - 12 - 114 else 0
