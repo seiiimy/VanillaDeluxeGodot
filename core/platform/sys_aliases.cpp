@@ -4,6 +4,10 @@
 #include "main/zero_rotation.h"
 #include "main/zero_vector.h"
 
+// COFF has /alternatename. The portable build supplies typed forwarding functions.
+#ifdef __wasm32__
+#include "wasm_aliases.h"
+#else
 // The linker takes the second name when nothing defines the first.
 #define ALIAS(name, target) asm(".section .drectve,\"yn\"\n.ascii \" /alternatename:" name "=" target "\"\n.text\n")
 ALIAS("_HaltWithRegisters", "__Z17HaltWithRegistersv");
@@ -16,6 +20,7 @@ ALIAS("__ZN13AnimationFileC1Ej", "__Z26InitAnimationFileAndReturnPvj");
 ALIAS("__ZN13AnimationFileD1Ev", "__Z37SetAnimationFileIdGlobalAndReturnFileP20ReferenceCountedFile");
 ALIAS("__ZN9ModelFileC1Ej", "__Z22InitModelFileAndReturnPvj");
 ALIAS("__ZN9ModelFileD1Ev", "__Z33SetModelFileIdGlobalAndReturnFileP20ReferenceCountedFile");
+#endif
 
 // These two classes borrowed the destructor and the table of Vector and Rotation, which do the same.
 ZeroVector::~ZeroVector() {}

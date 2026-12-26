@@ -150,7 +150,7 @@ func _place_bottom() -> void:
 	var wide := not show_bottom and wide_hud != null and wii_hud
 	tree.root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS if wide else Window.CONTENT_SCALE_MODE_VIEWPORT
 	hud.visible = not wide
-	if tree.root.mode == Window.MODE_WINDOWED and not Engine.is_embedded_in_editor():
+	if tree.root.mode == Window.MODE_WINDOWED and not Engine.is_embedded_in_editor() and not OS.has_feature("mobile") and not OS.has_feature("web"):
 		if OS.get_environment("WIN_SCALE") != "" or not has_node("/root/PortGame"):
 			var k := int(OS.get_environment("WIN_SCALE")) if OS.get_environment("WIN_SCALE") != "" else 2
 			tree.root.size = tree.root.content_scale_size * k

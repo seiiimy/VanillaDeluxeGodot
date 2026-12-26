@@ -25,7 +25,7 @@ func _ready() -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	if Input.is_action_just_pressed("pause"):
-		if get_tree().paused and visible:
+		if get_tree().paused and (visible or not K.wii()):
 			_close()
 		elif not get_tree().paused:
 			_open()
