@@ -19,6 +19,7 @@ const LEVELS := "content/Common/course_res_pack"
 const SOUND_FILE := "content/CAFE/sound/cafe_redpro_sound.bfsar"
 const SOUNDS := "res://scripts/core/hd/wii/suit_sounds.gd"
 const STYLE := "res://scripts/core/hd/world/style_N_wiiu.gd"      # the style that is made of these files
+const MAPS := "res://scripts/core/hd/wii/wiiu_map_pack.gd"         # the world maps of that style
 const MENU := "res://scripts/core/hd/wii/wiiu_menu_pack.gd"
 const LIBRARY := "res://scripts/core/hd/wii/library.gd"
 const ZIP := "res://scripts/core/hd/wii/big_zip.gd"
@@ -26,6 +27,7 @@ const LOCKED := ["app", "h3", "tmd", "tik", "wud", "wux", "wua", "wuhb", "nsp", 
 const SEARCH := 4000                      # folders to look into at most
 
 static var spare := 60 << 20              # bytes that must stay free on the disk
+const MADE := 100 << 20                   # grounds, maps and menu pictures that are made out of the files
 static var _task := -1
 static var _stop := false
 static var _share := 0.0
@@ -96,7 +98,7 @@ static func _import(path: String) -> Dictionary:
 		sizes.append(zip.size_of(j[0]) if zip else _length(j[0]))
 		sum += sizes[-1]
 	var disk := DirAccess.open("user://")
-	if disk == null or disk.get_space_left() < sum + spare: return _answer("space")
+	if disk == null or disk.get_space_left() < sum + MADE + spare: return _answer("space")
 	for i in jobs.size():
 		if _stop: return _answer("cancelled")
 		if sizes[i] > 32 and _length(PART.path_join(jobs[i][1])) == sizes[i]:
@@ -121,6 +123,7 @@ static func _import(path: String) -> Dictionary:
 	_make_sounds(from, zip)
 	_make_menu(from, zip)
 	_make_scenery(from, zip)
+	_make_maps(from, zip)
 	_clear(COPY)
 	DirAccess.remove_absolute(mark)
 	if DirAccess.rename_absolute(PART, COPY) != OK or not _note(COPY): return _answer("space")
@@ -146,15 +149,25 @@ static func _make_menu(from: Dictionary, zip: RefCounted) -> void:
 
 # The grounds of the Wii U style, ready to use. One reader for all threads, so they take turns.
 static func _make_scenery(from: Dictionary, zip: RefCounted) -> void:
-	if not ResourceLoader.exists(STYLE): return
+	if ResourceLoader.exists(STYLE): (load(STYLE) as GDScript).call("make", _in_turn(from, zip), PART.path_join("scenery"))
+
+
+static func _in_turn(from: Dictionary, zip: RefCounted) -> Callable:
 	var turn := Mutex.new()
-	(load(STYLE) as GDScript).call("make", func(rel: String) -> PackedByteArray:
+	return func(rel: String) -> PackedByteArray:
 		var at := _where(from, rel)
 		if at == "" or _stop: return PackedByteArray()
 		turn.lock()
 		var d: PackedByteArray = zip.read(at) if zip else FileAccess.get_file_as_bytes(at)
 		turn.unlock()
-		return d, PART.path_join("scenery"))
+		return d
+
+
+# The world maps of the Wii U style. A copy of the game without them keeps the maps of the other styles.
+static func _make_maps(from: Dictionary, zip: RefCounted) -> void:
+	if not ResourceLoader.exists(MAPS): return
+	var folder := PART.path_join("map")
+	if not (load(MAPS) as GDScript).call("make", _in_turn(from, zip), folder): _clear(folder)
 
 
 ## Distant views the Wii U style shows, below content/.
@@ -289,7 +302,7 @@ static func words(r: Dictionary) -> String:
 		"locked": return "This is an encrypted copy of the game (.wux, .wud or .app files). It needs an extracted dump: a folder or zip with \"content\", \"code\" and \"meta\" in it."
 		"switch": return "These files are from the Switch version. Only the Wii U version can be used."
 		"broken": return "The files could not be read. The zip or the folder may be damaged or incomplete."
-		"space": return "The files could not be saved. Please check that there is about 200 MB of free disk space."
+		"space": return "The files could not be saved. Please check that there is about 300 MB of free disk space."
 		"cancelled": return "Stopped. Choose the same files again to go on."
 	return ""
 
