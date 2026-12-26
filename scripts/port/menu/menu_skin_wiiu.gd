@@ -37,6 +37,7 @@ static func refresh() -> void:
 
 
 static func pic(n: String) -> Texture2D:
+	if PlayerLook.MARK in n: return PlayerLook.texture(pic(PlayerLook.bare(n)), PlayerLook.look_in(n))
 	if _folder != folder():
 		refresh()
 		_folder = folder()

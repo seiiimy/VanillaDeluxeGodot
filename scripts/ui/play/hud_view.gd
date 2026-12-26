@@ -23,6 +23,7 @@ var friend := {}           # GameSource.connection()
 var picking := -1: set = _pick          # world under the cursor in the world list, -1 when closed
 var pick_at := -9.0
 var areas := {}            # name -> Rect2
+var room := Rect2()        # both screens are shown: the free place for the items of three and four players. The DS shows only one
 var below := Rect2()       # style Original Widescreen: where the lower screen lies over the picture right now
 var now := 0.0
 var star_at := [-9.0, -9.0, -9.0]
@@ -55,9 +56,9 @@ func happened(events: Array[String], old_item: int) -> void:
 
 func _process(delta: float) -> void:
 	now += delta
-	if visible and how != "none" and st:
-		var sig := [friend.duplicate(), how, area, gap, taken, counters, picking, UiNav.picture_kind(), st.scene, st.sub, st.panel, st.wallpaper, st.world, st.node, st.lives, st.coins, st.score, st.time, st.star_coins.duplicate(),
-			st.star_total, st.battle, st.progress, st.checkpoint, st.character, st.reserve, st.reserve_kind, st.reserve_ready, st.second, st.alive, st.challenge, st.bonus, st.worlds.duplicate()]
+	if visible and (how != "none" or room.has_area()) and st:
+		var sig := [room, friend.duplicate(), how, area, gap, taken, counters, picking, UiNav.picture_kind(), st.scene, st.sub, st.panel, st.wallpaper, st.world, st.node, st.lives, st.coins, st.score, st.time, st.star_coins.duplicate(),
+			st.star_total, st.battle, st.progress, st.checkpoint, st.character, st.reserve, st.reserve_kind, st.reserve_ready, st.crew, st.look, st.alive, st.challenge, st.bonus, st.worlds.duplicate()]
 		if sig != _drawn or _moves():
 			_drawn = sig
 			queue_redraw()
@@ -68,7 +69,7 @@ var _drawn := []
 
 ## True while something in the HUD moves by itself.
 func _moves() -> bool:
-	return picking >= 0 or not st.alive or (st.reserve_ready and st.reserve > 0) or st.second.get("ready", false) or (st.time < 100 and st.scene == "level") \
+	return picking >= 0 or not st.alive or (st.reserve_ready and st.reserve > 0) or st.crew.any(func(q: Dictionary) -> bool: return q.ready) or (st.time < 100 and st.scene == "level") \
 		or now - maxf(maxf(maxf(star_at[0], star_at[1]), maxf(star_at[2], item_at)), maxf(maxf(life_at, coin_at), pick_at)) < 2.0
 
 
@@ -83,6 +84,7 @@ func shown() -> bool:
 ## Draws everything. The layout tests call this with a recorder.
 func draw_with(d: MenuDraw) -> void:
 	areas.clear()
+	if how == "none" and room.has_area() and st != null and st.scene == "level" and st.crew.size() > 2: HudDs.boxes(d, room, self)
 	if not shown():
 		return
 	if UiStyles.is_wide() and MenuDsParts.usable() and d.ci:      # the DS game's own pictures
@@ -92,7 +94,7 @@ func draw_with(d: MenuDraw) -> void:
 		if not friend.is_empty():
 			d.origin = area.position
 			d.k = unit(area.size, how, gap)
-			_friend(d, area.size / d.k)
+			_friend(d, area.size / d.k, 14.0 if st.scene == "map" else 40.0 * dot / d.k)      # below the items
 		return
 	d.halo = 0.75
 	d.origin = area.position
@@ -110,13 +112,13 @@ func draw_with(d: MenuDraw) -> void:
 
 
 ## Online: signal bars with the friend's name, and the message of the game while it waits.
-func _friend(d: MenuDraw, v: Vector2) -> void:
+func _friend(d: MenuDraw, v: Vector2, top := 14.0) -> void:
 	var n := MenuOnline.quality(friend.ping, friend.loss)
 	var word := MenuOnline.short(friend.name)
 	if n in [1, 2]:
 		word += ": " + UiText.t("online.quality%d" % n)
 	var w := MenuDraw.text_w(word, 0.3) + 78.0
-	var r := Rect2((v.x - w) / 2.0, 14 if st.battle.is_empty() else 66, w, 38)      # Mario vs. Luigi has a sign of its own up there
+	var r := Rect2((v.x - w) / 2.0, top if st.battle.is_empty() else maxf(top, 66.0), w, 38)      # Mario vs. Luigi has a sign of its own up there
 	d.plate(r, MenuDraw.DARK, 0.6)
 	MenuOnline.draw_bars(d, Vector2(r.position.x + 18, r.end.y - 9), 20.0, n)
 	d.text(word, Vector2(r.position.x + 58, r.get_center().y), 0.3, MenuDraw.WHITE2, 0, 1)
@@ -142,11 +144,12 @@ func d_unit() -> float:
 func _level(d: MenuDraw, v: Vector2) -> void:
 	var top := EDGE + (taken / d.k if not counters and how == "over" else 0.0)
 	var y := top + 16.0
-	d.icon(_face(), Vector2(EDGE + 22, y - _pop(life_at) * 7.0), 38)
-	var both := 0.0 if st.second.is_empty() else 36.0        # one supply of lives for the two
-	if both > 0.0:
-		d.icon(FACES[st.second.character], Vector2(EDGE + 22 + both, y - _pop(life_at) * 7.0), 38)
-	d.text("x%02d" % st.lives, Vector2(EDGE + 52 + both, y), 0.5, MenuDraw.WHITE2, 0, 1)
+	var small := how == "side" and st.crew.size() > 2          # beside a 4:3 picture the number stands below them
+	var step := 30.0 if small else 36.0
+	for i in maxi(1, st.crew.size()):          # one supply of lives for all
+		d.icon(face_of(i), Vector2(EDGE + (16 if small else 22) + i * step, y - _pop(life_at) * 7.0), 30 if small else 38, _dim(i))
+	if small: y += 38.0
+	d.text("x%02d" % st.lives, Vector2(EDGE + (2.0 if small else 52.0 + step * maxi(0, st.crew.size() - 1)), y), 0.5, MenuDraw.WHITE2, 0, 1)
 	if counters:
 		y += 46.0
 		d.icon("im_coin_01", Vector2(EDGE + 22, y - _pop(coin_at) * 7.0), 36)
@@ -178,11 +181,20 @@ func _level(d: MenuDraw, v: Vector2) -> void:
 		d.text(level_name(), Vector2(EDGE, v.y - EDGE - 14), 0.36, MenuDraw.WHITE2, 0, 1, SIDE - EDGE - 10 if how == "side" else 300.0)
 	if st.challenge:
 		d.info(UiText.t("hud.challenge"), Rect2(EDGE, v.y - EDGE - 118, 150, 38), 0.3, MenuDraw.GOLD)
-	var low := v.y - EDGE - 88.0               # room for the button below it is always there: the box never moves
-	_item(d, Vector2(right - 46, low))
-	if not st.second.is_empty():               # two on this PC: each has an item, with his face beside it
-		_second(d, Vector2(right - 158 if how == "over" else right - 46, low if how == "over" else low - 136.0))
-		d.icon(_face(), Vector2(right - 84, low - 40), 32)
+	_items(d, Vector2(right, v.y - EDGE - 88.0))   # room for the button below it is always there: the box never moves
+
+
+## The stored items. at: right end of the row, height of the middle of the boxes. Several players: each has his own, with his face
+## beside it. Beside a 4:3 picture they stand one above the other.
+func _items(d: MenuDraw, at: Vector2) -> void:
+	var n := st.crew.size()
+	if n < 3:
+		_item(d, at - Vector2(46, 0))
+		if n == 2:
+			_box(d, at - (Vector2(158, 0) if how == "over" else Vector2(46, 136)), 1, 1.0)
+			d.icon(face_of(0), at - Vector2(84, 40), 32)
+		return
+	for i in n: _box(d, at - (Vector2(40.0 + (n - 1 - i) * 100.0, 0) if how == "over" else Vector2(46.0, (n - 1 - i) * 114.0)), i, 0.8)
 
 
 ## Mario vs. Luigi: who has how many Big Stars, a row of places for each.
@@ -196,11 +208,18 @@ func _battle(d: MenuDraw, y: float) -> void:
 			d.icon("im_star_02", Vector2(EDGE + 64 + i * (38 if goal <= 5 else 28), here), 34 if goal <= 5 else 26, Color.WHITE if got else Color(0.1, 0.12, 0.25, 0.55))
 
 
-const FACES := ["im_marioIcon_01", "im_luijiIcon_01"]
-
-
 func _face() -> String:
-	return FACES[st.character]
+	return PlayerLook.icon(st.character, st.look)
+
+
+## Of the players who are shown together, in their order. With one it is the own one.
+func face_of(i: int) -> String:
+	return PlayerLook.icon(st.crew[i].character, st.crew[i].look) if i < st.crew.size() else _face()
+
+
+## Of three and four: who has lost and floats back is pale.
+func _dim(i: int) -> Color:
+	return Color(1, 1, 1, 0.45) if st.crew.size() > 2 and i < st.crew.size() and not st.crew[i].plays else Color.WHITE
 
 
 func level_name() -> String:
@@ -233,31 +252,33 @@ const BOXES := [[[0.0, Color8(28, 52, 124)], [1.0, Color8(56, 108, 190)]], [[0.0
 	[[0.0, Color8(30, 120, 50)], [1.0, Color8(110, 200, 90)]], [[0.0, Color8(96, 56, 24)], [1.0, Color8(190, 130, 70)]]]
 
 
-func _frame(d: MenuDraw, m: Vector2, full: bool, kind: int) -> Rect2:
-	var r := Rect2(m - Vector2(46, 46), Vector2(92, 92))
+func _frame(d: MenuDraw, m: Vector2, full: bool, kind: int, s := 1.0) -> Rect2:
+	var r := Rect2(m - Vector2(46, 46) * s, Vector2(92, 92) * s)
 	d.alpha = 1.0 if full else 0.55
-	d.soft(Rect2(r.position + Vector2(0, 4), r.size), 46, 14, Color(0, 0, 0, 0.45))
-	d.fill(r, 46, [[0.0, Color.WHITE], [1.0, Color8(196, 212, 238)]])
-	d.line(r, 46, 1.5, Color8(60, 74, 120), Color8(28, 36, 74))
-	d.fill(r.grow(-6), 40, BOXES[kind])
-	d.line(r.grow(-6), 40, 2, Color(0, 0.03, 0.15, 0.55), Color(1, 1, 1, 0.25))
-	d.fill(Rect2(m.x - 28, m.y - 37, 56, 26), 13, [[0.0, Color(1, 1, 1, 0.32)], [1.0, Color(1, 1, 1, 0.02)]])
+	d.soft(Rect2(r.position + Vector2(0, 4), r.size), 46 * s, 14, Color(0, 0, 0, 0.45))
+	d.fill(r, 46 * s, [[0.0, Color.WHITE], [1.0, Color8(196, 212, 238)]])
+	d.line(r, 46 * s, 1.5, Color8(60, 74, 120), Color8(28, 36, 74))
+	d.fill(r.grow(-6 * s), 40 * s, BOXES[kind])
+	d.line(r.grow(-6 * s), 40 * s, 2, Color(0, 0.03, 0.15, 0.55), Color(1, 1, 1, 0.25))
+	d.fill(Rect2(m.x - 28 * s, m.y - 37 * s, 56 * s, 26 * s), 13 * s, [[0.0, Color(1, 1, 1, 0.32)], [1.0, Color(1, 1, 1, 0.02)]])
 	d.alpha = 1.0
 	return r
 
 
-## The item of player 2, when two play on this PC.
-func _second(d: MenuDraw, m: Vector2) -> void:
-	var q := st.second
-	var r := _frame(d, m, q.reserve > 0, q.kind)
+## The item of one of several players. s: how large. The button is only named for those who sit here.
+func _box(d: MenuDraw, m: Vector2, i: int, s: float) -> void:
+	var q := st.crew[i]
+	var r := _frame(d, m, q.reserve > 0, q.kind, s)
 	if q.reserve > 0:
-		d.icon(ITEMS[q.reserve], m, 58.0 * (1.0 + 0.09 * maxf(0.0, sin(now * 6.0)) if q.ready else 1.0))
-	d.icon(FACES[q.character], m + Vector2(-38, -40), 32)
-	areas["item2"] = d.px(r)
-	if q.ready:
-		var word := UiPads.item_word(1)
+		if q.slot == 0 and not st.panel.is_empty():      # the game tells how that of player 1 moves
+			_turned(d, ITEMS[q.reserve], m + Vector2(0, float(st.panel[5]) * MenuDraw.H / 192.0), 58.0 * s * float(st.panel[3]) / 4096.0, float(st.panel[4]) * TAU / 65536.0)
+		else: d.icon(ITEMS[q.reserve], m, 58.0 * s * (1.0 + 0.09 * maxf(0.0, sin(now * 6.0)) if q.ready else 1.0))
+	d.icon(face_of(i), m + Vector2(-38, -40) * s, 32 if s == 1.0 else 30, _dim(i))
+	areas["item" if i == 0 else "item%d" % (i + 1)] = d.px(r)
+	if q.ready and q.mine >= 0:
+		var word := UiPads.item_word(q.mine)
 		if word != "":
-			d.text(word, m + Vector2(0, 66), 0.32, MenuDraw.WHITE2, 1, 1)
+			d.text(word, m + Vector2(0, 66 if s == 1.0 else 53), 0.32 if s == 1.0 else 0.28, MenuDraw.WHITE2, 1, 1, 0.0 if s == 1.0 else 94.0)
 
 
 func _item(d: MenuDraw, m: Vector2) -> void:

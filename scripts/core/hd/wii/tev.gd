@@ -194,6 +194,7 @@ static func build(mat: Dictionary, moving: Dictionary, colored: Dictionary, have
 	for l in mat.layers:
 		if l.texture.begins_with("lm_"): lit = true
 	var code := HEAD % ", ".join(modes)
+	code += "#include \"res://scripts/core/hd/wii/shaders/hd_paint.gdshaderinc\"\n"
 	code += "uniform vec4 c0; uniform vec4 c1; uniform vec4 c2; uniform vec4 k0; uniform vec4 k1; uniform vec4 k2; uniform vec4 k3;\n"
 	code += "uniform vec4 mat0; uniform vec4 mat1; uniform float hd_lightmap = 1.0; uniform float hd_light = 1.0; uniform int hd_hidden = -1;\n"
 	for t in ["c0", "c1", "c2", "k0", "k1", "k2", "k3", "mat0", "mat1"]: u[t] = _vec(base_color(mat, t))
@@ -246,7 +247,7 @@ static func build(mat: Dictionary, moving: Dictionary, colored: Dictionary, have
 		if colored.has("k%d" % k): body = body.replace("k%d." % k, "a_k%d." % k)
 	code += "void vertex() {\n\tin_pos = VERTEX;\n\tin_col = COLOR;\n%s\thd_skin(CUSTOM0, CUSTOM1, hd_hidden, VERTEX, NORMAL);\n}\n" % vertex
 	code += "void fragment() {\n%s%s%s" % [fragment, load_regs, body]
-	code += "\tvec4 c = clamp(vec4(%s.rgb, %s.a), 0.0, 1.0);\n" % [REG[last_c], REG[last_a]]
+	code += "\tvec4 c = clamp(vec4(%s.rgb, %s.a), 0.0, 1.0);\n\tc.rgb = hd_cloth(c.rgb);\n" % [REG[last_c], REG[last_a]]
 	var test := _alpha_test(at)
 	if test != "true": code += "\tif (!(%s)) discard;\n" % test
 	code += "\tc.rgb = mix(c.rgb * hd_tint.rgb, hd_flash.rgb, hd_flash.a);\n\tvec3 base = hd_linear(c.rgb);\n"

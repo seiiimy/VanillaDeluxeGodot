@@ -17,7 +17,7 @@ const DEFAULTS := {
 	"wall": 0,          # beside the picture: 0 the wallpaper bought in the game, 1 black, 2 scenery
 	"touch": 0,         # 0 large bottom screen, 1 same size, 2 stacked
 	"boot": 0,          # 0 title screen, 1 straight into the last file
-	"file": 0, "who": 0,      # last file, last player (0 Mario, 1 Luigi, 2 both)
+	"file": 0, "who": 0,      # last file, last choice (0 Mario, 1 Luigi, 2 to 4: so many players)
 	"split": 0,         # two views on one PC: 0 side by side, 1 one above the other
 	"mic": 0,           # 1: the microphone is used in minigames that are played by blowing
 	"micgain": 5, "micname": "",       # how loud, and which one: "" is the one Windows uses
@@ -29,7 +29,7 @@ const DEFAULTS := {
 	"more": 0,          # options: 0 only what most players look for, 1 everything
 }
 const TOP := {"window": 2, "size": 4, "monitor": 15, "smooth": 1, "music": 10, "effects": 10, "mute": 1, "confirm": 2, "pics": 4,
-	"pointer": 10, "wall": 2, "touch": 2, "boot": 1, "file": 2, "who": 2, "mic": 1, "micgain": 10, "split": 1, "look": 4, "look_wanted": 4, "more": 1, "hinted": 1}
+	"pointer": 10, "wall": 2, "touch": 2, "boot": 1, "file": 2, "who": 4, "mic": 1, "micgain": 10, "split": 1, "look": 4, "look_wanted": 4, "more": 1, "hinted": 1}
 
 static var values := {}
 static var listeners: Array[Callable] = []

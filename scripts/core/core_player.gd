@@ -130,12 +130,13 @@ func start(rom: PackedByteArray) -> bool:
 	return true
 
 
-## Straight to the world map with one of the three save files. After start(). character: 0 Mario, 1 Luigi, 2 both together.
+## Straight to the world map with one of the three save files. After start(). character: 0 Mario, 1 Luigi, 2 to 4 so many players together.
 var deluxe_mode := false          # the game mode with more power-ups, see core/deluxe
 func start_file(file: int, character := 0, new_game := false) -> bool:
 	if core == null or not core.start_file(file, character + (16 if deluxe_mode else 0), new_game):
 		return false
-	CoreInput.shared().party = 2 if character == 2 else 1
+	CoreInput.shared().party = character if character > 1 else 1
+	CoreInput.shared().keep_seats(character > 2)       # nobody gets another figure because somebody's controller is gone
 	_left = false
 	clock.reset()
 	ahead.begin(core, CoreOptions.run_ahead())   # a new game ends the old clock
@@ -160,15 +161,16 @@ func start_minigames(players: int, versus := false) -> bool:
 
 
 ## Takes over the core of a room (NetLink.core) whose online game begins. The save file is not read and not written.
-## rom: the scenery of Deluxe is built from it. here: how many play at this PC, more than one only in the minigames.
-func start_online(from: RefCounted, rom: PackedByteArray, here := 1) -> bool:
+## rom: the scenery of Deluxe is built from it. here: how many play at this PC. apart: each of them has a console of his own (minigames),
+## else they share one picture (co-op).
+func start_online(from: RefCounted, rom: PackedByteArray, here := 1, apart := true) -> bool:
 	stop()
 	_rom = rom
 	if from == null:
 		return _fail(tr("The online game could not be started."))
 	core = from
 	online = true
-	consoles = here
+	consoles = here if apart else 1
 	CoreInput.shared().party = here
 	CoreInput.shared().keep_seats(here > 1)
 	_saved_hash = 0

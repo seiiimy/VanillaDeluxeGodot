@@ -6,8 +6,7 @@ extends Control
 
 const GAP := 14.0            # units between two consoles
 const HEAD := 34.0           # units above each for the player's name plate
-const COLOURS := [Color8(226, 44, 44), Color8(52, 176, 60), Color8(244, 178, 20), Color8(48, 120, 230)]
-const FACES := ["im_marioIcon_01", "im_luijiIcon_01"]
+const COLOURS := PlayerLook.COLOURS
 const EDGE := Vector2(255, 191)
 
 var game: GameSource
@@ -225,11 +224,16 @@ func _draw() -> void:
 
 ## Name of the device that belongs to this player.
 static func owner_of(player: int) -> String:
+	var d := device_of(player)
+	return UiText.t("mini.nobody") if d == null else UiText.t("mini.mouse") if d.kind == CoreNames.KEYBOARD else d.name
+
+
+## null: nobody plays for him yet
+static func device_of(player: int) -> CoreDevice:
 	var input := CoreInput.shared()
 	for d in input.devices:
-		if input.seat(d) == player and (d.kind != CoreNames.KEYBOARD or input.keyboard_plays()):
-			return UiText.t("mini.mouse") if d.kind == CoreNames.KEYBOARD else d.name
-	return UiText.t("mini.nobody")
+		if input.seat(d) == player and (d.kind != CoreNames.KEYBOARD or input.keyboard_plays()): return d
+	return null
 
 
 func _draw_marks() -> void:

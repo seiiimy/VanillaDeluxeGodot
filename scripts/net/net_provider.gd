@@ -97,7 +97,7 @@ func is_host() -> bool:
 	return false
 
 
-## OVERRIDE when several players can sit at one PC: how many of this one play. Only in the minigames, 1 to 3.
+## OVERRIDE when several players can sit at one PC: how many of this one play. In co-op and in the minigames, 1 to 3.
 func set_seats(_count: int) -> void:
 	pass
 

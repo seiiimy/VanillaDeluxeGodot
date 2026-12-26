@@ -74,6 +74,8 @@ func picture(material: String, map, texture: String, palette := "") -> void:
 
 func tint(c: Color) -> void: view.set_instance_shader_parameter("hd_tint", c)
 func flash(c: Color) -> void: view.set_instance_shader_parameter("hd_flash", c)
+## Colours of a player: 0 the figure's own, 1 player 3, 2 player 4
+func cloth(look: int) -> void: view.set_instance_shader_parameter("hd_paint", float(look))
 
 
 ## Another character that follows a bone of this one, such as a cap, a shell or a carried item.

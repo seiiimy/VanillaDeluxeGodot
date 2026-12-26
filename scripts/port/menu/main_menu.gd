@@ -47,6 +47,7 @@ var _born := {}             # key -> time a "pop" piece appeared
 var _header := ""
 var _hints: Array = []
 var _live := {}             # name -> 3D viewport
+var _sizes := {}            # and the most pixels this page needs of it: one figure can stand on it more than once
 var _old: Node2D         # parts of the last screen
 var _new: Node2D
 var _logo: Array[TextureRect] = []       # shadow and logo of the title
@@ -239,6 +240,7 @@ func _look_ahead() -> void:
 
 ## Makes the pieces again after a change. One with the same `sig` as before looks the same, so its drawing is kept.
 func _build() -> void:
+	_sizes.clear()
 	var old := {}
 	for p in pieces:
 		if p.sig == null or old.has(p.sig):
@@ -478,13 +480,17 @@ func _viewport(px: int, cam_size: float, cam_pos: Vector3, ambient: float, light
 	return sv
 
 
-## Player model with its waiting animation. Camera of the concept: 34 units high, looking at 14.
+## Player model with its waiting animation. Camera of the concept: 34 units high, looking at 14. who: 0 to 3, the player, see PlayerLook
 func _character(who: int, px: int, cam := 34.0, cam_y := 14.0) -> Dictionary:
+	var look := PlayerLook.of(who)
+	who = who & 1
 	var name: String = ["mario", "luigi"][who]
-	var key := "%s%.1f" % [name, cam]
+	var key := "%s%.1f%s" % [name, cam, "" if look == 0 else "#%d" % look]
+	px = maxi(px, _sizes.get(key, 0))
+	_sizes[key] = px
 	var v: Dictionary = _live.get(key, {})
 	if _own_figures():
-		var own := _figure(who, px, cam, cam_y)
+		var own := _figure(who, look, px, cam, cam_y)
 		if not own.is_empty(): return own
 	if v.is_empty():
 		var body := RomStore.get_model("/player/%s_model_LZ.bin" % name, 1)
@@ -494,11 +500,14 @@ func _character(who: int, px: int, cam := 34.0, cam_y := 14.0) -> Dictionary:
 			return {}
 		var sv := _viewport(px, cam, Vector3(0, cam_y, 100), 0.55, true)
 		var skel := body.build()
+		PlayerLook.dress(skel, look)
 		sv.add_child(skel)
 		var att := BoneAttachment3D.new()
 		skel.add_child(att)
 		att.bone_name = "face_1"
-		att.add_child(head.build())
+		var top := head.build()
+		PlayerLook.dress(top, look)
+		att.add_child(top)
 		var wait := "wait" if who == 0 else "L_wait"
 		v = {"sv": sv, "skel": skel, "anim": anim, "rests": body.bones.map(func(b): return b.rest), "name": wait,
 			"frames": int(anim.anims[wait].frames) if anim.anims.has(wait) else 1}
@@ -514,11 +523,11 @@ func _own_figures() -> bool:
 
 
 ## Empty while they are still being read: until then the figure of the DS stands there.
-func _figure(who: int, px: int, cam: float, cam_y: float) -> Dictionary:
-	var key := "own %d %.1f" % [who, cam]
+func _figure(who: int, look: int, px: int, cam: float, cam_y: float) -> Dictionary:
+	var key := "own %d %d %.1f" % [who, look, cam]
 	var v: Dictionary = _live.get(key, {})
 	if v.is_empty():
-		var body := MenuFigure.make(who)
+		var body := MenuFigure.make(who, look)
 		if body == null: return {}
 		var sv := _viewport(px, cam, Vector3(0, cam_y, 100), 0.55, true)
 		sv.add_child(body)
@@ -537,7 +546,7 @@ func _pose_character(v: Dictionary) -> void:
 		v.skel.set_bone_pose(i, poses[i])
 
 
-## Draws a player model at the real resolution. `ground`: the point between the feet. `scale`: 1 = 1200 units picture.
+## Draws a player model at the real resolution. who: 0 to 3. `ground`: the point between the feet. `scale`: 1 = 1200 units picture.
 func _draw_character(d: MenuDraw, who: int, ground: Vector2, scale: float, dim: bool) -> void:
 	d.grad(Rect2(), Color.WHITE, Color.WHITE)
 	for i in 3:      # soft shadow on the ground
@@ -682,8 +691,7 @@ func _draw_with(d: MenuDraw, i: int) -> void:
 	d.card(r.grow(10), 26)
 	if i == 2:
 		MenuBack.view(d, r, 0, now)
-		_draw_character(d, 0, Vector2(250, 236), 0.19, false)
-		_draw_character(d, 1, Vector2(370, 236), 0.19, false)
+		for n in 4: _draw_character(d, n, Vector2(130 + n * 120, 236), 0.18, false)
 	else:                              # two pictures: two views, or two PCs
 		for n in 2:
 			var q := Rect2(10 + n * 312, 10, 308, 256)
@@ -829,33 +837,55 @@ func _copy_file() -> void:
 
 # --- Choose a Player ----------------------------------------------------------------------------
 
+const CHOICES := 5              # Mario, Luigi, 2, 3 and 4 players
+
 func _build_player() -> void:
 	_header = UiText.t("menu.player")
 	var ground := MenuDraw.MID1 - 90
-	for i in 3:
-		var on := i == sel
-		var cx: float = V.x / 2.0 + [-460.0, -60.0, 340.0][i]
+	var step := minf(300.0, (V.x - 60.0) / CHOICES)
+	for i in range(CHOICES).filter(func(n: int) -> bool: return n != sel) + [sel]:       # the chosen one stands in front
+		var on: bool = i == sel
+		var many := maxi(1, i)                 # so many play
+		var cx: float = V.x / 2.0 + (i - 2) * step
 		if on:
 			_p(Rect2(cx - 300, 191, 600, 399), 0, "", func(d: MenuDraw): _glow(d, Vector2(300, 180)))
-		_p(Rect2(cx - 150, 200, 300, 380), 0, "char" if on else "", func(d: MenuDraw):
-			if i < 2:
-				_draw_character(d, i, Vector2(150, ground - 200), 0.36 if on else 0.32, not on)
-			else:
-				_draw_character(d, 1, Vector2(205, ground - 200), 0.33 if on else 0.29, not on)
-				_draw_character(d, 0, Vector2(95, ground - 200), 0.33 if on else 0.29, not on),
-			_accept if on else _hover.bind(i), _hover.bind(i))
-		var name: String = ["Mario", "Luigi", UiText.t("menu.both")][i]
+		var big: float = [0.36, 0.33, 0.29, 0.25][many - 1] if on else [0.3, 0.26, 0.23, 0.2][many - 1]
+		var gap: float = [0.0, 106.0, 84.0, 68.0][many - 1] if on else [0.0, 82.0, 58.0, 44.0][many - 1]
+		var x := func(p: int) -> float: return 200.0 + (p - (many - 1) / 2.0) * gap - (maxf(0.0, cx + gap * (many - 1) / 2.0 + 300.0 * big - V.x + 12.0) if on else 0.0)      # nobody stands outside
+		_p(Rect2(cx - 200, 200, 400, 380), 0, "char" if on else "", func(d: MenuDraw):
+			for p in range(many - 1, -1, -1): _draw_character(d, p if many > 1 else i, Vector2(x.call(p), ground - 200), big, not on))
+		_p(Rect2(cx - step / 2.0, 200, step, 380), 0, "", func(_d: MenuDraw): pass, _accept if on else _hover.bind(i), _hover.bind(i))
+		var name: String = ["Mario", "Luigi", UiText.t("menu.two"), UiText.t("menu.three"), UiText.t("menu.four")][i]
 		if on:
-			_p(Rect2(cx - 165, 512, 330, 70), 3, "pop", _draw_plate.bind(name), Callable(), Callable(), "plate%d_%d" % [i, skin])
+			_p(Rect2(cx - 125, 512, 250, 70), 3, "pop", _draw_plate.bind(name), Callable(), Callable(), "plate%d_%d" % [i, skin])
 			if i < 2 and SKINS.size() > 1: _skins(i, cx + 215)
-			_p(Rect2(cx - 40, 193, 80, 46), 4, "tag", func(d: MenuDraw):
-				d.bar(Rect2(0, 0, 80, 46), Color8(220, 40, 40))
-				d.text("1P" if i < 2 else "2P", Vector2(40, 23), 0.5, MenuDraw.ORANGE, 1, 1))
+			var high := 700.0 * big              # so far above the ground is the top of his cap
+			for p in many:
+				var w := 80.0 if many == 1 else 58.0
+				_p(Rect2(cx - 200 + x.call(p) - w / 2.0, ground - high - 44.0 if many > 1 else 193.0, w, 46 if many == 1 else 36), 4, "tag", func(d: MenuDraw):
+					d.bar(Rect2(0, 0, w, 46 if many == 1 else 36), PlayerLook.COLOURS[p] if many > 1 else Color8(220, 40, 40))
+					d.text("%dP" % (p + 1), Vector2(w / 2.0, 23 if many == 1 else 18), 0.5 if many == 1 else 0.38, MenuDraw.ORANGE if many == 1 else MenuDraw.WHITE2, 1, 1))
 		else:
-			_p(Rect2(cx - 130, 520, 260, 56), 3, "", func(d: MenuDraw): d.info(name, Rect2(0, 0, 260, 56), 0.55), Callable(), _hover.bind(i))
-	if sel == 2:
-		_p(Rect2(V.x / 2.0 - 420, 592, 840, 52), 2, "", func(d: MenuDraw): d.info(UiText.t("menu.both.info" if CoreInput.shared().devices.any(func(c: CoreDevice) -> bool: return c.kind != CoreNames.KEYBOARD) else "menu.both.pad"), Rect2(0, 0, 840, 52))).live = true
+			_p(Rect2(cx - step / 2.0 + 8, 520, step - 16, 56), 3, "", func(d: MenuDraw): d.info(name, Rect2(0, 0, step - 16, 56), 0.5), Callable(), _hover.bind(i))
+	if sel > 1:                                # who plays with what, as in the minigames
+		var w := minf(290.0, (V.x - 2 * M - 30.0) / 4.0)
+		for p in sel:
+			_p(Rect2(V.x / 2.0 + (p - sel / 2.0) * (w + 10.0) + 5.0, 590, w, 44), 2, "", _draw_hand.bind(p, sel, w)).live = true
+		_note(UiText.t("menu.both.info"))
 	_hints = [["sides", "menu.char"], ["accept", "menu.start"]] if SKINS.size() < 2 else [["sides", "menu.char"], ["updown", "menu.skin"], ["accept", "menu.start"]]
+
+
+## Number of a player in his colour, and his controller. The one who has none is told to connect one: that is possible at any time.
+func _draw_hand(d: MenuDraw, player: int, players: int, w: float) -> void:
+	var input := CoreInput.shared()
+	var keep := input.party
+	input.party = players
+	var pad := ConsolesView.device_of(player)
+	input.party = keep
+	d.plate(Rect2(0, 0, w, 44), MenuDraw.DARK, 0.85, 16)
+	d.bar(Rect2(4, 4, 52, 36), PlayerLook.COLOURS[player], 1.0, 12)
+	d.text("%dP" % (player + 1), Vector2(30, 22), 0.36, MenuDraw.WHITE2, 1, 1)
+	d.text(UiText.t("menu.nopad") if pad == null else UiText.t("menu.keys") if pad.kind == CoreNames.KEYBOARD else pad.name, Vector2(66, 22), 0.32, MenuDraw.GOLD if pad == null else MenuDraw.WHITE2, 0, 1, w - 78)
 
 
 func _glow(d: MenuDraw, at: Vector2) -> void:
@@ -863,12 +893,12 @@ func _glow(d: MenuDraw, at: Vector2) -> void:
 
 
 func _draw_plate(d: MenuDraw, name: String) -> void:
-	d.plate(Rect2(0, 0, 330, 70))
+	d.plate(Rect2(0, 0, 250, 70))
 	if skin == 0:
-		d.text(name, Vector2(165, 35), 0.62, MenuDraw.GOLD, 1, 1, 290)
+		d.text(name, Vector2(125, 35), 0.62, MenuDraw.GOLD, 1, 1, 230)
 	else:
-		d.text("%s, %s" % [name, UiText.t("skin." + SKINS[skin])], Vector2(165, 24), 0.44, MenuDraw.WHITE2, 1, 1, 290)
-		d.text(UiText.t("later"), Vector2(165, 52), 0.3, MenuDraw.GREY, 1, 1, 290)
+		d.text("%s, %s" % [name, UiText.t("skin." + SKINS[skin])], Vector2(125, 24), 0.44, MenuDraw.WHITE2, 1, 1, 230)
+		d.text(UiText.t("later"), Vector2(125, 52), 0.3, MenuDraw.GREY, 1, 1, 230)
 
 
 func _skins(who: int, cx: float) -> void:
@@ -1357,7 +1387,7 @@ func _accept() -> void:
 					_go(S.ONLINE, 0)
 				1: app.start_versus()
 				2:
-					UiSettings.put("who", 2)      # the page Choose a Player begins with both
+					if UiSettings.num("who") < 2: UiSettings.put("who", 2)      # the page Choose a Player begins with several
 					_go(S.FILES, file)
 				3: _go(S.MINI, 1)
 		S.FILES:
@@ -1414,7 +1444,7 @@ func nav(a: StringName, _repeat := false) -> void:
 				_copy_file()
 		S.PLAYER:
 			if side:
-				sel = posmod(sel + step[a], 3)
+				sel = posmod(sel + step[a], CHOICES)
 				skin = 0
 				_moved()
 			elif step.has(a):

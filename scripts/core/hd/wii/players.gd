@@ -16,6 +16,7 @@ const LivePose := preload("live_pose.gd")
 const CarryPose := preload("carry_pose.gd")
 
 const MODEL := 12                 # numbers per row of d3_model, see core/ext/host/host_lists.cpp
+const PAINT := 11                 # column of d3_model: colours of player 3 (1) or player 4 (2)
 const POWER := 40                 # column of the "state" list
 const FIRE := 2
 const SHELL := 5
@@ -70,7 +71,11 @@ func step(feed) -> void:
 		if best: best.group.append(r)
 	var state: PackedInt32Array = l.get("state", PackedInt32Array())
 	var power := map_power if not flat else state[POWER] if state.size() > POWER else 0
-	var skins := _skins_of(l, bodies, power) if flat else {}      # on the map the palettes of the forms share one number
+	var powers := {}                  # several players: object -> what he wears
+	var together: PackedInt32Array = l.get("coop_who", PackedInt32Array()) if flat else PackedInt32Array()
+	for i in range(0, together.size() - 3, 4): powers[together[i]] = together[i + 2]
+	for b in bodies: b.power = powers.get(m[b.row * MODEL + 2], power)
+	var skins := _skins_of(l, bodies) if flat else {}      # on the map the palettes of the forms share one number
 	var suits: Dictionary = Frozen.rows(l, Frozen.PLAYER)       # Deluxe game mode: what the fire form really is
 	if l.has("deluxe") and l.deluxe.size():      # read the suits before the first one is picked up
 		for b in bodies:
@@ -88,14 +93,15 @@ func step(feed) -> void:
 	for b in bodies:
 		var ok := true
 		for r in b.group:
-			r.suit = suits.get(m[b.row * MODEL + 2], 0) if power == FIRE else 0
-			var why := _cover(r, power)
+			r.suit = suits.get(m[b.row * MODEL + 2], 0) if b.power == FIRE else 0
+			r.paint = m[b.row * MODEL + PAINT]
+			var why := _cover(r, b.power)
 			if why != "": left[why] = left.get(why, 0) + 1; ok = false; break
 		if not ok: continue
 		var gone := not drawn.has(b.row)  # not in this picture, or
 		# inside the blue shell the DS shows nothing of the player
 		for a in b.anims:
-			if a.kind == "J.AC" and power == SHELL and b.name.ends_with("_model"): gone = gone or "shell_in" in clip_id.call(a.file, a.index)
+			if a.kind == "J.AC" and b.power == SHELL and b.name.ends_with("_model"): gone = gone or "shell_in" in clip_id.call(a.file, a.index)
 		var now := _shift(feed, b.now.origin.z, false) if flat else Vector3.ZERO; var last := _shift(feed, b.last.origin.z, true) if flat else Vector3.ZERO
 		if feed.inside.has(m[b.row * MODEL + 2]): now += Feed.INTO; last += Feed.INTO
 		for r in b.group:
@@ -108,7 +114,8 @@ func step(feed) -> void:
 					var body_pose: LivePose = _parts[b.id].character
 					part_last += body_pose.neck_shift[0]
 					part_now += body_pose.neck_shift[1]
-				_live(id, r, l, m, part_now, part_last, FIRE if skins.get(b.row, power == FIRE) else 0)
+				_live(id, r, l, m, part_now, part_last, FIRE if skins.get(b.row, b.power == FIRE) else 0)
+				_parts[id].character.set_instance_shader_parameter("hd_paint", float(r.paint))
 				_parts[id].character.set_instance_shader_parameter("hd_flash", flash if hit.has(r.row) else Color(0, 0, 0, 0))
 				_note(_parts[id], m[r.row * MODEL + 2], feed)
 				if gone: _parts[id].character.visible = false
@@ -123,6 +130,7 @@ func step(feed) -> void:
 			p.now = r.now.translated(now); p.last = r.last.translated(last)
 			p.character.visible = not gone
 			p.character.flash(flash if hit.has(r.row) else Color(0, 0, 0, 0))
+			p.character.cloth(r.paint)
 			var kinds: Dictionary = Library.Table.BY_KIND.get(r.name, {})
 			for k in kinds:                   # back to the model's own picture first: figures are used again
 				for x in kinds[k]: p.character.picture(x, "_a0", kinds.get(m[r.row * MODEL + 3], {}).get(x, ""))
@@ -143,14 +151,14 @@ func step(feed) -> void:
 
 # Body row -> true if it is drawn in the fire colours. While the form changes, the game flickers between both, so its
 # form alone is not enough: every palette of the DS is remembered with the form it was first seen in.
-func _skins_of(l: Dictionary, bodies: Array, power: int) -> Dictionary:
+func _skins_of(l: Dictionary, bodies: Array) -> Dictionary:
 	var out := {}
 	var q: PackedInt32Array = l.d3_batch
 	var tex: PackedInt64Array = l.get("d3_tex", PackedInt64Array())
 	for b in bodies:
 		for i in range(0, q.size(), 20):
 			if q[i + 10] != b.row or q[i + 5] < 0 or q[i + 5] * 3 + 2 >= tex.size(): continue
-			out[b.row] = _palettes.get_or_add("%s|%d" % [b.name, tex[q[i + 5] * 3 + 2]], power == FIRE)
+			out[b.row] = _palettes.get_or_add("%s|%d" % [b.name, tex[q[i + 5] * 3 + 2]], b.power == FIRE)
 			break
 	return out
 

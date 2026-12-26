@@ -135,8 +135,11 @@ static func _course(kind: int) -> Array:
 	return [img.get_region(COURSE), Vector2i.ZERO] if img else [null, Vector2i.ZERO]
 
 
+## "head0#1": in the colours of player 3, see PlayerLook.
 static func image(name: String) -> Image:
-	if not _parts.has(name): _parts[name] = _make(name)
+	if not _parts.has(name):
+		_parts[name] = _make(PlayerLook.bare(name))
+		_parts[name][0] = PlayerLook.paint(_parts[name][0], PlayerLook.look_in(name))
 	return _parts[name][0]
 
 

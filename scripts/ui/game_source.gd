@@ -59,19 +59,31 @@ func state() -> Dictionary: return {}
 func draws_itself() -> bool: return false
 ## Asks for the two DS pictures also while the game draws itself, for example to show the bottom screen.
 func need_pictures(_on: bool) -> void: pass
-## Co-op online: whose PC this is, 0 = player 1
-func own_place() -> int:
-	return int(online.link.status().get("room", {}).get("place", 0)) if online and online.link else 0
-## Number of the first player on this PC, 0 = player 1. Another one only online with several players at the other PCs.
-func first_player() -> int: return 0
-## Two play on this PC.
-func two_here() -> bool: return online == null and CoreInput.shared().party > 1
-## The other player of an online game, for the small display: {name, ping (milliseconds), loss (0..1), message}. {} = offline.
+## Number of the first player on this PC, 0 = player 1. Online the players of the first PC come first, then those of the next one.
+func first_player() -> int:
+	if online == null or online.link == null: return 0
+	var g: Dictionary = online.link.status().get("game", {})
+	if not g.has("own"): return online.own_first()
+	var n := 0
+	for q: Dictionary in g.get("players", []):       # one per PC
+		if int(q.place) < int(g.own): n += maxi(1, int(q.get("seats", 1)))
+	return n
+## How many play on this PC. In co-op all of them in one picture.
+func players_here() -> int: return online.own_seats() if online else CoreInput.shared().party
+## The other PC of an online game, for the small display: {name, ping (milliseconds), loss (0..1), message}. Of several the one with
+## the worst connection. {} = offline.
 func connection() -> Dictionary:
 	if online == null or online.link == null:
 		return {}
 	var s := online.link.status()
+	var worst := {}
 	for q: Dictionary in s.get("game", {}).get("players", []):       # one per PC
-		if int(q.place) != int(s.game.get("own", s.get("room", {}).get("place", 0))):
-			return {"name": q.name, "ping": float(q.ping), "loss": float(q.loss), "message": s.game.get("message", "")}
-	return {}
+		if int(q.place) == int(s.game.get("own", s.get("room", {}).get("place", 0))): continue
+		var one := {"name": q.name, "ping": float(q.ping), "loss": float(q.loss), "message": s.game.get("message", "")}
+		if worst.is_empty() or _bars(one) < _bars(worst): worst = one
+	return worst
+
+
+static func _bars(q: Dictionary) -> int:
+	var n := MenuOnline.quality(q.ping, q.loss)
+	return n if n > 0 else 5             # not measured yet

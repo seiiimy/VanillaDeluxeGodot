@@ -54,6 +54,7 @@ struct TModel {
     const void *res, *render;
     u32 draw, object;
     u16 kind, part;
+    u8 paint;                  // hw_paint
     s32 cam, first_bone;
     DMtx base;                 // to eye
     gfx3d_source_info info;

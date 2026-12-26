@@ -20,6 +20,9 @@ int link_no_carry(int32_t *) { return 0; }
 int link_no_deluxe(int32_t *, int) { return 0; }
 int link_no_kind(uint32_t) { return 0; }
 void *link_no_player(int) { return nullptr; }
+int link_no_actors(ActorStep *) { return 0; }
+int link_no_campaign(void) { return 0; }
+int link_no_plays(void *) { return 0; }
 int link_no_objects(StateObject *, int) { return 0; }
 const gfx3d_list *link_no_list(void) { return nullptr; }
 void link_no_enable(int) {}
@@ -39,6 +42,9 @@ extern int link_zero_width;
 int link_zero_width;
 }
 #pragma comment(linker, "/alternatename:_coop_carry_list=_link_no_carry")
+#pragma comment(linker, "/alternatename:_actors_read=_link_no_actors")
+#pragma comment(linker, "/alternatename:_coop_campaign=_link_no_campaign")
+#pragma comment(linker, "/alternatename:_coop_player_plays=_link_no_plays")
 #pragma comment(linker, "/alternatename:_deluxe_list=_link_no_deluxe")
 #pragma comment(linker, "/alternatename:_deluxe_item_kind=_link_no_kind")
 #pragma comment(linker, "/alternatename:_state_objects=_link_no_objects")
@@ -324,7 +330,8 @@ static void pack_3d(LinkFrame *f, const gfx3d_list *l) {
     }
 
     // Models, for whoever draws a better one instead.
-    // d3_model, 12 numbers: file, index, object, object kind, part, new, first bone, bones, animations, bone scaling, camera, 0
+    // d3_model, 12 numbers: file, index, object, object kind, part, new, first bone, bones, animations, bone scaling, camera, paint
+    // (colours of a player: 0 = the figure's own, 1 = player 3, 2 = player 4)
     // d3_model_key: key. d3_model_f: base (12 floats: x, y, z axis, position), last base
     // d3_bone_f: place now, last place (24 floats per bone). d3_bone: parent, valid, visible
     // d3_anim: per model 6 x (kind as 4 letters, file, index, frames), d3_anim_f: 6 x (frame, last frame, weight)
@@ -336,7 +343,7 @@ static void pack_3d(LinkFrame *f, const gfx3d_list *l) {
     float *af = floats(f, "d3_anim_f", l->model_count * 18);
     for (int i = 0; m && mk && mf && a && af && i < l->model_count; i++, m += 12, mf += 24) {
         const gfx3d_model &q = l->model[i];
-        const int32_t row[12] = {q.file, q.index, (int32_t) q.object, q.object_kind, q.part, q.is_new, q.first_bone, q.bone_count, q.anim_count, q.bone_scaling, q.camera, 0};
+        const int32_t row[12] = {q.file, q.index, (int32_t) q.object, q.object_kind, q.part, q.is_new, q.first_bone, q.bone_count, q.anim_count, q.bone_scaling, q.camera, q.paint};
         memcpy(m, row, sizeof row);
         mk[i] = (int64_t) q.key;
         memcpy(mf, q.base, 48);
@@ -537,6 +544,23 @@ static void pack_carry(LinkFrame *f) {
         }
 }
 
+// coop_who: the players of the campaign together, 4 numbers each: object, player (0 to 3), power, 1 = he plays. Missing = a game for one.
+static void pack_who(LinkFrame *f) {
+    if (!coop_campaign()) return;
+    static ActorStep now;
+    int32_t row[COOP_MAX_PLAYERS * 4];
+    int n = 0;
+    for (int i = 0, many = actors_read(&now); i < many && n < COOP_MAX_PLAYERS * 4; i++) {
+        const ActorRecord &a = now.actor[i];
+        if (!a.slot) continue;
+        const int32_t q[4] = {(int32_t) a.id, a.slot - 1, a.power, coop_player_plays(coop_player_object(a.slot - 1))};
+        memcpy(row + n, q, sizeof q);
+        n += 4;
+    }
+    if (n)
+        if (int32_t *o = ints(f, "coop_who", n)) memcpy(o, row, (size_t) n * 4);
+}
+
 // deluxe: rows of 3, see deluxe_list. Missing = Vanilla.
 static void pack_deluxe(LinkFrame *f) {
     int32_t row[64 * 3];
@@ -586,7 +610,7 @@ void host_lists_pack(LinkFrame *f, uint32_t want) {
     // core: 1 = the game has left for its title and the menu takes over; number of these lists
     ++list_number;
     if (int32_t *o = ints(f, "core", 2)) o[0] = core_left(), o[1] = (int32_t) list_number;
-    if (want & LINK_LIST_3D) pack_carry(f);
+    if (want & LINK_LIST_3D) pack_carry(f), pack_who(f);
     pack_deluxe(f);
     if (want & LINK_LIST_WIDE) {
         if (const WideFrame *w = wide_frame()) pack_wide(f, w);

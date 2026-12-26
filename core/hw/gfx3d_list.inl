@@ -125,6 +125,7 @@ void track_model(Track &l) {
     m.object = s.object;
     m.kind = s.object_kind;
     m.part = (u16) part;
+    m.paint = (u8) hw_paint;
     m.cam = track_camera(l);
     m.base = g_track.pos;
     m.info.file = m.info.index = -1;
@@ -938,6 +939,7 @@ void export_models(const List &l, const List *before) {
         o.camera = (s16) m.cam;
         o.is_new = !old;
         o.bone_scaling = m.info.bone_scaling;
+        o.paint = m.paint;
         o.first_bone = ls.bone.n;
         o.bone_count = m.info.node_count;
         for (int k = 0; k < m.info.node_count; k++) {

@@ -240,7 +240,7 @@ func game_running() -> bool:
 	return view.game != null
 
 
-## Starts file 0 to 2 of a game with Mario (0) or Luigi (1), straight to the world map when the core can do that.
+## Starts file 0 to 2 of a game with Mario (0), Luigi (1) or 2 to 4 players, straight to the world map when the core can do that.
 func start_file(mode: String, file: int, player: int) -> void:
 	UiSettings.put("file", file)
 	UiSettings.put("who", player)
@@ -545,12 +545,12 @@ func _read_pads() -> void:
 		_prompt_kind = kind
 		UiPrompt.override = UiPads.words(kind)
 	if view.game == null or stack.size() > 0:
-		_extra = 15        # what is held while a menu closes does nothing yet
+		_extra = UiPads.ALL        # what is held while a menu closes does nothing yet
 		return
 	var many := view.many.visible
 	if many:
 		view.hands = UiPads.hands(view.many.players())
-	var now := UiPads.held(view.sub_visible() or many, view.st.a_touches()) & (UiPads.MENU if many else -1)
+	var now := UiPads.held(view.sub_visible() or many, view.st.a_touches(), online_with != null and view.st.here < 2) & (UiPads.MENU if many else -1)
 	if _wait_release:
 		_extra &= now
 		return
@@ -561,20 +561,11 @@ func _read_pads() -> void:
 	if down & UiPads.MENU and view.hud.picking < 0:
 		open_menu()
 		return
-	if down & UiPads.TOUCH:
-		if view.hud.picking >= 0:
-			view.pick(false)
-		else:
-			view.touch_button(true)
-	elif up & UiPads.TOUCH:
-		view.touch_button(false)
-	if down & UiPads.TOUCH_2:
-		if view.hud.picking >= 0:
-			view.pick(false)
-		else:
-			view.touch_button(true, 1)
-	elif up & UiPads.TOUCH_2:
-		view.touch_button(false)
+	for who in UiPads.ITEMS.size():
+		if down & UiPads.ITEMS[who]:
+			if view.hud.picking >= 0: view.pick(false)
+			else: view.touch_button(true, who)
+		elif up & UiPads.ITEMS[who]: view.touch_button(false)
 	if down & UiPads.PEEK and view.hud.picking < 0:
 		_peek()
 
@@ -587,7 +578,7 @@ func _devices_changed() -> void:
 		var name: String = _pads[id]
 		_pads.erase(id)
 		nav.clear()            # what it held is not held any more
-		if view.game and not (online_with and view.many.visible):       # the others at this PC play on: the match does not wait
+		if view.game and not (online_with and (view.many.visible or view.st.here > 1)):       # the others at this PC play on: the match does not wait
 			open_menu()
 		toast(UiText.t("pad.gone") % name)
 

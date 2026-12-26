@@ -82,7 +82,7 @@ func step(core: RefCounted, volume: float) -> void:
 	for i in range(0, l.size() - 2, 3):
 		if l[i] == 3: now[l[i + 2] >> 4 & 15] = [l[i + 2] & 15, l[i + 2] >> 8]
 		elif l[i] == 4: _single(l[i + 1], l[i + 2], volume)
-	for slot in 2:
+	for slot in 4:
 		var is_now: Array = now.get(slot, [Move.NONE, 0])
 		var had: Array = _moves.get(slot, [Move.NONE, 0, null, 0])
 		var began: int = _step - int(is_now[1])
@@ -91,7 +91,7 @@ func step(core: RefCounted, volume: float) -> void:
 			if had[0] == Move.DRILL and is_now[0] == Move.NONE: play("SE_PLY_PRPL_LETDOWN_FAST_LAND", volume)
 			if is_now[0] == Move.FLY:
 				play("SE_PLY_PRPL_JUMP", volume)
-				play("SE_VOC_LU_PRPL_JUMP" if slot == 1 else "SE_VOC_MA_PRPL_JUMP", volume)
+				play("SE_VOC_LU_PRPL_JUMP" if slot & 1 else "SE_VOC_MA_PRPL_JUMP", volume)
 			elif not GOES_ON.has(is_now[0]):
 				for n: String in STARTS.get(is_now[0], []): play(n, volume)
 			had = [is_now[0], began, null, _step]

@@ -288,6 +288,7 @@ func arrange() -> void:
 	hud.how = place.hud
 	hud.area = place.area
 	hud.gap = place.gap
+	hud.room = HudDs.free_place(size, place.main, place.sub, st.crew.size()) if place.hud == "none" and not own and st.crew.size() > 2 else Rect2()
 	hud.below = place.sub if over_it and not pipes else Rect2()
 	hud.taken = 18.0 * place.main.size.y / maxf(1.0, sa.y) if st.hud_in_picture and not own else 0.0
 	hud.counters = own or not st.hud_in_picture
@@ -401,8 +402,8 @@ func _process(_delta: float) -> void:
 func refresh() -> void:
 	hud.friend = game.connection()
 	var old := st.reserve
-	st.me = game.own_place()
-	st.pair = game.two_here()
+	st.me = game.first_player()
+	st.here = game.players_here()
 	var ev := st.update(game.state())
 	var words: String = hud.friend.get("message", "") if many.visible or not hud.shown() else ""
 	if words != _told:
@@ -423,7 +424,7 @@ func refresh() -> void:
 	bottom.texture = game.sub_picture() if follow else game.main_picture()
 	if lies_over(): _look_below()
 	else: see = 0.0
-	var key := "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [lies_over(), game.draws_itself(), st.sub, st.mic, peek, size, game.main_size(), st.hud_in_picture, game.main_on_top(), side_paper()]
+	var key := "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [lies_over(), game.draws_itself(), st.sub, st.mic, peek, size, game.main_size(), st.hud_in_picture, game.main_on_top(), side_paper(), st.crew.size()]
 	if key != _key:
 		_key = key
 		arrange()
@@ -509,12 +510,12 @@ func push_pointer(v: Vector2, delta: float) -> void:
 
 
 ## The one Touch button: uses the item in a level, opens the world list on the map, presses the pointer elsewhere.
-## who: the player whose controller it was, when two play on this PC.
+## who: the player whose controller it was, when several play on this PC, 0 to 3.
 func touch_button(down: bool, who := 0) -> void:
 	if not down:
 		pointer_down = false
 		return
-	if sub_visible():
+	if sub_visible() and not (st.scene == "level" and st.sub == "panel" and (who > 0 or st.crew.size() > 2)):      # there is one pointer, but everybody has an item
 		pointer_down = true
 		pointer_seen = now
 	elif st.scene == "level":
@@ -581,8 +582,10 @@ func click(px: Vector2, down: bool) -> void:
 		mouse_down = true
 		return
 	var a := hud.area_at(px)
-	if a == "item" or a == "item2":
-		tap(HudView.ITEM_SPOT, int(a == "item2"))
+	if a.begins_with("item"):               # "item", "item2" ...: of the players in st.crew
+		var n := maxi(int(a.trim_prefix("item")) - 1, 0)
+		var who: int = st.crew[n].mine if n < st.crew.size() else 0
+		if who >= 0: tap(HudView.ITEM_SPOT, who)
 	elif a == "worlds":
 		pick(hud.picking < 0)
 	elif a.begins_with("world"):

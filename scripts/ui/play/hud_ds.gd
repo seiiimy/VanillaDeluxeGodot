@@ -25,31 +25,63 @@ static func level(d: MenuDraw, area: Rect2, p: float, hud: HudView) -> void:
 		if st.battle.is_empty():
 			MenuDsParts.put(d, "clock", right + Vector2(-CLOCK, 0) * p, p)
 			MenuDsParts.number(d, st.time, 3, right + Vector2(-TIME, 0) * p, p)
-	_lives(d, left + Vector2(13, SECOND) * p, p, st)
+	_lives(d, left + Vector2(13, SECOND) * p, p, hud, _face_step(area, p, st.crew.size()))
 	if st.battle.is_empty(): _stars(d, right + Vector2(-14.0, SECOND + 9.0) * p, p, hud)
 	else: _battle(d, right + Vector2(-14.0, 9.0) * p, p, st)
 	if st.has_course():
 		_name(d, Vector2(left.x + 13.0 * p, area.end.y - 41.0 * p), p, st)
 		_road(d, Vector2(left.x + 13.0 * p, area.end.y - 20.0 * p), p, hud)
 	var middle := Vector2(area.get_center().x, area.position.y + 19.0 * p)
-	if st.second.is_empty(): _item(d, middle, p, hud, 0)
-	else:
-		_item(d, middle - Vector2(18.0 * p, 0), p, hud, 0)
-		_item(d, middle + Vector2(18.0 * p, 0), p, hud, 1)
+	var n := maxi(1, st.crew.size())
+	var step := 36.0
+	if n > 2:                            # between the lives and the Star Coins. In a narrow picture they are smaller
+		var from := 60.0 + (n - 1) * _face_step(area, p, n)
+		var to := area.size.x / p - 68.0
+		step = minf(36.0, (to - from) / n)
+		middle.x = area.position.x + clampf(area.size.x / p / 2.0, from + step * n / 2.0, to - step * n / 2.0) * p
+	for i in n: _item(d, middle + Vector2((i - (n - 1) / 2.0) * step * p, 0), p, hud, i, step / 36.0)
+
+
+## Both screens are shown, and the lower one of the DS has a place for one item only: a ring for each player in the free part of the window.
+static func boxes(d: MenuDraw, room: Rect2, hud: HudView) -> void:
+	var n := hud.st.crew.size()
+	var row := room.size.x >= room.size.y
+	var cell := minf(room.size.x / n, room.size.y) if row else minf(room.size.x, room.size.y / n)
+	var p := minf(cell / 40.0, 5.0)            # a ring is 32 dots, and his face stands beside it
+	for i in n:
+		var step := (i - (n - 1) / 2.0) * p * 40.0
+		_item(d, room.get_center() + (Vector2(step, 0) if row else Vector2(0, step)), p, hud, i)
+
+
+## The larger free place beside the lower screen: below it, or at its side.
+static func free_place(view: Vector2, main: Rect2, sub: Rect2, n: int) -> Rect2:
+	var best := Rect2()
+	var size := 0.0
+	var all := main.merge(sub)
+	for r: Rect2 in [Rect2(sub.position.x, sub.end.y, sub.size.x, view.y - sub.end.y), Rect2(sub.end.x, sub.position.y, view.x - sub.end.x, sub.size.y),
+			Rect2(all.position.x, all.end.y, all.size.x, view.y - all.end.y), Rect2(0, all.position.y, all.position.x, all.size.y)]:
+		if r.size.x <= 0.0 or r.size.y <= 0.0 or r.grow(-1).intersects(main) or r.grow(-1).intersects(sub): continue
+		var cell := maxf(minf(r.size.x / n, r.size.y), minf(r.size.x, r.size.y / n))
+		if cell > size + 1.0:
+			size = cell
+			best = r
+	return best if size >= 30.0 else Rect2()
+
+
+static func _face_step(area: Rect2, p: float, n: int) -> float: return 13.0 if n > 2 and area.size.x / p < 300.0 else 18.0
 
 
 ## A face with the left upper corner of its 24 x 24 dots at a place.
-static func _face(d: MenuDraw, who: int, corner: Vector2, p: float) -> void:
-	MenuDsParts.put(d, "head%d" % who, corner + MenuDsParts.middle("head0") * p, p)
+static func _face(d: MenuDraw, who: int, corner: Vector2, p: float, look := 0, mod := Color.WHITE) -> void:
+	MenuDsParts.put(d, PlayerLook.marked("head%d" % who, look), corner + MenuDsParts.middle("head0") * p, p, mod)
 
 
 ## at: the corner of the line. Cross and number stand below those of the coins.
-static func _lives(d: MenuDraw, at: Vector2, p: float, st: GameState) -> void:
-	var step := 0.0
-	_face(d, st.character, at + Vector2(-5.0, -3.0) * p, p)
-	if not st.second.is_empty():
-		step = 18.0
-		_face(d, st.second.character, at + Vector2(-5.0 + step, -3.0) * p, p)
+static func _lives(d: MenuDraw, at: Vector2, p: float, hud: HudView, each := 18.0) -> void:
+	var st := hud.st
+	var step := each * maxi(0, st.crew.size() - 1)
+	if st.crew.is_empty(): _face(d, st.character, at + Vector2(-5.0, -3.0) * p, p, st.look)
+	for i in st.crew.size(): _face(d, st.crew[i].character, at + Vector2(-5.0 + i * each, -3.0) * p, p, st.crew[i].look, hud._dim(i))
 	MenuDsParts.put(d, "times", at + Vector2(TIMES.x - COIN.x + step, 0) * p, p)
 	MenuDsParts.number(d, st.lives, 2, at + Vector2(COINS.x - COIN.x + step, 0) * p, p)
 
@@ -90,14 +122,14 @@ static func _road(d: MenuDraw, at: Vector2, p: float, hud: HudView) -> void:
 	if st.alive or fmod(hud.now, 8 * HudView.FRAME) >= 4 * HudView.FRAME:
 		var x := 4.0 + 212.0 * clampf(st.progress, 0.0, 1.0)
 		MenuDsParts.put(d, "arrow", at + Vector2(x, 6.0) * q, q)
-		_face(d, st.character, at + Vector2(x - 11.0, -18.0) * q, q)
+		_face(d, st.character, at + Vector2(x - 11.0, -18.0) * q, q, st.look)
 
 
 ## The ring with the item that is kept. It grows, wobbles and flies up exactly as the game moves it.
-static func _item(d: MenuDraw, m: Vector2, p: float, hud: HudView, who: int) -> void:
+static func _item(d: MenuDraw, m: Vector2, p: float, hud: HudView, who: int, size := 1.0) -> void:
 	var st := hud.st
-	var q := p * HALF
-	var what: int = st.reserve if who == 0 else st.second.reserve
+	var q := p * HALF * size
+	var what: int = st.reserve if st.crew.is_empty() else st.crew[who].reserve
 	MenuDsParts.put(d, "ring", m, q)
 	if what == 0: MenuDsParts.put(d, "none", m, q)
 	if what > 0 and d.ci:
@@ -111,10 +143,8 @@ static func _item(d: MenuDraw, m: Vector2, p: float, hud: HudView, who: int) -> 
 			d.ci.draw_set_transform(m + Vector2(0, up) * q, turn)
 			MenuDsParts.put(d, "item%d" % what, Vector2.ZERO, q * g)
 			d.ci.draw_set_transform(Vector2.ZERO)
-	if not st.second.is_empty():
-		var face: int = st.character if who == 0 else st.second.character
-		_face(d, face, m + Vector2(-38.0, -36.0) * q, q)
-	hud.areas["item" if who == 0 else "item2"] = Rect2(m - Vector2(32, 32) * q, Vector2(64, 64) * q)
+	if not st.crew.is_empty(): _face(d, st.crew[who].character, m + Vector2(-38.0, -36.0) * q, q, st.crew[who].look, hud._dim(who))
+	hud.areas["item" if who == 0 else "item%d" % (who + 1)] = Rect2(m - Vector2(32, 32) * q, Vector2(64, 64) * q)
 
 
 static func map(d: MenuDraw, area: Rect2, p: float, hud: HudView) -> void:
@@ -125,7 +155,7 @@ static func map(d: MenuDraw, area: Rect2, p: float, hud: HudView) -> void:
 		var spot := hud.below.position + Vector2(HudView.WORLD_SPOTS[hud.picking]) * q
 		MenuDsParts.put(d, "arrow", spot + Vector2(0, -34.0 - 3.0 * absf(sin(hud.now * 5.0))) * q, q)
 		return
-	_lives(d, Vector2(area.end.x - 58.0 * p, area.position.y + 5.0 * p), p, hud.st)
+	_lives(d, Vector2(area.end.x - 58.0 * p, area.position.y + 5.0 * p), p, hud)
 	if hud.friend.is_empty() or hud.friend.get("message", "") == "":
 		var word := UiText.t("hud.worlds")             # the button that opens the list of the worlds
 		var k := p * 192.0 / MenuDraw.H

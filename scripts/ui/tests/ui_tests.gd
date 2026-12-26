@@ -54,7 +54,7 @@ func _ready() -> void:
 	for t in [_texts, _settings, _rom_files, _rom_versions, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen]:
 		part = t.get_method()
 		t.call()
-	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _consoles, _versus_here, _microphone, _styles_flow]:
+	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _four_players, _hud_together, _consoles, _versus_here, _microphone, _styles_flow]:
 		part = t.get_method()
 		if OS.get_environment("VD_ONLY") == "" or part in OS.get_environment("VD_ONLY").split(",") or OS.get_environment("VD_ONLY").begins_with("-") and not part in OS.get_environment("VD_ONLY").trim_prefix("-").split(","):
 			await t.call()
@@ -601,7 +601,7 @@ func _layout() -> void:
 				var n := "%s %s%s" % [name, v, " without ROM" if own else ""]
 				ok(s.V.x >= 1279.9 and s.V.y >= 719.9, "%s has %s units" % [n, s.V])
 				if s is MainMenu:
-					for i in {"game": 4, "files": 3, "player": 2, "online": 4, "look": 6}.get(name, 1):
+					for i in {"game": 4, "files": 3, "player": 5, "online": 4, "look": 6}.get(name, 1):
 						s._hover(i)
 						s.now += 9.0
 						_check_screen(s, "%s, choice %d" % [n, i])
@@ -664,6 +664,64 @@ func _hud_layout() -> void:
 							ok(not main.grow(-1).intersects(h.areas[name]), "%s: %s covers the picture" % [n, name])
 					for name in h.areas:
 						ok(Rect2(Vector2.ZERO, v).encloses(h.areas[name]), "%s: place %s inside %s" % [n, name, h.areas[name]])
+
+
+## Players of the campaign together, as the core tells them (core/platform/sys_state.cpp).
+static func _players(n: int) -> Array:
+	return range(n).map(func(i: int) -> Dictionary: return {"slot": i, "x": i * 65536, "y": 0, "power": i, "reserve": i + 1, "character": i & 1, "box_kind": 0, "ready": true,
+		"look": maxi(0, i - 1), "facing": 0, "animation": 0, "plays": i != 2, "returns": i == 2})
+
+
+## Two, three and four in one picture: lives once with everybody's face, a box for each with his item, and nothing on top of anything.
+func _hud_together() -> void:
+	_fake_input()
+	fake.names = ["Xbox Controller", "PS5 Controller", "Xbox Controller"]
+	for v: Vector2i in SIZES:
+		for wide in [false, true]:
+			await _make(v, "level", wide)
+			for n in [2, 3, 4]:
+				CoreInput.shared().party = n
+				game.d.players = _players(n)
+				game.d.together = n
+				await frames(2)
+				var h := app.view.hud
+				h.now += 9.0
+				var what := "%s%s %s, %d players" % [v, " wide" if wide else "", h.how, n]
+				eq(app.view.st.crew.map(func(q: Dictionary) -> Array: return [q.slot, q.character, q.look, q.reserve, q.mine]), range(n).map(func(i: int) -> Array: return [i, i & 1, maxi(0, i - 1), i + 1, i]), what + ": who is shown")
+				var d := MenuDraw.recorder(1.0)
+				h.draw_with(d)
+				_check_texts(d, h.area, what)
+				eq(d.texts.filter(func(t: Dictionary) -> bool: return t.text in ["x05", "05"]).size(), 1, what + ": the lives stand there once")
+				_check_boxes(h, n, Rect2(Vector2.ZERO, v), what)
+				if h.how == "side":
+					for a: String in h.areas: ok(not (app.view.place.main as Rect2).grow(-1).intersects(h.areas[a]), "%s: %s covers the picture" % [what, a])
+				for t: Dictionary in d.texts:          # the names of the buttons stand below the boxes, everything else beside them
+					for a: String in h.areas: ok(not (h.areas[a] as Rect2).grow(-2).intersects((t.px as Rect2).grow(-2)), "%s: '%s' lies on %s" % [what, t.text, a])
+				# The display of the style Original Widescreen: at least 256 dots wide, as wide as the window allows
+				var p := v.y / 192.0
+				var area := Rect2(Vector2.ZERO, Vector2(clampf(v.x, 256.0 * p, 448.0 * p), v.y))
+				h.areas.clear()
+				HudDs.level(MenuDraw.recorder(1.0), area, p, h)
+				_check_boxes(h, n, area, what + ", DS")
+				if n > 2:
+					ok(h.areas["item"].position.x / p > 58.0 + (n - 1) * HudDs._face_step(area, p, n), what + ", DS: the boxes are right of the lives")
+					ok(h.areas["item%d" % n].end.x < area.end.x - 66.0 * p, what + ", DS: and left of the Star Coins")
+					if wide: continue
+					for layout in [1, 2, 3]:                # both screens: the boxes stand beside them
+						UiSettings.put("layout", layout)
+						await frames(2)
+						h.draw_with(MenuDraw.recorder(1.0))
+						_check_boxes(h, n, Rect2(Vector2.ZERO, v), "%s, screens %d" % [what, layout])
+						for a: String in h.areas: ok(not (h.areas[a] as Rect2).intersects(app.view.place.main) and not (h.areas[a] as Rect2).intersects(app.view.place.sub), "%s, screens %d: %s covers a screen" % [what, layout, a])
+					UiSettings.put("layout", 0)
+	CoreInput.shared().party = 1
+
+
+func _check_boxes(h: HudView, n: int, all: Rect2, what: String) -> void:
+	var boxes: Array = range(n).map(func(i: int) -> Rect2: return h.areas.get("item" if i == 0 else "item%d" % (i + 1), Rect2()))
+	for i in n:
+		ok(boxes[i].has_area() and all.encloses(boxes[i]), "%s: box %d inside: %s" % [what, i + 1, boxes[i]])
+		for k in i: ok(not boxes[i].intersects(boxes[k]), "%s: boxes %d and %d overlap" % [what, i + 1, k + 1])
 
 
 # --- Flows --------------------------------------------------------------------------------------
@@ -1069,7 +1127,7 @@ func _two_players() -> void:
 	CoreInput.shared().party = 2
 	game.d.players = [{"slot": 0, "x": 0, "y": 0, "power": 0, "reserve": 1, "character": 0, "ready": true}, {"slot": 1, "x": 0, "y": 0, "power": 0, "reserve": 2, "character": 1, "ready": true}]
 	await frames(3)
-	eq([app.view.st.character, app.view.st.reserve, app.view.st.second.get("character"), app.view.st.second.get("reserve")], [0, 1, 1, 2], "the HUD knows the item of each player")
+	eq([app.view.st.character, app.view.st.reserve, app.view.st.crew.map(func(q: Dictionary) -> Array: return [q.character, q.reserve])], [0, 1, [[0, 1], [1, 2]]], "the HUD knows the item of each player")
 	var h := app.view.hud
 	h.draw_with(MenuDraw.recorder(1.0))
 	ok(h.areas.has("item") and h.areas.has("item2") and not h.areas["item"].intersects(h.areas["item2"]), "two boxes side by side")
@@ -1091,11 +1149,11 @@ func _two_players() -> void:
 	eq(game.touches, [HudView.ITEM_SPOT + Vector2i(256, 0)] as Array[Vector2i], "a click on the second box, too")
 	# Online: the guest sees himself, and only one box
 	CoreInput.shared().party = 1
-	app.view.st.pair = false
+	app.view.st.here = 1
 	app.view.st.me = 1
 	game.d.players[1].reserve = 2
 	app.view.st.update(game.state())
-	eq([app.view.st.character, app.view.st.reserve, app.view.st.second.is_empty()], [1, 2, true], "the guest's HUD shows Luigi and his item")
+	eq([app.view.st.character, app.view.st.reserve, app.view.st.crew.is_empty()], [1, 2, true], "the guest's HUD shows Luigi and his item")
 	await frames(2)
 	ok(app.stack.is_empty(), "the game runs")
 	fake.names = ["Xbox Controller"]
@@ -1871,6 +1929,92 @@ func _options_few() -> void:
 	pad(JOY_BUTTON_A)
 	ok(UiSettings.num("more") == 0 and m.row == m._rows_of(0).size() - 1, "and hides it again")
 	UiSettings.put("more", 1)
+
+
+## Three and four on this PC: the page Choose a Player, everybody's own item button, and controllers that go and come back.
+func _four_players() -> void:
+	_fake_input()
+	fake.names = ["Xbox Controller"]
+	await _make(Vector2i(1920, 1080), "level")
+	app.leave_game()
+	app.show_only(MainMenu.at_state(MainMenu.S.WITH))
+	await frames(2)
+	_menu()._hover(2)
+	_menu()._accept()
+	_menu()._accept()
+	eq([_menu().state, _menu().sel], [MainMenu.S.PLAYER, 2], "Co-op leads to Choose a Player, with two players chosen")
+	var said := func() -> Array:
+		var d := MenuDraw.recorder(1.0)
+		_menu().now += 9.0
+		_menu().draw_with(d)
+		return d.texts.map(func(t: Dictionary) -> String: return t.text)
+	var nobody := UiText.t("menu.nopad")
+	for n in [2, 3, 4]:
+		eq(_menu().sel, n, "one step to the right for each player more")
+		var words: Array = said.call()
+		for p in n: ok(("%dP" % (p + 1)) in words, "%d players: the number of player %d" % [n, p + 1])
+		ok(not ("%dP" % (n + 1)) in words, "and no more than that")
+		eq([words.count(CoreInput.shared().devices[-1].name), words.count(UiText.t("menu.keys")), words.count(nobody)], [1, 1, n - 2], "%d players: the controller, the keyboard, and who still needs one" % n)
+		if n < 4: key(KEY_RIGHT)
+	fake.names = ["Xbox Controller", "PS5 Controller", "Xbox Controller"]
+	await frames(3)
+	eq((said.call() as Array).count(nobody), 0, "with three controllers and the keyboard everybody can play")
+	key(KEY_ENTER)
+	await _hold_frames()
+	eq([game.opened, UiSettings.num("who")], [[UiSettings.num("file"), 4], 4], "4 Players starts the file with four")
+	CoreInput.shared().party = 4            # CorePlayer.start_file does these two
+	CoreInput.shared().keep_seats(true)
+	game.show_scene("level")
+	game.d.players = _players(4)
+	game.d.together = 4
+	await frames(3)
+	eq(app.view.st.crew.map(func(q: Dictionary) -> int: return q.mine), [0, 1, 2, 3], "all four sit here")
+	for i in 3:
+		game.touches.clear()
+		fake.down["%d b8" % i] = true
+		await frames(2)
+		fake.down.clear()
+		await _hold_frames()
+		eq(game.touches, [HudView.ITEM_SPOT + Vector2i(256 * i, 0)] as Array[Vector2i], "the button of controller %d uses the item of player %d" % [i + 1, i + 1])
+	var h := app.view.hud
+	h.draw_with(MenuDraw.recorder(1.0))
+	for i in 4:
+		game.d.players = _players(4)
+		game.touches.clear()
+		click((h.areas["item" if i == 0 else "item%d" % (i + 1)] as Rect2).get_center())
+		await _hold_frames()
+		eq(game.touches, [HudView.ITEM_SPOT + Vector2i(256 * i, 0)] as Array[Vector2i], "a click on box %d is a touch of player %d" % [i + 1, i + 1])
+	# Somebody is gone between two places of a level for a moment
+	game.d.players = [_players(4)[0], _players(4)[1], _players(4)[3]]
+	await frames(2)
+	eq(app.view.st.crew.map(func(q: Dictionary) -> int: return q.slot), [0, 1, 2, 3], "his box stays")
+	# Controllers go and come: nobody gets another figure
+	var input := CoreInput.shared()
+	var who := func() -> Array: input.poll(); return input.devices.map(func(d: CoreDevice) -> Array: return [d.index, input.seat(d)])
+	eq(who.call(), [[-1, 3], [0, 0], [1, 1], [2, 2]], "three controllers and the keyboard")
+	fake.names = ["Xbox Controller", "PS5 Controller"]
+	eq(who.call(), [[-1, 3], [0, 0], [1, 1]], "the third one is gone, the others keep their figures")
+	await frames(3)
+	ok(app.top() is PauseScreen, "and the game waits")
+	app.resume()
+	fake.names = ["Xbox Controller", "PS5 Controller", "Switch Pro Controller"]
+	eq(who.call(), [[-1, 3], [0, 0], [1, 1], [2, 2]], "another controller takes the empty place")
+	input.keep_seats(false)
+	input.party = 1
+	# Online: 2 players at the first PC, 2 at this one. Everybody sees all four, and only the own ones have a button here
+	app.view.st.me = 2
+	app.view.st.here = 2
+	game.d.players = _players(4)
+	app.view.st.update(game.state())
+	eq([app.view.st.character, app.view.st.look, app.view.st.reserve], [0, 1, 3], "the second PC begins with player 3")
+	eq(app.view.st.crew.map(func(q: Dictionary) -> int: return q.mine), [-1, -1, 0, 1], "players 3 and 4 sit here")
+	app.view.st.me = 1
+	app.view.st.here = 1
+	game.d.players = _players(3)
+	game.d.together = 3
+	app.view.st.update(game.state())
+	eq(app.view.st.crew.map(func(q: Dictionary) -> int: return q.mine), [-1, 0, -1], "three PCs: also there everybody is shown")
+	app.leave_game()
 
 
 ## Minigames with several players at one PC: seats, who sits where, whose controller, and a match that goes on without one.

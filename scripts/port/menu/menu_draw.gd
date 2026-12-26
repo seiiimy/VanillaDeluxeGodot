@@ -364,7 +364,9 @@ static func _round(p: Array, r: float) -> Array:
 # --- Pictures -----------------------------------------------------------------------------------
 
 ## A picture by its Wii name: from the Wii files, or drawn at `px_h` pixels height by menu_icons.gd.
+## "name#1" and "name#2": in the colours of player 3 and 4, see PlayerLook.
 static func pic(name: String, px_h: int) -> Texture2D:
+	if PlayerLook.MARK in name: return PlayerLook.texture(pic(PlayerLook.bare(name), px_h), PlayerLook.look_in(name))
 	if skin == "wiiu":
 		var own := MenuSkinWiiu.pic(name)
 		if own: return own
@@ -396,6 +398,7 @@ static func pic(name: String, px_h: int) -> Texture2D:
 
 ## Width of a picture for a height.
 static func icon_w(name: String, h: float) -> float:
+	name = PlayerLook.bare(name)
 	if skin == "wiiu":
 		var own := MenuSkinWiiu.pic(name)
 		if own: return h * own.get_width() / own.get_height()
@@ -412,11 +415,13 @@ static func icon_w(name: String, h: float) -> float:
 ## Draws a picture around a point, `h` units high. `squeeze`: 0..1 of its width, for turning coins.
 func icon(name: String, at: Vector2, h: float, mod := Color.WHITE, squeeze := 1.0) -> void:
 	if ci == null:
-		jobs["i|%s|%d" % [name, maxi(4, roundi(h * k))]] = [name, maxi(4, roundi(h * k))]
+		var plain := PlayerLook.bare(name)
+		jobs["i|%s|%d" % [plain, maxi(4, roundi(h * k))]] = [plain, maxi(4, roundi(h * k))]
 		return
 	var t := pic(name, maxi(4, roundi(h * k)))
 	if t == null:
 		return
+	name = PlayerLook.bare(name)
 	var s := Vector2(icon_w(name, h) * squeeze, h)
 	var r := px(Rect2(at - s / 2.0, s))
 	if snap and squeeze == 1.0 and zoom == 1.0:

@@ -109,9 +109,10 @@ static func put(d: MenuDraw, what: String, at: Vector2, size: Vector2, mod := Co
 const FACE := [Vector2(57, 57), Vector2(50, 60)]
 
 
-static func _face(d: MenuDraw, who: int, at: Vector2) -> void:
-	put(d, "hud_face%d" % who, at + Vector2(0, who), FACE[who])
-	put(d, "hud_face%d" % who, at + Vector2(0, who - 2), FACE[who])
+static func _face(d: MenuDraw, who: int, at: Vector2, look := 0, s := 1.0, mod := Color.WHITE) -> void:
+	var n := PlayerLook.marked("hud_face%d" % who, look)
+	put(d, n, at + Vector2(0, who), FACE[who] * s, mod)
+	put(d, n, at + Vector2(0, who - 2), FACE[who] * s, mod)
 
 
 # --- Level --------------------------------------------------------------------------------------
@@ -121,11 +122,15 @@ static func level(d: MenuDraw, v: Vector2, hud: HudView) -> void:
 	var side := hud.how == "side"
 	var x := -30.0 if side else 0.0                                 # beside a 4:3 picture there is less room
 	var y := hud.taken / d.k if not hud.counters and not side else 0.0
-	_face(d, st.character, Vector2(x + 76, y + 61 - hud._pop(hud.life_at) * 7.0))
 	var both := 0.0
-	if not st.second.is_empty():                                    # one supply of lives for the two
-		both = 44.0
-		_face(d, st.second.character, Vector2(x + 76 + both, y + 61 - hud._pop(hud.life_at) * 7.0))
+	if st.crew.is_empty(): _face(d, st.character, Vector2(x + 76, y + 61 - hud._pop(hud.life_at) * 7.0), st.look)
+	elif side and st.crew.size() > 2:                               # there the number stands below them
+		for i in st.crew.size(): _face(d, st.crew[i].character, Vector2(x + 72 + i * 30.0, y + 58 - hud._pop(hud.life_at) * 7.0), st.crew[i].look, 0.62, hud._dim(i))
+		both = -30.0
+		y += 42.0
+	else:
+		both = 44.0 * (st.crew.size() - 1)                          # one supply of lives for all
+		for i in st.crew.size(): _face(d, st.crew[i].character, Vector2(x + 76 + i * 44.0, y + 61 - hud._pop(hud.life_at) * 7.0), st.crew[i].look, 1.0, hud._dim(i))
 	say(d, "title", "\u00d7", Vector2(x + 93 + both, y + 67), NUMBER)
 	say(d, "number", "%02d" % st.lives, Vector2(x + 114 + both, y + 67), NUMBER)
 	if not st.battle.is_empty(): hud._battle(d, y + 120.0)
@@ -142,6 +147,7 @@ static func level(d: MenuDraw, v: Vector2, hud: HudView) -> void:
 		put(d, "hud_coin", Vector2(x + 76, y + row + 3), Vector2(40, 40), BLACK)
 		put(d, "hud_coin", Vector2(x + 76, y + row), Vector2(40, 40))
 		say(d, "number", "%02d" % st.coins, Vector2(x + 99, y + row + 4), Vector2(36.8, 42.0) * 0.9, GOLDEN)
+	if side and st.crew.size() > 2: y -= 42.0
 	var right := v.x - W                                            # the right side keeps its distance to the right edge
 	if hud.counters and st.battle.is_empty():
 		var hurry := st.time < 100 and st.scene == "level" and st.knows("time") and fmod(hud.now, 0.8) < 0.4
@@ -152,12 +158,7 @@ static func level(d: MenuDraw, v: Vector2, hud: HudView) -> void:
 	if side: say(d, "number", "%09d" % st.score, Vector2(right + 1250, 106), NUMBER * 0.6, PLAIN, 2, 1.2, hud._room(d) - 8.0)
 	else: say(d, "number", "%09d" % st.score, Vector2(right + (1035 if hud.counters else 1205), y + 56), NUMBER, PLAIN, 2, 2.0)
 	if st.challenge: d.info(UiText.t("hud.challenge"), Rect2(HudView.EDGE, v.y - 118, 150, 38), 0.3, MenuDraw.GOLD)
-	var low := v.y - HudView.EDGE - 88.0
-	var edge := v.x - HudView.EDGE
-	hud._item(d, Vector2(edge - 46, low))
-	if not st.second.is_empty():
-		hud._second(d, Vector2(edge - 158 if not side else edge - 46, low if not side else low - 136.0))
-		d.icon(hud._face(), Vector2(edge - 84, low - 40), 32)
+	hud._items(d, Vector2(v.x - HudView.EDGE, v.y - HudView.EDGE - 88.0))
 
 
 # --- World map ----------------------------------------------------------------------------------
@@ -197,7 +198,7 @@ static func map(d: MenuDraw, v: Vector2, hud: HudView) -> void:
 	d.rect(Rect2(x - 71, top + 5, 142, high - 10), Color8(70, 70, 70, 128))
 	_grey("window_top"); _grey("window_low")
 	MenuSkinWiiu.frame(d, "grey_window_top", "grey_window_low", Rect2(x - 74.5, top, 153, high), Color.WHITE, Color.WHITE, [], 0.5)
-	var who: String = ["im_marioIcon_01", "im_luijiIcon_01"][st.character]
+	var who: String = hud._face()
 	put(d, who, Vector2(x - 35, top + 40), Vector2(50.4, 50.4), Color(0, 0, 0, 0.5))
 	put(d, who, Vector2(x - 35, top + 38), Vector2(50.4, 50.4))
 	say(d, "number", "\u00d7", Vector2(x - 4, top + 43), NUMBER, PLAIN, 1, 0.0, 0.0, UNDER_MAP)

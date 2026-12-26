@@ -283,13 +283,12 @@ func _picture(d: MenuDraw) -> void:
 	var r := Rect2(10, 10, 620, 256)
 	d.card(r.grow(10), 26)
 	var real := MenuBack.picture_of(d, r, 1 if game == 0 else 0, UiStyles.now(), m.now)
-	m._draw_character(d, 0, Vector2(150 if game == 0 else 210, 236), 0.19, false)
-	m._draw_character(d, 1, Vector2(490 if game == 0 else 330, 236), 0.19, false)
+	for i in 2 if game == 0 else 4: m._draw_character(d, i, Vector2(150 + i * 340 if game == 0 else 90 + i * 105, 236), 0.19 if game == 0 else 0.17, false)
 	if game == 0:
 		d.text("VS", Vector2(320, 132), 1.5, [Color8(255, 246, 130), Color8(255, 120, 0)], 1, 1)
 	else:
 		if not real:
-			for n in 3: d.icon("block" if n == 1 else "brick", Vector2(446 + n * 48, 104), 48)
+			for n in 3: d.icon("block" if n == 1 else "brick", Vector2(486 + n * 48, 104), 48)
 	d.line(r.grow(10), 26, 10, Color.WHITE, Color8(222, 232, 246))
 	d.line(r, 16, 2, Color(0, 0.1, 0.3, 0.35), Color(0, 0.1, 0.3, 0.12))
 
@@ -337,10 +336,10 @@ func _code() -> void:
 
 
 func _room() -> void:
-	var many := room_mode() == "minigames"
+	var many := for_four()
 	m._header = UiText.t("online." + room_mode())
 	var all := seated()
-	for i in range(2, 4) if many else []:       # the third and the fourth player, only in the minigames
+	for i in range(2, 4) if many else []:       # the third and the fourth player
 		var more: Dictionary = all[i] if i < all.size() else {}
 		var side: float = m.V.x / 2.0 + [-628.0, 484.0][i - 2]
 		m._p(Rect2(side, BAND + 26, 144, 212), 1 + i, "", _small_card.bind(i, more), _toggle if more.get("me", false) else Callable()).sig = ["small", i, more]
@@ -400,6 +399,10 @@ func seated() -> Array[Dictionary]:
 	return out
 
 
+## Mario vs. Luigi is for two, co-op and the minigames for up to four.
+func for_four() -> bool: return room_mode() != "versus"
+
+
 ## One player more or less at this PC. The host gives the seats.
 func seats(step: int) -> void:
 	if not p.can_share():
@@ -452,7 +455,8 @@ func _small_card(d: MenuDraw, i: int, who: Dictionary) -> void:
 	if not here:
 		d.text(UiText.t("online.wait"), Vector2(72, 116), 0.3, MenuDraw.WHITE2, 1, 1, 120)
 		return
-	d.icon(["im_star_02", "im_mameKinoko_02"][i - 2], Vector2(72, 92 if who.pad == "" else 108), 74 if who.pad == "" else 52)
+	if room_mode() == "coop": m._draw_character(d, i, Vector2(72, 138), 0.13 if who.pad == "" else 0.095, false)
+	else: d.icon(["im_star_02", "im_mameKinoko_02"][i - 2], Vector2(72, 92 if who.pad == "" else 108), 74 if who.pad == "" else 52)
 	d.text(short(who.name), Vector2(72, 154), 0.3, MenuDraw.WHITE2, 1, 1, 120)
 	if who.ready:
 		d.text(UiText.t("menu.ready"), Vector2(72, 184), 0.36, MenuDraw.GREEN, 1, 1, 120)
@@ -655,9 +659,9 @@ func press_room() -> void:
 		_toggle()
 
 
-## The text for the next friend: in the minigames each one gets his own, for the first place that is free.
+## The text for the next friend: each one gets his own, for the first place that is free.
 func _invitation() -> String:
-	for n in [1, 2, 3] if room_mode() == "minigames" else [1]:
+	for n in [1, 2, 3] if for_four() else [1]:
 		if not p.members.any(func(q: Dictionary) -> bool: return q.id == str(n)):
 			return p.invitation(n)
 	return p.invitation(1)
@@ -665,7 +669,7 @@ func _invitation() -> String:
 
 ## A friend without a service can still come: the host takes answers.
 func _free() -> bool:
-	return by_text() and p.is_host() and p.players() < (4 if room_mode() == "minigames" else 2)
+	return by_text() and p.is_host() and p.players() < (4 if for_four() else 2)
 
 
 # --- The two texts of friends without a service -------------------------------------------------
@@ -822,7 +826,7 @@ func answer() -> void:
 
 
 func copy() -> void:
-	if room_mode() == "minigames" and p.is_host() and p.players() > 3:
+	if for_four() and p.is_host() and p.players() > 3:
 		UiSound.play("no")
 		m._say(UiText.t("online.full"))
 		return

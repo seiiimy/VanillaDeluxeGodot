@@ -19,9 +19,13 @@ var star_total := -1           # extra: Star Coins in hand, -1 unknown
 var progress := 0.0
 var checkpoint := -1.0         # extra: 0..1, below 0 for none
 var character := 0             # extra: 0 Mario, 1 Luigi
-var me := 0                    # co-op online: whose PC this is, 0 = player 1. Set from outside
-var pair := false              # two play on this PC. Set from outside
-var second := {}               # then player 2: {character, reserve, kind, ready}. Empty = he is not in the level
+var look := 0                  # his colours, see PlayerLook
+var me := 0                    # co-op: the first player on this PC, 0 = player 1. Set from outside
+var here := 1                  # so many play in the one picture of this PC. Set from outside
+var together := 1              # co-op: so many play, on all PCs
+## Several players whose faces and items are shown, in their order: {slot, character, look, reserve, kind, ready, plays, mine: he sits
+## at this PC, 0 to 3, else -1}. Two on two PCs see only their own, as on two consoles: then it is empty, as in a game for one.
+var crew: Array[Dictionary] = []
 var reserve := 0               # 0 none, 1 mushroom, 2 fire flower, 3 shell, 4 mini, 5 mega
 var battle: Array = []         # Mario vs. Luigi: own Big Stars, those of the other one, how many win
 var reserve_kind := 0          # Deluxe mode, which flower: 0 fire, 1 ice, 2 propeller, 3 acorn
@@ -68,21 +72,34 @@ func update(d: Dictionary) -> Array[String]:
 			star_coins[i] = i < stars.size() and bool(stars[i])
 	var players = d.get("players")
 	battle = d.battle if d.get("battle") is Array and d.battle.size() == 3 else []
-	second = {}
+	var before := crew
+	crew = []
+	look = PlayerLook.of(me)
+	together = clampi(_int(d, "together", 1), 1, 4)
 	var own := {}
 	if players is Array and players.size() > 0 and players[0] is Dictionary:
 		# Mario vs. Luigi: the own player comes first. Campaign: player 1 comes first
 		var p: Dictionary = players[me if battle.is_empty() and me < players.size() else 0]
+		for q: Variant in players if battle.is_empty() else []:
+			if q is Dictionary and _int(q, "slot", -1) == me: p = q
 		own = p
-		if pair and battle.is_empty() and players.size() > 1:
-			var q: Dictionary = players[1 - me]
-			second = {"character": clampi(_int(q, "character", 1), 0, 1), "reserve": clampi(_int(q, "reserve", 0), 0, 5), "kind": clampi(_int(q, "box_kind", 0), 0, 3), "ready": bool(q.get("ready", false))}
+		if battle.is_empty() and players.size() > 1 and (here > 1 or maxi(together, players.size()) > 2):
+			for i in players.size():
+				if not players[i] is Dictionary: continue
+				var q: Dictionary = players[i]
+				var slot := clampi(_int(q, "slot", i), 0, 3)
+				var item := clampi(_int(q, "reserve", 0), 0, 5)
+				crew.append({"slot": slot, "character": clampi(_int(q, "character", slot & 1), 0, 1), "look": PlayerLook.of(slot), "reserve": item, "kind": clampi(_int(q, "box_kind", 0), 0, 3) if item == 2 else 0,
+					"ready": bool(q.get("ready", false)), "plays": bool(q.get("plays", true)), "mine": slot - me if slot >= me and slot < me + here else -1})
+			for q in before:                    # between two places of a level somebody can be gone for a moment: his box stays
+				if q.slot < together and scene == old_scene and together > 2 and not crew.any(func(c: Dictionary) -> bool: return c.slot == q.slot): crew.append(q)
+			crew.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.slot < b.slot)
 		reserve = clampi(_int(p, "reserve", reserve), 0, 5)
 		reserve_kind = clampi(_int(p, "box_kind", 0), 0, 3) if reserve == 2 else 0
 		alive = bool(p.get("alive", alive))
 		character = clampi(_int(p, "character", character), 0, 1)
 	elif d.has("character"):   # on the map nobody stands in a level
-		character = clampi(_int(d, "character", 0), 0, 1) ^ me
+		character = clampi(_int(d, "character", 0), 0, 1) ^ (me & 1)
 	star_total = _int(d, "star_total", star_total)
 	checkpoint = _num(d, "checkpoint", -1.0)
 	paused = bool(d.get("paused", false))

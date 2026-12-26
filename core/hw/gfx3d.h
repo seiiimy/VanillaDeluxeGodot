@@ -234,6 +234,7 @@ typedef struct gfx3d_model {     // one drawing of one model
     int16_t camera;
     uint8_t is_new;              // 1: no such drawing in the last frame
     uint8_t bone_scaling;        // 0 plain, 1 Maya (parents do not scale children), 2 Softimage
+    uint8_t paint;               // hw_paint of hw.h: 1 = player 3, 2 = player 4
     float base[12], prev_base[12];  // where the game put the model, before any bone
     int32_t first_bone, bone_count; // in list.bone
     int32_t anim_count;

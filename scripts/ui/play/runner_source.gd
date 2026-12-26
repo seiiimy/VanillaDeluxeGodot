@@ -140,8 +140,9 @@ func start(mode: String, rom_path: String, host: Node) -> String:
 	player.style_requested.connect(func() -> void: if on_style.is_valid(): on_style.call())
 	player.eased.connect(func(what: String) -> void: if on_note.is_valid(): on_note.call(what))
 	if online and online.link and online.link.core:         # the room already runs in a core: the game goes on in that one
-		if player.has_method("start_online") and player.call("start_online", online.link.core, FileAccess.get_file_as_bytes(rom_path), online.own_seats()):
-			_players = online.own_seats()
+		var apart: bool = online.settings.get("mode", "") != "coop"        # co-op: everybody at this PC is in the same picture
+		if player.has_method("start_online") and player.call("start_online", online.link.core, FileAccess.get_file_as_bytes(rom_path), online.own_seats(), apart):
+			_players = online.own_seats() if apart else 1
 			if online_file >= 0:
 				var keep := online_file
 				player.online_save = func(chip: PackedByteArray) -> void: SaveVault.take_file(mode, keep, chip)
@@ -195,10 +196,6 @@ func is_versus() -> bool:
 
 func consoles() -> int:
 	return _players
-
-
-func first_player() -> int:
-	return online.own_first() if online else 0
 
 
 func console_screens(who: int) -> Array[Texture2D]:

@@ -342,7 +342,7 @@ func _has_fire(feed: HdFeed) -> bool:
 	var names := String(l.get("d3_names", "")).split("\n")
 	for i in range(0, b.size(), HdFeed.Batch.SIZE):
 		var row := b[i + HdFeed.Batch.MODEL]
-		if row < 0 or row >= names.size() or b[i + HdFeed.Batch.TEXTURE] < 0: continue
+		if row < 0 or row >= names.size() or b[i + HdFeed.Batch.TEXTURE] < 0 or l.d3_model[row * 12 + Players.PAINT] != 0: continue      # players 3 and 4 wear what the first one does
 		if not names[row].get_slice("\t", 0) in ["mario_head_cap", "luigi_head_cap"]: continue
 		var key: int = l.d3_tex[b[i + HdFeed.Batch.TEXTURE] * 3]
 		if not _fire.has(key):

@@ -5,7 +5,8 @@ class_name UiPads
 const TOUCH := 1
 const PEEK := 2
 const MENU := 4
-const TOUCH_2 := 8       # the item button of player 2, when two play on this PC
+const ITEMS := [TOUCH, 8, 16, 32]       # the same button of players 1 to 4, when several play on this PC
+const ALL := 63
 const SHORT := {"b7": "LS", "b8": "RS", "a2-": "C left", "a2+": "C right", "a3-": "C up", "a3+": "C down"}
 const KINDS := {"keys": [CoreNames.KEYBOARD], "xbox": [CoreNames.XBOX, CoreNames.GENERIC], "playstation": [CoreNames.PLAYSTATION],
 	"nintendo": [CoreNames.SWITCH, CoreNames.ADAPTER, CoreNames.GC_PAD]}
@@ -32,12 +33,12 @@ static func menu_bits() -> int:
 
 
 ## Which of the three extra buttons are held. With the pointer on screen the sticks only move it, and A also touches,
-## because minigames use no buttons.
-static func held(pointer: bool, a_touches: bool) -> int:
+## because minigames use no buttons. one: only one plays on this PC, whatever controller he takes.
+static func held(pointer: bool, a_touches: bool, one := false) -> int:
 	var out := 0
 	for d in CoreInput.shared().devices:
 		if _on(d, "use_item", pointer) or (a_touches and d.kind != CoreNames.KEYBOARD and d.action_pressed("a")):
-			out |= TOUCH if CoreInput.shared().seat(d) == 0 else TOUCH_2
+			out |= TOUCH if one else ITEMS[clampi(CoreInput.shared().seat(d), 0, 3)]
 		if _on(d, "swap_screens", pointer):
 			out |= PEEK
 		# Select does nothing in the original game, so it opens the menu while no other button is set for it.
@@ -46,7 +47,7 @@ static func held(pointer: bool, a_touches: bool) -> int:
 	return out
 
 
-## Name of the button that uses the item of a player, 0 or 1, on his own controller. Two on this PC.
+## Name of the button that uses the item of a player on this PC, 0 to 3, on his own controller.
 static func item_word(player: int) -> String:
 	for d in CoreInput.shared().devices:
 		if CoreInput.shared().seat(d) == player:

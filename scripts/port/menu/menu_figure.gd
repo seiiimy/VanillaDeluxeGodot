@@ -3,7 +3,7 @@ extends Node3D
 ## Mario or Luigi for the menus, out of the player's Wii U files, standing as in the game: his bones take their places from the waiting
 ## movement of the DS figure, exactly as LivePose does it in a level.
 ##
-##   MenuFigure.make(who)      null while the files are still being read, or when there is no such figure
+##   MenuFigure.make(who, look)      look: colours, see PlayerLook. null while the files are still being read, or when there is no such figure
 ##   show_at(frame)            frame of the DS movement, 60 in a second
 
 const Library := preload("res://scripts/core/hd/wii/library.gd")
@@ -22,7 +22,7 @@ var _neck := 0
 static func there() -> bool: return WiiUFiles.root() != ""
 
 
-static func make(who: int) -> MenuFigure:
+static func make(who: int, look := 0) -> MenuFigure:
 	if not there(): return null
 	if _lib == null: _lib = Library.new()
 	var name: String = ["mario", "luigi"][who]
@@ -49,7 +49,9 @@ static func make(who: int) -> MenuFigure:
 	f._head.setup(_lib._models[name + "_head_cap"], top.data, true, HEAD)
 	f._head.hide_part("mat_player_hat", false)
 	f._head.hide_part("mat_player_hair", true)
-	for part: LivePose in [f._body, f._head]: f.add_child(part)
+	for part: LivePose in [f._body, f._head]:
+		f.add_child(part)
+		part.set_instance_shader_parameter("hd_paint", float(look))
 	f.show_at(0.0)
 	return f
 

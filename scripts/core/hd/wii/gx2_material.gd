@@ -8,6 +8,8 @@ static func build(m: Dictionary) -> Dictionary:
 	var soft: bool = m.get("soft", false)
 	var code := "shader_type spatial;\nrender_mode %s, blend_mix, depth_draw_opaque, diffuse_lambert, ambient_light_disabled;\n" % ["cull_disabled", "cull_front", "cull_back", "cull_disabled"][m.cull]
 	code += "#include \"res://scripts/core/hd/wii/shaders/hd_char.gdshaderinc\"\n#include \"res://scripts/core/hd/render/shaders/hd_character_light.gdshaderinc\"\n"
+	var cloth: bool = String(m.get("name", "")).begins_with("mat_player") and m.name != "mat_player_eye"        # players 3 and 4 wear other colours
+	if cloth: code += "#include \"res://scripts/core/hd/wii/shaders/hd_paint.gdshaderinc\"\n"
 	var maps := {}
 	for i in m.textures.size():
 		var role: String = m.textures[i].role
@@ -28,6 +30,7 @@ static func build(m: Dictionary) -> Dictionary:
 		var w: Array = m.textures[maps.color].wrap
 		code += "\tvec4 c = hd_tex(t_color, in_uv, ivec2(%d, %d));\n" % [w[0], w[1]]
 	else: code += "\tvec4 c = vec4(1.0);\n"
+	if cloth: code += "\tc.rgb = hd_cloth(c.rgb);\n"
 	# White cloth is painted with grey folds for the light of the other game. Here it is lifted a little: only colours
 	# without a tint, the light ones more than the dark ones, so the folds stay.
 	code += "\tfloat hi = max(c.r, max(c.g, c.b)), tint = hi - min(c.r, min(c.g, c.b));\n"
