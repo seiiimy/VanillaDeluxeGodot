@@ -70,7 +70,7 @@ func step(feed) -> void:
 		if best: best.group.append(r)
 	var state: PackedInt32Array = l.get("state", PackedInt32Array())
 	var power := map_power if not flat else state[POWER] if state.size() > POWER else 0
-	var skins := _skins_of(l, bodies, power)
+	var skins := _skins_of(l, bodies, power) if flat else {}      # on the map the palettes of the forms share one number
 	var suits: Dictionary = Frozen.rows(l, Frozen.PLAYER)       # Deluxe game mode: what the fire form really is
 	if l.has("deluxe") and l.deluxe.size():      # read the suits before the first one is picked up
 		for b in bodies:

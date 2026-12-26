@@ -43,7 +43,6 @@ void fragment() {
 		vec4 t = textureLod(path, p, lod);
 		vec4 inside = textureLod(path, vec2(at.x / 46.0, 0.845 + 0.06 * abs(fract(at.z / 13.0) * 2.0 - 1.0)), lod);      // in the middle the place along a path is not steady
 		t = mix(t, inside, smoothstep(5.0, 2.5, d));
-		t.rgb *= 1.1;
 		float l = textureLod(line, p, lod).r;
 		float a = t.a * (1.0 - smoothstep(11.5, 13.0, d));
 		float rim = smoothstep(0.25, 0.6, l) * step(4.5, d);
