@@ -35,7 +35,7 @@ You do not need a big one. Video memory the game used in World 1-1 at 1080p, mea
 
 Windows and the driver need some on top. Ray tracing and DLSS are optional extras and off by default.
 
-**Runs slowly?** In **Options, Video**, set Deluxe Quality to Low and turn Ray Tracing off. Or press **F8** for Classic, which needs the least.
+**Runs slowly?** In **Options, Video**, set Deluxe Quality to Low, lower Deluxe Resolution and turn Ray Tracing off. Or press **F8** for Classic, which needs the least.
 
 | Key | Does |
 |---|---|

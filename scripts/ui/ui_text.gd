@@ -111,6 +111,8 @@ const TABLES := {"en": {
 	"opt.picture": "Classic Picture", "opt.picture.help": "Wide shows more of the level at the sides, in Classic graphics. DS (4:3) is the original picture.",
 	"opt.picture.0": "Wide", "opt.picture.1": "DS (4:3)",
 	"opt.quality": "Deluxe Quality", "opt.quality.help": "Shadows, smooth edges and lighting of the Deluxe graphics. Until you choose, it adapts to your PC.",
+	"opt.render": "Deluxe Resolution", "opt.render.help": "Size of the 3D picture. Smaller runs faster on a slow graphics card. Menus stay sharp. Automatic fits the graphics to your PC.",
+	"opt.render.0": "Automatic",
 	"opt.quality.0": "Low", "opt.quality.1": "Medium", "opt.quality.2": "High", "opt.quality.3": "Ultra",
 	"opt.dlss": "NVIDIA DLSS", "opt.dlss.help": "DLAA smooths edges at full size. The others draw a smaller picture and enlarge it, for slow cards or 4K. No added delay.",
 	"opt.ready.soon": "Getting the graphics card ready. It starts by itself in a moment, the game goes on meanwhile.",

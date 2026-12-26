@@ -7,6 +7,7 @@ static var path := "user://settings.json"
 
 const SIZES := [Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160)]
 const FPS := [-1, 0, 60, 75, 90, 120, 144, 165, 240, 360]   # -1 monitor, 0 unlimited
+const SHARES := [0, 100, 85, 75, 60, 50, 40]   # percent of the 3D picture, 0 automatic
 const DEFAULTS := {
 	"window": 0,        # 0 fullscreen, 1 borderless, 2 window
 	"size": 0, "monitor": 0,
@@ -86,6 +87,13 @@ static func num(key: String) -> int:
 		"adapter": return 0 if CoreOptions.adapter() else 1
 		"graphics": return CoreOptions.graphics()
 		"quality": return CoreOptions.deluxe_quality()
+		"render":
+			if CoreOptions.fits_itself():
+				return 0
+			for i in range(SHARES.size() - 1, 0, -1):      # the automatic one has more steps than the list
+				if SHARES[i] >= CoreOptions.deluxe_share():
+					return i
+			return 1
 		"dlss": return CoreOptions.upscale()
 		"neural": return CoreOptions.neural()
 		"rays": return CoreOptions.rays()
@@ -126,6 +134,9 @@ static func put(key: String, v: Variant) -> void:
 		"adapter": CoreOptions.set_adapter(v == 0)
 		"graphics": CoreOptions.set_graphics(v)
 		"quality": CoreOptions.set_deluxe_quality(v)
+		"render":
+			if v == 0: CoreOptions.let_it_fit()
+			else: CoreOptions.set_deluxe_share(SHARES[v])
 		"dlss": CoreOptions.set_upscale(v)
 		"neural": CoreOptions.set_neural(v)
 		"rays": CoreOptions.set_rays(v)
