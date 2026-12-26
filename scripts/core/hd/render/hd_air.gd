@@ -110,6 +110,7 @@ func fit(size: Vector2i) -> void:
 	_size = size
 	if over: over.texture_rd_rid = RID()
 	for t: RID in _parts: _rd.free_rid(t)
+	_sets.clear()
 	_parts.clear()
 	for by: int in [4, 8, 8, 4]:
 		var f := RDTextureFormat.new()
@@ -124,6 +125,20 @@ func fit(size: Vector2i) -> void:
 	fitted.emit()
 
 
+## The textures of the four steps. They stay the same until the window or the picture has another size.
+var _sets: Array[RID] = []
+var _sets_of := RID()
+
+func _make_sets(picture: RID) -> void:
+	_sets_of = picture
+	_sets.clear()
+	for step in 4:
+		var big: RID = picture if step == 0 else _parts[0]
+		var small: RID = _parts[1] if step > 1 else _parts[2]
+		var third: RID = _parts[2] if step == 3 else _parts[3]
+		_sets.append(UniformSetCacheRD.get_cache(_shader, 0, [_tex(0, _sampler, big), _tex(1, _sampler, small), _tex(2, _sampler, third), _tex(3, _again, _noise), _image(4, _parts[step])]))
+
+
 func _render_callback(_type: int, data: RenderData) -> void:
 	var b := data.get_render_scene_buffers() as RenderSceneBuffersRD
 	if b == null or not _soft: return
@@ -131,20 +146,16 @@ func _render_callback(_type: int, data: RenderData) -> void:
 		fit.call_deferred(b.get_internal_size())
 		return
 	var picture := b.get_color_layer(0)
+	if _sets.is_empty() or picture != _sets_of or not _sets.all(func(x: RID) -> bool: return _rd.uniform_set_is_valid(x)): _make_sets(picture)
 	_values[19] = fmod(Time.get_ticks_msec() / 1000.0, 3600.0)
 	var list := _rd.compute_list_begin()
 	_rd.compute_list_bind_compute_pipeline(list, _pipe)
 	for step in [0, 1, 2, 3]:
 		if step == 2 and not _shafts: continue
-		var big: RID = picture if step == 0 else _parts[0]
-		var small: RID = _parts[1] if step > 1 else _parts[2]
-		var third: RID = _parts[2] if step == 3 else _parts[3]
-		var out: RID = _parts[step]
-		var set_ := UniformSetCacheRD.get_cache(_shader, 0, [_tex(0, _sampler, big), _tex(1, _sampler, small), _tex(2, _sampler, third), _tex(3, _again, _noise), _image(4, out)])
 		var size := Vector2i(ceili(_size.x / (4.0 if step in [0, 3] else 8.0)), ceili(_size.y / (4.0 if step in [0, 3] else 8.0)))
 		var bytes := _values.to_byte_array()
 		bytes.append_array(PackedInt32Array([step, size.x, size.y, 0]).to_byte_array())
-		_rd.compute_list_bind_uniform_set(list, set_, 0)
+		_rd.compute_list_bind_uniform_set(list, _sets[step], 0)
 		_rd.compute_list_set_push_constant(list, bytes, bytes.size())
 		_rd.compute_list_dispatch(list, ceili(size.x / 8.0), ceili(size.y / 8.0), 1)
 		_rd.compute_list_add_barrier(list)

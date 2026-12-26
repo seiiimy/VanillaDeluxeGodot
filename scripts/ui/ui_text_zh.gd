@@ -298,6 +298,7 @@ const CORE := {
 	"Deluxe Quality is now Low, for a smooth picture.": "为了画面流畅，Deluxe 画质现在是“低”。",
 	"Deluxe Quality is now Medium, for a smooth picture.": "为了画面流畅，Deluxe 画质现在是“中”。",
 	"Deluxe Quality is now High, for a smooth picture.": "为了画面流畅，Deluxe 画质现在是“高”。",
+	"The picture has the Smooth look now, it runs better on this PC. You can change that in the options.": "画面现在使用“平滑”外观，在这台电脑上运行更流畅。你可以在选项中更改。",
 	"Classic graphics are on now, they run smoothly on this PC. F8 switches Deluxe back on.": "已切换到经典画面，在这台电脑上运行流畅。按 F8 可以重新打开 Deluxe。",
 }
 

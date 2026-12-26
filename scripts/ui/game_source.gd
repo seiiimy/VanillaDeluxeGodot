@@ -86,6 +86,10 @@ func connection() -> Dictionary:
 	return worst
 
 
+## Number of the step that the pictures and state() belong to, while the game runs. -1: not known, or it stands still.
+func turn() -> int: return -1
+
+
 static func _bars(q: Dictionary) -> int:
 	var n := MenuOnline.quality(q.ping, q.loss)
 	return n if n > 0 else 5             # not measured yet

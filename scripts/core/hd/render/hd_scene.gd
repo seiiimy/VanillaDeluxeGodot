@@ -121,9 +121,8 @@ func set_style(value: String) -> void:
 	if _rom: map.choose_wiiu(value.begins_with(WIIU_STYLE))
 	for area: String in _worlds.keys():
 		if area != _area:
-			if _worlds[area]:
-				_worlds[area].queue_free()
-			_worlds.erase(area)
+			_drop(area)
+	_coming = ""
 	if _area != "":
 		_build(_area)
 
@@ -349,8 +348,10 @@ func _choose_place(on_map: bool) -> void:
 func step(core: RefCounted) -> void:
 	feed.update(core)
 	if feed.area_name != _area:
+		_left_area = _area
 		_area = feed.area_name
 		_open_area()
+	if _area == "": _look_ahead(core)
 	_receive()
 	var here := HdMap.on_map(feed)
 	if here:
@@ -484,8 +485,10 @@ func _open_area() -> void:
 		world = null
 	pieces.hide_blocks = false
 	if _area == "":
-		_forget_worlds()
+		_keep_one_level(_left_area)
 		return
+	if _worlds.has(_area) and not _fits(_worlds[_area]):
+		_drop(_area)
 	if _worlds.has(_area):
 		_show_world(_area)
 	else:
@@ -526,12 +529,12 @@ func _built(area: String, w: HdWorld, style: String) -> void:
 	_made_lock.unlock()
 	if w == null:
 		push_warning("Deluxe: no level file %s" % area)
-	if area != _area and not _same_level(area, _area):   # built ahead for a level that is over
+	if area != _area and area != _coming and not _same_level(area, _area):   # built ahead for a level that is over
 		if w:
 			w.free()
 		_build_ahead()
 		return
-	if style != style_name:   # changed again in the meantime
+	if style != style_name or area == _area and not _fits(w):   # changed again in the meantime
 		if w:
 			w.free()
 		_build(area)
@@ -540,6 +543,8 @@ func _built(area: String, w: HdWorld, style: String) -> void:
 	_worlds[area] = w
 	if area == _area:
 		_show_world(area)
+	elif _area == "" and area == _coming:
+		_make_ready(area)
 	if old:
 		old.queue_free()
 	_build_ahead()
@@ -549,6 +554,10 @@ func _show_world(area: String) -> void:
 	if world and world.get_parent() == self:
 		remove_child(world)
 	world = _worlds[area]
+	var is_ready := world != null and world == _ready_world
+	if not is_ready: _put_back()
+	_ready_world = null
+	_coming = ""
 	if world == null:
 		return
 	for other: String in _worlds.keys():   # another level gives its memory back
@@ -556,16 +565,84 @@ func _show_world(area: String) -> void:
 			if _worlds[other]:
 				_worlds[other].queue_free()
 			_worlds.erase(other)
-	add_child(world)
-	_settle()
-	_light_as_scenery(world)
-	for holder: Node in [world, world.ground, world.things, world.props]:   # and all that is built again later
-		if holder and not holder.child_entered_tree.is_connected(_light_as_scenery):
-			holder.child_entered_tree.connect(_light_as_scenery)
+	if is_ready: world.visible = true
+	else: _add_world(world)
 	light.set_theme(world.look, world as StyleWorld)
 	if world.background: world.background.keep(world as StyleWorld)
 	pieces.hide_blocks = true
 	_build_ahead()
+
+
+func _add_world(w: HdWorld) -> void:
+	add_child(w)
+	_settling = null
+	_settle()
+	_light_as_scenery(w)
+	for holder: Node in [w, w.ground, w.things, w.props]:   # and all that is built again later
+		if holder and not holder.child_entered_tree.is_connected(_light_as_scenery):
+			holder.child_entered_tree.connect(_light_as_scenery)
+
+
+## While the game shows the card "World 1-1" it is known which level comes: its first area is built meanwhile, or the kept one taken, and
+## stands in the scene unseen, so that its shaders and the finished pictures of its far scenery are there when the level begins.
+const CARD := 13                 # scene number of the card before a level
+var _left_area := ""             # where the player was last
+var _coming := ""                # area that is made ready, "" = none
+var _ready_world: HdWorld        # it stands in the scene, but is not shown yet
+
+func _look_ahead(core: RefCounted) -> void:
+	if feed.scene == HdFeed.LEVEL: return      # it begins: the name of the area comes with the next step
+	if feed.scene != CARD:
+		_put_back()
+		_coming = ""
+		return
+	if _rom == null: return
+	if _ready_world: _is_settled()        # asks again and again until the shaders are there
+	var s: Dictionary = core.get_state()
+	var next := HdFeed._name(int(s.get("world", 0)), int(s.get("level", 0)), 0)
+	if next == _coming or not _rom.has_file("/course/%s.bin" % next): return
+	_put_back()
+	_coming = next
+	_keep_one_level(next)
+	if _worlds.has(next): _make_ready(next)
+	else: _build(next)
+
+
+func _make_ready(area: String) -> void:
+	var w: HdWorld = _worlds[area]
+	if w == null or w == _ready_world: return
+	_put_back()
+	_ready_world = w
+	w.visible = false
+	_add_world(w)
+	if w.background == null: return
+	w.background.keep(w as StyleWorld)
+	var at := w.course.first_view()
+	if at.x >= 0.0: w.look_at_view(Vector3(at.x, -at.y, HdCamera.distance_for(192.0)), 0.0)
+
+
+## The level that was made ready does not come, or another one does.
+func _put_back() -> void:
+	if _ready_world and is_instance_valid(_ready_world) and not _ready_world.is_queued_for_deletion():
+		remove_child(_ready_world)
+		_ready_world.visible = true
+	_ready_world = null
+
+
+## A level that is a ring can only be built when the game runs in it: before that nobody knows its width.
+func _fits(w: HdWorld) -> bool: return w == null or w.course.ring == feed.ring
+
+
+func _drop(area: String) -> void:
+	if _worlds[area] == _ready_world: _put_back()
+	if _worlds[area]: _worlds[area].queue_free()
+	_worlds.erase(area)
+
+
+## Outside of a level only two places stay in memory: where the player was, and where that level begins. He often comes back at once.
+func _keep_one_level(area: String) -> void:
+	for other: String in _worlds.keys():
+		if other != _left_area and not other.ends_with("_1") or not _same_level(other, area): _drop(other)
 
 
 ## Scenery and characters have lights of their own.
@@ -612,4 +689,5 @@ func _exit_tree() -> void:
 	if world:
 		remove_child(world)
 		world = null
+	_put_back()
 	_forget_worlds()

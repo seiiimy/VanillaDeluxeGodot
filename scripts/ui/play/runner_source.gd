@@ -280,6 +280,9 @@ func main_on_top() -> bool:
 	return _main_on_top
 
 
+func turn() -> int: return _seen if player and not player.paused and online == null else -1
+
+
 func main_picture() -> Texture2D:
 	var clean := player.view.clean_texture() if player else null
 	return clean if clean else _tex[0 if _main_on_top else 1]
@@ -310,7 +313,8 @@ func whole_dots(on: bool) -> void:
 
 func state() -> Dictionary:
 	# In the wide picture the counters stand at its borders, so the HUD has them
-	if player and player.view.counters_gone: _state = _state.merged({"hud_in_picture": false}, true)
+	if player and player.view.counters_gone:
+		if _state.get("hud_in_picture", true): _state = _state.merged({"hud_in_picture": false}, true)
 	elif _state.has("hud_in_picture"): _state.erase("hud_in_picture")
 	return told(_state, _blank_since >= 0 and _seen - _blank_since >= BLANK_STEPS)
 

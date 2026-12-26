@@ -13,6 +13,7 @@ var cells := {}          ## Vector2i -> tile id
 var behaviour := {}      ## tile id -> the game's tile value (0 = not solid)
 var tileset := ""        ## name of the ground tileset, "nohara" for grassland
 var views: Array[Rect2i] = []  ## camera areas in level pixels
+var start := Vector2(-1, -1)   ## where the level begins, level pixels, y down. x -1 = not known
 var back := -1           ## picture numbers of the two backgrounds
 var front := -1
 var pictures: HdPictures  ## for tiles without an own shape
@@ -46,6 +47,8 @@ static func open(area: String, files: Callable, tables: Callable) -> HdCourse:
 	var view: PackedByteArray = block.call(7)
 	for k in range(0, view.size() - 15, 16):
 		c.views.append(Rect2i(view.decode_u16(k), view.decode_u16(k + 2), view.decode_u16(k + 4), view.decode_u16(k + 6)))
+	var doors: PackedByteArray = block.call(5)          # 20 bytes each. The first one is the start of the level
+	if doors.size() >= 20: c.start = Vector2(doors.decode_u16(0), doors.decode_u16(2))
 	c._place(files.call("/course/%s_bgdat.bin" % area))
 	c.behaviour[2001] = 0x80000   # HdFeed.RED_BLOCK
 	c.behaviour[2002] = 0x20004   # HdFeed.BLUE_COIN
@@ -78,6 +81,16 @@ func make_ring(width: int) -> void:
 		if c.x < 0 or c.x >= width: continue
 		if c.x < BEYOND: cells[c + Vector2i(width, 0)] = cells[c]
 		if c.x >= width - BEYOND: cells[c - Vector2i(width, 0)] = cells[c]
+
+
+## About the middle of the picture at the start of the level: inside the camera zone of that place.
+func first_view() -> Vector2:
+	if start.x < 0.0: return Vector2(-1, -1)
+	for z in views:
+		if not Rect2(z).has_point(start): continue
+		var half := Vector2(minf(128.0, z.size.x / 2.0), minf(96.0, z.size.y / 2.0))
+		return start.clamp(Vector2(z.position) + half, Vector2(z.end) - half)
+	return start
 
 
 ## The same change of a tile at every place that shows it.

@@ -82,6 +82,7 @@ func _ready() -> void:
 	add_child(pace)
 	CoreOptions.changed().connect(_on_option)
 	view.wide_changed.connect(func() -> void: if core: _choose_picture())
+	view.eased.connect(func(what: String) -> void: eased.emit(tr(what)))
 	CoreInput.shared().devices_changed.connect(_on_devices)
 	_apply_view_options()
 	_apply_options.call_deferred()   # after the start-up code of the older scenes, which sets a frame limit of its own
@@ -502,6 +503,7 @@ func _wait_for_late_input() -> void:
 	if wait > 500:
 		OS.delay_usec(wait)
 		DisplayServer.process_events()   # what was pressed during the wait
+		CoreDevice.fresh += 1
 
 
 func _input(event: InputEvent) -> void:

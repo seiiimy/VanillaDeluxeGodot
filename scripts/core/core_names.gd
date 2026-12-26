@@ -71,6 +71,18 @@ static func code_name(kind: String, code: String) -> String:
 	return "Button %d" % (int(code.substr(1)) + 1) if code.begins_with("b") else "Axis %s" % code.substr(1)
 
 
+## A code taken apart once: x = 0 key, 1 button, 2 axis, -1 nothing. y = its number, z = 1 or -1, the direction of the axis.
+static var _parts := {}
+static func parts(code: String) -> Vector3i:
+	var p: Variant = _parts.get(code)
+	if p != null: return p
+	var out := Vector3i(-1, 0, 1)
+	if code.length() > 1 and code[0] in "kba":
+		out = Vector3i("kba".find(code[0]), int(code.substr(1)), 1 if code[-1] == "+" else -1)
+	_parts[code] = out
+	return out
+
+
 static func is_code(kind: String, code: String) -> bool:
 	if code.length() < 2 or code.length() > 12:
 		return false

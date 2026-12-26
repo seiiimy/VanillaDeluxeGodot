@@ -453,7 +453,21 @@ static func blow_words() -> String:
 func _process(_delta: float) -> void:
 	if game:
 		game.collect()
-		refresh()
+		if not _nothing_new(): refresh()
+
+
+## Most drawn pictures lie between two steps of the game. Then everything refresh() looks at is as it was.
+var _was := []
+
+func _nothing_new() -> bool:
+	var turn := game.turn()
+	if turn < 0 or _key == "" or many.visible or walters.visible or UiEgg.walters or lies_over() or wants_sub() or bottom.visible:
+		_was = []
+		return false
+	var now := [turn, size, peek, hud.picking, game.draws_itself(), game.main_size(), game.main_picture(), UiSettings.num("layout"), UiSettings.num("wall"), UiSettings.num("mic")]
+	if now == _was: return true
+	_was = now
+	return false
 
 
 func refresh() -> void:

@@ -6,6 +6,7 @@ extends Control
 ## push_layers() keeps the last two steps and blend() gives the positions in between. That is the place to draw movement
 ## at any frame rate and to show more than 256 pixels of width (logical_size).
 
+signal eased(what: String)     # the look was made easier for this PC
 signal wide_changed             # wants_wide() has another answer
 
 const DS := Vector2(256, 192)
@@ -99,6 +100,10 @@ func _show_clean(core: RefCounted, lists: Dictionary) -> void:
 		logical_size = before
 		counters_gone = had
 		return
+	if _clean and _clean.too_slow:
+		_clean.too_slow = false
+		CoreOptions.fit({"classic_look": ClassicDraw.Look.SMOOTH, "classic_fits": false})
+		eased.emit("The picture has the Smooth look now, it runs better on this PC. You can change that in the options.")
 	_held = 0
 	if not shown: logical_size = DS
 	if _clean: _clean.visible = shown

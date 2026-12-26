@@ -32,6 +32,7 @@ var _variants := {}
 var _built: Array[Dictionary] = []          # per material: result of the shader writer
 var _samplers: Array[Dictionary] = []
 static var _shaders := {}         # code -> Shader
+static var _shaders_lock := Mutex.new()     # models are built on several threads
 
 
 ## source: something with clips() and clip(name, parts), such as a brres.gd. Later ones do not replace names of earlier ones.
@@ -188,12 +189,14 @@ func _material(i: int, hidden: int, s: Dictionary) -> ShaderMaterial:
 	for k in 8:                           # which vertex channel holds picture position k
 		var at: int = s.uv_set.find(k)
 		code = code.replace("HD_UV%d" % k, ["vec2(0.0)", "UV", "UV2", "CUSTOM2.xy", "CUSTOM2.zw"][mini(at + 1, 4)])
+	_shaders_lock.lock()
 	if not _shaders.has(code):
 		var sh := Shader.new()
 		sh.code = code
 		_shaders[code] = sh
 	var m := ShaderMaterial.new()
 	m.shader = _shaders[code]
+	_shaders_lock.unlock()
 	for u in b.uniforms: m.set_shader_parameter(u, b.uniforms[u])
 	for t in b.samplers:
 		var e: Dictionary = data.materials[i].textures[b.samplers[t]]

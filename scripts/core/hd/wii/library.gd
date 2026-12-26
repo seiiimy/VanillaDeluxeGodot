@@ -250,15 +250,8 @@ func _done(key) -> void:
 	var got: Array = _ready.get(key, [])
 	_ready.erase(key)
 	_lock.unlock()
-	if got.is_empty() or got[0] == null:
-		_models[key] = null
-		return
-	var m := Model.new()
-	m.data = got[0]
-	for r in got[1]: m.add_clips(r)
-	m.build()
-	_models[key] = m
-	_show_card(key, m.mesh)
+	_models[key] = got[0] if got.size() else null
+	if _models[key]: _show_card(key, _models[key].mesh)
 
 
 func _read(key) -> void:
@@ -301,8 +294,16 @@ func _read(key) -> void:
 		if d:
 			data = d.data
 			clips = [d]
+	# Made here on the thread, too: one with many clips takes more than a second, and the picture would stand still that long
+	var m: Model = null
+	if data != null:
+		m = Model.new()
+		m.data = data
+		for r in clips: m.add_clips(r)
+		m.build()
+		if data.source != "ds" and key is String: _ds_model(key.get_slice("@", 0))      # its bones and its size are asked for with the first picture
 	_lock.lock()
-	_ready[key] = [data, clips]
+	_ready[key] = [m]
 	_lock.unlock()
 
 
