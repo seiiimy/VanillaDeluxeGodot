@@ -25,7 +25,7 @@ const DEFAULTS := {
 	"fps_mode": Fps.MONITOR, "fps_cap": 240, "vsync": true, "layout": Layout.MAIN, "sharp": true, "volume": 1.0, "music": 10, "effects": 10, "direct_sound": false,
 	"late_input": false, "low_delay": 1, "run_ahead": 2, "share_adapter": true, "adapter": true, "rom_path": "",
 	"graphics": Graphics.CLASSIC, "deluxe_quality": 2, "deluxe_style": "clean", "classic_look": 0, "classic_wide": true, "upscale": 0, "rays": 0, "neural": 0,
-	"asked": 1, "fits_itself": true, "deluxe_share": 100, "own_share": false,
+	"asked": 1, "fits_itself": true, "deluxe_share": 100, "own_share": false, "classic_fits": true,
 }
 ## Who changes one of these chose the graphics himself: GfxFit leaves them alone from then on.
 ## Switching to Deluxe is no such choice: that is when a small PC needs it. Low is none either: it asks for a faster picture, and
@@ -121,6 +121,8 @@ static func deluxe_styles() -> PackedStringArray:
 ## How Classic is drawn (ClassicDraw.Look): 0 the exact DS picture, 1 smooth, 2 redrawn.
 static func classic_look() -> int: return _read("classic_look")
 static func set_classic_look(value: int) -> void: _write("classic_look", clampi(value, 0, 2))
+## ClassicFit may still go from Redrawn to Smooth, once.
+static func classic_fits() -> bool: return _read("classic_fits")
 ## Classic: true = the level fills a 16:9 window, false = the DS picture (4:3).
 static func classic_wide() -> bool: return _read("classic_wide")
 static func set_classic_wide(on: bool) -> void: _write("classic_wide", on)

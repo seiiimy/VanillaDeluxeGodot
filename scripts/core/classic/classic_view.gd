@@ -16,6 +16,8 @@ var whole_dots := false        # nothing moves between the dots of the DS
 var fine := 1                  # pixels of the screen for one of the DS, see ClassicDraw.fine
 var _draw: ClassicDraw
 var _look := -1
+var _fit := ClassicFit.new()
+var too_slow := false          # the Redrawn look is more than this card can do
 var _blocks := 0               # since it was switched on
 
 
@@ -69,7 +71,15 @@ func show_parts(core: Object, block: PackedByteArray, look: int, to: Vector2i, d
 			for r: Rect2i in COUNTERS: image.fill_rect(r, Color(0, 0, 0, 0))
 			ds_picture = image.get_data()
 		_draw.use_exact(ds_picture)
-	if not _draw.take(block, core): return false
+	var watched := look == ClassicDraw.Look.REDRAWN and CoreOptions.classic_fits()
+	if watched:
+		var ms := _fit.read(_draw.rd)
+		if ms >= 0.0 and _fit.note(ms, GfxFit.strong_card()): too_slow = true
+		_draw.net_blocks = _fit.blocks
+		_draw.rd.capture_timestamp("vd_net_begin")
+	var took := _draw.take(block, core)
+	if watched: _draw.rd.capture_timestamp("vd_net_end")
+	if not took: return false
 	_draw.fine = fine
 	_draw.draw(1.0, to)
 	draws += 1
@@ -81,7 +91,9 @@ func ds_left(wide: float) -> float: return _draw._origin(wide, 1.0) if _draw and
 
 
 ## The look was switched off: the DS picture stays for the first steps next time.
-func rest() -> void: _blocks = 0
+func rest() -> void:
+	_blocks = 0
+	_fit.rest()
 
 
 func _exit_tree() -> void:

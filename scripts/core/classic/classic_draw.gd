@@ -70,6 +70,7 @@ var _poly := {}
 var _sets := {}               # cached uniform sets of this size
 var _sprite_kinds := 0
 var _net := {}                # weights and work space, only while the Redrawn look is on
+var net_blocks := NET_BLOCKS  # at most so many at once, the others wait for the next step. See ClassicFit
 var _fresh := 0               # game frames for which the network works harder: a new place
 
 
@@ -328,7 +329,7 @@ func _run_net(p: Dictionary) -> void:
 		p.sets.net_draw = _uniforms("net_draw", [[0, p.net_list], [1, _net.light], [2, p.out, -1]])
 	rd.buffer_update(p.net_args, 0, 48, PackedInt32Array([25, 0, 1, 0, 36, 0, 1, 0, p.scale * p.scale, 0, 1, 0]).to_byte_array())
 	var c := rd.compute_list_begin()
-	_dispatch(c, "net_pick", p.sets.net_pick, PackedInt32Array([p.blocks.x, p.blocks.y, NET_BLOCKS, 0]).to_byte_array(), (p.blocks + Vector2i(7, 7)) / 8)
+	_dispatch(c, "net_pick", p.sets.net_pick, PackedInt32Array([p.blocks.x, p.blocks.y, net_blocks, 0]).to_byte_array(), (p.blocks + Vector2i(7, 7)) / 8)
 	rd.compute_list_end(); c = rd.compute_list_begin()
 	rd.compute_list_bind_compute_pipeline(c, _pipe.net)
 	rd.compute_list_bind_uniform_set(c, p.sets.net, 0)
