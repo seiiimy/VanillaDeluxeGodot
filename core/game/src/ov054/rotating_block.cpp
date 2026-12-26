@@ -103,15 +103,12 @@ void RotatingBlock::DamageSlotPlayer(SlotPlayer *slotPlayer) {
 BOOL RotatingBlock::ResolveContacts() {
     if (mHasGiantContact != 0) {
         s8 giantVariant;
-        s8 giantSlot = mGiantSlots[0];
-        if (giantSlot != -1) {
-            mStrikerSlot = giantSlot;
-            giantVariant = mGiantVariants[0];
-        }
-        giantSlot = mGiantSlots[1];
-        if (giantSlot != -1) {
-            mStrikerSlot = giantSlot;
-            giantVariant = mGiantVariants[1];
+        for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {  // PORT: coop, was two
+            s8 giantSlot = mGiantSlots[slot];
+            if (giantSlot != -1) {
+                mStrikerSlot = giantSlot;
+                giantVariant = mGiantVariants[slot];
+            }
         }
         CreateTimedBumpAndAddScore(mPos.x, mPos.y, giantVariant, 0, 1, mStrikerSlot,
                                    gRotatingBlockBumpBreakVariants[mIsStopped]);
@@ -123,13 +120,8 @@ BOOL RotatingBlock::ResolveContacts() {
         return FALSE;
     }
     if (mBumpActive != 0) {
-        s8 strikerSlotEntry = mStrikerSlots[0];
-        if (strikerSlotEntry != -1) {
-            mStrikerSlot = strikerSlotEntry;
-        }
-        strikerSlotEntry = mStrikerSlots[1];
-        if (strikerSlotEntry != -1) {
-            mStrikerSlot = strikerSlotEntry;
+        for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+            if (mStrikerSlots[slot] != -1) mStrikerSlot = mStrikerSlots[slot];
         }
         s16 angleZ = mRotation.mAngleZ;
         if (angleZ <= 0x4000 && angleZ >= -0x4000) {
@@ -139,11 +131,8 @@ BOOL RotatingBlock::ResolveContacts() {
                 CreateContent();
             }
         } else {
-            if (mStrikerSlots[0] != -1) {
-                DamageSlotPlayer(GetObjectBySlot(mStrikerSlots[0]));
-            }
-            if (mStrikerSlots[1] != -1) {
-                DamageSlotPlayer(GetObjectBySlot(mStrikerSlots[1]));
+            for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+                if (mStrikerSlots[slot] != -1) DamageSlotPlayer(GetObjectBySlot(mStrikerSlots[slot]));
             }
         }
     }
@@ -156,20 +145,14 @@ BOOL RotatingBlock::ResolveContacts() {
                 CreateContent();
             }
         }
-        if (mStrikerSlots[0] != -1) {
-            DamageSlotPlayer(GetObjectBySlot(mStrikerSlots[0]));
-        }
-        if (mStrikerSlots[1] != -1) {
-            DamageSlotPlayer(GetObjectBySlot(mStrikerSlots[1]));
+        for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+            if (mStrikerSlots[slot] != -1) DamageSlotPlayer(GetObjectBySlot(mStrikerSlots[slot]));
         }
     }
     u32 rotationAngle = mRotationAngle;
     if (rotationAngle <= 0x2000 || rotationAngle >= 0xe000) {
-        if (mContactSlots[0] != -1) {
-            DamageSlotPlayer(GetObjectBySlot(mContactSlots[0]));
-        }
-        if (mContactSlots[1] != -1) {
-            DamageSlotPlayer(GetObjectBySlot(mContactSlots[1]));
+        for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+            if (mContactSlots[slot] != -1) DamageSlotPlayer(GetObjectBySlot(mContactSlots[slot]));
         }
     }
     return FALSE;
@@ -207,11 +190,8 @@ BOOL RotatingBlock::AdvanceRotating() {
         }
         if (mHoldTimer == 0) {
             s32 contactSlot = -1;
-            if (mContactSlots[0] != -1) {
-                contactSlot = mContactSlots[0];
-            }
-            if (mContactSlots[1] != -1) {
-                contactSlot = mContactSlots[1];
+            for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+                if (mContactSlots[slot] != -1) contactSlot = mContactSlots[slot];
             }
             if (contactSlot >= 0) {
                 SlotPlayer *pushedPlayer = GetObjectBySlot(contactSlot);
@@ -385,14 +365,10 @@ BOOL RotatingBlock::AdvanceNormalState() {
     AdvanceCurrentFuncOrDefault();
     mBounds.RefreshBounds();
     mBumpActive = 0;
-    mStrikerSlots[0] = -1;
-    mStrikerSlots[1] = -1;
-    mUnk_409[0] = -1;
-    mUnk_409[1] = -1;
-    mContactSlots[0] = -1;
-    mContactSlots[1] = -1;
-    mGiantSlots[0] = -1;
-    mGiantSlots[1] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mStrikerSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mUnk_409[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mContactSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mGiantSlots[all] = -1;
     mContactKind = 0;
     mHasGiantContact = 0;
     RequestEndIfOutOfBounds(0);

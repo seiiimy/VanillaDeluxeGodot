@@ -83,15 +83,12 @@ BOOL RouletteBlock::TryResolveContacts() {
     if (mCurrentFuncEntry == &gRouletteBlockCycleIconFuncEntry) {
         s8 giantVariant;
         if (mHasGiantContact != 0) {
-            s8 giantSlot = mGiantSlots[0];
-            if (giantSlot != -1) {
-                mStrikerSlot = giantSlot;
-                giantVariant = mGiantVariants[0];
-            }
-            giantSlot = mGiantSlots[1];
-            if (giantSlot != -1) {
-                mStrikerSlot = giantSlot;
-                giantVariant = mGiantVariants[1];
+            for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {  // PORT: coop, was two
+                s8 giantSlot = mGiantSlots[slot];
+                if (giantSlot != -1) {
+                    mStrikerSlot = giantSlot;
+                    giantVariant = mGiantVariants[slot];
+                }
             }
             mBounds.RemoveFromList();
             CreateTimedBumpAndAddScore(mPos.x, mPos.y + 0x8000, giantVariant, 0, 1, mStrikerSlot, 1);
@@ -102,26 +99,16 @@ BOOL RouletteBlock::TryResolveContacts() {
         s32 bumpKind = 0;
         if (mBumpActive != 0) {
             mStrikerSlot = 0;
-            s8 strikerSlotEntry = mStrikerSlots[0];
-            if (strikerSlotEntry != -1) {
-                mStrikerSlot = strikerSlotEntry;
-            }
-            strikerSlotEntry = mStrikerSlots[1];
-            if (strikerSlotEntry != -1) {
-                mStrikerSlot = strikerSlotEntry;
+            for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+                if (mStrikerSlots[slot] != -1) mStrikerSlot = mStrikerSlots[slot];
             }
             mStrikeKind = 2;
             bumpKind = 1;
         }
         if (mContactKind == BUMPING_BLOCK_CONTACT_GROUND_POUND_DIVE) {
             mStrikerSlot = 0;
-            s8 contactSlotEntry = mContactSlots[0];
-            if (contactSlotEntry != -1) {
-                mStrikerSlot = contactSlotEntry;
-            }
-            contactSlotEntry = mContactSlots[1];
-            if (contactSlotEntry != -1) {
-                mStrikerSlot = contactSlotEntry;
+            for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+                if (mContactSlots[slot] != -1) mStrikerSlot = mContactSlots[slot];
             }
             mStrikeKind = 3;
             bumpKind = 2;
@@ -207,8 +194,7 @@ BOOL RouletteBlock::AdvanceBumpUp() {
         TryResolveContacts();
         if (mHomePosY >= mPos.y) {
             mPos.y = mHomePosY;
-            mSlotLaunched[0] = 0;
-            mSlotLaunched[1] = 0;
+            for (s32 all = 0; all < PLAYER_SLOTS; all++) mSlotLaunched[all] = 0;
             mBumpScale.mX = 0x1000;
             mBumpScale.mY = 0x1000;
             gTileMapView->WriteTileValueFromTable((mPos.x - 0x8000) >> 12, -((mPos.y + 0x10000) >> 12), 1, 0);
@@ -249,8 +235,7 @@ BOOL RouletteBlock::AdvanceBumpDown() {
         TryResolveContacts();
         if (mHomePosY <= mPos.y) {
             mPos.y = mHomePosY;
-            mSlotLaunched[0] = 0;
-            mSlotLaunched[1] = 0;
+            for (s32 all = 0; all < PLAYER_SLOTS; all++) mSlotLaunched[all] = 0;
             mBumpScale.mX = 0x1000;
             mBumpScale.mY = 0x1000;
             gTileMapView->WriteTileValueFromTable((mPos.x - 0x8000) >> 12, -((mPos.y + 0x10000) >> 12), 1, 0);
@@ -301,12 +286,9 @@ s32 RouletteBlock::AdvanceOnExecute() {
     mBounds.RefreshBounds();
     mBumpActive = 0;
     mContactKind = 0;
-    mContactSlots[0] = -1;
-    mContactSlots[1] = -1;
-    mStrikerSlots[0] = -1;
-    mStrikerSlots[1] = -1;
-    mGiantSlots[0] = -1;
-    mGiantSlots[1] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mContactSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mStrikerSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mGiantSlots[all] = -1;
     mHasGiantContact = 0;
     return 1;
 }

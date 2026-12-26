@@ -160,13 +160,8 @@ void ContentBlock::AdvanceCurrentFuncOrDefault() {
 BOOL ContentBlock::CreateContentAndJumpOrKnockSlots() {
     if (mContactKind == 1 && mFirstTimer == 0 && mContentKind == CONTENT_COIN_PER_HIT && mIsContentDeferred == 0) {
         s32 strikerSlot = 0;
-        s8 candidateSlot = mStrikerSlots[0];
-        if (candidateSlot != -1) {
-            strikerSlot = candidateSlot;
-        }
-        candidateSlot = mStrikerSlots[1];
-        if (candidateSlot != -1) {
-            strikerSlot = candidateSlot;
+        for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {  // PORT: coop, was two
+            if (mStrikerSlots[slot] != -1) strikerSlot = mStrikerSlots[slot];
         }
         if (!CreateContentForSlotOrDefer(strikerSlot)) {
             StartSoundId(SE_OBJ_GET_COIN, &mPos);
@@ -611,10 +606,8 @@ s32 ContentBlock::AdvanceOnExecute() {
     AdvanceCurrentFuncOrDefault();
     mBounds.RefreshBounds();
     mContactKind = 0;
-    mContactSlots[0] = -1;
-    mContactSlots[1] = -1;
-    mStrikerSlots[0] = -1;
-    mStrikerSlots[1] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mContactSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mStrikerSlots[all] = -1;
     UpdateContentCreation();
     mSlotContactBits = 0;
     return 1;

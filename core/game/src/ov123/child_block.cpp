@@ -101,15 +101,15 @@ BOOL ChildBlock::TryStartBump() {
     u32 slotIndex = 0;
     if (mContactKind == 1) {
         SetCurrentFunc(&gChildBlockBumpUpFuncEntry);
-        if (mStrikerSlots[1] != -1) {
-            slotIndex = 1;
+        for (s32 slot = 1; slot < PLAYER_SLOTS; slot++) {  // PORT: coop, was one other
+            if (mStrikerSlots[slot] != -1) slotIndex = slot;
         }
         isStarted = TRUE;
     }
     if (mContactKind == BUMPING_BLOCK_CONTACT_GROUND_POUND_DIVE) {
         SetCurrentFunc(&gChildBlockBumpDownFuncEntry);
-        if (mContactSlots[1] != -1) {
-            slotIndex = 1;
+        for (s32 slot = 1; slot < PLAYER_SLOTS; slot++) {  // PORT: coop, was one other
+            if (mContactSlots[slot] != -1) slotIndex = slot;
         }
         isStarted = TRUE;
     }
@@ -687,11 +687,9 @@ s32 ChildBlock::AdvanceOnExecute() {
     AdvanceCurrentFuncOrDefault();
     mBounds.RefreshBounds();
     mContactKind = 0;
-    mContactSlots[0] = -1;
-    mContactSlots[1] = -1;
-    mStrikerSlots[0] = -1;
-    mStrikerSlots[1] = -1;
-    mSlotContactBlockRemaining[2] = 0;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mContactSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mStrikerSlots[all] = -1;
+    mSlotContactBits = 0;  // PORT: coop, was the third of the list before
     return TRUE;
 }
 

@@ -10629,8 +10629,9 @@ BOOL SlotPlayer::AdvanceShootFlight(s32 actionArgument) {
                 mTrackedEmitterHandles[8] =
                     KeepOrAddEmitterEntry(mTrackedEmitterHandles[8], 0x9a, emitterPos, NULL, NULL, NULL, NULL);
             }
-            if ((u16) (mCollider.mContactCategoryBits & 1) != 0 &&
-                IsInvincibleForShootFlight(GetObjectBySlot((s8) (mOwnerSlot ^ 1)))) {
+            SlotPlayer *touched = (u16) (mCollider.mContactCategoryBits & 1) == 0 ? NULL  // PORT: coop, was always the other one
+                                  : GetObjectBySlot(coop_slots() > 2 ? mCollider.mContactSlot : (s8) (mOwnerSlot ^ 1));
+            if (touched != NULL && IsInvincibleForShootFlight(touched)) {
                 funcArgument = 0;
                 SetCurrentFunc(HandlerForGroup15(HANDLER_ADVANCE_GROUND_MOVE60), (s32) &funcArgument);
                 return TRUE;

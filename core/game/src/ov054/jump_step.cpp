@@ -251,11 +251,8 @@ BOOL JumpStep::AdvanceCompressAndLaunch() {
         }
         UpdateCompressAndCarry();
         if (mCompressTimer != 0) {
-            if (mIsPlayerOn[0] != 0) {
-                AdvancePlayerLaunch(0);
-            }
-            if (mIsPlayerOn[1] != 0) {
-                AdvancePlayerLaunch(1);
+            for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {  // PORT: coop, was two
+                if (mIsPlayerOn[slot] != 0) AdvancePlayerLaunch(slot);
             }
         }
         if (mCompressTimer == 1) {

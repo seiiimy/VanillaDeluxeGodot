@@ -58,13 +58,8 @@ void GrowingBlock::AdvanceCurrentFuncOrDefault() {
 BOOL GrowingBlock::StartBumpUpIfBumped() {
     if (mBumpActive != 0) {
         mUnk_4d7 = 0;
-        s8 strikerSlot = mStrikerSlots[0];
-        if (strikerSlot != -1) {
-            mUnk_4d7 = strikerSlot;
-        }
-        strikerSlot = mStrikerSlots[1];
-        if (strikerSlot != -1) {
-            mUnk_4d7 = strikerSlot;
+        for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {  // PORT: coop, was two
+            if (mStrikerSlots[slot] != -1) mUnk_4d7 = mStrikerSlots[slot];
         }
         if (IsCurrentFuncEntryEqual(&gGrowingBlockHoldFuncEntry) ||
             IsCurrentFuncEntryEqual(&gGrowingBlockUntilBumpFuncEntry)) {
@@ -229,10 +224,8 @@ BOOL GrowingBlock::AdvanceNormalState() {
     AdvanceCurrentFuncOrDefault();
     mBounds.RefreshBounds();
     mBumpActive = 0;
-    mContactSlots[0] = -1;
-    mContactSlots[1] = -1;
-    mStrikerSlots[0] = -1;
-    mStrikerSlots[1] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mContactSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mStrikerSlots[all] = -1;
     if (IsCurrentFuncEntryEqual(&gGrowingBlockUntilBumpFuncEntry)) {
         RequestEndIfOutOfBounds(0);
     }

@@ -143,13 +143,9 @@ void WAwa::AdvanceSlotPush(s32 slot) {
 }
 
 void WAwa::AdvanceSlotPushes() {
-    if (mPushedSlot[0] >= 0) {
-        AdvanceSlotPush(0);
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {  // PORT: coop, was two
+        if (mPushedSlot[slot] >= 0) AdvanceSlotPush(slot);
     }
-    if (mPushedSlot[1] < 0) {
-        return;
-    }
-    AdvanceSlotPush(1);
 }
 
 void WAwa::AdvanceScaleCycle(s32 isTimerRunning) {

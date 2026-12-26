@@ -166,10 +166,8 @@ s32 TimedBump::AdvanceOnExecute() {
     if (mInList != 0) {
         mBounds.RefreshBounds();
     }
-    mContactSlots[0] = -1;
-    mContactSlots[1] = -1;
-    mStrikerSlots[0] = -1;
-    mStrikerSlots[1] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mContactSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mStrikerSlots[all] = -1;
     mUnk_3e0 = 0;
     mUnk_3e1 = 0;
     mSlotContactBits = 0;
