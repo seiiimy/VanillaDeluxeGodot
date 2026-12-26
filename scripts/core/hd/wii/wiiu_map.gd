@@ -5,8 +5,8 @@ extends Node3D
 ##
 ##   possible()              are there files for it?
 ##   open(number, feed)      begins to build a world on a worker thread, asked again it does nothing
-##   shown                   number of the world that stands there, -1 = none yet
-##   step(feed, pictures)    after every game step
+##   shown                   number of the world that stands there, -1 = none yet. complete: its marks and houses, too
+##   step(feed)              after every game step. pictures: DS picture by its key, see HdPieces
 
 const Pack := preload("wiiu_map_pack.gd")
 const Ground := preload("wiiu_map_ground.gd")
@@ -19,6 +19,7 @@ const K := Table.SCALE
 ## DS models that something else stands for here. All others are drawn as the DS has them.
 const REPLACED := ["point", "tree", "shadow", "tower", "castle", "kinoko_p", "kinoko_g", "kinoko_r", "kinoko_b", "kinoko_a"]
 const HOUSES := {"kinoko_r": "house_red", "kinoko_g": "house_green", "kinoko_b": "house_star", "kinoko_a": "house_red"}
+const MARK := 5.0                # height of a mark in the DS
 const COLOURS := {"closed": Color(0.10, 0.09, 0.09), "open": Color(0.62, 0.10, 0.09), "blink": Color(0.86, 0.30, 0.16), "done": Color(0.12, 0.36, 0.86)}
 ## Where a building stands beside its DS place, and its doors in the building, in Wii U units
 const PLACES := {"tower": Vector3(0, 0, -44), "castle": Vector3(0, 0, -36)}
@@ -26,12 +27,18 @@ const PLACES := {"tower": Vector3(0, 0, -44), "castle": Vector3(0, 0, -36)}
 const BEHIND := {"house_ghost": 17.0}
 const DOORS := {"tower": ["tower_door", Vector3(0, 5, -18)], "castle": ["castle_door", Vector3(0, 4, -12)]}
 
+const AT_ONCE := 4               # marks and houses that are made in one step, so that no picture has to wait
+
 var shown := -1
+var complete := false
 var players := Players.new()
+var pictures := {}
 var world: Node3D
 var _wanted := -1
 var _task := -1
 var _spots := []
+var _files := root()
+var _fire := {}                       # DS picture of a cap -> it is that of a player with a Fire Flower
 var _info: Dictionary = {}
 var _live := {}                       # "name|part" -> node
 var _states := PackedByteArray()
@@ -64,9 +71,14 @@ func _start() -> void:
 	if _kept.has(number):
 		_show(_kept[number])
 		return
-	var files := root()
+	var files := _files
 	var spots := _spots
-	_task = WorkerThreadPool.add_task(func() -> void: _done.call_deferred(build(files, number, spots), number), false, "Wii U world map")
+	var library := players.library
+	if library: library._ds_warm("")
+	_task = WorkerThreadPool.add_task(func() -> void:
+		for s: Array in spots:                    # the DS skeletons the figures move with: a tenth of a second each
+			if library and Players.is_player(s[0]): library._ds_model(s[0])
+		_done.call_deferred(build(files, number, spots), number), false, "Wii U world map")
 
 
 func _done(made: Dictionary, number: int) -> void:
@@ -94,6 +106,7 @@ func _show(made: Dictionary) -> void:
 	world = made.node
 	add_child(world)
 	shown = made.number
+	complete = false
 	_states = made.states.duplicate()
 	_state_picture = made.state_picture
 	_state_picture.update(Image.create_from_data(64, 1, false, Image.FORMAT_L8, _states))
@@ -139,7 +152,7 @@ static func build(files: String, number: int, spots: Array) -> Dictionary:
 	shade.fill(Color.WHITE)
 	_scatter(node, pack, table, ground, spots, shade)
 	for n: String in marks.things: thing(marks, n, pack.light)      # all that may appear later is made now, not while the game runs
-	for t: Array in ground.things: _put(node, marks, t[0], t[1] - Vector3(0, 0, BEHIND.get(t[0], 0.0)), K, pack.light)
+	for t: Array in ground.things: _put(node, marks, t[0], t[1] + Vector3(0, Ground.LIFT, -BEHIND.get(t[0], 0.0)), K, pack.light)
 	var states := PackedByteArray()
 	states.resize(64)
 	var state_picture := ImageTexture.create_from_image(Image.create_from_data(64, 1, false, Image.FORMAT_L8, states))
@@ -155,7 +168,7 @@ static func build(files: String, number: int, spots: Array) -> Dictionary:
 			"edge": _rgb(table.edge), "dark": _rgb(table.dark), "with_paths": 1.0 if l.above < 10.0 else 0.0, "mirror": 1.0 if table.has("mirror") else 0.0, "tiles": 1.0 if table.path == "RouteRainbow" else 0.0}))
 		var c: Array = ground.cliffs[i]
 		if c[3].size(): _add(node, _mesh({Mesh.ARRAY_VERTEX: c[0], Mesh.ARRAY_NORMAL: c[1], Mesh.ARRAY_TEX_UV: c[2], Mesh.ARRAY_INDEX: c[3]}), _material("wall", pack.light, {"wall": _picture(pack, l.wall[0]),
-			"wide": Vector2(l.wall[1], l.wall[2]), "deep": l.y - l.low, "mist": 1.0 if table.sea[0] == 4 and i == 0 else 0.0, "below": _rgb(table.sea[2])}))
+			"wide": Vector2(l.wall[1], l.wall[2]), "deep": l.y + Ground.LIFT - l.low, "mist": 1.0 if table.sea[0] == 4 and i == 0 else 0.0, "below": _rgb(table.sea[2])}))
 		var r: Array = ground.rims[i]
 		if r[3].size(): _add(node, _mesh({Mesh.ARRAY_VERTEX: r[0], Mesh.ARRAY_NORMAL: r[1], Mesh.ARRAY_COLOR: r[2], Mesh.ARRAY_INDEX: r[3]}), _material("rim", pack.light, {"top": top, "wide": l.top[1],
 			"bright": _rgb(table.bright), "deep": _rgb((table.dark as Color).lerp(Color.WHITE, 0.35))}))
@@ -205,23 +218,22 @@ static func _add(node: Node3D, mesh: Mesh, material: Material) -> MeshInstance3D
 	return m
 
 
-## {parts: [[mesh, material], ..], box} of a thing, made once.
+## {parts: [[mesh, material], ..], size} of a thing, made once.
 static func thing(pack: Dictionary, n: String, light: Dictionary) -> Dictionary:
 	if not pack.things.has(n): return {}
 	if not pack.has("ready"): pack.ready = {}
 	var key := "%s|%s" % [n, light.low]
 	if pack.ready.has(key): return pack.ready[key]
-	var out := {"parts": [], "box": AABB()}
-	var first := true
+	var parts := []
+	var box := AABB()
 	for p: Dictionary in pack.things[n]:
 		var mesh := _mesh({Mesh.ARRAY_VERTEX: p.pos, Mesh.ARRAY_NORMAL: p.nrm, Mesh.ARRAY_TEX_UV: p.uv, Mesh.ARRAY_TEX_UV2: p.bake, Mesh.ARRAY_INDEX: p.idx})
-		out.parts.append([mesh, _material("thing", light, {"picture": _picture(pack, p.picture), "ao": _picture(pack, p.ao), "lit": _picture(pack, p.lit), "power": p.power, "dark": p.shade, "wrap": p.wrap,
+		parts.append([mesh, _material("thing", light, {"picture": _picture(pack, p.picture), "ao": _picture(pack, p.ao), "lit": _picture(pack, p.lit), "power": p.power, "dark": p.shade, "wrap": p.wrap,
 			"baked": 1.0 if p.ao != "" else 0.0, "cut": 0.45 if p.cut or p.soft else 0.0})])
-		for v in p.pos:
-			out.box = AABB(v, Vector3.ZERO) if first else (out.box as AABB).expand(v)
-			first = false
-	pack.ready[key] = out
-	return out
+		if parts.size() == 1: box.position = p.pos[0]
+		for v in p.pos: box = box.expand(v)
+	pack.ready[key] = {"parts": parts, "size": box.size}      # no AABB in a store that lives as long as the program: the engine complains at its end
+	return pack.ready[key]
 
 
 ## Trees, rocks and flowers: always the same ones for a world. Nothing may cover a path, a mark, a house or another thing.
@@ -247,9 +259,9 @@ static func _scatter(node: Node3D, pack: Dictionary, table: Dictionary, ground: 
 				var n: String = names[luck.randi() % names.size()]
 				var size: float = row[3] * K * luck.randf_range(0.9, 1.1)
 				var p := Vector2(luck.randf_range(-980.0, 1120.0), luck.randf_range(row[4], row[5]))
-				var box: AABB = thing(pack, n, pack.light).box
-				var half := box.size.x * 0.5 * size
-				var tall: float = box.size.y * size - row[6]
+				var box: Vector3 = thing(pack, n, pack.light).size
+				var half := box.x * 0.5 * size
+				var tall: float = box.y * size - row[6]
 				var y: float = table.sea[1] if over_sea else ground.height(p)
 				if y <= Ground.NONE: continue
 				if over_sea:
@@ -257,7 +269,7 @@ static func _scatter(node: Node3D, pack: Dictionary, table: Dictionary, ground: 
 				elif not ground.level(p, minf(half, 26.0) * 0.8 + 2.0, y): continue
 				var room: float = row[2] * 0.5
 				if taken.any(func(t: Vector3) -> bool: return Vector2(t.x, t.y).distance_to(p) < t.z + room): continue
-				var hides := Rect2(p.x - half, p.y - (tall + y) * 0.88 - 3.0, half * 2.0, maxf((tall + y) * 0.88, 0.0) + 7.0 + box.size.z * 0.5 * size)
+				var hides := Rect2(p.x - half, p.y - (tall + y) * 0.88 - 3.0, half * 2.0, maxf((tall + y) * 0.88, 0.0) + 7.0 + box.z * 0.5 * size)
 				if keep.any(func(k: Rect2) -> bool: return k.intersects(hides)) or _on_path(ground, hides): continue
 				taken.append(Vector3(p.x, p.y, room))
 				places.get_or_add(n, []).append(Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(p.x, y - row[6], p.y)))
@@ -309,11 +321,40 @@ static func _cast(img: Image, p: Vector2, r: float, long: float, to: Vector3, st
 
 ## Before the pieces of the DS are taken: figures that have a model of their own leave the list.
 func before(feed: HdFeed) -> void:
-	if players.library: players.step(feed)
+	if players.library == null: return
+	players.map_power = Players.FIRE if _has_fire(feed) else 0
+	players.step(feed)
 
 
-func step(feed: HdFeed, pictures: Dictionary) -> void:
+## The cap of a player with a Fire Flower is white, else it is red or green.
+func _has_fire(feed: HdFeed) -> bool:
+	var l := feed.lists
+	var b: PackedInt32Array = l.d3_batch
+	var names := String(l.get("d3_names", "")).split("\n")
+	for i in range(0, b.size(), HdFeed.Batch.SIZE):
+		var row := b[i + HdFeed.Batch.MODEL]
+		if row < 0 or row >= names.size() or b[i + HdFeed.Batch.TEXTURE] < 0: continue
+		if not names[row].get_slice("\t", 0) in ["mario_head_cap", "luigi_head_cap"]: continue
+		var key: int = l.d3_tex[b[i + HdFeed.Batch.TEXTURE] * 3]
+		if not _fire.has(key):
+			var t: ImageTexture = pictures.get(key)
+			if t == null: return false
+			var img := t.get_image()
+			var white := 0; var strong := 0
+			for y in range(0, img.get_height(), 2):
+				for x in range(0, img.get_width(), 2):
+					var c := img.get_pixel(x, y)
+					if c.a < 0.5: continue
+					if minf(c.r, minf(c.g, c.b)) > 0.72: white += 1
+					elif c.r > 0.55 and c.g < 0.25 or c.g > 0.45 and c.r < 0.3: strong += 1
+			_fire[key] = white > strong
+		if _fire[key]: return true
+	return false
+
+
+func step(feed: HdFeed) -> void:
 	if world == null: return
+	var made := 0
 	var l := feed.lists
 	var m: PackedInt32Array = l.get("d3_model", PackedInt32Array())
 	var f: PackedFloat32Array = l.get("d3_model_f", PackedFloat32Array())
@@ -332,6 +373,8 @@ func step(feed: HdFeed, pictures: Dictionary) -> void:
 		here[key] = true
 		var node: Node3D = _live.get(key)
 		if node == null:
+			if not complete and made >= AT_ONCE: continue
+			made += 1
 			node = _make(n)
 			_live[key] = node
 			add_child(node)
@@ -341,10 +384,11 @@ func step(feed: HdFeed, pictures: Dictionary) -> void:
 		node.scale = Vector3.ONE * (maxf(size, 0.001) if absf(size - 1.0) > 0.01 else 1.0)
 		if n == "point" and Vector2(node.position.x, node.position.z).distance_to(_info.paths[0][1][0]) < 4.0: node.visible = false      # where a world begins the Wii U game has no mark, only the round end of the path
 		if n == "point" and looks.has(i):
-			var kind := _kind_of(looks[i], pictures)
+			var kind := _kind_of(looks[i])
 			if kind != "" and node.get_meta("kind", "") != kind:
 				node.set_meta("kind", kind)
 				(node.get_child(0) as GeometryInstance3D).set_instance_shader_parameter("colour", COLOURS[kind])
+	if made == 0: complete = true
 	for key: String in _live:
 		if not here.has(key): _live[key].visible = false
 
@@ -389,7 +433,7 @@ func _path_in(r: Rect2) -> int:
 	return _found[key]
 
 
-func _kind_of(key: int, pictures: Dictionary) -> String:
+func _kind_of(key: int) -> String:
 	if _kinds.has(key): return _kinds[key]
 	var t: ImageTexture = pictures.get(key)
 	if t == null: return ""
@@ -401,21 +445,20 @@ func _kind_of(key: int, pictures: Dictionary) -> String:
 
 
 func _make(n: String) -> Node3D:
-	var files := root()
-	var marks := Pack.open(files, "marks")
-	var light: Dictionary = Pack.open(files, "w%d" % shown).light
+	var marks := Pack.open(_files, "marks")
+	var light: Dictionary = Pack.open(_files, "w%d" % shown).light
 	var out := Node3D.new()
 	if n == "point":
 		var disc := _add(out, thing(marks, "mark", light).parts[0][0], _material("mark", light, {}))
 		disc.scale = Vector3.ONE * K * 0.98
-		disc.position.y = 0.9 - 2.0 * K
+		disc.position.y = MARK - 2.0 * K
 		disc.set_instance_shader_parameter("colour", COLOURS.closed)
-		_put(out, marks, "ring", Vector3(0, 1.0, 0), K * 1.02, light)
-	elif n == "kinoko_p": _put(out, marks, "stump", Vector3(0, 4.0, 0), K * 1.05, light)
-	elif HOUSES.has(n): _put(out, marks, HOUSES[n], Vector3(0, 4.0, 0), K * 1.05, light)
+		_put(out, marks, "ring", Vector3(0, MARK, 0), K * 1.02, light)
+	elif n == "kinoko_p": _put(out, marks, "stump", Vector3(0, 6.5, 0), K * 1.05, light)
+	elif HOUSES.has(n): _put(out, marks, HOUSES[n], Vector3(0, 6.5, 0), K * 1.05, light)
 	else:
-		_put(out, marks, n, PLACES[n] * K, K, light)
-		_put(out, marks, DOORS[n][0], (PLACES[n] + DOORS[n][1]) * K, K, light)
+		_put(out, marks, n, PLACES[n] * K + Vector3(0, Ground.LIFT, 0), K, light)
+		_put(out, marks, DOORS[n][0], (PLACES[n] + DOORS[n][1]) * K + Vector3(0, Ground.LIFT, 0), K, light)
 	return out
 
 

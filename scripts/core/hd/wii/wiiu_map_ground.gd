@@ -20,6 +20,7 @@ const REACH := 16.0                          # so far from its middle line a pat
 const HALF := 7.2                            # half of a path, without its edge
 const STRIP := 46.0                          # DS pixels along a path for one length of its picture
 const NONE := -999.0
+const LIFT := 2.5                            # the DS has its paths this much above its ground, and on the picture ours lie where those are
 
 var number := 0
 var high := PackedFloat32Array()             # height of the DS ground per cell, NONE outside
@@ -150,12 +151,13 @@ func build(table: Dictionary) -> void:
 	_draw_paths()
 	for l: Dictionary in table.layers:
 		var f := _field(l.above, l.get("calm", 0.0))
-		layers.append([l.y, f])
+		var y: float = l.y + LIFT
+		layers.append([y, f])
 		var loops := _loops(f)
 		if shores.is_empty(): shores = loops
-		tops.append(_top(f, l.y))
-		cliffs.append(_cliff(loops, l.y, l.low, l.get("lean", 0.12)))
-		rims.append(_rim(loops, l.y, l.get("rim", "")))
+		tops.append(_top(f, y))
+		cliffs.append(_cliff(loops, y, l.low, l.get("lean", 0.12)))
+		rims.append(_rim(loops, y, l.get("rim", "")))
 	_draw_shore()
 
 

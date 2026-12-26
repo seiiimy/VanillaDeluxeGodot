@@ -329,7 +329,7 @@ func step(feed: HdFeed) -> void:
 	pieces.update(feed)
 	if ends.waits: ends.update(pieces, feed, _number)
 	keep.watch(self)
-	can_show = (_number != 0 or _grown_once) and (wiiu == null or wiiu.shown == _number or wiiu.shown == -2)
+	can_show = (_number != 0 or _grown_once) and (wiiu == null or wiiu.shown == _number and wiiu.complete or wiiu.shown == -2)
 
 
 const WIIU := preload("../wii/wiiu_map.gd")
@@ -343,6 +343,7 @@ func choose_wiiu(on: bool) -> void:
 	if on:
 		wiiu = WIIU.new()
 		wiiu.visible = false
+		wiiu.pictures = pieces._pictures
 		add_child(wiiu)
 		if figures and "players" in figures:
 			wiiu.players.library = figures.library
@@ -356,10 +357,9 @@ func choose_wiiu(on: bool) -> void:
 
 func _step_wiiu(feed: HdFeed) -> void:
 	wiiu.open(_number, feed)
-	_lay_out(wiiu.shown == _number)
-	if not wiiu.visible: return
-	wiiu.before(feed)
-	wiiu.step(feed, pieces._pictures)
+	if wiiu.shown == _number: wiiu.step(feed)
+	_lay_out(wiiu.shown == _number and wiiu.complete)
+	if wiiu.visible: wiiu.before(feed)
 
 
 ## Which of the two maps is seen.

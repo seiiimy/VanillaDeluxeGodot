@@ -30,6 +30,7 @@ var face_keys := Callable()       # (file, number) -> [[frame, face number], ...
 var clip_id := Callable()         # (file, number) -> [path, clip name], empty = unknown
 var from_ds := OS.get_environment("HD_SWAP_TEST") != ""
 var flat := true                  # a level: depth is pressed together. The world map is a real place
+var map_power := 0                # on the world map the state list says nothing about the power, see wiiu_map.gd
 var swapped := 0                  # models swapped in the last step, for tests
 var left := {}                    # why something was not swapped -> how often, for tests
 var _palettes := {}               # DS body and palette -> true = fire colours
@@ -68,7 +69,7 @@ func step(feed) -> void:
 			if best == null or b.now.origin.distance_to(r.now.origin) < best.now.origin.distance_to(r.now.origin): best = b
 		if best: best.group.append(r)
 	var state: PackedInt32Array = l.get("state", PackedInt32Array())
-	var power := state[POWER] if state.size() > POWER else 0
+	var power := map_power if not flat else state[POWER] if state.size() > POWER else 0
 	var skins := _skins_of(l, bodies, power)
 	var suits: Dictionary = Frozen.rows(l, Frozen.PLAYER)       # Deluxe game mode: what the fire form really is
 	if l.has("deluxe") and l.deluxe.size():      # read the suits before the first one is picked up
