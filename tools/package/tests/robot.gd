@@ -3,7 +3,7 @@ extends Node
 ## copy with an override.cfg beside the program. It uses the same way as a player: files dropped on the window, keys, the
 ## mouse, closing the window. It only reads the game's state.
 ##
-## VD_ROBOT        steps to do, separated by spaces: rom exact level move look speed sound keys minigame deluxe wait=SECONDS die close
+## VD_ROBOT        steps to do, separated by spaces: rom style=0..3 pixels exact level move look speed sound keys minigame deluxe wait=SECONDS die close
 ## VD_ROBOT_ROM    the ROM for "rom"
 ## VD_ROBOT_OUT    folder for the report and the pictures
 
@@ -220,13 +220,13 @@ func do_look(_a := "") -> bool:
 		await steps(60 if i == 0 else 100)
 		key(KEY_RIGHT, false)
 		await steps(30)
-		CoreOptions.set_graphics(0)
+		await style(1)
 		await steps(1)
 		g.view.show_screens(g.core)
 		await get_tree().process_frame
 		await shot("classic%d" % i)
 		note("classic%d %s at step %d" % [i, str(state().get("players")), g.steps_done])
-		CoreOptions.set_graphics(1)
+		await style(3)
 		for k in 120:                        # Deluxe gets ready over several pictures
 			g.step()
 			g.call("_show_deluxe")
@@ -245,7 +245,7 @@ func do_speed(_a := "") -> bool:
 	CoreOptions.set_vsync(false)
 	CoreOptions.set_fps_mode(CoreOptions.Fps.UNLIMITED)
 	for graphics in 2:
-		CoreOptions.set_graphics(graphics)
+		await style([1, 3][graphics])
 		await get_tree().create_timer(2.0).timeout
 		var times := PackedFloat32Array()
 		var start := Time.get_ticks_usec()
@@ -277,7 +277,49 @@ func do_die(_a := "") -> bool:
 	return true
 
 
-## F11 changes the window, F8 changes the graphics and back.
+## The menus of the port: the style 0 to 3 of UiStyles, on the page that asks for it or anywhere else.
+func style(i: int) -> void:
+	var app := get_tree().current_scene
+	if app is UiApp and UiStyles.chosen() >= 0 and UiStyles.now() != i: app.choose_style(i)
+	elif app is UiApp and app.top() is StyleScreen:
+		app.top().set_focus(i, false)
+		await tap(KEY_ENTER)
+
+
+func do_style(i: String) -> bool:
+	for k in 100:
+		var app := get_tree().current_scene
+		if app is UiApp and (app.top() is StyleScreen or UiStyles.chosen() >= 0): break
+		await get_tree().create_timer(0.25).timeout
+	await style(int(i))
+	await get_tree().create_timer(1.0).timeout
+	note("style %s, asked for %s" % [UiStyles.IDS[UiStyles.now()], i])
+	return UiStyles.now() == int(i)
+
+
+## Original: every pixel of both pictures in the window against the two screens the game made.
+func do_pixels(_a := "") -> bool:
+	if DisplayServer.get_name() == "headless": return true
+	var view: PlayView = get_tree().current_scene.view
+	await RenderingServer.frame_post_draw
+	var window := get_viewport().get_texture().get_image()
+	window.convert(Image.FORMAT_RGB8)
+	var other := 0; var all := 0
+	for pair: Array in [[view.top, view.place.main], [view.bottom, view.place.sub]]:
+		var dots: Image = (pair[0] as TextureRect).texture.get_image()
+		dots.convert(Image.FORMAT_RGB8)
+		var r: Rect2 = pair[1]
+		var size := r.size.x / dots.get_width()
+		for y in int(r.size.y):
+			for x in int(r.size.x):
+				all += 1
+				other += int(window.get_pixel(int(r.position.x) + x, int(r.position.y) + y) != dots.get_pixel(int(x / size), int(y / size)))
+	await shot("original")
+	note("pixels: %d of %d differ from the two DS screens, %s and %s" % [other, all, view.place.main, view.place.sub])
+	return all > 0 and other == 0
+
+
+## F11 changes the window, F8 goes through the styles and back to the first one.
 func do_keys(_a := "") -> bool:
 	var before := get_window().mode
 	await tap(KEY_F11)
@@ -285,14 +327,15 @@ func do_keys(_a := "") -> bool:
 	note("F11: window mode %d, then %d" % [before, get_window().mode])
 	var ok := get_window().mode != before
 	await tap(KEY_F11)
-	var first := CoreOptions.graphics()
-	for i in 2:
+	var first := UiStyles.now()
+	for i in 3:                              # without Wii U files there are three
+		var from := UiStyles.now()
 		await tap(KEY_F8)
 		await get_tree().create_timer(4.0).timeout
-		note("F8: graphics %d, now %d" % [first, CoreOptions.graphics()])
-		ok = ok and CoreOptions.graphics() == (1 - first if i == 0 else first)
-		await shot("graphics_" + ["classic", "deluxe"][CoreOptions.graphics()])
-	return ok and game().is_running()
+		note("F8: style %s, now %s, graphics %d" % [UiStyles.IDS[from], UiStyles.IDS[UiStyles.now()], CoreOptions.graphics()])
+		ok = ok and UiStyles.now() == UiStyles.next(from)
+		await shot("style_" + UiStyles.IDS[UiStyles.now()])
+	return ok and UiStyles.now() == first and game().is_running()
 
 
 ## The stylus: a click on the lower DS picture where the menus' game view shows it, in DS pixels.
@@ -318,9 +361,11 @@ func touch(at: Vector2) -> void:
 ## From the main menu to the original's minigames, only for --start menus. Starts the first game of each list.
 func do_minigame(_a := "") -> bool:
 	for i in 40:
-		if get_tree().current_scene.stack.size() > 0:
+		if get_tree().current_scene.stack.size() > 0 or game():
 			break
 		await get_tree().create_timer(0.5).timeout
+	await get_tree().create_timer(2.0).timeout
+	await do_style("1")                      # the DS game has its own way there, this is ours
 	await get_tree().create_timer(2.0).timeout
 	await tap(KEY_ENTER)                     # title
 	await get_tree().create_timer(1.5).timeout
@@ -376,6 +421,7 @@ func gold(title: String, place: Vector2) -> float:
 
 
 func deluxe_ready() -> bool:
+	await style(3)
 	CoreOptions.set_graphics(1)
 	await steps(200)
 	var g := game()

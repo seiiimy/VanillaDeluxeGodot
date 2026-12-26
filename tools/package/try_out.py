@@ -183,9 +183,10 @@ class Try:
 
     # ------------------------------------------------------------ tests
     def first(self):
-        log, most = self.run("rom level move close")
+        log, most = self.run("rom style=0 wait=5 pixels level pixels move close")
         print("   " + log.strip().replace("\n", "\n   "))
         self.want("FAILED" not in log and "closing" in log, "the ROM was taken, 1-1 was entered, Mario moved")
+        self.want(self.o.headless or len(re.findall(r"pixels: 0 of [1-9]\d+ differ", log)) == 2, "Original: the window is the DS picture, dot for dot, at the title and in 1-1")
         self.want("renderer: vulkan, forward_plus" in (self.user / "reports" / "log.txt").read_text(encoding="utf-8"), "the Forward+ renderer with Vulkan is used")
         for exe, (memory, held) in most.items():
             print(f"  memory: {exe} {memory} MB used, {held} MB of it in RAM at that moment")
@@ -233,7 +234,7 @@ class Try:
 
     def keys(self):
         log, _ = self.run("online level keys close")
-        self.want("FAILED" not in log and "closing" in log, "F11 and F8 work: " + " / ".join(re.findall(r"(?:F11|F8): .*", log)))
+        self.want("FAILED" not in log and "closing" in log, "F11 and F8 work, all styles: " + " / ".join(re.findall(r"(?:F11|F8): .*", log)))
         self.want(re.search(r"online: [2-9] servers", log), "the settings for playing between two homes are in the package")
         self.want("ERROR" not in (self.user / "reports" / "log.txt").read_text(encoding="utf-8"), "no error in the log")
 
