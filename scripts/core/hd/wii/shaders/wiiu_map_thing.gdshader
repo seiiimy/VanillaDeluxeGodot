@@ -9,6 +9,7 @@ uniform vec3 power = vec3(0.0);
 uniform vec3 dark = vec3(0.0);
 uniform float baked = 0.0;
 uniform float cut = 0.0;
+uniform float dim = 1.0;
 uniform ivec2 wrap = ivec2(1);      // 0 stop at the edge, 1 repeat, 2 mirror
 varying vec3 n;
 
@@ -21,5 +22,5 @@ void fragment() {
 	if (a.a < cut) discard;
 	float o = mix(1.0, texture(ao, UV2).r, baked);
 	vec4 l = texture(lit, UV2) * baked;
-	ALBEDO = to_engine(a.rgb * (sunlight(n) * mix(dark, vec3(1.0), o) + l.rgb * l.a * power));
+	ALBEDO = to_engine(a.rgb * (sunlight(n) * mix(dark, vec3(1.0), o) + l.rgb * l.a * power) * dim);
 }

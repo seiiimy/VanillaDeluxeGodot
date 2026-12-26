@@ -12,18 +12,21 @@ uniform sampler2D shade : filter_linear, repeat_disable;
 uniform vec2 from;
 uniform vec2 size;
 uniform float wide = 150.0;
-uniform float bright = 1.0;
+uniform vec3 bright = vec3(1.0);
+uniform float mirror = 0.0;
 uniform float closed = 0.25;
 uniform vec3 edge = vec3(0.6, 1.0, 0.75);
 uniform vec3 dark = vec3(0.35, 0.55, 0.5);
 uniform float with_paths = 1.0;
+uniform float tiles = 0.0;             // the paths on clouds are rows of coloured tiles
 varying vec3 at;
 
 void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 
 void fragment() {
 	vec2 uv = (at.xz - from) / size;
-	vec3 c = texture(top, at.xz / wide).rgb;
+	vec2 on_top = at.xz / wide;
+	vec3 c = textureGrad(top, mirror > 0.5 ? (1.0 - abs(mod(on_top, 2.0) - 1.0)) * 0.99 + 0.005 : on_top, dFdx(on_top), dFdy(on_top)).rgb;
 	vec4 m = textureLod(map, uv, 0.0);
 	float d = m.r * 16.0;
 	float dot_size = max(length(dFdx(at.xz)), length(dFdy(at.xz)));
@@ -31,12 +34,20 @@ void fragment() {
 		float open = textureLod(state, vec2((textureLod(number, uv, 0.0).a * 255.0 + 0.5) / 64.0, 0.5), 0.0).r;
 		vec2 p = vec2(atan(m.b * 2.0 - 1.0, m.g * 2.0 - 1.0) / 6.2831853, 0.875 + d * 0.0097);
 		float lod = clamp(log2(dot_size * 2.8), 0.0, 3.0);
+		if (tiles > 0.5) {
+			float step_at = fract(p.x * 7.0);
+			vec3 colour = textureLod(path, vec2(0.5, (floor(p.x * 7.0) + 0.5) / 14.0), 0.0).rgb;
+			float on = smoothstep(0.08, 0.13, step_at) * smoothstep(0.92, 0.87, step_at) * smoothstep(8.2, 7.6, d);
+			c = mix(c, mix(mix(colour, vec3(0.75), 0.55), colour, open), on * mix(0.6, 1.0, open));
+		} else {
 		vec4 t = textureLod(path, p, lod);
+		t.rgb *= 1.1;
 		float l = textureLod(line, p, lod).r;
 		float a = t.a * (1.0 - smoothstep(11.5, 13.0, d));
 		float rim = smoothstep(0.25, 0.6, l) * step(4.5, d);
 		vec3 there = mix(t.rgb, mix(c, t.rgb, 0.5) * 0.8 + edge * 0.28, rim);
 		c = mix(c, there, a * mix(mix(closed, 0.85, rim), 1.0, open));
+		}
 	}
 	c *= mix(dark, vec3(1.0), textureLod(shade, uv, 0.0).r);
 	ALBEDO = to_engine(c * sunlight(vec3(0.0, 1.0, 0.0)) * bright);

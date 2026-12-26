@@ -4,7 +4,7 @@ render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled;
 #include "wiiu_map.gdshaderinc"
 uniform sampler2D top : filter_linear_mipmap, repeat_enable;
 uniform float wide = 150.0;
-uniform float bright = 1.0;
+uniform vec3 bright = vec3(1.0);
 uniform vec3 deep = vec3(0.55, 0.75, 0.62);
 varying vec3 at;
 varying vec3 n;

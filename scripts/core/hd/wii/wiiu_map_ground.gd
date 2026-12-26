@@ -26,6 +26,7 @@ var high := PackedFloat32Array()             # height of the DS ground per cell,
 var paths := []                              # [name, PackedVector2Array], as Mario walks them
 var circles := []                            # [middle, radius]: the start and the places where paths meet
 var layers := []                             # [height, field] with field: 1 inside, 0 outside, soft between
+var shores := []                             # of the lowest layer: [line, closed]
 var tops := []; var cliffs := []; var rims := []
 var map: Image
 var shore: Image
@@ -151,6 +152,7 @@ func build(table: Dictionary) -> void:
 		var f := _field(l.above, l.get("calm", 0.0))
 		layers.append([l.y, f])
 		var loops := _loops(f)
+		if shores.is_empty(): shores = loops
 		tops.append(_top(f, l.y))
 		cliffs.append(_cliff(loops, l.y, l.low, l.get("lean", 0.12)))
 		rims.append(_rim(loops, l.y, l.get("rim", "")))
@@ -206,7 +208,7 @@ func _field(above: float, calm: float) -> PackedFloat32Array:
 			if f[i] < 0.02 or f[i] > 0.98: continue
 			var px := FROM.x + (x + 0.5) * CELL
 			f[i] += (sin(px * 0.085 + sin(z * 0.06) * 2.0) + sin(px * 0.19 + z * 0.13) * 0.6) * 0.11 * (1.0 - calm)
-	if above < 10.0:                       # under a path of this height there is always ground
+	if layers.is_empty():                  # under a path there is always ground
 		for y in h:
 			for x in w:
 				var i := y * w + x
@@ -367,7 +369,7 @@ static func _outward(l: PackedVector2Array, i: int, closed: bool) -> Vector2:
 ## What hangs over the edge. "grass": two rows of pointed leaves, "snow" and "sand": a soft lip with drops. COLOR.r: how bright, UV as on the top.
 func _rim(loops: Array, y0: float, kind: String) -> Array:
 	var v := PackedVector3Array(); var nrm := PackedVector3Array(); var col := PackedColorArray(); var idx := PackedInt32Array()
-	if kind == "": return [v, nrm, col, idx]
+	if kind == "" or kind == "puffs": return [v, nrm, col, idx]      # puffs are things, see wiiu_map.gd
 	for l: Array in loops:
 		var line: PackedVector2Array = l[0]
 		var steps := _even(line, l[1], 5.2 if kind == "grass" else 3.0)
@@ -376,14 +378,15 @@ func _rim(loops: Array, y0: float, kind: String) -> Array:
 				for i in steps.size() - 1:
 					var a := steps[i]; var b := steps[i + 1]
 					if row == 0: a = a.lerp(b, 0.5); b = b.lerp(b + (steps[i + 1] - steps[i]), 0.5)
+					if path_distance(a) < 9.0: continue             # a path runs over the edge here
 					var d := (b - a).normalized(); var o := Vector2(d.y, -d.x)
 					var r := fposmod(sin(i * 12.9898 + row * 7.1) * 43758.5, 1.0)
 					var long := (9.0 if row == 0 else 6.0) + 3.0 * r
 					var mid := (a + b) * 0.5; var half := a.distance_to(b) * 0.62
-					var up := y0 + 0.35 + 0.3 * row
+					var up := y0 + 0.06 + 0.06 * row
 					var n := v.size()
 					var out := 1.0 + row * 1.0
-					var g := [Vector3(mid.x - d.x * half * 0.7, up, mid.y - d.y * half * 0.7) - _flat(o) * 3.0, Vector3(mid.x + d.x * half * 0.7, up, mid.y + d.y * half * 0.7) - _flat(o) * 3.0,
+					var g := [Vector3(mid.x - d.x * half * 0.7, up, mid.y - d.y * half * 0.7) - _flat(o) * 0.8, Vector3(mid.x + d.x * half * 0.7, up, mid.y + d.y * half * 0.7) - _flat(o) * 0.8,
 						Vector3(mid.x - d.x * half, up - long * 0.38, mid.y - d.y * half) + _flat(o) * out, Vector3(mid.x + d.x * half, up - long * 0.38, mid.y + d.y * half) + _flat(o) * out,
 						Vector3(mid.x, up - long, mid.y) + _flat(o) * (out + 1.4), Vector3(mid.x, up - long * 0.3, mid.y) + _flat(o) * (out + 1.0)]
 					v.append_array(PackedVector3Array(g))
@@ -399,7 +402,7 @@ func _rim(loops: Array, y0: float, kind: String) -> Array:
 				if i == steps.size() - 1: b = a + (a - steps[i - 1])
 				var d := (b - a).normalized(); var o := Vector2(d.y, -d.x)
 				var drop := 4.0 + 2.6 * absf(sin(i * 0.62)) + 1.6 * sin(i * 0.23 + 1.0)
-				var p := [[-2.0, 0.25, 1.0], [0.8, -0.4, 1.0], [2.2, -2.2, 0.92], [1.8, -drop, 0.72], [0.2, -drop - 0.8, 0.5]]
+				var p := [[-0.6, 0.05, 1.0], [0.8, -0.4, 1.0], [2.2, -2.2, 0.92], [1.8, -drop, 0.72], [0.2, -drop - 0.8, 0.5]]
 				for q: Array in p:
 					v.append(Vector3(a.x, y0 + q[1], a.y) + _flat(o) * q[0])
 					nrm.append((_flat(o) * maxf(q[0] + 2.0, 0.2) + Vector3.UP * (2.5 + q[1])).normalized())

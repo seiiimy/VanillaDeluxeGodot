@@ -79,7 +79,7 @@ const THINGS := {
 		"ice_wide": ["CS_W4_World", [2880, 3173, -943, -808]]},
 	"W5a": {
 		"tree": ["CS_W5a_World+CS_W5a_Synchro1", [351, 895, 4279, 4671]],
-		"plant": ["CS_W5a_World+CS_W5a_Synchro1", [2134, 2298, 824, 922]],
+		"fern": ["CS_W5a_World+CS_W5a_Synchro1", [170, 479, 4256, 4267]],
 		"kusa": ["CS_W5a_World", [131, 331, 647, 685]],
 		"flower": ["CS_W5a_World+CS_W5a_Synchro1", [263, 328, 1543, 1572]],
 		"mushroom": ["CS_W5a_World", [310, 590, 3028, 3309], ["KinokoRed", "KinokoKuki"]],
