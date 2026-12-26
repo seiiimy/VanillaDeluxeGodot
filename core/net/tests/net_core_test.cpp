@@ -365,8 +365,8 @@ int main(int argc, char **argv) {
     for (int p = 0; p < c.players; p++) sPlayers += c.seats[p] = hooks.seats[p] = sSeats[p];
     for (int p = 0; p < c.local; p++) sFirst += sSeats[p];
     if (sPlayers > MAX_PLAYERS) return printf("at most four players\n"), 1;
-    void *bots = nullptr;
-    if (sGrab) bots = calloc(1, coop_bot_memory(nullptr)), coop_bot_memory(bots);
+    alignas(16) static uint8_t bots[1 << 16];          // at the same address in every program: the game's memory holds it
+    if (sGrab && coop_bot_memory(nullptr) <= sizeof bots) coop_bot_memory(bots);
     sRom = read_file(argv[1]);
     if (sRom.empty()) return printf("cannot read the ROM\n"), 1;
     timeBeginPeriod(1);
