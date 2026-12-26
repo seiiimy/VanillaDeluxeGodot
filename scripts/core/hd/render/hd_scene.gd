@@ -108,6 +108,7 @@ func _notification(what: int) -> void:
 
 
 func set_quality(value: int) -> void:
+	if quality != value: _warm_ended = false
 	quality = value as HdLight.Quality
 	HdTheme.low_detail = quality == HdLight.Quality.LOW
 	light.set_quality(get_viewport(), quality)
@@ -119,6 +120,7 @@ func set_style(value: String) -> void:
 	if value == style_name:
 		return
 	style_name = value
+	_warm_ended = false
 	if _rom: map.choose_wiiu(value.begins_with(WIIU_STYLE))
 	for area: String in _worlds.keys():
 		if area != _area:
@@ -196,6 +198,7 @@ func warm_up() -> bool:
 		if not warmed:
 			_scenery_warm_up = HdWarmUp.start(style_name)
 			_scenery_warm_up.finished.connect(func() -> void:
+				_warm_ended = not _scenery_warm_up._rest.gave_up if _scenery_warm_up._rest else false
 				_scenery_warm_up = null
 				warmed = true)
 			_samples.add_child(_scenery_warm_up)
@@ -209,6 +212,10 @@ func warm_up() -> bool:
 		return true
 	if _scenery_warm_up != null or _warm < 14:
 		return true
+	if warmed and _warm_ended:                    # a preparation that ended here: its shaders are finished for this way of drawing
+		_drawn_as = _way()
+		_all_done = true
+		for shader: Shader in HdWarmUp._kept: _finished[shader.get_instance_id()] = true
 	_warm = -1
 	_samples.queue_free()
 	_samples = null
@@ -247,6 +254,7 @@ const FAR_AWAY := Vector3(0, 400000, 0)
 var _warm_camera: HdCamera
 var _plain: Array[Node3D] = []       # see _draw_plain_things
 var _plain_rest: GfxShaders.Rest
+var _warm_ended := false
 var _plain_seen := 0
 var _warm_mark: GfxShaders.Rest
 var _waiting_samples: Array[Node3D] = []
@@ -270,35 +278,84 @@ static func _mark() -> GfxShaders.Rest: return GfxShaders.Rest.new()
 var _settling: GfxShaders.Rest
 var _settle_from := 0
 ## On a busy PC it can take seconds until all threads are free at the same time, and they do other work, too: figures. But a place that needs
-## nothing new does not have to wait for them: all it is drawn with was finished with an earlier place or with the preparation. The engine
-## counts what it is asked for. This counts only when everything before was certainly finished, else it is waited for as always.
+## nothing new does not have to wait for them: all it is drawn with was finished with an earlier place or with the preparation. Two things
+## must say so: every shader in it is one of those, and the engine was not asked for anything (it counts that, but a shader it has never
+## seen only after a while). And everything before must have been certainly finished. Else it is waited for as always.
 var _all_done := false           # everything the places asked for so far is finished
 var _done_before := false        # that was so when this one came
 var _asked_before := Vector2i(-1, -1)      # GfxShaders.asked before it was built, before it came into the scene. -1 = not known
+var _finished := {}              # numbers of the shaders that are certainly finished
+var _shaders_now := {}           # those of the place that gets ready
 var _drawn_as := []              # how the picture was drawn then: in another way everything has to be made again
 
 func _settle(before := Vector2i(-1, -1)) -> void:
 	if _settling or DisplayServer.get_name() == "headless": return
 	_settling = _mark()
 	_settle_from = Engine.get_frames_drawn()
+	_without = 0
+	if before.x < 0: _shaders_now = {}
 	var way := _way()
 	_done_before = _all_done and way == _drawn_as
+	if way != _drawn_as: _finished.clear()
 	_drawn_as = way
 	_asked_before = before
 	_all_done = false
 
 
+## True while a place is made ready that nobody sees yet: 3D has to be on for that, below the picture of the DS.
+func prepares() -> bool:
+	return _settling != null and not _on_map and (_ready_world != null or feed.in_level() and world != null)
+
+
+const NO_3D := 120               # pictures. Nobody switched 3D on for it: then it is not waited for any longer
+var _without := 0
+
 func _is_settled() -> bool:
 	if _settling == null: return true
+	if prepares() and _without < NO_3D and (not is_visible_in_tree() or get_viewport().disable_3d):
+		_without += 1
+		_settle_from = Engine.get_frames_drawn()      # nothing was asked for yet
+		return false
 	if Engine.get_frames_drawn() < _settle_from + 4: return false
-	if _done_before and _asked_before.x >= 0 and GfxShaders.asked() == _asked_before and _way() == _drawn_as:
-		_settling = null
+	if _done_before and _asked_before.x >= 0 and _knows_all() and GfxShaders.asked() == _asked_before and _way() == _drawn_as:
+		_settled()
 		_all_done = true
 		return true
 	if not _settling.is_there(): return false
-	_all_done = not _settling.gave_up and _way() == _drawn_as
-	_settling = null
+	_all_done = not _settling.gave_up and _way() == _drawn_as and _without < NO_3D
+	if _all_done: _finished.merge(_shaders_now)
+	_settled()
 	return true
+
+
+## Before this the place stands in the scene, but is not drawn: with an unfinished shader the picture would stop until it is there.
+func _settled() -> void:
+	_settling = null
+	if world and world != _ready_world: world.visible = true
+
+
+func _knows_all() -> bool:
+	for id: int in _shaders_now:
+		if not _finished.has(id): return false
+	return not _shaders_now.is_empty()
+
+
+## Numbers of all shaders that something below this node is drawn with. Plain materials of the engine have none: -1, never known.
+static func shaders_in(node: Node) -> Dictionary:
+	var out := {}
+	for n: Node in [node] + node.find_children("*", "GeometryInstance3D", true, false):
+		if not n is GeometryInstance3D: continue
+		var list: Array = [n.material_override, n.material_overlay]
+		var mesh: Mesh = n.mesh if n is MeshInstance3D else n.multimesh.mesh if n is MultiMeshInstance3D and n.multimesh else null
+		if mesh:
+			for i in mesh.get_surface_count():
+				if n.material_override == null: list.append(n.get_surface_override_material(i) if n is MeshInstance3D and n.get_surface_override_material(i) else mesh.surface_get_material(i))
+		for first: Material in list:
+			var m := first
+			while m:
+				out[m.shader.get_instance_id() if m is ShaderMaterial and m.shader else -1] = true
+				m = m.next_pass
+	return out
 
 
 func _way() -> Array:
@@ -591,8 +648,8 @@ func _show_world(area: String) -> void:
 			if _worlds[other]:
 				_worlds[other].queue_free()
 			_worlds.erase(other)
-	if is_ready: world.visible = true
-	else: _add_world(world)
+	if not is_ready: _add_world(world)
+	world.visible = _settling == null
 	light.set_theme(world.look, world as StyleWorld)
 	if world.background: world.background.keep(world as StyleWorld)
 	pieces.hide_blocks = true
@@ -604,6 +661,7 @@ func _add_world(w: HdWorld) -> void:
 	_asked_built.erase(w)
 	add_child(w)
 	_settling = null
+	_shaders_now = shaders_in(w)
 	_settle(before)
 	_light_as_scenery(w)
 	for holder: Node in [w, w.ground, w.things, w.props]:   # and all that is built again later
@@ -657,6 +715,7 @@ func _put_back() -> void:
 	if _ready_world and is_instance_valid(_ready_world) and not _ready_world.is_queued_for_deletion():
 		remove_child(_ready_world)
 		_ready_world.visible = true
+		_shaders_now = {}                # it was not waited for
 	_ready_world = null
 
 

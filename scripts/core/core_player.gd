@@ -59,6 +59,7 @@ var steps_done := 0
 var paused := false: set = set_paused
 var _running := false
 var _warming := false
+var _preparing := false           # Deluxe gets a new place ready while the DS picture is shown
 var _warm_since := 0
 const WARM_HOLD_MS := 3000
 var _warm_told := -1
@@ -388,7 +389,8 @@ func _choose_picture() -> void:
 	var ready := wanted and deluxe != null and deluxe.can_show() and not _warming and _fed > 1 and not only_ds
 	view.visible = not ready
 	if deluxe:
-		deluxe.visible = ready or _warming
+		_preparing = not ready and not _warming and wanted and deluxe.prepares()
+		deluxe.visible = ready or _warming or _preparing      # below the DS picture. Without 3D the engine does not make the shaders of a new place
 		get_viewport().disable_3d = not deluxe.visible
 		_choose_rays(ready)
 		_choose_upscale(ready)
@@ -412,7 +414,7 @@ func _choose_rays(ready: bool) -> void:
 
 ## DLSS in Deluxe. Off, or on a PC that cannot do it, nothing here touches the viewport.
 func _choose_upscale(ready: bool) -> void:
-	var share := CoreOptions.deluxe_share() / 100.0 if ready else 0.25 if _warming else 1.0     # nobody sees the preparation
+	var share := CoreOptions.deluxe_share() / 100.0 if ready else 0.25 if _warming or _preparing else 1.0     # nobody sees the preparation
 	if upscale and upscale.enabled: upscale.keep_scale(share)
 	elif get_viewport().scaling_3d_scale != share: get_viewport().scaling_3d_scale = share
 	var mode := CoreOptions.upscale() if ready else 0
@@ -445,7 +447,7 @@ func _choose_upscale(ready: bool) -> void:
 
 ## The Deluxe picture is on the screen now. While it only gets ready behind the DS picture this is false.
 func shows_deluxe() -> bool:
-	return deluxe != null and deluxe.visible and not _warming
+	return deluxe != null and deluxe.visible and not _warming and not _preparing
 
 
 func _hold() -> void:
@@ -473,7 +475,7 @@ func _warm_up() -> void:
 
 
 func _show_deluxe() -> void:
-	if deluxe and deluxe.visible and not _warming:
+	if deluxe and deluxe.visible and not _warming and not _preparing:
 		deluxe.show_moment(ahead.share if ahead.active else clock.alpha, size)
 		if deluxe.world != _shown_place:
 			_shown_place = deluxe.world
