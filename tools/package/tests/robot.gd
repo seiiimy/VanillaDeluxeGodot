@@ -61,6 +61,7 @@ func key(code: Key, down: bool) -> void:
 	e.pressed = down
 	Input.parse_input_event(e)
 	Input.flush_buffered_events()
+	CoreDevice.fresh += 1                        # in the middle of a picture, as after the wait for late input
 
 
 func tap(code: Key, frames := 5) -> void:
