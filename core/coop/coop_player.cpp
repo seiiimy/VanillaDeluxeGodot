@@ -120,6 +120,11 @@ static struct {
     s32 from_x;      // where the other one stood
 } sState[COOP_MAX_PLAYERS];
 
+// A new game: nothing of the one before. Online the others may not have played it.
+extern "C" void coop_player_reset(void) {
+    for (s32 i = 0; i < COOP_MAX_PLAYERS; i++) sState[i] = {};
+}
+
 static SlotPlayer *partner_of(s32 slot) {
     for (s32 i = 0; i < coop_players; i++)
         if (i != slot && GetObjectBySlot(i) != NULL && coop_player_plays(GetObjectBySlot(i))) return GetObjectBySlot(i);

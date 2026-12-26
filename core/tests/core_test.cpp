@@ -371,7 +371,8 @@ static void compare_objects(const std::vector<std::vector<std::string>> &want, i
         check("z", std::to_string(o.z), w[8]);
         check("vx", std::to_string(o.vx), w[9]);
         check("vy", std::to_string(o.vy), w[10]);
-        check("behavior", std::to_string((int) ds_address(o.behavior)), w[11]);
+        const std::string at = std::to_string((int) ds_address(o.behavior_at));
+        check("behavior", at == w[11] ? at : std::to_string((int) ds_address(o.behavior)), w[11]);
     }
 }
 

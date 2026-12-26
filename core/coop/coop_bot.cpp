@@ -126,6 +126,7 @@ extern "C" void coop_bot_check(void) {
     sMemory->clock = sMemory->time == gTimeRemaining ? sMemory->clock + 1 : 0;
     sMemory->time = gTimeRemaining;
     if (sMemory->clock > coop_grabs.clock) coop_grabs.clock = sMemory->clock;
+    const s32 answer = gTileMapView->mTileFlags;  // the game remembers the last tile it was asked for: not one that only this test wanted
     for (s32 i = 0; i < coop_players; i++) {
         SlotPlayer *p = GetObjectBySlot(i);
         if (p == NULL) continue;
@@ -138,6 +139,7 @@ extern "C" void coop_bot_check(void) {
         g.wall = in ? g.wall + 1 : 0;
         if (g.wall == 30) coop_grabs.walls++, coop_grabs.x = p->mPos.x >> 12, coop_grabs.y = p->mPos.y >> 12, coop_grabs.frame = gCourseFrames;
     }
+    gTileMapView->mTileFlags = answer;
 }
 
 void SetFlatItemIndexAndEntryId(u8 entryId, s32 itemHandle);

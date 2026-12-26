@@ -129,6 +129,7 @@ func front(first := false, state := MainMenu.S.TITLE) -> void:
 			toast(UiText.t("style.menu"))
 	else:
 		show_only(MainMenu.at_state(state))
+		if first and UiStyles.now() == UiStyles.WIIU: StyleScreen.ask_again(self)
 
 
 func rom_ready() -> void:

@@ -114,6 +114,7 @@ typedef struct StateObject {
     uint32_t param;
     int category, lifecycle, x, y, z, vx, vy;
     uint32_t behavior;
+    int behavior_at;      // tests: what lies at the DS place of it (small things have no behavior)
     const void *address;
 } StateObject;
 int state_objects(StateObject *out, int max);

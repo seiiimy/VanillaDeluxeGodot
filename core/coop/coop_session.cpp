@@ -46,7 +46,9 @@ u32 coop_name(s32 player, u16 *out) {
     return n;
 }
 
+void coop_campaign_reset(void);
 int coop_start(const CoopSession *s) {
+    coop_campaign_reset();
     coop_mode = COOP_OFF, coop_players = 1, coop_own = 0, coop_linked = 0;
     if (s == NULL || s->mode == COOP_OFF) return 0;
     if (s->mode != COOP_VERSUS && s->mode != COOP_CAMPAIGN && s->mode != COOP_MINIGAMES) return 1;

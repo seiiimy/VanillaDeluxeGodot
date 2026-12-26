@@ -27,6 +27,8 @@
 //   --power N          both wear this when the level starts
 //   --tour E0,E1,...   goes through all areas of the level by the game's own way through doors, and to the first two again. En is an
 //                      entrance of area n. Prints the least free memory of every area
+//   --from STEP        goes back only from this step on
+//   --at STEP          with --twice: also compares after each of the 40 steps from here on
 //   --twice            plays everything a second time and compares the complete memory byte by byte
 //   --rollback N       after every step beyond 60: goes back N steps and plays them again; the state must be the same
 // At the end: one line with coop_hash and the hash of the complete memory.
@@ -273,12 +275,13 @@ int main(int argc, char **argv) {
     AddVectoredExceptionHandler(1, on_crash);
     hw_fixed_clock = 1;
     snd_muted = 1;
-    coop_bot_memory(calloc(1, coop_bot_memory(nullptr)));
+    static void *const bots = calloc(1, coop_bot_memory(nullptr));
+    coop_bot_memory(bots);
     CoopSession session = {COOP_OFF, 2, 0, COOP_START_TITLE, 1, 0};
     auto &r = session.rules;
     int steps = 600, every = 0, files = 0, logEvery = 0, back = 0;
     bool verbose = false, twice = false, watch = false;
-    int power = -1, hold = -1;
+    int power = -1, hold = -1, from = 0, at = 1 << 30;
     int objectsAt = -1;
     std::string prefix, hashPath, savePath, goalPrefix;
     int goalAt = -1;
@@ -329,6 +332,8 @@ int main(int argc, char **argv) {
         else if (a == "--tour") for (char *w = strtok((char *) next(), ","); w; w = strtok(nullptr, ",")) sTour.push_back(atoi(w));
         else if (a == "--twice") twice = true;
         else if (a == "--rollback") back = atoi(next());
+        else if (a == "--from") from = atoi(next());
+        else if (a == "--at") at = atoi(next());
         else return fprintf(stderr, "unknown option %s\n", a.c_str()), 1;
     }
     auto load = [](const char *path) {
@@ -357,7 +362,15 @@ int main(int argc, char **argv) {
     memset(&sScene, 0, sizeof sScene);
     int e = hw_boot(rom.data(), (uint32_t) rom.size());
     if (!pass) chip.assign(hw_save, hw_save + sizeof hw_save);
+    else memset(bots, 0, coop_bot_memory(nullptr));  // the bots begin anew, too
     if (e || (on_map && (e = core_start(0, 0, CORE_START_CONTINUE))) || (e = coop_start(&session))) return fprintf(stderr, "start failed: %d\n", e), 1;
+    if (twice && !back) state_open(2);  // makes the list of the pages that are compared
+    static void *begin = nullptr;
+    if (twice && !pass) begin = state_copy();
+    if (twice && pass) {  // what the first game left behind
+        static char left[60000];
+        printf("left from the first game: %d bytes %s\n", state_compare(begin, left, sizeof left), left);
+    }
     FILE *log = hashPath.empty() ? nullptr : fopen(hashPath.c_str(), "wb");
     if (back) state_open(back + 2);
     struct Kept { uint32_t save; CoopPad pads[COOP_MAX_PLAYERS]; };
@@ -378,7 +391,7 @@ int main(int argc, char **argv) {
         }
         if (sWear && sScene.kind == 3 && step % 300 == 0) for (int p = 0; p < session.players; p++) deluxe_wear(p, sWear);
         coop_step(pads);
-        if (back && step > 60 && (int) kept.size() == back) {
+        if (back && step > 60 && step >= from && (int) kept.size() == back) {
             uint64_t want = state_hash();
             void *copy = verbose ? state_copy() : nullptr;
             if (state_load(kept[0].save)) return fprintf(stderr, "state_load failed at step %d\n", step), 1;
@@ -412,6 +425,12 @@ int main(int argc, char **argv) {
         tour(step);
         if (sTourDone) steps = step < steps - 60 ? step + 60 : steps, sTour.clear();
         coop_bot_check();  // after the comparison: it asks the game for tiles, and the game remembers the last answer
+        if (twice && step >= at && step < at + 40) {  // --at STEP: the first bytes that differ in the second game
+            static void *there[40];
+            static char other[60000];
+            if (!pass) there[step - at] = state_copy();
+            else if (int n = state_compare(there[step - at], other, sizeof other)) printf("step %d: %d bytes differ %s\n", step, n, other);
+        }
         int kind = state_scene();
         if (kind != sScene.kind) {
             sScene.kind = kind;
@@ -445,7 +464,7 @@ int main(int argc, char **argv) {
         }
     }
     if (log) fclose(log);
-    if (!back) state_open(2);
+    if (!back && !twice) state_open(2);
     if (r.deluxe) printf("items: %d fire, %d ice, %d propeller, %d acorn; frozen %d\n", sItems[0], sItems[1], sItems[2], sItems[3], sFrozen);
     printf("end: step %d scene %d coop %016llx state %016llx, %d bad rollbacks\n", steps, state_scene(),
            (unsigned long long) coop_hash(), (unsigned long long) state_hash(), bad);

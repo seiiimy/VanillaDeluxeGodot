@@ -21,7 +21,7 @@ The game asks once how it should look. **F8** goes to the next style at any time
 | Original | The DS game as it was: its own menus, both screens, the exact pixels. The first choice |
 | Original Widescreen | The same game on one wide screen, with its own menus, coins, time and items. On the map, the Touch button opens the list of the worlds |
 | Original + New UI | The DS picture, wide and on one screen, with the menus of the PC version |
-| Wii U | Scenery, characters and menus out of your own New Super Mario Bros. U |
+| Wii U | Scenery, characters, world maps, display and menus out of your own New Super Mario Bros. U |
 | Deluxe | The game in 3D, with 13 looks to choose from and to mix, and the menus of the PC version |
 
 In Original and Original Widescreen, Esc (or Select on a controller) opens the menu of the PC version. Each style remembers what you change in it.
@@ -29,7 +29,7 @@ In Original and Original Widescreen, Esc (or Select on a controller) opens the m
 The option pages show what most players look for. **More Options** at the end shows the rest: DLSS, ray tracing, screen settings and so on.
 
 ## The Chinese version (iQue)
-New in 1.0.4. Choose its `.nds` file like the USA one. The game then shows its texts and pictures. The menus of the PC version stay English. We could only test it with a file we made ourselves to be like it, not with a real one: if something is wrong, press F1 and tell us. Online, both players need the same version of the DS game.
+Choose its `.nds` file like the USA one. The game then shows its texts and pictures. The menus of the PC version stay English. We could only test it with a file we made ourselves to be like it, not with a real one: if something is wrong, press F1 and tell us. Online, both players need the same version of the DS game.
 
 ## Portable data
 
@@ -41,7 +41,7 @@ With your own dump of New Super Mario Bros. U, Deluxe graphics use its character
 1. On the first start, or later in Options, Game, choose the folder or the zip of the dump. Any folder of it is fine, also the one above it. No need to unzip.
 2. That is all. The game remembers the place, so leave the files there.
 
-The three extra power-ups also get their original sounds. The dump needs its `CAFE` folder for that. If you chose your files before version 1.0.4, choose them once more: the style Wii U needs more of them.
+The three extra power-ups also get their original sounds. The dump needs its `CAFE` folder for that. If you chose your files in an older version, choose them once more (the game asks you): the world maps and the display of the style Wii U are made from them. This takes about a minute and about 300 MB on your disk.
 
 It has to be an extracted dump (folders named `code`, `content`, `meta`). Encrypted `.wux`, `.wud` and `.app` files cannot be read. Online, each player sees their own look: it does not matter if only one of you has the files.
 
@@ -91,7 +91,7 @@ Without an RTX card, take the first one. Everything else works the same.
 | Esc | Menu over the game: options, back to the title, quit |
 | Q | Use the stored item |
 | Tab | Show the other DS screen |
-| F8 | The next style: Original, Original + New UI, Wii U, Deluxe |
+| F8 | The next style: Original, Original Widescreen, Original + New UI, Wii U, Deluxe |
 | F1 | Report a bug: type what happened, press Enter |
 | F11 or Alt + Enter | Full screen and back |
 | Mouse | The stylus |

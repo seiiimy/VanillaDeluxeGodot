@@ -852,7 +852,7 @@ int state_compare(const void *copy, char *text, int size) {
             for (int b = 0; b < e.size; b++) {
                 if (x[b] == y[b]) continue;
                 bytes++;
-                if (shown < 8 && (b == 0 || x[b - 1] == y[b - 1]) && at < size - 300) {
+                if (shown < (size > 20000 ? 400 : 8) && (b == 0 || x[b - 1] == y[b - 1]) && at < size - 300) {
                     char name[200];
                     host_name_of(x + b, name, sizeof name);
                     at += snprintf(text + at, (size_t) (size - at), "%s%s %02x was %02x", at ? "; " : "", name, x[b], y[b]);

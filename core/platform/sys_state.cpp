@@ -308,7 +308,8 @@ extern "C" int state_objects(StateObject *out, int max) {
         r->z = o[0x68 / 4];
         r->vx = o[0xd0 / 4];
         r->vy = o[0xd4 / 4];
-        r->behavior = o[0x340 / 4];
+        r->behavior = ((const ReactiveObject *) p)->mBehaviorState;
+        r->behavior_at = o[0x340 / 4];
         r->address = p;
     }
     return n;

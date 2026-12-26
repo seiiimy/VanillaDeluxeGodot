@@ -769,7 +769,7 @@ func _styles_flow() -> void:
 	# Looking for another DS
 	game.d.kind = 6
 	game.d.search = true
-	await _hold_frames(1.6)
+	await _until(func(): return not app.stack.is_empty(), 8000)
 	ok(app.top() is MainMenu and _menu().state == MainMenu.S.WITH, "while the DS menu looks for somebody, the ways to play together are offered")
 	pad(JOY_BUTTON_B)
 	ok(app.stack.is_empty(), "Back returns to the DS menu")
@@ -2212,6 +2212,27 @@ func _wiiu_flow() -> void:
 	await _wiiu_wait()
 	ok(app.top() is AskScreen and WiiUFiles.root() == "", "files that cannot be read are not kept")
 	key(KEY_ENTER)
+	# Files that 1.0.4 read: the style works, and the game asks for them once more, one time
+	var old := base + "/old"
+	for d in [WiiUFiles.ACTORS, "menu", "scenery"]: DirAccess.make_dir_recursive_absolute(old + "/" + d)
+	for f in ["menu/menu.json", "scenery/1-1_1.bin"]: put.call(old + "/" + f, "{}")
+	if FileAccess.file_exists(old + "/" + WiiUFiles.MADE_BY): DirAccess.remove_absolute(old + "/" + WiiUFiles.MADE_BY)
+	WiiUFiles.use(old)
+	ok(WiiUFiles.has_style() and WiiUFiles.is_older(), "files of an older version are known")
+	app.show_only(MainMenu.new())
+	UiSettings.values.wiiu_asked = 0
+	StyleScreen.ask_again(app)
+	ok(app.top() is AskScreen and app.top().items.size() == 3, "the Wii U style asks for them once more")
+	_check_screen(app.top(), "Wii U files once more")
+	pad(JOY_BUTTON_B)
+	ok(app.top() is MainMenu and WiiUFiles.root() == old, "Not Now goes on with the ones that are there")
+	StyleScreen.ask_again(app)
+	ok(app.top() is MainMenu, "it is asked once")
+	UiSettings.values.wiiu_asked = 0
+	put.call(old + "/" + WiiUFiles.MADE_BY, "2\n/somewhere\n")
+	StyleScreen.ask_again(app)
+	ok(app.top() is MainMenu and not WiiUFiles.is_older(), "files of this version are fine")
+	WiiUFiles.forget()
 	for path in OS.get_environment("VD_WIIU").split("|", false):      # real ones of whoever runs the tests
 		next_file = path
 		WiiUFiles.forget()
