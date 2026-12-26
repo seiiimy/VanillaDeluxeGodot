@@ -158,6 +158,12 @@ func find(key) -> Dictionary:
 	return hit
 
 
+## "wiiu", "wii" or "ds": where the model of this key comes from.
+func source_of(key) -> String:
+	if _models.get(key) != null: return _models[key].data.source
+	return find(key).get("source", "ds")
+
+
 # ---------------------------------------------------------------- reading
 
 ## Starts reading in the background. Harmless to call again.
@@ -335,6 +341,7 @@ func _ds_model(key) -> RefCounted:
 		if a.parse(_ds_bytes(f)): anims.append(a)
 	var d = DsModel.make(key, nitro, anims)
 	if entry(key).has("ds_red"): d.turn_red()
+	if place[0] == "/enemy/nokonoko.nsbmd": d.smaller(["legL", "legR"], 0.8)
 	d.paths = place[2]
 	_lock.lock()
 	_ds[key] = d

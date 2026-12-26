@@ -545,6 +545,8 @@ struct ListState {
     Buf<Piece> piece;
     Buf<s32> start, sorted, mark, place;
     Buf<s32> prev_cam;
+    struct Leap { const TModel *old; bool on; double shift[3]; };
+    Buf<Leap> leap;                  // one for each model, see find_leaps
     int mark_no;
     // depth
     bool from_w;
@@ -787,6 +789,56 @@ struct Before {              // the last frame, for blending
     const List *l;           // NULL = nothing to blend with
 };
 
+// The DS changes a pose at once: a figure turns around, or begins to fall, from one step to the next. Halfway between two such poses
+// there is no pose at all, the arms and legs would go straight through the body and get short. So where a joint turns farther than
+// a movement does, the figure has its new pose from the start, as on the DS, and only its place moves on smoothly.
+const double LEAP_COS = -0.17;   // 100 degrees. The fastest steps of the players turn a foot by up to 75
+
+double turned_cos(const DMtx &a, const DMtx &b) {  // cosine of the turn between two joints, whatever their size
+    double sum = 0;
+    for (int i = 0; i < 3; i++) {
+        double la = 0, lb = 0, d = 0;
+        for (int j = 0; j < 3; j++) la += a.m[i * 4 + j] * a.m[i * 4 + j], lb += b.m[i * 4 + j] * b.m[i * 4 + j], d += a.m[i * 4 + j] * b.m[i * 4 + j];
+        if (la < 1e-12 || lb < 1e-12) return 1;  // not there
+        sum += d / sqrt(la * lb);
+    }
+    return (sum - 1) / 2;
+}
+
+void find_leaps(const List &l, const List *before) {
+    enum { PLAYER = 0x15 };      // body, head and cap are models of their own and stay together
+    ls.leap.n = 0;
+    for (int i = 0; i < l.t.model.n; i++) {
+        const TModel &m = l.t.model[i];
+        ListState::Leap &q = ls.leap.add();
+        q.old = nullptr, q.on = false, q.shift[0] = q.shift[1] = q.shift[2] = 0;
+        for (int k = 0; before && k < before->t.model.n && !q.old; k++) {
+            const TModel &o = before->t.model[k];
+            if (o.res == m.res && o.object == m.object && o.part == m.part && o.info.key == m.info.key) q.old = &o;
+        }
+        if (!q.old) continue;
+        const DMtx &now = l.t.cam[m.cam].inv, &then = before->t.cam[q.old->cam].inv;
+        double a[3], b[3];
+        dapply(dmul(m.base, now), 0, 0, 0, 1, a, 3);
+        dapply(dmul(q.old->base, then), 0, 0, 0, 1, b, 3);
+        for (int j = 0; j < 3; j++) q.shift[j] = a[j] - b[j];
+        for (int k = 0; k < m.info.node_count && !q.on; k++) {
+            const TBone &u = l.t.bone[m.first_bone + k], &v = before->t.bone[q.old->first_bone + k];
+            q.on = u.valid && v.valid && turned_cos(dmul(u.m, now), dmul(v.m, then)) < LEAP_COS;
+        }
+    }
+    for (int i = 0; i < l.t.model.n; i++) {
+        if (!ls.leap[i].on || l.t.model[i].kind != PLAYER) continue;
+        const ListState::Leap *first = nullptr;
+        for (int k = 0; k < l.t.model.n; k++) {
+            if (l.t.model[k].object != l.t.model[i].object || !ls.leap[k].old) continue;
+            if (!first) first = &ls.leap[k];
+            ls.leap[k].on = true;
+            memcpy(ls.leap[k].shift, first->shift, sizeof first->shift);
+        }
+    }
+}
+
 struct Corner { s32 vi, piece; };
 Buf<Corner> g_corner;            // what every vertex of the list is made from
 const List *g_corner_list;
@@ -830,13 +882,23 @@ void make_vertex(const List &l, const Before &before, const Poly &p, s32 vi, con
         const List &b = *before.l;
         const s32 bi = b.g[gr.prev].first + (vi - gr.first);
         const TVtx &u = b.t.v[bi];
-        const s32 bcam = b.t.g[gr.prev].cam;
+        const s32 bcam = b.t.g[gr.prev].cam, model = l.t.g[l.v[vi].group].model;
         const TCam &old = b.t.cam[bcam];
-        place_clip(u.clip, p.vp, o.prev_clip);
+        if (model >= 0 && ls.leap[model].on) {   // the new pose at the place of the last step
+            double e[3], c[4];
+            float clip[4];
+            for (int j = 0; j < 3; j++) w[j] -= ls.leap[model].shift[j], o.prev_pos[j] = (float) w[j];
+            dapply(old.view, w[0], w[1], w[2], 1, e, 3);
+            dapply(old.proj, e[0], e[1], e[2], 1, c, 4);
+            for (int j = 0; j < 4; j++) clip[j] = (float) c[j];
+            place_clip(clip, p.vp, o.prev_clip);
+        } else {
+            place_clip(u.clip, p.vp, o.prev_clip);
+            dapply(old.inv, u.eye[0], u.eye[1], u.eye[2], 1, w, 3);
+            for (int j = 0; j < 3; j++) o.prev_pos[j] = (float) w[j];
+            if (o.flags & GFX3D_V_NORMAL) turn_normal(old.inv, u.normal, o.prev_normal);
+        }
         if (p.attr & 0x4000) o.prev_clip[2] = fmaxf(0, o.prev_clip[2] - o.prev_clip[3] / 32768);
-        dapply(old.inv, u.eye[0], u.eye[1], u.eye[2], 1, w, 3);
-        for (int j = 0; j < 3; j++) o.prev_pos[j] = (float) w[j];
-        if (o.flags & GFX3D_V_NORMAL) turn_normal(old.inv, u.normal, o.prev_normal);
         o.prev_color = pack_color(u.col);
         if (gr.same_tex)
             for (int j = 0; j < 2; j++) {
@@ -911,12 +973,12 @@ void export_models(const List &l, const List *before) {
     for (int i = 0; i < l.t.model.n; i++) {
         const TModel &m = l.t.model[i];
         const TCam &cam = l.t.cam[m.cam];
-        const TModel *old = nullptr;
-        if (before)
-            for (int k = 0; k < before->t.model.n && !old; k++) {
-                const TModel &o = before->t.model[k];
-                if (o.res == m.res && o.object == m.object && o.part == m.part && o.info.key == m.info.key) old = &o;
-            }
+        const ListState::Leap &leap = ls.leap[i];
+        const TModel *old = leap.old;
+        auto step_back = [&](const float *now, float *then) {
+            memcpy(then, now, 48);
+            for (int j = 0; j < 3; j++) then[9 + j] -= (float) leap.shift[j];
+        };
         gfx3d_model &o = ls.model.add();
         memset((void *) &o, 0, sizeof o);
         copy_affine(o.base, dmul(m.base, cam.inv));
@@ -929,6 +991,7 @@ void export_models(const List &l, const List *before) {
             if (a[3] > 0 && b[3] > 0 && (fabs(a[0] / a[3] - b[0] / b[3]) * 128 > JUMP * 2 || fabs(a[1] / a[3] - b[1] / b[3]) * 96 > JUMP * 2)) old = nullptr;
         }
         if (!old) memcpy(o.prev_base, o.base, sizeof o.base);
+        else if (leap.on) step_back(o.base, o.prev_base);
         o.key = m.info.key;
         o.file = m.info.file;
         o.index = m.info.index;
@@ -947,7 +1010,8 @@ void export_models(const List &l, const List *before) {
             gfx3d_bone &b = ls.bone.add();
             copy_affine(b.m, dmul(t.m, cam.inv));
             memcpy(b.prev_m, b.m, sizeof b.m);
-            if (old && t.valid) {
+            if (old && leap.on) step_back(b.m, b.prev_m);
+            else if (old && t.valid) {
                 const TBone &u = before->t.bone[old->first_bone + k];
                 if (u.valid) copy_affine(b.prev_m, dmul(u.m, before->t.cam[old->cam].inv));
             }
@@ -1159,6 +1223,8 @@ const gfx3d_list *build_draw_list() {
         b.index_count = ls.index.n - b.first_index;
     }
 
+    fill_bones(l.t);
+    find_leaps(l, before.l);
     make_vertices(l, before);
 
     gfx3d_list &o = ls.out;
@@ -1173,7 +1239,6 @@ const gfx3d_list *build_draw_list() {
             copy_matrix(ls.cam[i].prev_view, old.view);
             copy_projection(ls.cam[i].prev_proj, old.proj);
         }
-    fill_bones(l.t);
     export_models(l, before.l);
     ls.mtl.n = 0;
     for (int i = 0; i < l.t.mtl.n; i++) ls.mtl.add() = l.t.mtl[i];

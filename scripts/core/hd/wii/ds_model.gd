@@ -139,6 +139,37 @@ func turn_red() -> void:
 		_images[k] = img
 
 
+## The Koopa of the DS file has far larger shoes than the one on its flat pictures. Everything on these bones, about the sole. Notes where
+## the soles are: actors.gd keeps the lower one on the ground.
+func smaller(bones: Array, size: float) -> void:
+	var soles := []
+	for n: String in bones:
+		var b := data.bone(n)
+		if b < 0: continue
+		var low := INF
+		for s in data.surfaces:
+			for i in s.pos.size():
+				if s.bones[4 * i] == b and _seen(s, i): low = minf(low, s.pos[i].y)
+		var about := Vector3(data.bind[b].origin.x, low, data.bind[b].origin.z)
+		for s in data.surfaces:
+			var pos: PackedVector3Array = s.pos
+			for i in pos.size():
+				if s.bones[4 * i] != b: continue
+				pos[i] = about + (pos[i] - about) * size
+				if _seen(s, i) and pos[i].y < low + 1.0: soles.append([b, data.bind_inv[b] * pos[i]])
+			s.pos = pos
+	data.set_meta("soles", soles)
+
+
+# Is there something of its picture at this corner? The DS cuts shapes out with the empty places of a picture.
+func _seen(s: Dictionary, i: int) -> bool:
+	var pics: Array = data.materials[s.material].textures
+	if pics.is_empty(): return true
+	var img := _images[int(pics[0].name)]
+	var uv: Vector2 = s.uv[0][i]
+	return img.get_pixel(clampi(int(fposmod(uv.x, 1.0) * img.get_width()), 0, img.get_width() - 1), clampi(int(fposmod(uv.y, 1.0) * img.get_height()), 0, img.get_height() - 1)).a > 0.5
+
+
 func clips() -> Dictionary:
 	var out := {}
 	for i in _anims.size():

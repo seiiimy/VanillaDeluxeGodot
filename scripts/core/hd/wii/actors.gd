@@ -26,6 +26,11 @@ const WING_PLACE := Vector3(0, 9.0, -2.5)
 const OWN_WINGS := {"koopa": Vector3(0, 11.0, -5.5), "goomba": Vector3(0, 10.0, -3.0)}   # of feather_wings.gd on the DS models
 const FIRST := ["kuribo_model", "nokonoko", "shell_green_b", "noko_shell_red", "x:koopa_red", "x:koopa_fly"]
 const PLAYERS := ["small_model", "small_head_cap", "mario_model", "mario_head_cap", "s_luigi_model", "s_luigi_head_c", "luigi_model", "luigi_head_cap"]
+## The Koopa beside its DS pictures, measured by laying one over the other: the part of its walk that belongs to picture 0, and how many
+## dots the DS draws it behind its place.
+const KOOPA := {"ds": [0.5, 5.0], "wiiu": [0.58, 4.0], "wii": [0.58, 4.0]}
+## It comes out of its shell: DS picture -> part of the movement, for the newer game's "revival" and, backwards, for the "dive_st" of the DS model
+const GET_UP := {24: [0.5, 1.0], 25: [0.58, 0.75], 26: [0.7, 0.5], 27: [0.77, 0.35], 28: [0.9, 0.1]}
 const TURN_STEPS := 7.0          # a figure turns around in this many steps, the DS picture in one
 
 var library := Library.new()
@@ -276,7 +281,7 @@ func _pose(r: Dictionary) -> bool:
 	r.wings = false
 	r.last_turn = r.get("turn", 0.0); r.turn = 0.0
 	r.faces = true                                       # looks left or right; else it shows its front
-	r.up = 0.0
+	r.up = 0.0; r.back = 0.0
 	match r.name:
 		"goomba":
 			figure = "kuribo_model"; tall = 19.0
@@ -288,16 +293,25 @@ func _pose(r: Dictionary) -> bool:
 			elif n == 13: r.squash = Vector3(1.05, 0.86, 1.05); r.faces = false
 			elif n == 11: r.faces = false
 		"koopa":
-			if n >= 16 and n <= 19 or n >= 23 and n <= 28:
+			if n >= 16 and n <= 19 or n == 23:
 				figure = "noko_shell_red" if r.shade == "red" else "shell_green_b"; tall = 15.0
 				r.faces = false
-				if n >= 23: r.turn = 0.16 if n % 2 else -0.16          # wants to get up: it rocks
+				if n == 23: r.turn = 0.16 if _step % 6 < 3 else -0.16          # wants to get up: it rocks
 				r.spin = r.spin_last + (0.52 * _gone if absf(r.place.x - r.last_place.x) > 1.0 else 0.0)
 			else:
 				r.wings = n in [29, 37, 38]          # the head of the flying one; its body with the wings comes as extra parts 29 to 36. 37, 38: it turns
 				figure = "x:koopa_red" if r.shade == "red" else "x:koopa_fly" if r.wings else "nokonoko"; tall = 30.0
 				r.clip = "fly" if r.wings else "walk"
 				r.phase = n / 16.0 if n < 16 else r.get("flap", 0.0) if r.wings else 0.0
+				var from: String = library.source_of(figure)
+				if not r.wings: r.phase = fposmod(r.phase + KOOPA[from][0], 1.0)
+				r.back = KOOPA[from][1]
+				if GET_UP.has(n):
+					r.clip = "dive_st" if from == "ds" else "revival"
+					var want: float = GET_UP[n][1 if from == "ds" else 0]
+					var was: float = r.get("phase_now", want) if r.clip_last == r.clip else want
+					r.phase = move_toward(was, want, 0.06 * _gone)
+					if from == "ds": r.up = 5.0 * sin(clampf((0.75 - r.phase) / 0.6, 0.0, 1.0) * PI)       # and hops, in the other clip this is in it
 				if n in [21, 38, 41]: r.faces = false
 		"boo":
 			figure = "balloon_teresa"; tall = 21.0
@@ -348,8 +362,10 @@ func _pose(r: Dictionary) -> bool:
 			r.play = "shay_teresaB_wait" if r.clip == "hide" and m.clip("shay_teresaB_wait") else "wait"
 			r.cycle = float(maxi(m.clip(r.play).frames, 1))
 		else:
+			if r.clip == "revival" and not m.has_clip("revival"): r.clip = "walk"
 			r.play = Library.Table.match_clip(r.clip, e, Array(m.clip_names()))
 			r.cycle = _cycle(figure, m, r.play)
+		r.phase_now = r.phase
 		r.frame = r.phase * r.cycle
 		if m.clip(r.play).textures.size(): r.character.values(r.play, _step % maxi(m.clip(r.play).frames, 1))
 	return true
@@ -410,6 +426,7 @@ func _place(r: Dictionary, t: float) -> void:
 	var yaw: float = deg_to_rad(r.yaw)
 	if not r.faces: yaw = lerpf(r.spin_last, r.get("spin", 0.0), t) if r.has("spin") else 0.0
 	var b := Basis(Vector3.BACK, lerp_angle(r.last_roll, r.roll, t) + lerp_angle(r.last_turn, r.turn, t)) * Basis(Vector3.UP, yaw) * Basis.from_scale(r.squash * r.size * r.grow)
+	p += Basis(Vector3.BACK, lerp_angle(r.last_roll, r.roll, t)) * Vector3(-r.yaw / 52.0 * r.back, 0, 0) * r.grow
 	c.transform = Transform3D(b, p + b.orthonormalized().y * r.up * r.grow)
 	if r.clip != "":
 		var f: float = r.frame
@@ -417,6 +434,10 @@ func _place(r: Dictionary, t: float) -> void:
 			var d: float = fposmod(r.frame - r.frame_last + r.cycle * 0.5, r.cycle) - r.cycle * 0.5
 			f = r.frame_last + d * t
 		c.pose(r.play, f)
+		if r.clip == "walk" and c.model.data.has_meta("soles"):
+			var low := INF
+			for q: Array in c.model.data.get_meta("soles"): low = minf(low, (c.model.bone_place(r.play, f, q[0]) * q[1]).y)
+			c.translate_object_local(Vector3(0, 1.0 - low, 0))
 
 
 func _take(figure: String) -> Character:
