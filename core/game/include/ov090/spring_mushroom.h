@@ -29,7 +29,7 @@ public:
 
     /* 3f4 */ AngleLine mLine;
     /* 464 */ SpringMushroomDrawer mDrawer;
-    /* 5e0 */ u8 mBoostWindowBySlot[2][2];
+    /* 5e0 */ u8 mBoostWindowBySlot[PLAYER_PLACES][2];
     /* 5e4 */ Vector mDrawPos;
     /* 5f4 */ s32 mDisplacement;
     /* 5f8 */ s32 mSpringAmplitude;

@@ -210,15 +210,12 @@ void SledgeBros::CaptureSlot(s32 slotIndex) {
 }
 
 void SledgeBros::ClearCapturedSlots() {
-    if (mCapturedSlots[0] >= 0) {
-        (GetObjectBySlot(mCapturedSlots[0]))->ClearEShockFlag();
-        mCapturedSlots[0] = -1;
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+        if (mCapturedSlots[slot] >= 0) {
+            (GetObjectBySlot(mCapturedSlots[slot]))->ClearEShockFlag();
+            mCapturedSlots[slot] = -1;
+        }
     }
-    if (mCapturedSlots[1] < 0) {
-        return;
-    }
-    (GetObjectBySlot(mCapturedSlots[1]))->ClearEShockFlag();
-    mCapturedSlots[1] = -1;
 }
 
 void SledgeBros::AdvanceThrow() {
@@ -589,8 +586,7 @@ s32 SledgeBros::TryInitOnCreate() {
     mUnk_688 = 0;
     mIsThrowing = 0;
     mIsRotatingToFacing = 0;
-    mCapturedSlots[0] = -1;
-    mCapturedSlots[1] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mCapturedSlots[all] = -1;
     mCaptureTimer = 0;
     mProjectileHoldTimer = 0;
     mThrowStep = SLEDGE_BROS_THROW_STEP_NONE;
@@ -617,7 +613,11 @@ BOOL SledgeBros::AdvanceNormalState() {
         }
     }
     AdvanceCurrentFuncOrDefault();
-    if (mCapturedSlots[0] == -1 && mCapturedSlots[1] == -1) {
+    BOOL isAnyCaptured = FALSE;
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+        if (mCapturedSlots[slot] != -1) isAnyCaptured = TRUE;
+    }
+    if (!isAnyCaptured) {
         RequestEndIfOutOfBounds(0);
     }
     return TRUE;

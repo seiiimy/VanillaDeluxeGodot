@@ -41,12 +41,12 @@ public:
     static BOOL NopLoadFiles();
 
     /* 3f4 */ s32 mChildIds[8];
-    /* 414 */ u16 mObjectKinds[2];
+    /* 414 */ u16 mObjectKinds[PLAYER_PLACES];
     /* 418 */ ViewTopObjectCreatorFn *mCurrentFuncEntry;
-    /* 41c */ SlotPlayer *mPlayers[2];
+    /* 41c */ SlotPlayer *mPlayers[PLAYER_PLACES];
     /* 424 */ u8 mKindIndex;
     /* 425 */ u8 mIsOneShot;
-    /* 426 */ u8 mCreateRemaining[2];
+    /* 426 */ u8 mCreateRemaining[PLAYER_PLACES];
     /* 428 */ u8 pad_428;
     /* 429 */ u8 mRectId;
     /* 42a */ s8 mCurrentFuncStep;

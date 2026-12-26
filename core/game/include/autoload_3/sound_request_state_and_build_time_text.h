@@ -18,7 +18,7 @@ extern s32 gIsSlotSeqLoadPending;
 extern s32 gCurrentGroupId;
 extern s32 gSoundRequestBlockFlags;
 extern s32 gUnreadSound;
-extern u32 gIsSoundRequestSkippedForSlot[2];
+extern u32 gIsSoundRequestSkippedForSlot[PLAYER_PLACES];
 extern s32 gSeqVariables[4];
 extern s32 gSoundBounds[4];
 extern char gBuildtimeText[32];

@@ -46,7 +46,7 @@ public:
     /* 15b4 */ PlaneVector mCurvePoints[129];
     /* 1bc0 */ s32 mSurfaceTargets[34];
     /* 1c48 */ s32 mDrawTargets[34];
-    /* 1cd0 */ u8 mSlotOnSurface[2];
+    /* 1cd0 */ u8 mSlotOnSurface[PLAYER_PLACES];
     /* 1cd2 */ u8 pad_1cd2[2];
     /* 1cd4 */ s32 mTargetByteCount;
     /* 1cd8 */ PlaneVector *mSurfacePointsEnd;

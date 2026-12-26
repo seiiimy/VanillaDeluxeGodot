@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov025/pukupuku_creator.h"
 #include "ov025/common.h"
 #include "ov025/pukupuku.h"
@@ -430,8 +431,8 @@ BOOL PukupukuCreator::AdvanceCreateRuns() {
                     }
                 }
             } else {
-                firstPlayer = GetObjectBySlot(0);
-                secondPlayer = GetObjectBySlot(1);
+                firstPlayer = (SlotPlayer *) coop_zone_player(0, mRectId);  // PORT: coop
+                secondPlayer = (SlotPlayer *) coop_zone_player(1, mRectId);
                 u8 insideMask = 0;
                 u8 offsetIndex;
                 if (IsInsideRect(firstPlayer) != 0) {
@@ -519,14 +520,9 @@ void PukupukuCreator::RequestEndIfNoPlayerInZone() {
         }
         return;
     }
-    u8 firstSlotValue = GetObjectBySlot(0)->mContainingRectId;
-    u8 secondSlotValue = GetObjectBySlot(1)->mContainingRectId;
-    if (firstSlotValue == mContainingRectId) {
-        return;
-    }
-    if (secondSlotValue == mContainingRectId) {
-        return;
-    }
+    if (coop_in_rect(mContainingRectId)) {  // PORT: coop, was one question for each of two
+            return;
+        }
     RequestEndAndAdjustEntry(1);
 }
 

@@ -270,8 +270,8 @@ public:
     /* 2cd */ u8 mSecondTimer;
     /* 2ce */ u8 pad_2ce[2];
     /* 2d0 */ s32 mUnk_2d0;
-    /* 2d4 */ PlayerContactRecord mPlayerContactRecords[2];
-    /* 2ec */ SecondContactRecord mSecondContactRecords[2];
+    /* 2d4 */ PlayerContactRecord mPlayerContactRecords[PLAYER_PLACES];
+    /* 2ec */ SecondContactRecord mSecondContactRecords[PLAYER_PLACES];
     /* 30c */ Vector mUnk_30c;
     /* 31c */ Vector mSurfaceVelocity;
     /* 32c */ s32 mUnk_32c;
@@ -307,7 +307,8 @@ public:
     /* 3c0 */ u16 mThrowKind;
     /* 3c2 */ u16 mSlidesAfterThrow;
     /* 3c4 */ u8 pad_3c4[2];
-    /* 3c6 */ u16 mSlotContactBlockRemaining[3];
+    /* 3c6 */ u16 mSlotContactBlockRemaining[PLAYER_PLACES];  // PORT: coop, was 3 with the bits as the last one
+    u16 mSlotContactBits;
     /* 3cc */ u16 *mEntryTimerPointer;
     /* 3d0 */ u8 mHasFallSlowdownEnded;
     /* 3d1 */ u8 mWasFallSlowedAtDefeat;
@@ -419,7 +420,7 @@ void CreateEntryObjectsByRectId(s32 slot);
 void CreateEntryObjectsFromRectTable(s32 slot);
 void CreateEntryObjectsForSlot(s32 slot, BOOL useRectTable);
 
-extern s32 gPrevZoom[2];
+extern s32 gPrevZoom[PLAYER_PLACES];
 extern u8 gEntryFlagTable[];
 extern u16 gEntryTimerTable[];
 extern ScreenTransitionHolder gScreenTransitionHolder;
@@ -442,9 +443,9 @@ BOOL IsLessWrapped(s32 leftValue, s32 rightValue);
 BOOL IsLess(s32 leftValue, s32 rightValue);
 
 extern const s16 gStrikerSlideVelocityXByFacing[2];
-extern const u16 gSecondContactBitBySlot[2];
+extern const u16 gSecondContactBitBySlot[PLAYER_PLACES];
 extern const u8 gFlipDepthFilterByIndex[4];
-extern const u16 gPlayerContactBitBySlot[2];
+extern const u16 gPlayerContactBitBySlot[PLAYER_PLACES];
 extern const s16 gSlideVelocityXHighByFacing[2];
 extern const s16 gSlideVelocityXLowByFacing[2];
 extern const s32 gStrikeCompareOffsetXByFacing[2];
@@ -498,11 +499,11 @@ extern u32 gNudgeRectMask;
 extern s32 gIsGroundPoundSoundSuppressed;
 extern u8 *gLastEntryFlagsPointer;
 extern u32 gGlobalReactionFlags;
-extern s32 gPrevEntryViewLeft[2];
-extern s32 gPrevEntryEdgeX[2];
+extern s32 gPrevEntryViewLeft[PLAYER_PLACES];
+extern s32 gPrevEntryEdgeX[PLAYER_PLACES];
 extern u32 gKnockUpRectMasks[2];
 extern u64 gCreationFlagMask;
-extern s32 gPrevEntryEdgeY[2];
-extern s32 gPrevEntryViewTop[2];
+extern s32 gPrevEntryEdgeY[PLAYER_PLACES];
+extern s32 gPrevEntryViewTop[PLAYER_PLACES];
 extern u8 gRedCoinCounts[8];
 extern u16 gUnreadClearedTableAtCourseInit[24];

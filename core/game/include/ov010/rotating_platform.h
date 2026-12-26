@@ -50,8 +50,8 @@ public:
     /* 54c */ s32 mNodeOffsetY;
     /* 550 */ s32 mAnglePerCall;
     /* 554 */ u8 mAngleToTargetPending;
-    /* 555 */ s8 mRecordedSlots[2];
-    /* 557 */ s8 mSlotTimers[2];
+    /* 555 */ s8 mRecordedSlots[PLAYER_PLACES];
+    /* 557 */ s8 mSlotTimers[PLAYER_PLACES];
     /* 559 */ s8 mCurrentFuncStep;
     /* 55a */ u8 pad_55a[2];
 };

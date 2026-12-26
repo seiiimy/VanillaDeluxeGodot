@@ -216,7 +216,7 @@ s32 LoadSlotPlayerFiles(void) {
 void ResetAllSlots(void) {
     s32 i;
     s32 j;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         s32 isLinkSession;
         gObjectBySlot[i] = NULL;
         gLivesRemaining[i] = 5;
@@ -282,7 +282,7 @@ static inline NNSG3dResMatData *GetMaterialByIndex(NNSG3dResMat *materialTable, 
 }
 
 void AddLifeToSlot(u32 slotIndex) {
-    if (slotIndex & ~1) {
+    if (slotIndex >= (u32) coop_slots()) {  // PORT: coop, was & ~1
         return;
     }
     slotIndex = coop_purse(slotIndex);  // PORT: coop
@@ -298,7 +298,7 @@ s32 RemoveLifeFromSlot(u32 slotIndex) {
             return gLivesRemaining[slotIndex];
         }
     }
-    if ((slotIndex & ~1) == 0) {
+    if (slotIndex < (u32) coop_slots()) {  // PORT: coop, was (slotIndex & ~1) == 0
         slotIndex = coop_purse(slotIndex);  // PORT: coop
         if (coop_campaign() && gLivesRemaining[slotIndex] <= 0) return 0;
         gLivesRemaining[slotIndex] -= 1;
@@ -357,7 +357,7 @@ static inline BOOL IsLinkSessionActive(void) {
 }
 
 BOOL TryAddCoin(s32 slotIndex) {
-    if (slotIndex < 0 || slotIndex >= 2) {
+    if (slotIndex < 0 || slotIndex >= coop_slots()) {
         return FALSE;
     }
     if (IsLinkSessionActive()) {
@@ -389,7 +389,7 @@ u32 GetScore(s32 slotIndex) {
 }
 
 void AddScore(u32 slotIndex, s32 amount) {
-    if (slotIndex & ~1) {
+    if (slotIndex >= (u32) coop_slots()) {  // PORT: coop, was & ~1
         return;
     }
     gScores[coop_purse(slotIndex)] += amount;  // PORT: coop

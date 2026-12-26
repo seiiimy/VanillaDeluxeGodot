@@ -431,7 +431,7 @@ void CourseScene::AdvanceActiveState() {
         RequestObjectAndFadeOut(4, 0);
     }
     RefreshTouchState();
-    for (s32 slotIndex = 0; slotIndex < 2; slotIndex++) {
+    for (s32 slotIndex = 0; slotIndex < PLAYER_SLOTS; slotIndex++) {
         if (mInputClearPending[slotIndex] != 0) {
             mInputClearPending[slotIndex] = 0;
             gSlotPressedBits[slotIndex] = 0;
@@ -1130,7 +1130,7 @@ u8 gMenuCursorRow;
 u8 gIsChorotankIntroActive;
 u32 gShakeNudgeRectMask;
 StartEntrySetup gStartEntrySetup;
-Vector gSlotEntryPositions[2];
+Vector gSlotEntryPositions[PLAYER_PLACES];
 u16 gNonLinkLoadEntryIds[6] = {0xed, 0x9e, 0x9f, 0x12e, 0x181, 0};
 PausePanelPage gLinkPausePanelByPage[2] = {{1, 0}, {2, 1}};
 u32 gExtendedPaletteFileIds[2][4] = {{0xc0140115, 0xc0100113, 0xc0120116, 0xc0130117},
@@ -1138,7 +1138,7 @@ u32 gExtendedPaletteFileIds[2][4] = {{0xc0140115, 0xc0100113, 0xc0120116, 0xc013
 s32 gMenuLayoutIds[4][2] = {{0xa, 0xb}, {7, 7}, {7, 7}, {6, 6}};
 u16 gCommonLoadEntryIds[4] = {0x15, 0x1f, 0x53, 0x181};
 u16 gFingerBlockedBits;
-u32 gShakeKnockUpRectMasks[2];
+u32 gShakeKnockUpRectMasks[PLAYER_PLACES];
 u32 gSavedFrmTexVramRanges[10];
 Vector gFingerTargetPos;
 s32 gMenuPageAndNumberTable[4][2] = {{4, 0x14}, {5, 0x14}, {6, 0x14}, {7, 0x14}};

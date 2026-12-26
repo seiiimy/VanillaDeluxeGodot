@@ -123,7 +123,7 @@ BOOL IsBoundsOutsideEverySlotView(Vector *position, const BoundsRect *boundsRect
     BOOL isOutsideFirstSlotView;
     BOOL isOutsideSecondSlotView;
 
-    if (GetSlotCount() < 2) {
+    if (GetSlotCount() < 2 || GetSlotCount() > 2) {  // PORT: coop, three and four share one picture
         if ((u8) (gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP)) {
             return IsBoundsOutsideViewPaddedWrapped(position, boundsRect, gCurrentSlot, rectId);
         }

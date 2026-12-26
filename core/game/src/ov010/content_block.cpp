@@ -616,7 +616,7 @@ s32 ContentBlock::AdvanceOnExecute() {
     mStrikerSlots[0] = -1;
     mStrikerSlots[1] = -1;
     UpdateContentCreation();
-    mSlotContactBlockRemaining[2] = 0;
+    mSlotContactBits = 0;
     return 1;
 }
 

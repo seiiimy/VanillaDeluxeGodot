@@ -232,7 +232,7 @@ void Dossy::AdvanceRotateThenAddLines() {
         return;
     }
     s32 i;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         SlotPlayer *slotPlayer = GetObjectBySlot(i);
         if (slotPlayer != NULL) {
             slotPlayer->EnterDefaultAction();

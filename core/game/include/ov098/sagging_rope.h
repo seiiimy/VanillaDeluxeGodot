@@ -71,8 +71,7 @@ public:
 
     /* 3f4 */ ThreePartLine mCurve;
     /* 494 */ Rope mRopeNsbtx;
-    /* 5cc */ SmoothedValue mFirstSlotSag;
-    /* 5ec */ SmoothedValue mSecondSlotSag;
+    /* 5cc */ SmoothedValue mSlotSags[PLAYER_PLACES];  // PORT: coop, was one for each of two
     /* 60c */ ModelRender mRopeEndNsbmd;
     /* 69c */ AngleLine mEndBounds[2];
     /* 77c */ PlaneVector mCurvePoints[4];

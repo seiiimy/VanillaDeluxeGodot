@@ -32,7 +32,7 @@ extern const s32 gPickLimitsFewerCoinsGoalCount10[18];
 
 extern const u32 gCollectiblePulseScales[20];
 
-extern s32 gLastNonNegativeSlotProgress[2];
+extern s32 gLastNonNegativeSlotProgress[PLAYER_PLACES];
 
 u8 GetGoalCount(void);
 
@@ -145,19 +145,19 @@ public:
 // starts and at each step of the coefficient index.
     /* 08 */ s32 mRememberedMarkerFrames;
     /* 0c */ s32 mRememberedMarkerOffsetY;
-    /* 10 */ s32 mCreateX[2];
-    /* 18 */ s32 mCreateY[2];
-    /* 20 */ s32 mHintTimer[3];
+    /* 10 */ s32 mCreateX[PLAYER_PLACES];
+    /* 18 */ s32 mCreateY[PLAYER_PLACES];
+    /* 20 */ s32 mHintTimer[PLAYER_SLOTS + 1];
     /* 2c */ u8 pad_2c[4];
-    /* 30 */ s32 mFallRate[2];
-    /* 38 */ u16 mCreateKind[2];
-    /* 3c */ s32 mCreateParam[2];
-    /* 44 */ s32 mLivesDigits[2];
+    /* 30 */ s32 mFallRate[PLAYER_PLACES];
+    /* 38 */ u16 mCreateKind[PLAYER_PLACES];
+    /* 3c */ s32 mCreateParam[PLAYER_PLACES];
+    /* 44 */ s32 mLivesDigits[PLAYER_PLACES];
     /* 4c */ u8 pad_4c[0x5c - 0x4c];
-    /* 5c */ s32 mScoreDigits[2];
-    /* 64 */ u8 mLivesDigitCount[2];
+    /* 5c */ s32 mScoreDigits[PLAYER_PLACES];
+    /* 64 */ u8 mLivesDigitCount[PLAYER_PLACES];
     /* 66 */ u8 pad_66[4];
-    /* 6a */ u8 mScoreDigitCount[2];
+    /* 6a */ u8 mScoreDigitCount[PLAYER_PLACES];
     /* 6c */ u8 mMosaicState;
     /* 6d */ u8 mMosaicTimer;
     /* 6e */ u8 mMosaicLevel;
@@ -168,13 +168,13 @@ public:
     /* 73 */ u8 mRememberedMarkerState;
     /* 74 */ u8 mRememberedMarkerCoefficientIndex;
     /* 75 */ u8 pad_75[0x78 - 0x75];
-    /* 78 */ PlaneVector mPanelOffset[2];
-    /* 90 */ PlaneVector mButtonOffset[2];
-    /* a8 */ s16 mButtonTimer[2];
-    /* ac */ u8 mButtonState[2];
-    /* ae */ u8 mInitialWins[2];
-    /* b0 */ u8 mIsContentShown[2];
-    /* b2 */ u8 mButtonAddend[2];
+    /* 78 */ PlaneVector mPanelOffset[PLAYER_PLACES];
+    /* 90 */ PlaneVector mButtonOffset[PLAYER_PLACES];
+    /* a8 */ s16 mButtonTimer[PLAYER_PLACES];
+    /* ac */ u8 mButtonState[PLAYER_PLACES];
+    /* ae */ u8 mInitialWins[PLAYER_PLACES];
+    /* b0 */ u8 mIsContentShown[PLAYER_PLACES];
+    /* b2 */ u8 mButtonAddend[PLAYER_PLACES];
     /* b4 */ MarkerPulse mMarkerPulse;
     /* c4 */ PlaneVector mCollectibleScales[3];
     /* e8 */ s32 mCollectiblePulseIndex[3];

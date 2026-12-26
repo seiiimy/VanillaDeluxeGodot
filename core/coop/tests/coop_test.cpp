@@ -368,7 +368,7 @@ int main(int argc, char **argv) {
             kept.push_back(k);
             if ((int) kept.size() > back) kept.erase(kept.begin());
         }
-        if (sWear && sScene.kind == 3 && step % 300 == 0) deluxe_wear(0, sWear), deluxe_wear(1, sWear);
+        if (sWear && sScene.kind == 3 && step % 300 == 0) for (int p = 0; p < session.players; p++) deluxe_wear(p, sWear);
         coop_step(pads);
         if (back && step > 60 && (int) kept.size() == back) {
             uint64_t want = state_hash();
@@ -378,7 +378,7 @@ int main(int argc, char **argv) {
                 if (i) kept[i].save = state_save();
                 int draw = hw_no_draw;
                 hw_no_draw = 1;
-                if (const int at = step - back + 1 + i; sWear && sScene.kind == 3 && at % 300 == 0) deluxe_wear(0, sWear), deluxe_wear(1, sWear);
+                if (const int at = step - back + 1 + i; sWear && sScene.kind == 3 && at % 300 == 0) for (int p = 0; p < session.players; p++) deluxe_wear(p, sWear);
                 coop_step(kept[i].pads);
                 hw_no_draw = draw;
                 for (size_t k = i + 1 < back ? sOutside.size() : 0; k > 0 && sOutside[k - 1].step >= step - back + 1 + i;)

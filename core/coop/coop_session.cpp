@@ -50,7 +50,7 @@ int coop_start(const CoopSession *s) {
     coop_mode = COOP_OFF, coop_players = 1, coop_own = 0, coop_linked = 0;
     if (s == NULL || s->mode == COOP_OFF) return 0;
     if (s->mode != COOP_VERSUS && s->mode != COOP_CAMPAIGN && s->mode != COOP_MINIGAMES) return 1;
-    if (s->players < (s->mode == COOP_MINIGAMES ? 2 : 1) || s->players > (s->mode == COOP_MINIGAMES ? 4 : 2) || (s->mode == COOP_VERSUS && s->players != 2)) return 2;
+    if (s->players < (s->mode == COOP_MINIGAMES ? 2 : 1) || s->players > (s->mode == COOP_VERSUS ? 2 : COOP_MAX_PLAYERS) || (s->mode == COOP_VERSUS && s->players != 2)) return 2;
     if (s->view < 0 || s->view >= s->players) return 3;
     sSession = *s;
     coop_mode = s->mode;
@@ -58,6 +58,7 @@ int coop_start(const CoopSession *s) {
     coop_own = s->view;
     coop_linked = s->mode != COOP_CAMPAIGN;
     coop_rules = s->rules;
+    if (coop_mode == COOP_CAMPAIGN && coop_players > 2) coop_rules.camera = COOP_CAMERA_SHARED;  // the level keeps two views at most
     deluxe_reset(coop_mode == COOP_CAMPAIGN && coop_rules.deluxe);
     if (coop_mode == COOP_CAMPAIGN && coop_rules.camera == COOP_CAMERA_SHARED) coop_own = 0;  // one picture for all
     NvramUserInfo *u = &SYSTEM_WORK_PTR->mNvramUserInfo;
@@ -143,10 +144,11 @@ u64 coop_hash_part(int part) {
             break;
         case 2:
         case 3: {
-            SlotPlayer *p = level ? GetObjectBySlot(part - 2) : NULL;
+            for (s32 slot = part - 2; slot < (level ? COOP_MAX_PLAYERS : 0); slot += 2) {  // 0 and 2, 1 and 3
+            SlotPlayer *p = GetObjectBySlot(slot);
             if (p == NULL) break;
-            mix_words(&p->mPos, 12);
-            mix_words(&p->mVelocity, 12);
+            mix(p->mPos.x), mix(p->mPos.y), mix(p->mPos.z);  // not the whole object: it begins with an address
+            mix(p->mVelocity.x), mix(p->mVelocity.y), mix(p->mVelocity.z);
             mix(p->mPower);
             mix(p->mCurrentFuncStep);
             mix(p->mActionFuncStep);
@@ -157,6 +159,7 @@ u64 coop_hash_part(int part) {
             mix(p->mExtraFlags);
             mix(p->mContactFlags);
             mix(p->mInvulnerableTimer);
+            }
             break;
         }
         case 4:

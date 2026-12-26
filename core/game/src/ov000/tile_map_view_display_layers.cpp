@@ -976,7 +976,7 @@ s32 TileMapViewProcess::TryInitOnCreate() {
     u8 *charData;
     TileWriteRecord *record;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         gHorizontalScrolls[i].mMainScroll = 0;
         gVerticalScrolls[i].mMainScroll = 0;
         mKeyScrollOffset[i] = 0;
@@ -1039,10 +1039,10 @@ s32 TileMapViewProcess::TryInitOnCreate() {
             mRegionRecords[i].mParts[partIndex].mBounds.mHorizontalMin = 0;
             mRegionRecords[i].mParts[partIndex].mBounds.mHorizontalMax = 0;
             for (entryIndex = 0; entryIndex < 8; entryIndex++) {
-                *(s32 *) ((u8 *) this + i * 0x304 + partIndex * 0xc0 + entryIndex * 20 + 0x7840) = 0;
-                *(s32 *) ((u8 *) this + i * 0x304 + partIndex * 0xc0 + entryIndex * 20 + 0x7844) = 0;
-                *(s32 *) ((u8 *) this + i * 0x304 + partIndex * 0xc0 + entryIndex * 20 + 0x7848) = 0;
-                *(s32 *) ((u8 *) this + i * 0x304 + partIndex * 0xc0 + entryIndex * 20 + 0x784c) = 0;
+                *(s32 *) ((u8 *) mRegionRecords + i * 0x304 + partIndex * 0xc0 + entryIndex * 20 + 0x1c) = 0;
+                *(s32 *) ((u8 *) mRegionRecords + i * 0x304 + partIndex * 0xc0 + entryIndex * 20 + 0x20) = 0;
+                *(s32 *) ((u8 *) mRegionRecords + i * 0x304 + partIndex * 0xc0 + entryIndex * 20 + 0x24) = 0;
+                *(s32 *) ((u8 *) mRegionRecords + i * 0x304 + partIndex * 0xc0 + entryIndex * 20 + 0x28) = 0;
             }
         }
         gBg3EntryScreenIndices[i] = 0xffff;

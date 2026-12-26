@@ -235,26 +235,21 @@ void HangingStripBlock::KnockBackSlot(s32 slot) {
 }
 
 void HangingStripBlock::KnockBackContactSlots() {
-    if (mContactSlots[0] != -1) {
-        KnockBackSlot(mContactSlots[0]);
-    }
-    if (mContactSlots[1] != -1) {
-        KnockBackSlot(mContactSlots[1]);
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+        if (mContactSlots[slot] != -1) {
+            KnockBackSlot(mContactSlots[slot]);
+        }
     }
 }
 
 BOOL HangingStripBlock::ResolveStrikeBreakAndSide() {
     s8 breakCode;
     if (mIsBreakPending != 0) {
-        s8 firstBreakSlot = mBreakSlots[0];
-        if (firstBreakSlot != -1) {
-            mStrikerSlot = firstBreakSlot;
-            breakCode = mBreakCodes[0];
-        }
-        s8 secondBreakSlot = mBreakSlots[1];
-        if (secondBreakSlot != -1) {
-            mStrikerSlot = secondBreakSlot;
-            breakCode = mBreakCodes[1];
+        for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+            if (mBreakSlots[slot] != -1) {
+                mStrikerSlot = mBreakSlots[slot];
+                breakCode = mBreakCodes[slot];
+            }
         }
         mStripScaleTarget = 0x1000;
         mIsShrinkPending = 1;
@@ -268,13 +263,10 @@ BOOL HangingStripBlock::ResolveStrikeBreakAndSide() {
     }
     if (mStrikeKind != 0) {
         if (mIsUsed == 0) {
-            s8 firstStrikeSlot = mVerticalContactSlots[0];
-            if (firstStrikeSlot != -1) {
-                mStrikerSlot = firstStrikeSlot;
-            }
-            s8 secondStrikeSlot = mVerticalContactSlots[1];
-            if (secondStrikeSlot != -1) {
-                mStrikerSlot = secondStrikeSlot;
+            for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+                if (mVerticalContactSlots[slot] != -1) {
+                    mStrikerSlot = mVerticalContactSlots[slot];
+                }
             }
             mContentDirection = mStrikeKind;
             mContentOffsetY = 0;
@@ -530,14 +522,10 @@ BOOL HangingStripBlock::AdvanceNormalState() {
     mSideContactCode = 0;
     mUnk_a9e = 0;
     mStrikeKind = 0;
-    mContactSlots[0] = -1;
-    mContactSlots[1] = -1;
-    mVerticalContactSlots[0] = -1;
-    mVerticalContactSlots[1] = -1;
-    mSideContactSlots[0] = -1;
-    mSideContactSlots[1] = -1;
-    mBreakSlots[0] = -1;
-    mBreakSlots[1] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mContactSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mVerticalContactSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mSideContactSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mBreakSlots[all] = -1;
     mIsBreakPending = 0;
     if (mIsStretched == 0) {
         RequestEndIfOutOfBounds(0);

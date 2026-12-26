@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov010/content_object.h"
 #include "ov010/content_block.h"
 #include "ov010/content_object_value_tables.h"
@@ -110,12 +111,12 @@ s32 TimedBump::TryInitOnCreate() {
     mPos.x += 0x8000;
     mPos.y -= 0x10000;
     mMainTileContact.SetBoundsFromObject(this, NULL, &gTimedBumpBounds, NULL, NULL);
-    u8 slotIndex = (initWord >> 16) & 3;
+    u8 slotIndex = (initWord >> 16) & coop_nobody();  // PORT: coop, was 3
     s8 ownerSlot = slotIndex;
     mOwnerSlot = ownerSlot;
     mMainTileContact.mOwnerSlot = ownerSlot;
     BOOL isSlotPowerGiant = FALSE;
-    if (slotIndex != 3) {
+    if (slotIndex != coop_nobody()) {
         BOOL isGiant = GetObjectBySlot(slotIndex)->mPower == SLOT_PLAYER_STATE_POWER_GIANT;
         if (isGiant) {
             isSlotPowerGiant = TRUE;
@@ -171,7 +172,7 @@ s32 TimedBump::AdvanceOnExecute() {
     mStrikerSlots[1] = -1;
     mUnk_3e0 = 0;
     mUnk_3e1 = 0;
-    mSlotContactBlockRemaining[2] = 0;
+    mSlotContactBits = 0;
     return 1;
 }
 

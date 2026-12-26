@@ -296,11 +296,10 @@ BOOL KillerCannon::AdvanceCreateOrBreakApart() {
     } else if (step != FUNC_STEP_EXIT) {
         if (mIsStruck != 0 && mKind != KILLER_CANNON_KIND_MAGNUM) {
             s32 struckSlot;
-            if (mStruckSlots[0] != -1) {
-                struckSlot = mStruckSlots[0];
-            }
-            if (mStruckSlots[1] != -1) {
-                struckSlot = mStruckSlots[1];
+            for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+                if (mStruckSlots[slot] != -1) {
+                    struckSlot = mStruckSlots[slot];
+                }
             }
             AddGaugeValueClamped(struckSlot, 100);
             SetCurrentFunc(&gDefeatedFlightFuncEntry);
@@ -552,8 +551,7 @@ s32 KillerCannon::AdvanceOnExecute() {
         RequestEndIfOutOfBounds(0);
     }
     mIsStruck = 0;
-    mStruckSlots[0] = -1;
-    mStruckSlots[1] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mStruckSlots[all] = -1;
     return 1;
 }
 

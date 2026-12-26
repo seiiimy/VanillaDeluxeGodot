@@ -144,11 +144,10 @@ void KaitenWaku::StartFlip() {
     if (mIsTriggered == 0) {
         return;
     }
-    if (mContactSlots[0] != -1) {
-        AttachPlayer(0);
-    }
-    if (mContactSlots[1] != -1) {
-        AttachPlayer(1);
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+        if (mContactSlots[slot] != -1) {
+            AttachPlayer(slot);
+        }
     }
     s32 carriedCount = 0;
     for (s32 clearIndex = 0; clearIndex < 16; clearIndex++) {
@@ -196,8 +195,7 @@ BOOL KaitenWaku::AdvanceUntilTriggered() {
     if (mCurrentFuncStep == FUNC_STEP_ENTER) {
         mCurrentFuncStep++;
         mIsTriggered = 0;
-        mIsPlayerAttached[0] = 0;
-        mIsPlayerAttached[1] = 0;
+        for (s32 all = 0; all < PLAYER_SLOTS; all++) mIsPlayerAttached[all] = 0;
     } else if (mCurrentFuncStep != FUNC_STEP_EXIT) {
         StartFlip();
     }
@@ -267,48 +265,35 @@ void KaitenWaku::UpdatePlayerPositions() {
     Vector projected;
     Vector offset;
     if (mIsStripKind != 0) {
-        if (mIsPlayerAttached[0] != 0) {
-            offset.x = mPlayerOffsetX[0];
-            offset.y = mPlayerOffsetY[0];
-            offset.z = mPlayerOffsetZ[0];
-            mStrip.ProjectRotatedPoint(&offset, &projected);
-            projected.x += mRotationCenter.x;
-            projected.y += mRotationCenter.y;
-            projected.z += mRotationCenter.z;
-            (GetObjectBySlot(0))
-                ->PlaceAtPositionWithAngle(mFlipAngle, GetPerspectiveScale(mPlayerOffsetX[0], mRotation.mAngleY),
-                                           &projected);
-        }
-        if (mIsPlayerAttached[1] != 0) {
-            offset.x = mPlayerOffsetX[1];
-            offset.y = mPlayerOffsetY[1];
-            offset.z = mPlayerOffsetZ[1];
-            mStrip.ProjectRotatedPoint(&offset, &projected);
-            projected.x += mRotationCenter.x;
-            projected.y += mRotationCenter.y;
-            projected.z += mRotationCenter.z;
-            (GetObjectBySlot(1))
-                ->PlaceAtPositionWithAngle(mFlipAngle, GetPerspectiveScale(mPlayerOffsetX[1], mRotation.mAngleY),
-                                           &projected);
+        for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+            if (mIsPlayerAttached[slot] != 0) {
+                offset.x = mPlayerOffsetX[slot];
+                offset.y = mPlayerOffsetY[slot];
+                offset.z = mPlayerOffsetZ[slot];
+                mStrip.ProjectRotatedPoint(&offset, &projected);
+                projected.x += mRotationCenter.x;
+                projected.y += mRotationCenter.y;
+                projected.z += mRotationCenter.z;
+                (GetObjectBySlot(slot))
+                    ->PlaceAtPositionWithAngle(mFlipAngle, GetPerspectiveScale(mPlayerOffsetX[slot], mRotation.mAngleY),
+                                               &projected);
+            }
         }
     } else {
-        if (mIsPlayerAttached[0] != 0) {
-            (GetObjectBySlot(0))
-                ->PlaceRotatedAroundCenter(mFlipAngle, GetPerspectiveScale(mPlayerOffsetX[0], mRotation.mAngleY), 0);
-        }
-        if (mIsPlayerAttached[1] != 0) {
-            (GetObjectBySlot(1))
-                ->PlaceRotatedAroundCenter(mFlipAngle, GetPerspectiveScale(mPlayerOffsetX[1], mRotation.mAngleY), 0);
+        for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+            if (mIsPlayerAttached[slot] != 0) {
+                (GetObjectBySlot(slot))
+                    ->PlaceRotatedAroundCenter(mFlipAngle, GetPerspectiveScale(mPlayerOffsetX[slot], mRotation.mAngleY), 0);
+            }
         }
     }
 }
 
 void KaitenWaku::EndPlayerRotations() {
-    if (mIsPlayerAttached[0] != 0) {
-        (GetObjectBySlot(0))->StopRotationAroundPoint(mFlipAngle);
-    }
-    if (mIsPlayerAttached[1] != 0) {
-        (GetObjectBySlot(1))->StopRotationAroundPoint(mFlipAngle);
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+        if (mIsPlayerAttached[slot] != 0) {
+            (GetObjectBySlot(slot))->StopRotationAroundPoint(mFlipAngle);
+        }
     }
 }
 
@@ -421,10 +406,8 @@ s32 KaitenWaku::TryInitOnCreate() {
     mBackPos.y = mPos.y;
     mBackPos.z = mPos.z;
     mBackPos.z -= 0x4000;
-    mContactSlots[0] = -1;
-    mContactSlots[1] = -1;
-    mIsPlayerAttached[0] = 0;
-    mIsPlayerAttached[1] = 0;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mContactSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mIsPlayerAttached[all] = 0;
     mIsTriggered = 0;
     mContactObjectCount = 0;
     mCollider.AddToColliderList();
@@ -438,8 +421,7 @@ s32 KaitenWaku::AdvanceOnExecute() {
         mStrip.UpdateStripVertices();
     }
     RequestEndIfOutOfBounds(0);
-    mContactSlots[0] = -1;
-    mContactSlots[1] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mContactSlots[all] = -1;
     for (s32 contactIndex = 0; contactIndex < 16; contactIndex++) {
         mContactObjectIds[contactIndex] = 0;
     }

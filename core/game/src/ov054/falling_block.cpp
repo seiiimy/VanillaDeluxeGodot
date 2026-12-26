@@ -61,14 +61,15 @@ void FallingBlock::RecordPlayerContactSlot(FallingBlock *block, ReactiveObject *
 }
 
 void FallingBlock::UpdateContactTimerAndEnd() {
-    if (mContactSlots[0] >= 0 || mContactSlots[1] >= 0) {
-        mContactTimer = 4;
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+        if (mContactSlots[slot] >= 0) {
+            mContactTimer = 4;
+        }
     }
-    if (mContactSlots[0] != -1) {
-        return;
-    }
-    if (mContactSlots[1] != -1) {
-        return;
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+        if (mContactSlots[slot] != -1) {
+            return;
+        }
     }
     if (mVerticalAcceleration != 0) {
         return;
@@ -127,8 +128,7 @@ s32 FallingBlock::TryInitOnCreate() {
     mBounds.mScanFlags = BOUNDS_SCAN_FLAG_SKIP_AFTER_TILE_TOP_HIT | BOUNDS_SCAN_FLAG_NO_UNDERSIDE_CONTACT |
                          BOUNDS_SCAN_FLAG_NO_SIDE_CONTACT;
     mBounds.AddToList();
-    mContactSlots[0] = -1;
-    mContactSlots[1] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mContactSlots[all] = -1;
     mVelocity.x = 0;
     mVelocity.y = 0;
     mVelocity.z = 0;
@@ -154,8 +154,7 @@ BOOL FallingBlock::AdvanceNormalState() {
     }
     AdvanceCurrentFuncOrDefault();
     mBounds.RefreshBounds();
-    mContactSlots[0] = -1;
-    mContactSlots[1] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mContactSlots[all] = -1;
     RequestEndIfOutOfBounds(0);
     return TRUE;
 }

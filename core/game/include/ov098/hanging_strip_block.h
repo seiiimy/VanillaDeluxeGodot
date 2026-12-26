@@ -70,11 +70,11 @@ public:
     /* a88 */ u16 mIsShrinkPending;
     /* a8a */ u16 mIsStretched;
     /* a8c */ u16 mIsHidden;
-    /* a8e */ s8 mContactSlots[2];
-    /* a90 */ s8 mVerticalContactSlots[2];
-    /* a92 */ s8 mSideContactSlots[2];
-    /* a94 */ s8 mBreakSlots[2];
-    /* a96 */ s8 mBreakCodes[2];
+    /* a8e */ s8 mContactSlots[PLAYER_PLACES];
+    /* a90 */ s8 mVerticalContactSlots[PLAYER_PLACES];
+    /* a92 */ s8 mSideContactSlots[PLAYER_PLACES];
+    /* a94 */ s8 mBreakSlots[PLAYER_PLACES];
+    /* a96 */ s8 mBreakCodes[PLAYER_PLACES];
     /* a98 */ u8 mIsBreakPending;
     /* a99 */ s8 mStrikerSlot;
     /* a9a */ s8 mCurrentFuncStep;

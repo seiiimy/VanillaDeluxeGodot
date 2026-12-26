@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov054/flag_gate.h"
 #include "main/smoothed_value.h"
 #include "ov010/slot_player.h"
@@ -314,9 +315,7 @@ BOOL FlagGate::AdvanceWriteOnPlayerConditions() {
             s32 zoneRect[4];
             u8 playerSlot;
             SlotPlayer *slotPlayer;
-            SlotPlayer *secondSlotPlayer;
             Vector *slotPlayerPos;
-            Vector *secondSlotPlayerPos;
             // PORT: the last castle has a gate with a zone that does not exist. The original then works with what the object
             // before it in the list has left on the stack. Read from it: the numbers for each kind that was met there.
             if (FindZoneRectById(mPositionZoneId, zoneRect) == NULL) {
@@ -335,13 +334,9 @@ BOOL FlagGate::AdvanceWriteOnPlayerConditions() {
             s32 rectBottom = zoneRect[1] - zoneRect[3];
             if (mPlayerSlotPlusOne != 0) {
                 playerSlot = mPlayerSlotPlusOne - 1;
-                if (GetSlotCount() == 2) {
-                    slotPlayer = GetObjectBySlot(0);
-                    secondSlotPlayer = GetObjectBySlot(1);
-                    if (playerSlot == slotPlayer->mOwnerSlot || playerSlot == secondSlotPlayer->mOwnerSlot) {
-                        if (playerSlot == secondSlotPlayer->mOwnerSlot) {
-                            slotPlayer = secondSlotPlayer;
-                        }
+                if (GetSlotCount() >= 2) {
+                    slotPlayer = playerSlot < GetSlotCount() ? GetObjectBySlot(playerSlot) : NULL;  // PORT: coop, was a choice of two
+                    if (slotPlayer != NULL) {
                         slotPlayerPos = &slotPlayer->mPos;
                         if (zoneRect[0] <= slotPlayerPos->x && slotPlayerPos->x <= rectRight &&
                             zoneRect[1] >= slotPlayerPos->y && slotPlayerPos->y >= rectBottom) {
@@ -359,18 +354,13 @@ BOOL FlagGate::AdvanceWriteOnPlayerConditions() {
                     }
                 }
             } else {
-                if (GetSlotCount() == 2) {
-                    slotPlayer = GetObjectBySlot(0);
-                    secondSlotPlayer = GetObjectBySlot(1);
-                    slotPlayerPos = &slotPlayer->mPos;
-                    secondSlotPlayerPos = &secondSlotPlayer->mPos;
-                    if (zoneRect[0] <= slotPlayerPos->x && slotPlayerPos->x <= rectRight &&
-                        zoneRect[1] >= slotPlayerPos->y && slotPlayerPos->y >= rectBottom) {
-                        conditionBits |= 1;
-                    }
-                    if (zoneRect[0] <= secondSlotPlayerPos->x && secondSlotPlayerPos->x <= rectRight &&
-                        zoneRect[1] >= secondSlotPlayerPos->y && secondSlotPlayerPos->y >= rectBottom) {
-                        conditionBits |= 1;
+                if (GetSlotCount() >= 2) {
+                    for (s32 slot = 0; slot < GetSlotCount(); slot++) {  // PORT: coop, was written out for each of two
+                        slotPlayerPos = &GetObjectBySlot(slot)->mPos;
+                        if (zoneRect[0] <= slotPlayerPos->x && slotPlayerPos->x <= rectRight &&
+                            zoneRect[1] >= slotPlayerPos->y && slotPlayerPos->y >= rectBottom) {
+                            conditionBits |= 1;
+                        }
                     }
                 } else {
                     slotPlayer = GetCurrentSlotObject();
@@ -392,13 +382,9 @@ BOOL FlagGate::AdvanceWriteOnPlayerConditions() {
         } else {
             if (mPlayerSlotPlusOne != 0) {
                 u8 playerSlot = mPlayerSlotPlusOne - 1;
-                if (GetSlotCount() == 2) {
-                    SlotPlayer *slotPlayer = GetObjectBySlot(0);
-                    SlotPlayer *secondSlotPlayer = GetObjectBySlot(1);
-                    if (playerSlot == slotPlayer->mOwnerSlot || playerSlot == secondSlotPlayer->mOwnerSlot) {
-                        if (playerSlot == secondSlotPlayer->mOwnerSlot) {
-                            slotPlayer = secondSlotPlayer;
-                        }
+                if (GetSlotCount() >= 2) {
+                    SlotPlayer *slotPlayer = playerSlot < GetSlotCount() ? GetObjectBySlot(playerSlot) : NULL;  // PORT: coop, was a choice of two
+                    if (slotPlayer != NULL) {
                         u16 requiredPower = gRequiredPowers[mPowerCondition - 1];
                         if (requiredPower == slotPlayer->mPower) {
                             conditionBits |= 4;
@@ -418,15 +404,12 @@ BOOL FlagGate::AdvanceWriteOnPlayerConditions() {
                     }
                 }
             } else {
-                if (GetSlotCount() == 2) {
-                    SlotPlayer *slotPlayer = GetObjectBySlot(0);
-                    SlotPlayer *secondSlotPlayer = GetObjectBySlot(1);
+                if (GetSlotCount() >= 2) {
                     u16 requiredPower = gRequiredPowers[mPowerCondition - 1];
-                    if (requiredPower == slotPlayer->mPower) {
-                        conditionBits |= 4;
-                    }
-                    if (requiredPower == secondSlotPlayer->mPower) {
-                        conditionBits |= 4;
+                    for (s32 slot = 0; slot < GetSlotCount(); slot++) {  // PORT: coop, was written out for each of two
+                        if (requiredPower == GetObjectBySlot(slot)->mPower) {
+                            conditionBits |= 4;
+                        }
                     }
                 } else {
                     SlotPlayer *slotPlayer = GetCurrentSlotObject();
@@ -448,13 +431,9 @@ BOOL FlagGate::AdvanceWriteOnPlayerConditions() {
         } else {
             if (mPlayerSlotPlusOne != 0) {
                 u8 playerSlot = mPlayerSlotPlusOne - 1;
-                if (GetSlotCount() == 2) {
-                    SlotPlayer *slotPlayer = GetObjectBySlot(0);
-                    SlotPlayer *secondSlotPlayer = GetObjectBySlot(1);
-                    if (playerSlot == slotPlayer->mOwnerSlot || playerSlot == secondSlotPlayer->mOwnerSlot) {
-                        if (playerSlot == secondSlotPlayer->mOwnerSlot) {
-                            slotPlayer = secondSlotPlayer;
-                        }
+                if (GetSlotCount() >= 2) {
+                    SlotPlayer *slotPlayer = playerSlot < GetSlotCount() ? GetObjectBySlot(playerSlot) : NULL;  // PORT: coop, was a choice of two
+                    if (slotPlayer != NULL) {
                         u8 contactCondition = mContactCondition;
                         if (contactCondition == 1) {
                             if ((slotPlayer->mMainTileContact.mContactFlags & TILE_CONTACT_TOP_MASK) != 0) {
@@ -492,29 +471,13 @@ BOOL FlagGate::AdvanceWriteOnPlayerConditions() {
                     }
                 }
             } else {
-                if (GetSlotCount() == 2) {
-                    SlotPlayer *slotPlayer = GetObjectBySlot(0);
-                    SlotPlayer *secondSlotPlayer = GetObjectBySlot(1);
+                if (GetSlotCount() >= 2) {
                     u8 contactCondition = mContactCondition;
-                    if (contactCondition == 1) {
-                        if ((slotPlayer->mMainTileContact.mContactFlags & TILE_CONTACT_TOP_MASK) != 0) {
-                            conditionBits |= 8;
-                        }
-                        if ((secondSlotPlayer->mMainTileContact.mContactFlags & TILE_CONTACT_TOP_MASK) != 0) {
-                            conditionBits |= 8;
-                        }
-                    } else if (contactCondition == 2) {
-                        if ((slotPlayer->mMainTileContact.mContactFlags & TILE_CONTACT_TOP_MASK) == 0) {
-                            conditionBits |= 8;
-                        }
-                        if ((secondSlotPlayer->mMainTileContact.mContactFlags & TILE_CONTACT_TOP_MASK) == 0) {
-                            conditionBits |= 8;
-                        }
-                    } else if (contactCondition == 3) {
-                        if ((slotPlayer->mMotionFlags & PLAYER_FLAG_ON_NET_OR_PEA_PLANT) != 0) {
-                            conditionBits |= 8;
-                        }
-                        if ((secondSlotPlayer->mMotionFlags & PLAYER_FLAG_ON_NET_OR_PEA_PLANT) != 0) {
+                    for (s32 slot = 0; slot < GetSlotCount(); slot++) {  // PORT: coop, was written out for each of two
+                        SlotPlayer *slotPlayer = GetObjectBySlot(slot);
+                        const BOOL isOnTop = (slotPlayer->mMainTileContact.mContactFlags & TILE_CONTACT_TOP_MASK) != 0;
+                        if ((contactCondition == 1 && isOnTop) || (contactCondition == 2 && !isOnTop) ||
+                            (contactCondition == 3 && (slotPlayer->mMotionFlags & PLAYER_FLAG_ON_NET_OR_PEA_PLANT) != 0)) {
                             conditionBits |= 8;
                         }
                     }
@@ -730,12 +693,7 @@ void FlagGate::RequestEndIfNoPlayerInZone() {
         }
         RequestEndAndAdjustEntry(0);
     } else {
-        u8 firstRectId = GetObjectBySlot(0)->mContainingRectId;
-        u8 secondRectId = GetObjectBySlot(1)->mContainingRectId;
-        if (firstRectId == mContainingRectId) {
-            return;
-        }
-        if (secondRectId == mContainingRectId) {
+        if (coop_in_rect(mContainingRectId)) {  // PORT: coop, was one question for each of two
             return;
         }
         RequestEndAndAdjustEntry(0);

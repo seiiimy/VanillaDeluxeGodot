@@ -303,7 +303,7 @@ void SlotPlayerState::RecordPowerForSlot() {
 
 void SlotPlayerState::PauseOtherSlotObjects() {
     s32 i;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         SlotPlayer *slotPlayer = gObjectBySlot[i];
         if (slotPlayer != NULL && mOwnerSlot != slotPlayer->mOwnerSlot) {
             slotPlayer->mPaused = 1;
@@ -313,7 +313,7 @@ void SlotPlayerState::PauseOtherSlotObjects() {
 
 void SlotPlayerState::ResumeOtherSlotObjects() {
     s32 i;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         SlotPlayer *slotPlayer = gObjectBySlot[i];
         if (slotPlayer != NULL && mOwnerSlot != slotPlayer->mOwnerSlot) {
             slotPlayer->mPaused = 0;

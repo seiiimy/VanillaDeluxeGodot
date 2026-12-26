@@ -67,11 +67,11 @@ public:
     /* 6ea */ u16 mContentDirection;
     /* 6ec */ u16 mIsHidden;
     /* 6ee */ u8 pad_6ee[2];
-    /* 6f0 */ s8 mContactSlots[2];
-    /* 6f2 */ s8 mVerticalContactSlots[2];
+    /* 6f0 */ s8 mContactSlots[PLAYER_PLACES];
+    /* 6f2 */ s8 mVerticalContactSlots[PLAYER_PLACES];
     /* 6f4 */ s8 mStrikerSlot;
-    /* 6f5 */ s8 mBreakSlots[2];
-    /* 6f7 */ s8 mBreakCodes[2];
+    /* 6f5 */ s8 mBreakSlots[PLAYER_PLACES];
+    /* 6f7 */ s8 mBreakCodes[PLAYER_PLACES];
     /* 6f9 */ u8 mIsBreakPending;
     /* 6fa */ u8 mIsVerticalContact;
     /* 6fb */ u8 mStrikeKind;

@@ -56,7 +56,7 @@ void ClearShakesWrapper2(void) {
 
 void ClearShakes(void) {
     s32 i;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         gShakes[i].mMagnitudeTarget = 0;
         gShakes[i].mMagnitude = 0;
         gSlotShakeOffsetsX[i] = 0;
@@ -66,7 +66,7 @@ void ClearShakes(void) {
 
 void UpdateShakes(void) {
     s32 i;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         if (gShakes[i].mMagnitude != 0) {
             s32 magnitudeTarget;
             s32 magnitude;
@@ -107,7 +107,7 @@ void SetShake(s32 slotIndex, Shake *shake) {
 
 void StartShakeOnMatchingSlots(s32 presetIndex, u8 matchValue) {
     s32 slotIndex;
-    for (slotIndex = 0; slotIndex < 2; slotIndex++) {
+    for (slotIndex = 0; slotIndex < PLAYER_SLOTS; slotIndex++) {
         SlotPlayer *slotObject = GetObjectBySlot(slotIndex);
         if (slotObject != NULL && matchValue == slotObject->mContainingRectId) {
             StartShake(presetIndex, matchValue, slotIndex, 0);
@@ -117,15 +117,12 @@ void StartShakeOnMatchingSlots(s32 presetIndex, u8 matchValue) {
 
 void StartShakeOnSlotAndMatchingOther(s32 presetIndex, u32 matchValue, u32 slotIndex) {
     StartShake(presetIndex, matchValue, slotIndex, 1);
-    slotIndex ^= 1;
-    SlotPlayer *otherObject = GetObjectBySlot(slotIndex);
-    if (otherObject == NULL) {
-        return;
+    for (u32 other = 0; other < PLAYER_SLOTS; other++) {  // PORT: coop, was the other one of two
+        if (other == slotIndex) continue;
+        SlotPlayer *otherObject = GetObjectBySlot(other);
+        if (otherObject == NULL || matchValue != otherObject->mContainingRectId) continue;
+        StartShake(presetIndex, matchValue, other, 0);
     }
-    if (matchValue != otherObject->mContainingRectId) {
-        return;
-    }
-    StartShake(presetIndex, matchValue, slotIndex, 0);
 }
 
 void StartShake(s32 presetIndex, u32 bitIndex, u32 slotIndex, BOOL applyBits) {
@@ -136,13 +133,13 @@ void StartShake(s32 presetIndex, u32 bitIndex, u32 slotIndex, BOOL applyBits) {
     shake.mMaxEaseStep = gShakePresets[presetIndex][3];
     shake.mMinEaseStep = gShakePresets[presetIndex][4];
     shake.mBits = gShakePresets[presetIndex][5];
-    SetShake((s64) slotIndex & 1, &shake);
+    SetShake((s64) slotIndex & 3, &shake);  // PORT: coop, was & 1
     if (applyBits == 0) {
         return;
     }
     if (shake.mBits & SHAKE_BIT_KNOCK_UP) {
-        gCourseSceneFlags |= 0x10 << (slotIndex & 1);
-        gShakeKnockUpRectMasks[slotIndex & 1] |= 1 << bitIndex;
+        gCourseSceneFlags |= 0x10 << SLOT_OF_TWO(slotIndex & 3);
+        gShakeKnockUpRectMasks[SLOT_OF_TWO(slotIndex & 3)] |= 1 << bitIndex;
     }
     if (shake.mBits & SHAKE_BIT_NUDGE_LIGHT) {
         gCourseSceneFlags |= 0x40;
@@ -178,6 +175,6 @@ BOOL NinePartQuad::TryLocateAllTextures() {
     return TRUE;
 }
 
-Shake gShakes[2];
-s32 gSlotShakeOffsetsX[2];
-s32 gSlotShakeOffsetsY[2];
+Shake gShakes[PLAYER_PLACES];
+s32 gSlotShakeOffsetsX[PLAYER_PLACES];
+s32 gSlotShakeOffsetsY[PLAYER_PLACES];

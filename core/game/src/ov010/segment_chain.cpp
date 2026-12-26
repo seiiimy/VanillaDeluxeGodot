@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov010/tiled_part_quad_bar.h"
 #include "fixed12.h"
 #include "main/sound_requests.h"
@@ -153,7 +154,7 @@ BOOL SegmentChain::TryFindCarried() {
             if (kindMatches != 0) {
                 SlotPlayer *player = (SlotPlayer *) owner;
                 slot = boundsEntry->mOwnerSlot;
-                if ((u32) slot < 2) {
+                if ((u32) slot < (u32) coop_slots()) {
                     ownerX = owner->mPos.x;
                     Vector ownerRange;
                     TryGetTopBounds(&owner->mMainTileContact, &ownerRange);

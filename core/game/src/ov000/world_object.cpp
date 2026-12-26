@@ -54,7 +54,7 @@ static inline void CopyRotation(Rotation *destination, Rotation *source) {
 }
 
 BOOL ReactiveObject::IsAnySlotObjectInSameRect() {
-    for (s32 slot = 0; slot < 2; slot++) {
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
         SlotPlayer *objectInSlot = GetObjectBySlot(slot);
         if (objectInSlot != NULL && objectInSlot->mContainingRectId == mContainingRectId) {
             return TRUE;

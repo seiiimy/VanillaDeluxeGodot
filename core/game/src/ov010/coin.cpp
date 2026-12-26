@@ -151,7 +151,7 @@ void Coin::TakeOnUndersideContact(Coin *self, ReactiveObject *other) {
         if (otherKind == 0xf0 || otherKind == 0xf1 || otherKind == 0xbc) {
             if (self->mSkipBlockBump == 0) {
                 s8 slot = other->mOwnerSlot;
-                if (slot >= 2) {
+                if (slot >= coop_slots()) {
                     slot = GetCurrentSlotObject()->mOwnerSlot;
                 }
                 self->mSlotIndex = slot;
@@ -177,7 +177,7 @@ BOOL Coin::TryEndIfCollected() {
 
 s32 Coin::ReactToHazard() {
     s32 slot = mOwnerSlot;
-    if (slot >= 2) {
+    if (slot >= coop_slots()) {
         slot = GetCurrentSlotObject()->mOwnerSlot;
     }
     TryAddCoin(slot);
@@ -789,7 +789,7 @@ s32 Coin::TryInitOnCreate() {
         SetCurrentFunc(&gUntilCreatorGoneFuncEntry);
     } else if (mKind == COIN_KIND_COLLECTED) {
         mSlotIndex = (initWord >> 12) & 0xf;
-        if (mSlotIndex >= 2) {
+        if (mSlotIndex >= coop_slots()) {
             mSlotIndex = GetCurrentSlotObject()->mOwnerSlot;
         }
         SetCurrentFunc(&gCollectedThenAddCoinFuncEntry);

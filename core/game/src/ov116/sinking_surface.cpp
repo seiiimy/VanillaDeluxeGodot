@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov116/surface_drawer.h"
 #include "fixed12.h"
 #include "ov116/mominoki.h"
@@ -101,7 +102,7 @@ void SinkingSurface::ClearSlopedFlags() {
 }
 
 void SinkingSurface::UpdateTargetsFromRiders() {
-    u8 slotPresence[2] = {0, 0};
+    u8 slotPresence[PLAYER_PLACES] = {0, 0};
     s32 segmentIndex = 0;
     do {
         for (LineAttachment *riderLink = mSegments[segmentIndex].mFirstRider; riderLink != NULL;
@@ -117,7 +118,7 @@ void SinkingSurface::UpdateTargetsFromRiders() {
                 continue;
             }
             s32 ownerSlot = rider->mOwnerSlot;
-            if ((u32) ownerSlot >= 2) {
+            if ((u32) ownerSlot >= (u32) coop_slots()) {
                 continue;
             }
             slotPresence[ownerSlot] = 1;
@@ -301,8 +302,7 @@ s32 SinkingSurface::TryInitOnCreate() {
     mPendingReactions = 1;
     mPos.z = 0x180000;
     u8 *slotFlagPtr = mSlotOnSurface;
-    slotFlagPtr[0] = 0;
-    slotFlagPtr[1] = 0;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) slotFlagPtr[all] = 0;
     s32 widthParam = mCreationParam & 0xf;
     ((SurfaceDrawer *) &mDrawer)->InitTextureParams();
     s32 lastSegmentIndex = (widthParam + 1) * 2;

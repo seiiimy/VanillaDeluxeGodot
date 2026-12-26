@@ -110,7 +110,7 @@ void ResolveBlockPlayerContact(Block *block, ReactiveObject *other) {
         return;
     }
     s8 slot = other->mOwnerSlot;
-    (&block->mTopContactSlotPlayerOne)[slot] = slot;
+    block->mTopContactSlots[slot] = slot;
     block->mHasPlayerContact = 1;
     if (block->mIsUpsideDown == 1) {
         other->mVelocity.y = -0x2000;
@@ -121,11 +121,12 @@ void ResolveBlockSideContact(Block *block, ReactiveObject *other) {
     s8 slot = other->mOwnerSlot;
     BOOL isPlayer = other->mGroup == 1;
     if (isPlayer) {
-        (&block->mSideContactSlotPlayerOne)[slot] = slot;
+        block->mSideContactSlots[slot] = slot;
     }
     BOOL isEnemy = other->mGroup == WORLD_OBJECT_GROUP_REACTIVE_OBJECT;
     if (isEnemy) {
-        (&block->mSideContactSlotPlayerOne)[slot] = slot;
+        if (slot == -1) block->mUnk_5e1 = -1;  // PORT: coop, the byte before the places of the players in the original
+        else block->mSideContactSlots[slot] = slot;
     }
 }
 
@@ -134,7 +135,7 @@ void ResolveBlockTopContact(Block *block, ColliderObject *other) {
     if (isPlayer) {
         SlotPlayer *player = (SlotPlayer *) other;
         s8 slot = other->mOwnerSlot;
-        (&block->mTopContactSlotPlayerOne)[slot] = slot;
+        block->mTopContactSlots[slot] = slot;
         if ((player->mMotionFlags & PLAYER_FLAG_GROUND_POUND_DIVE) != 0) {
             block->mUnk_5e1 = 2;
         }
@@ -175,7 +176,7 @@ void ResolveBlockBottomContact(Block *block, ReactiveObject *other) {
     BOOL isPlayer = other->mGroup == 1;
     if (isPlayer) {
         s8 slot = other->mOwnerSlot;
-        (&block->mBottomContactSlotPlayerOne)[slot] = slot;
+        block->mBottomContactSlots[slot] = slot;
         block->mHasBottomContact = 1;
         block->mUnk_5e1 = 1;
     }
@@ -221,11 +222,10 @@ void ResolveBlockColliderContact(Collider *ownCollider, Collider *otherCollider)
 }
 
 void Block::StartTopPlayersJump() {
-    if (mTopContactSlotPlayerOne != -1 && mPlayerColliderLatches[0] != 0) {
-        (GetObjectBySlot(mTopContactSlotPlayerOne))->TryJumpWithSpeedIgnoreJumpKey(0x6000, 0, 1, 1, 0);
-    }
-    if (mTopContactSlotPlayerTwo != -1 && mPlayerColliderLatches[1] != 0) {
-        (GetObjectBySlot(mTopContactSlotPlayerTwo))->TryJumpWithSpeedIgnoreJumpKey(0x6000, 0, 1, 1, 0);
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+        if (mTopContactSlots[slot] != -1 && mPlayerColliderLatches[slot] != 0) {
+            (GetObjectBySlot(mTopContactSlots[slot]))->TryJumpWithSpeedIgnoreJumpKey(0x6000, 0, 1, 1, 0);
+        }
     }
 }
 
@@ -233,29 +233,23 @@ void Block::StartBumpOrFlip() {
     s32 bumpKind = 0;
     s8 contactSlot = -1;
     mStaysTileForm = 0;
-    if (mBottomContactSlotPlayerOne != -1) {
-        contactSlot = mBottomContactSlotPlayerOne;
-        bumpKind = 1;
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+        if (mBottomContactSlots[slot] != -1) {
+            contactSlot = mBottomContactSlots[slot];
+            bumpKind = 1;
+        }
     }
-    if (mBottomContactSlotPlayerTwo != -1) {
-        contactSlot = mBottomContactSlotPlayerTwo;
-        bumpKind = 1;
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+        if (mTopContactSlots[slot] != -1) {
+            contactSlot = mTopContactSlots[slot];
+            bumpKind = 2;
+        }
     }
-    if (mTopContactSlotPlayerOne != -1) {
-        contactSlot = mTopContactSlotPlayerOne;
-        bumpKind = 2;
-    }
-    if (mTopContactSlotPlayerTwo != -1) {
-        contactSlot = mTopContactSlotPlayerTwo;
-        bumpKind = 2;
-    }
-    if (mSideContactSlotPlayerOne != -1) {
-        contactSlot = mSideContactSlotPlayerOne;
-        bumpKind = 1;
-    }
-    if (mSideContactSlotPlayerTwo != -1) {
-        contactSlot = mSideContactSlotPlayerTwo;
-        bumpKind = 1;
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+        if (mSideContactSlots[slot] != -1) {
+            contactSlot = mSideContactSlots[slot];
+            bumpKind = 1;
+        }
     }
     if ((mBounds.mContactFlags & 0x1000000) != 0) {
         if (bumpKind == 1) {
@@ -565,8 +559,7 @@ BOOL Block::AdvanceHoldThenReset() {
             mCollider.AddToColliderList();
             mSequenceIndex = 1;
             mSequenceTimer = 2;
-            mPlayerColliderLatches[0] = 0;
-            mPlayerColliderLatches[1] = 0;
+            for (s32 all = 0; all < PLAYER_SLOTS; all++) mPlayerColliderLatches[all] = 0;
             mHoldTimer = 0;
         }
     } else if (step == -1) {
@@ -581,8 +574,7 @@ BOOL Block::AdvanceHoldThenReset() {
             mCollider.AddToColliderList();
             mSequenceIndex = 1;
             mSequenceTimer = 2;
-            mPlayerColliderLatches[0] = 0;
-            mPlayerColliderLatches[1] = 0;
+            for (s32 all = 0; all < PLAYER_SLOTS; all++) mPlayerColliderLatches[all] = 0;
             mHoldTimer = 0;
         }
         if (mHoldTimer == 0) {
@@ -849,12 +841,9 @@ s32 Block::TryInitOnCreate() {
         mTileImageScale.mX = 0x1000;
         mTileImageScale.mY = 0x1000;
         mHasBottomContact = 0;
-        mTopContactSlotPlayerOne = -1;
-        mTopContactSlotPlayerTwo = -1;
-        mBottomContactSlotPlayerOne = -1;
-        mBottomContactSlotPlayerTwo = -1;
-        mSideContactSlotPlayerOne = -1;
-        mSideContactSlotPlayerTwo = -1;
+        for (s32 all = 0; all < PLAYER_SLOTS; all++) mTopContactSlots[all] = -1;
+        for (s32 all = 0; all < PLAYER_SLOTS; all++) mBottomContactSlots[all] = -1;
+        for (s32 all = 0; all < PLAYER_SLOTS; all++) mSideContactSlots[all] = -1;
         mIsUpsideDown = 0;
     }
     mPointValuePos.mX = mPos.x;
@@ -891,8 +880,7 @@ s32 Block::TryInitOnCreate() {
     u8 alreadyUsed = 0;
     mContactFrames = 0;
     mHasPlayerContact = 0;
-    mPlayerColliderLatches[0] = 0;
-    mPlayerColliderLatches[1] = 0;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mPlayerColliderLatches[all] = 0;
     mCallbackTimer = 0;
     mPendingReactions = 1;
     mUnk_5e1 = 0;
@@ -966,10 +954,8 @@ BOOL Block::AdvanceNormalState() {
         AdvanceCurrentFuncOrDefault();
         mBounds.RefreshBounds();
         mHasBottomContact = 0;
-        mBottomContactSlotPlayerOne = -1;
-        mBottomContactSlotPlayerTwo = -1;
-        mSideContactSlotPlayerOne = -1;
-        mSideContactSlotPlayerTwo = -1;
+        for (s32 all = 0; all < PLAYER_SLOTS; all++) mBottomContactSlots[all] = -1;
+        for (s32 all = 0; all < PLAYER_SLOTS; all++) mSideContactSlots[all] = -1;
         mUnk_5e1 = 0;
     } else {
         u8 isActive = 1;
@@ -992,8 +978,7 @@ BOOL Block::AdvanceNormalState() {
         }
         mHasPlayerContact = 0;
     }
-    mTopContactSlotPlayerOne = -1;
-    mTopContactSlotPlayerTwo = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mTopContactSlots[all] = -1;
     mHasColliderContact = 0;
     return TRUE;
 }

@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov079/moray.h"
 #include "fixed12.h"
 #include "types.h"
@@ -449,11 +450,10 @@ BOOL Moray::AdvanceUntilPlayerInRect() {
                 playersInRectCount++;
             }
         } else {
-            if (IsObjectInRectBounds(GetObjectBySlot(0), mRectId) != 0) {
-                playersInRectCount++;
-            }
-            if (IsObjectInRectBounds(GetObjectBySlot(1), mRectId) != 0) {
-                playersInRectCount++;
+            for (s32 slot = 0; slot < GetSlotCount(); slot++) {  // PORT: coop, was one question for each of two
+                if (IsObjectInRectBounds(GetObjectBySlot(slot), mRectId) != 0) {
+                    playersInRectCount++;
+                }
             }
         }
         if (playersInRectCount != 0) {

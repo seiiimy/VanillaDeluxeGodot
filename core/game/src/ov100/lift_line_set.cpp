@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "types.h"
 #include "autoload_2/process_create_delete.h"
 #include "ov000/reactive_object.h"
@@ -41,7 +42,7 @@ s32 LiftLineSet::TryInitOnCreate() {
 
 SlotPlayer **LiftLineSet::UpdateRiders() {
     SlotPlayer **rider = mRiders;
-    SlotPlayer **ridersEnd = rider + 2;
+    SlotPlayer **ridersEnd = rider + PLAYER_SLOTS;
     do {
         *rider = NULL;
         rider++;
@@ -53,7 +54,7 @@ SlotPlayer **LiftLineSet::UpdateRiders() {
             ColliderObject *owner = attachment->mOwner;
             if (owner->mGroup == 1) {
                 u32 ownerSlot = owner->mOwnerSlot;
-                if (ownerSlot < 2) {
+                if ((u32) ownerSlot < (u32) coop_slots()) {
                     mRiders[ownerSlot] = (SlotPlayer *) owner;
                 }
             }

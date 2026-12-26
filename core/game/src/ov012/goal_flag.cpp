@@ -166,9 +166,9 @@ BOOL GoalFlag::TryStartGrabAndAward() {
             } else {
                 SetCurrentFunc(&gGoalFlagLowerFlagFuncEntry);
             }
-            gCourseEndFlags |= 1 << mGrabSlot;
-            if (GetSlotCount() == 2) {
-                GetObjectBySlot(mGrabSlot ^ 1)->TryEnterInertAction(1);
+            gCourseEndFlags |= 1 << SLOT_OF_TWO(mGrabSlot);
+            for (s32 slot = 0; slot < GetSlotCount(); slot++) {  // PORT: coop, was the other one of two
+                if (slot != mGrabSlot) GetObjectBySlot(slot)->TryEnterInertAction(1);
             }
             gSharedSlotIndex = mGrabSlot;
             mIsExecuteHoldSkipped = 1;

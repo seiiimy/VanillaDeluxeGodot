@@ -3,7 +3,7 @@
 
 void ClearTouchState(void) {
     s32 i;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         gTouchDown[i] = 0;
         gTouchChanged[i] = 0;
         gTouchX[i] = 0;
@@ -13,7 +13,7 @@ void ClearTouchState(void) {
 
 void RefreshTouchState(void) {
     s32 i;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         u8 newDown = gTouchRecords[i].mDown;
         gTouchChanged[i] = newDown ^ gTouchDown[i];
         gTouchDown[i] = newDown;

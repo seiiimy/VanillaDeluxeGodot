@@ -8,7 +8,7 @@ extern s32 gCurrentFlatItemIndex;
 
 extern s32 gIrqsPerFrame;
 
-extern u32 gButtonLayouts[2];
+extern u32 gButtonLayouts[PLAYER_PLACES];
 
 extern s32 gWrapLevel;
 

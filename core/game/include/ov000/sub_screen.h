@@ -20,8 +20,8 @@ extern OamSourceEntry *gBoxFrameEntries[];
 extern u32 gBoxFrameEntryIndices[];
 extern s32 gProgressMarkerValues[];
 extern u8 gIsChorotankIntroActive;
-extern PlaneVector gBoxScales[2];
-extern u8 gWinsBySlot[2];
+extern PlaneVector gBoxScales[PLAYER_PLACES];
+extern u8 gWinsBySlot[PLAYER_PLACES];
 
 void UploadSubObjPalettes(void *panel);
 

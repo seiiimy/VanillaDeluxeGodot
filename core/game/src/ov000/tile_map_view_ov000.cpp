@@ -222,8 +222,8 @@ static inline Bg1ControlWord ReadBg1Control() {
     return control;
 }
 
-s32 gSlotLeftBounds[2];
-Vector gSlotViewCenterPos[2];
+s32 gSlotLeftBounds[PLAYER_PLACES];
+Vector gSlotViewCenterPos[PLAYER_PLACES];
 u32 gTileFlagFileIds[76] = {
     0x4d, 0xc3040064, 0x53,       0x34,       0x49, 0x5d,       0x53, 0x66, 0x4d, 0x3c,       0x3c,       0x39, 0x4d,
     0x44, 0x44,       0x3f,       0x3e,       0x5b, 0xc404005a, 0x39, 0x3b, 0x4b, 0x3e,       0x50,       0x3d, 0x3d,
@@ -237,9 +237,9 @@ u16 gFlaggedTileValues[16] = {
     0x24, 0x26, 0x22, 0x20, 0x43, 0x53, 0xb2, 0x40, 0x51, 0x68, 0x69, 0x6a, 0x45, 0x4d, 0x30, 0xffff,
 };
 u16 gBg3SequenceFrameTable1[2] = {0xa, 0xa};
-s32 gSlotRightBounds[2];
-u8 gSurfaceInitValueBySlot[2];
-BgScrolls gHorizontalScrolls[2];
+s32 gSlotRightBounds[PLAYER_PLACES];
+u8 gSurfaceInitValueBySlot[PLAYER_PLACES];
+BgScrolls gHorizontalScrolls[PLAYER_PLACES];
 u16 gQuadGridTileList[4] = {0x93, 0x94, 0x29, 0xffff};
 u32 gTileImageFileIds[76] = {
     0x7a5, 0xc30e00d9, 0x7a5, 0x7a5, 0x7a5, 0x7a5, 0x7a5, 0x7a5, 0xd4,  0x7a5, 0x7a5, 0x7a5, 0x7a5, 0x7a5, 0x7a5, 0xdd,
@@ -253,9 +253,9 @@ LineScrollRow gBg1LineScrollRowsKind4[2] = {
     {0x7fff, {}, 0x1000, 0x0, {}},
 };
 u16 gBg3SequenceImageTable1[2] = {0x2, 0x3};
-s32 gInverseZoomSquared[2];
-u8 gIsKeyScrollDisabled[2];
-s32 gLeftBoundOverrides[2];
+s32 gInverseZoomSquared[PLAYER_PLACES];
+u8 gIsKeyScrollDisabled[PLAYER_PLACES];
+s32 gLeftBoundOverrides[PLAYER_PLACES];
 LineScrollRow gBg3LineScrollRowsKind17[2] = {
     {0x147, {}, 0x400, 0x2, {}},
     {0x7fff, {}, 0x1000, 0x0, {}},
@@ -294,7 +294,7 @@ u32 gTileFlagsBelow100[256] = {
     0x0,        0x1010062,  0x1010063,  0x1010065,  0x1010069, 0x101006d,  0x101006b,  0x10100a2,  0x10100a3,
     0x10100a4,  0x10100a9,  0x10100ad,  0x10100ab,
 };
-u8 gQuadGridFlags[2];
+u8 gQuadGridFlags[PLAYER_PLACES];
 s32 gHorizontalScrollOffset;
 u8 gLineScrollBufferIndex;
 u8 gAttributePageIndicesByTileValue[8] = {0x0, 0xf0, 0xf1, 0xf2, 0xf3, 0xf4, 0x0, 0x0};
@@ -309,7 +309,7 @@ u16 gImageSetOffsets[8] = {
     0x28, 0x2c, 0x30, 0x34, 0xa0, 0xa4, 0xa8, 0xac,
 };
 s32 gDisplayLayerMask;
-u8 *gSavedBg3ScreenBySlot[2];
+u8 *gSavedBg3ScreenBySlot[PLAYER_PLACES];
 u16 gQuadGridCreateCount;
 u8 gTileMapViewEnabled;
 u16 gBg3SequenceLengths[4] = {0x16, 0x10, 0x2, 0x0};
@@ -412,13 +412,13 @@ LineScrollRow gBg3LineScrollRowsKind5[2] = {
     {0x1b8, {}, 0x200, 0x2, {}},
     {0x7fff, {}, 0x500, 0x3, {}},
 };
-s32 gScrollEdgeY[2];
+s32 gScrollEdgeY[PLAYER_PLACES];
 inline TileMapViewIndexFn TileMapView::HandlerForGroup3(s32 use) {
     return use == HANDLER_TILE_MAP_VIEW_REFRESH_BG3_FROM_TOP ? &TileMapView::TileMapViewRefreshBg3FromTop
                                                              : &TileMapView::RefreshBg1FromTop;
 }
 u8 gTileMapViewVisible;
-u8 gUnreadSlotExecuteBlocked[2];
+u8 gUnreadSlotExecuteBlocked[PLAYER_PLACES];
 u8 gQuadGridValuesTile5b0[12] = {
     0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x8c, 0x8d, 0x8e,
 };
@@ -426,7 +426,7 @@ LineScrollRow gBg3LineScrollRowsKind18[2] = {
     {0x167, {}, 0x400, 0x2, {}},
     {0x7fff, {}, 0x700, 0x3, {}},
 };
-u8 gScrollEdgeKind[2];
+u8 gScrollEdgeKind[PLAYER_PLACES];
 u16 gFileAndHandlerTableIndex;
 u16 gBg3EntryScreenIndices[16];
 u16 gBg3SequenceFrameTable0[2] = {0xa, 0xa};
@@ -434,7 +434,7 @@ s32 gFocusCenterX;
 LineScrollRow gBg1LineScrollRowsKind2[1] = {
     {0x7fff, {}, 0x1000, 0x1, {}},
 };
-s32 gSlotRectLeftRightFixed[2][2];
+s32 gSlotRectLeftRightFixed[PLAYER_PLACES][2];
 u8 gPhaseRampState;
 u16 gFiveTileImageOffsets[8] = {
     0x0, 0x4, 0x8, 0xc, 0x50, 0x54, 0x58, 0x5c,
@@ -444,14 +444,14 @@ LineScrollRow gBg1LineScrollRowsKind9[2] = {
     {0x168, {}, 0x200, 0x2, {}},
     {0x7fff, {}, 0x1000, 0x0, {}},
 };
-s32 gLeftScrollBounds[2];
+s32 gLeftScrollBounds[PLAYER_PLACES];
 LineScrollRow gBg1LineScrollRowsKind11[3] = {
     {0x147, {}, 0x200, 0x4, {}},
     {0x18f, {}, 0x100, 0x5, {}},
     {0x7fff, {}, 0x1000, 0x0, {}},
 };
-u8 gRegionTransitionRecordNumber[2];
-s32 gSlotTopBounds[2];
+u8 gRegionTransitionRecordNumber[PLAYER_PLACES];
+s32 gSlotTopBounds[PLAYER_PLACES];
 LineScrollRow gBg1LineScrollRowsKind19[4] = {
     {0x127, {}, 0x600, 0x2, {}},
     {0x156, {}, 0x400, 0x3, {}},
@@ -462,12 +462,12 @@ u8 gUnreadFlagRampMask;
 s32 gViewShakeDirections[8][2] = {
     {0x0, 0x1}, {0x1, 0x1}, {0x1, 0x0}, {0x1, -0x1}, {0x0, -0x1}, {-0x1, -0x1}, {-0x1, 0x0}, {-0x1, 0x1},
 };
-s32 gVerticalScrollOffsets[2];
+s32 gVerticalScrollOffsets[PLAYER_PLACES];
 TileMapView *gTileMapView;
 u16 gBg3SequenceFrameTable2[2] = {0x14, 0x30};
-u8 gDeathStartedForScroll[2];
-u16 gBg1LineScrollKinds[2];
-s32 gSlotRectTopBottomNegatedFixed[2][2];
+u8 gDeathStartedForScroll[PLAYER_PLACES];
+u16 gBg1LineScrollKinds[PLAYER_PLACES];
+s32 gSlotRectTopBottomNegatedFixed[PLAYER_PLACES][2];
 u8 gHorizontalToTargetActive;
 LineScrollRow gBg3LineScrollRowsKind11[3] = {
     {0xff, {}, 0x400, 0x2, {}},
@@ -476,10 +476,10 @@ LineScrollRow gBg3LineScrollRowsKind11[3] = {
 };
 s32 gScrollTargetX;
 u8 gViewScrollMode;
-u8 gRegionMovePending[2];
-u8 gScrollCatchUpRequested[2];
-s32 gZoom[2];
-s32 gViewLeft[2];
+u8 gRegionMovePending[PLAYER_PLACES];
+u8 gScrollCatchUpRequested[PLAYER_PLACES];
+s32 gZoom[PLAYER_PLACES];
+s32 gViewLeft[PLAYER_PLACES];
 LineScrollRow gBg3LineScrollRowsKind2[1] = {
     {0x7fff, {}, 0x1000, 0x1, {}},
 };
@@ -551,10 +551,10 @@ inline TileMapViewVoidNoArgFn TileMapView::HandlerForGroup6(s32 use) {
            : use == HANDLER_CYCLE_INDEX_EVERY_EIGHT_CALLS4       ? &TileMapView::CycleIndexEveryEightCalls
                                                                  : &TileMapView::CycleIndexEveryEightCalls;
 }
-Vector gSlotViewVelocity[2];
-BoundsRect gSlotZoomBoundsRect[2];
-s32 gUnreadNegatedVerticalScroll[2];
-s32 gViewTopBeforeShake[2];
+Vector gSlotViewVelocity[PLAYER_PLACES];
+BoundsRect gSlotZoomBoundsRect[PLAYER_PLACES];
+s32 gUnreadNegatedVerticalScroll[PLAYER_PLACES];
+s32 gViewTopBeforeShake[PLAYER_PLACES];
 u8 *gFirstPaletteTable;
 LineScrollRow gBg1LineScrollRowsKind1[2] = {
     {0x180, {}, 0x1000, 0x1, {}},
@@ -580,17 +580,17 @@ LineScrollRow gBg1LineScrollRowsKind15[4] = {
     {0x16c, {}, 0x400, 0x3, {}},
     {0x7fff, {}, 0x1000, 0x0, {}},
 };
-s32 gScrollEdgeX[2];
-u8 gPathScrollNextPointIndex[2];
+s32 gScrollEdgeX[PLAYER_PLACES];
+u8 gPathScrollNextPointIndex[PLAYER_PLACES];
 u16 gBg3CycleImageOffsets[8] = {
     0x30, 0x34, 0x38, 0x3c, 0x70, 0x74, 0x78, 0x7c,
 };
-s32 gViewHeight[2];
+s32 gViewHeight[PLAYER_PLACES];
 u16 *gAttributePages[128];
-u16 gBg1ScreenIndexBySlot[2];
+u16 gBg1ScreenIndexBySlot[PLAYER_PLACES];
 u8 gIsAlternateTileMode;
 u32 *gTileFlagTable;
-u8 gIsAutoScrollActive[2];
+u8 gIsAutoScrollActive[PLAYER_PLACES];
 u16 gColumnBitMasks[16] = {
     0x8000, 0x4000, 0x2000, 0x1000, 0x800, 0x400, 0x200, 0x100, 0x80, 0x40, 0x20, 0x10, 0x8, 0x4, 0x2, 0x1,
 };
@@ -599,9 +599,9 @@ inline RandomTileValueFn TileMapView::HandlerForGroup7(s32 use) {
                                                                : &TileMapView::ReplaceSixTileValuesAtRandom2;
 }
 ReservedByte gTileMapViewReservedByte;
-s32 gViewTop[2];
-s32 gViewWidth[2];
-u8 gIsAlternateFollowActive[2];
+s32 gViewTop[PLAYER_PLACES];
+s32 gViewWidth[PLAYER_PLACES];
+u8 gIsAlternateFollowActive[PLAYER_PLACES];
 u8 gPaletteCycleMode;
 s32 gSurfaceAlpha;
 LineScrollRow gBg3LineScrollRowsKind6[3] = {
@@ -609,7 +609,7 @@ LineScrollRow gBg3LineScrollRowsKind6[3] = {
     {0x140, {}, 0x500, 0x3, {}},
     {0x7fff, {}, 0x1000, 0x0, {}},
 };
-s32 gViewLeftBeforeShake[2];
+s32 gViewLeftBeforeShake[PLAYER_PLACES];
 TileMapViewIndexFn gBg1VerticalModeHandlers[6] = {
     &TileMapView::TileMapViewRefreshBg1FromBottom,
     TileMapView::HandlerForGroup10(HANDLER_TILE_MAP_VIEW_REFRESH_BG1_FROM_TOP),
@@ -627,9 +627,9 @@ TileMapViewIndexFn gBg3VerticalModeHandlers[6] = {
     TileMapView::HandlerForGroup10(HANDLER_REFRESH_BG3_FROM_TOP_COPY_HALVES),
 };
 u16 *gSecondBg1LineScrollBuffer;
-s32 gSurfaceHeights[2];
+s32 gSurfaceHeights[PLAYER_PLACES];
 u8 *gFileLoadBuffer = hw_vram;  // PORT: was 0x06000000
-u8 gRegionEntryPassCount[2];
+u8 gRegionEntryPassCount[PLAYER_PLACES];
 u8 *gQuadGridCellValues;
 LineScrollRow gBg1LineScrollRowsKind17[3] = {
     {0x15f, {}, 0x200, 0x2, {}},
@@ -637,7 +637,7 @@ LineScrollRow gBg1LineScrollRowsKind17[3] = {
     {0x7fff, {}, 0x1000, 0x0, {}},
 };
 s32 gUnreadFixedOne;
-u8 gPathScrollResetFlags[2];
+u8 gPathScrollResetFlags[PLAYER_PLACES];
 LineScrollRow gBg1LineScrollRowsKind10[5] = {
     {0xe7, {}, 0x400, 0x2, {}},  {0x107, {}, 0x300, 0x3, {}},   {0x14f, {}, 0x200, 0x4, {}},
     {0x15f, {}, 0x100, 0x5, {}}, {0x7fff, {}, 0x1000, 0x0, {}},
@@ -652,7 +652,7 @@ LineScrollRow gBg1LineScrollRowsKind20[1] = {
 u16 gListedScreenIndices[14] = {
     0x1, 0x2d, 0x27, 0x29, 0x2d, 0x2f, 0x31, 0x37, 0x3a, 0x3d, 0x3e, 0x3f, 0x41, 0x4c,
 };
-s32 gBottomBoundOverrides[2];
+s32 gBottomBoundOverrides[PLAYER_PLACES];
 u16 *gTileChangeFlagTables[4];
 LineScrollRow gBg1LineScrollRowsKind13[5] = {
     {0x17f, {}, 0x400, 0x2, {}}, {0x187, {}, 0x300, 0x3, {}},   {0x18f, {}, 0x200, 0x4, {}},
@@ -712,8 +712,8 @@ inline TileMapViewIndexFn TileMapView::HandlerForGroup9(s32 use) {
            : use == HANDLER_APPROACH_ZERO_OFFSETS          ? &TileMapView::ApproachZeroOffsets
                                                            : &TileMapView::ToggleMirrorAndBuildScreen;
 }
-s32 gZoomFactorMax[2];
-u16 gBg3LineScrollKinds[2];
+s32 gZoomFactorMax[PLAYER_PLACES];
+u16 gBg3LineScrollKinds[PLAYER_PLACES];
 u32 gAttributePageFileIds[6] = {
     0xc5170057, 0xc5140054, 0xc5160056, 0xc5150055, 0xc5190059, 0xc5180058,
 };
@@ -740,7 +740,7 @@ u16 gBg1LineScrollRowListIndices[76] = {
     0x11, 0x0, 0xc,  0x0, 0xd, 0xd, 0xd, 0x0, 0xd,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0,  0x0, 0x0, 0x6,
     0x0,  0x0, 0x0,  0x0, 0x0, 0x0, 0x0, 0x0, 0x0,  0x0,  0x14, 0x14, 0x14, 0x14, 0x14, 0x14, 0x0, 0x0, 0x0,
 };
-s32 gInverseZoom[2];
+s32 gInverseZoom[PLAYER_PLACES];
 u32 gListedTileFlagValues[6] = {
     0x10000, 0x800000a, 0x10000, 0x10000, 0x10000, 0x8000005,
 };
@@ -938,7 +938,7 @@ LineScrollRow *gBg3LineScrollRowLists[21] = {
     0,
     0,
 };
-s32 gUnreadRightScrollBoundCopy[2];
+s32 gUnreadRightScrollBoundCopy[PLAYER_PLACES];
 u8 gGlobalTimerId;
 inline TileMapViewVoidNoArgFn TileMapView::HandlerForGroup11(s32 use) {
     return use == HANDLER_CYCLE_BG1_THREE_TILE_IMAGE_SET_LOW ? &TileMapView::CycleBg1ThreeTileImageSetLow
@@ -947,14 +947,14 @@ inline TileMapViewVoidNoArgFn TileMapView::HandlerForGroup11(s32 use) {
 u16 gTileMapViewTileValueTable[8] = {
     0x100, 0x101, 0x102, 0x103, 0x104, 0x105, 0x100, 0x101,
 };
-BgScrolls gVerticalScrolls[2];
+BgScrolls gVerticalScrolls[PLAYER_PLACES];
 s32 gScrollLockBits;
 u8 *gTileImageFileBuffer;
 u8 gIsTilePageRestoreRequested;
 u16 gBg1FourTileImageOffsets[8] = {
     0x0, 0x4, 0x8, 0xc, 0x40, 0x44, 0x48, 0x4c,
 };
-u8 gNegativeYBlockedLatch[2];
+u8 gNegativeYBlockedLatch[PLAYER_PLACES];
 TileMapViewVoidNoArgFn gBg3ScreenHandlers[76] = {
     0,
     0,
@@ -1036,7 +1036,7 @@ TileMapViewVoidNoArgFn gBg3ScreenHandlers[76] = {
 u16 gFlaggedTileValueIndices[16] = {
     0x0, 0x0, 0x0, 0x0, 0x1, 0x1, 0x1, 0xa, 0xb, 0x0, 0x0, 0x0, 0xa, 0xa, 0xa, 0x0,
 };
-u8 gRegionPartNumber[2];
+u8 gRegionPartNumber[PLAYER_PLACES];
 u8 gFlagFadeMasks[4] = {0x1, 0x2, 0x4, 0x0};
 u8 *gBg2CharSourceBlock;
 u8 gQuadGridValuesTilePairs[4] = {0x5e, 0x5a, 0x0, 0x0};
@@ -1145,7 +1145,7 @@ u8 gQuadGridValuesByTileValueIndex[108] = {
     0x3b, 0x3a, 0x74, 0x6d, 0x70, 0x71, 0x73, 0x76, 0x6b, 0x6c, 0x73, 0x76, 0x74, 0x6d, 0x70, 0x71, 0x72, 0x75,
 };
 s32 *gSecondBg3LineScrollBuffer;
-s32 gPrevSurfaceHeights[2];
+s32 gPrevSurfaceHeights[PLAYER_PLACES];
 u32 gEntryDataFileIds[76] = {
     0x271, 0xc3000285, 0x277,      0x259, 0x269, 0x2ad, 0x277, 0x2af,      0x271,      0x299,      0x299,
     0x297, 0x272,      0x261,      0x261, 0x29f, 0x2a1, 0x27d, 0xc400027e, 0x297,      0x29c,      0x26d,
@@ -1155,7 +1155,7 @@ u32 gEntryDataFileIds[76] = {
     0x263, 0x29f,      0x2ad,      0x28d, 0x269, 0x29a, 0x28a, 0x288,      0x27a,      0x29c,      0x278,
     0x29c, 0x26d,      0x26d,      0x26d, 0x26d, 0x26d, 0x26d, 0x25e,      0x26e,      0xc2000271,
 };
-s32 gRightScrollBounds[2];
+s32 gRightScrollBounds[PLAYER_PLACES];
 u16 gSixAndFourRandomTileValues[8] = {
     0x100, 0x101, 0x102, 0x103, 0x104, 0x105, 0x100, 0x101,
 };
@@ -1427,8 +1427,8 @@ void TileMapView::AdvanceKeyScrollOffset(s32 slotIndex) {
     u16 downBits;
     currentSlot = gCurrentSlot;
     offset = mKeyScrollOffset[slotIndex];
-    slotBit = 4 << slotIndex;
-    if ((gCourseEndFlags & slotBit) != 0 || (gCourseEndFlags & (u32) 0x80000000 << slotIndex) != 0 ||
+    slotBit = 4 << SLOT_OF_TWO(slotIndex);
+    if ((gCourseEndFlags & slotBit) != 0 || (gCourseEndFlags & (u32) 0x80000000 << SLOT_OF_TWO(slotIndex)) != 0 ||
         gIsKeyScrollDisabled[slotIndex] != 0 || (gScrollLockBits & 1) != 0) {
         if (offset != 0) {
             mKeyScrollOffset[slotIndex] = ApproachZero(offset, KEY_SCROLL_OFFSET_TO_ZERO_PER_CALL);
@@ -1494,7 +1494,7 @@ void TileMapView::AdvanceHorizontalLead(s32 position, Vector *velocity, s32 slot
     s32 leadAmount;
 
     lead = mHorizontalLead[slotIndex];
-    if ((gCourseEndFlags & (4 << slotIndex)) != 0) {
+    if ((gCourseEndFlags & (4 << SLOT_OF_TWO(slotIndex))) != 0) {
         if (lead < 0x28000) {
             lead = Approach(lead, 0x28000, 0x1000);
         }
@@ -1874,7 +1874,7 @@ s32 TileMapView::AdvanceVerticalFollowScroll(ViewTransform *viewTransform, s32 t
         }
     }
     newScroll = newScroll - gVerticalScrollOffsets[slotIndex];
-    if ((gCourseEndFlags & (4 << slotIndex)) != 0) {
+    if ((gCourseEndFlags & (4 << SLOT_OF_TWO(slotIndex))) != 0) {
         newScroll &= -0x1000;
     }
     return newScroll;
@@ -1893,7 +1893,7 @@ void TileMapView::UpdateVerticalScroll(ViewTransform *viewTransform, Vector *pos
     if (gBottomBoundOverrides[slotIndex] != 0) {
         bottomLimit = gBottomBoundOverrides[slotIndex] - gViewHeight[slotIndex];
     }
-    if ((gCourseEndFlags & (4 << slotIndex)) != 0) {
+    if ((gCourseEndFlags & (4 << SLOT_OF_TWO(slotIndex))) != 0) {
         if (gVerticalScrolls[slotIndex].mMainScroll >= bottomLimit) {
             return;
         }
@@ -3456,7 +3456,6 @@ void TileMapView::GetOrCreateTilePage(TileRectWriter *writer) {
     u16 pageIndex;
     u16 *newPage;
     u8 *pageIndexPtr;
-    u8 *tileBytes;
     if (writer->mColumn >= RECT_WRITER_COLUMN_LIMIT || writer->mRow >= RECT_WRITER_ROW_LIMIT) {
         writer->mPageIndex = RECT_WRITER_NO_PAGE;
         return;
@@ -3465,10 +3464,9 @@ void TileMapView::GetOrCreateTilePage(TileRectWriter *writer) {
     pageIndexPtr = &mTilePageIndices[pageTableIndex];
     if (*pageIndexPtr == 0) {
         pageIndex = mNextTilePageIndex;
-        tileBytes = (u8 *) this;
-        (tileBytes + pageTableIndex)[0x64] = pageIndex;
-        if (((u8 *) this + pageTableIndex)[0x264] == 0) {
-            ((u8 *) this + pageTableIndex)[0x264] = pageIndex;
+        mTilePageIndices[pageTableIndex] = pageIndex;  // PORT: coop, by name: this object is longer than on the DS
+        if (mAttributePageIndices[pageTableIndex] == 0) {
+            mAttributePageIndices[pageTableIndex] = pageIndex;
         }
         if (gTilePages[pageIndex] == NULL) {
             newPage = (u16 *) AllocBufferFromCurrentHeap(0x200);
@@ -6257,8 +6255,10 @@ void TileMapView::RefreshTileFlags(u32 tile) {
                 }
             }
             if (coop_campaign()) {  // PORT: coop, also when player 2 is the giant
-                object = GetObjectBySlot(1);
-                if (object != NULL && object->mPower == SLOT_PLAYER_STATE_POWER_GIANT) tileFlags = 0;
+                for (s32 slot = 1; slot < coop_players; slot++) {
+                    object = GetObjectBySlot(slot);
+                    if (object != NULL && object->mPower == SLOT_PLAYER_STATE_POWER_GIANT) tileFlags = 0;
+                }
             }
         }
     } else {
@@ -7443,7 +7443,7 @@ void TileMapView::StoreScrollLimit(s32 limit, u32 limitKind) {
     s32 slotIndex;
     s32 rectEdge;
 
-    for (slotIndex = 0; slotIndex < 2; slotIndex++) {  // PORT: coop, was slotIndex = gCurrentSlot
+    for (slotIndex = 0; slotIndex < PLAYER_SLOTS; slotIndex++) {  // PORT: coop, was slotIndex = gCurrentSlot
     if (!(coop_limit_slots(gCurrentSlot) & 1 << slotIndex)) continue;
     fixedLimit = limit << 12;
     switch (limitKind) {

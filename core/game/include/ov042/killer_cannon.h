@@ -70,7 +70,7 @@ public:
     /* a3c */ u8 mPulseToggle;
     /* a3d */ u8 mUnk_a3d;
     /* a3e */ u8 mIsRightOfPlayer;
-    /* a3f */ s8 mStruckSlots[2];
+    /* a3f */ s8 mStruckSlots[PLAYER_PLACES];
     /* a41 */ s8 mCurrentFuncStep;
     /* a42 */ u8 pad_a42[2];
 };

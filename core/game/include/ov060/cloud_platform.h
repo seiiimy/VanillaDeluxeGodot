@@ -16,7 +16,7 @@ extern const s32 gGiantCollisionTargets[5];
 extern const s32 gGiantControlTargets[5];
 
 struct SlotOnSurfaceFlags {
-    /* 00 */ u8 mFlagBySlot[2];
+    /* 00 */ u8 mFlagBySlot[PLAYER_PLACES];
 };
 
 // CloudPlatform: kumo is Japanese for a cloud, from the name of its texture file.

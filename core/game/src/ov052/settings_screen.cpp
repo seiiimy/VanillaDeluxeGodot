@@ -796,7 +796,7 @@ ReservedByte gSettingsReservedByte;
 s32 gLivesLevelOamIndex[3] = {0xc, 0xd, 0xe};
 OamSourceEntry *gEntryOamEntries[5] = {gEntryOamEntry0, gEntryOamEntry1, gEntryOamEntry2, gEntryOamEntry3,
                                        gEntryOamEntry4};
-u8 gWinsBySlot[2];
+u8 gWinsBySlot[PLAYER_PLACES];
 u8 gSecondRowLevel;
 u8 gLivesLevel;
 u8 gUsedEntryMask;

@@ -23,7 +23,7 @@ extern u16 gTileShapeRowMasks[1088];
 
 extern u16 gColumnBitMasks[16];
 
-extern s32 gSurfaceHeights[2];
+extern s32 gSurfaceHeights[PLAYER_PLACES];
 
 class PlaneVector;
 
@@ -39,7 +39,7 @@ class QuadGrid;
 
 typedef void (TileMapView::*TileMapViewVoidNoArgFn)();
 
-extern u16 gBg1ScreenIndexBySlot[2];
+extern u16 gBg1ScreenIndexBySlot[PLAYER_PLACES];
 
 class TileMapView;
 
@@ -453,8 +453,8 @@ extern LineScrollRow *gBg3LineScrollRowLists[];
 struct RegionScrollEdges {
     /* 0x00 */ s32 mLeftEdges[4][2];
     /* 0x20 */ s32 mRightEdges[4][2];
-    /* 0x40 */ u8 mLeftEdgeCounts[2];
-    /* 0x42 */ u8 mRightEdgeCounts[2];
+    /* 0x40 */ u8 mLeftEdgeCounts[PLAYER_PLACES];
+    /* 0x42 */ u8 mRightEdgeCounts[PLAYER_PLACES];
 };
 
 struct PathScroll {
@@ -502,7 +502,7 @@ struct TileRectWriter {
     /* c22 */ u8 pad_c22[6];
 };
 
-extern u8 gNegativeYBlockedLatch[2];
+extern u8 gNegativeYBlockedLatch[PLAYER_PLACES];
 
 struct BgLayer {
     /* 0x00 */ u16 mScreenIndex;
@@ -840,7 +840,7 @@ public:
     void RefreshLineScrollBuffers(s32 slot);
     void WriteTileValueFromTable(u16 pixelX, u16 pixelY, u16 valueIndex, s32 unusedArg);
 
-    /* 05c */ s32 mPrevScale[2];
+    /* 05c */ s32 mPrevScale[PLAYER_PLACES];
     /* 064 */ u8 mTilePageIndices[0x200];
     /* 264 */ u8 mAttributePageIndices[0x200];
     /* 464 */ u16 mNextTilePageIndex;
@@ -853,11 +853,11 @@ public:
     /* 472 */ u16 mLeftFillSourceColumn;
     /* 474 */ u16 mRightFillSourceColumn;
     /* 476 */ u16 mUnk_476;
-    /* 478 */ u8 mRegionIndex[2];
+    /* 478 */ u8 mRegionIndex[PLAYER_PLACES];
     /* 47a */ u8 pad_47a[2];
-    /* 47c */ BgLayer mBg1Layers[2];
-    /* 494 */ Bg2Screen mBg2Screens[2];
-    /* 4ac */ BgLayer mBg3Layers[2];
+    /* 47c */ BgLayer mBg1Layers[PLAYER_PLACES];
+    /* 494 */ Bg2Screen mBg2Screens[PLAYER_PLACES];
+    /* 4ac */ BgLayer mBg3Layers[PLAYER_PLACES];
     /* 4c4 */ u16 mShownCycleFrame;
     /* 4c6 */ u16 mShownQuarterFrame;
     /* 4c8 */ u8 mBg2CopyFlags;
@@ -898,56 +898,56 @@ public:
     /* 52d */ u8 mAlternateImageLatch;
     /* 52e */ u8 pad_52e[2];
     /* 530 */ s32 mTileFlags;
-    /* 534 */ s32 mUnk_534[2];
-    /* 53c */ s32 mUnk_53c[2];
-    /* 544 */ s32 mUnk_544[2][2];
-    /* 554 */ s32 mUnk_554[2][2];
-    /* 564 */ s32 mKeyScrollOffset[2];
-    /* 56c */ s32 mKeyScrollRamp[2];
-    /* 574 */ s32 mUnk_574[2];
-    /* 57c */ s32 mBottomBound[2];
-    /* 584 */ s32 mPrevTopTarget[2];
-    /* 58c */ s32 mPrevBottomTarget[2];
-    /* 594 */ s32 mPrevLeftTarget[2];
-    /* 59c */ s32 mPrevRightTarget[2];
-    /* 5a4 */ s32 mUnk_5a4[2];
-    /* 5ac */ s32 mHorizontalLead[2];
-    /* 5b4 */ s32 mPrevLeadPosition[2];
-    /* 5bc */ u16 mHorizontalLeadPixels[2];
-    /* 5c0 */ PathScroll mPathScroll[2];
-    /* 638 */ BgWave mBg1Wave[2];
-    /* 658 */ BgWave mBg3Wave[2];
-    /* 678 */ s32 mBg1LineOffsets[2][4];
-    /* 698 */ s32 mBg3LineOffsets[2][4];
+    /* 534 */ s32 mUnk_534[PLAYER_PLACES];
+    /* 53c */ s32 mUnk_53c[PLAYER_PLACES];
+    /* 544 */ s32 mUnk_544[PLAYER_PLACES][2];
+    /* 554 */ s32 mUnk_554[PLAYER_PLACES][2];
+    /* 564 */ s32 mKeyScrollOffset[PLAYER_PLACES];
+    /* 56c */ s32 mKeyScrollRamp[PLAYER_PLACES];
+    /* 574 */ s32 mUnk_574[PLAYER_PLACES];
+    /* 57c */ s32 mBottomBound[PLAYER_PLACES];
+    /* 584 */ s32 mPrevTopTarget[PLAYER_PLACES];
+    /* 58c */ s32 mPrevBottomTarget[PLAYER_PLACES];
+    /* 594 */ s32 mPrevLeftTarget[PLAYER_PLACES];
+    /* 59c */ s32 mPrevRightTarget[PLAYER_PLACES];
+    /* 5a4 */ s32 mUnk_5a4[PLAYER_PLACES];
+    /* 5ac */ s32 mHorizontalLead[PLAYER_PLACES];
+    /* 5b4 */ s32 mPrevLeadPosition[PLAYER_PLACES];
+    /* 5bc */ u16 mHorizontalLeadPixels[PLAYER_PLACES];
+    /* 5c0 */ PathScroll mPathScroll[PLAYER_PLACES];
+    /* 638 */ BgWave mBg1Wave[PLAYER_PLACES];
+    /* 658 */ BgWave mBg3Wave[PLAYER_PLACES];
+    /* 678 */ s32 mBg1LineOffsets[PLAYER_PLACES][4];
+    /* 698 */ s32 mBg3LineOffsets[PLAYER_PLACES][4];
     /* 6b8 */ TileWriteRecord mTileWriteRecords[64];
     /* 8b8 */ u16 mTileWriteRecordIndex;
     /* 8ba */ u8 pad_8ba[2];
     /* 8bc */ PendingScreenWrite mPendingScreenWrites[64];
     /* bbc */ QuadGrid mQuadGrid;
     /* 19d8 */ AttributeRect mAttributeRects[16][4][16];
-    /* 71d8 */ s32 mBg1ParallaxLimit[2];
-    /* 71e0 */ s32 mBg3ParallaxLimit[2];
-    /* 71e8 */ s32 mLastLeftBoundOverrides[2];
-    /* 71f0 */ ScrollCatchUp mScrollCatchUps[2];
-    /* 7218 */ s32 mBg1ScreenBlock[2];
-    /* 7220 */ s32 mBg3ScreenBlock[2];
-    /* 7228 */ u16 mFillOffset[2];
-    /* 722c */ u16 mBoundFlags[2];
-    /* 7230 */ s32 mLastBottomBoundOverrides[2];
-    /* 7238 */ s32 mTimeRemainingAtLastChange[2];
-    /* 7240 */ u8 mKeyScrollSoundOn[2];
-    /* 7242 */ u8 mHorizontalLimited[2];
-    /* 7244 */ VerticalFollow mVerticalFollows[2];
+    /* 71d8 */ s32 mBg1ParallaxLimit[PLAYER_PLACES];
+    /* 71e0 */ s32 mBg3ParallaxLimit[PLAYER_PLACES];
+    /* 71e8 */ s32 mLastLeftBoundOverrides[PLAYER_PLACES];
+    /* 71f0 */ ScrollCatchUp mScrollCatchUps[PLAYER_PLACES];
+    /* 7218 */ s32 mBg1ScreenBlock[PLAYER_PLACES];
+    /* 7220 */ s32 mBg3ScreenBlock[PLAYER_PLACES];
+    /* 7228 */ u16 mFillOffset[PLAYER_PLACES];
+    /* 722c */ u16 mBoundFlags[PLAYER_PLACES];
+    /* 7230 */ s32 mLastBottomBoundOverrides[PLAYER_PLACES];
+    /* 7238 */ s32 mTimeRemainingAtLastChange[PLAYER_PLACES];
+    /* 7240 */ u8 mKeyScrollSoundOn[PLAYER_PLACES];
+    /* 7242 */ u8 mHorizontalLimited[PLAYER_PLACES];
+    /* 7244 */ VerticalFollow mVerticalFollows[PLAYER_PLACES];
     /* 7294 */ RegionScrollEdges mRegionScrollEdges[16];
-    /* 76d4 */ u8 mUnk_76d4[2];
-    /* 76d6 */ u8 mUnk_76d6[2];
+    /* 76d4 */ u8 mUnk_76d4[PLAYER_PLACES];
+    /* 76d6 */ u8 mUnk_76d6[PLAYER_PLACES];
     /* 76d8 */ ScrollZone mScrollZones[16];
     /* 7818 */ u16 mScrollZoneCount;
     /* 781a */ u8 pad_781a[2];
-    /* 781c */ s32 mZoneOffset[2];
+    /* 781c */ s32 mZoneOffset[PLAYER_PLACES];
     /* 7824 */ RegionRecord mRegionRecords[16];
-    /* a864 */ SlotView mSlotViews[2];
-    /* a8c4 */ s32 mFollowOffsetOverride[2];
+    /* a864 */ SlotView mSlotViews[PLAYER_PLACES];
+    /* a8c4 */ s32 mFollowOffsetOverride[PLAYER_PLACES];
     /* a8cc */ u16 *mMirrorBuffer;
     /* a8d0 */ s32 mMirrorCenterX;
     /* a8d4 */ s32 mMirrorCenterY;
@@ -959,13 +959,13 @@ public:
     /* a8ea */ u16 mRotationAngle;
     /* a8ec */ u8 mTrackedFlagValue;
     /* a8ed */ u8 pad_a8ed[3];
-    /* a8f0 */ u8 mBg3HalvesSwapped[2];
+    /* a8f0 */ u8 mBg3HalvesSwapped[PLAYER_PLACES];
     /* a8f2 */ u8 pad_a8f2[2];
-    /* a8f4 */ ScrollLimits mScrollLimits[2];
-    /* a91c */ s32 mAutoScrollSpeed[2];
-    /* a924 */ s32 mUnk_a924[2];
-    /* a92c */ s32 mAutoScrollOffset[2];
-    /* a934 */ s32 mUnk_a934[2];
+    /* a8f4 */ ScrollLimits mScrollLimits[PLAYER_PLACES];
+    /* a91c */ s32 mAutoScrollSpeed[PLAYER_PLACES];
+    /* a924 */ s32 mUnk_a924[PLAYER_PLACES];
+    /* a92c */ s32 mAutoScrollOffset[PLAYER_PLACES];
+    /* a934 */ s32 mUnk_a934[PLAYER_PLACES];
     /* a93c */ TileMapViewShake mShake;
 };
 
