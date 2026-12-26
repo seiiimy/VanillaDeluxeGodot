@@ -435,6 +435,6 @@ u8 gProgressMarkerPresent;
 s32 gProgressMarkerValue;
 s32 gPathTotalLength;
 s32 gProgressMarkerCount;
-s32 gSlotProgress[2];
+s32 gSlotProgress[PLAYER_PLACES];
 s32 gProgressMarkerValues[19];
 PathEntry gPathEntries[16];

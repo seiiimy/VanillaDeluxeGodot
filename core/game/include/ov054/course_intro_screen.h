@@ -50,8 +50,8 @@ public:
     /* 484 */ AnimationHolderPadded mTexturePatternAnimation;
     /* 4a4 */ ObjE3RingFn mCurrentFunc;
     /* 4ac */ ObjE3RingFn mPrevFunc;
-    /* 4b4 */ PlaneVector mPlayerOffsets[2];
-    /* 4cc */ PlaneVector mPrevPlayerOffsets[2];
+    /* 4b4 */ PlaneVector mPlayerOffsets[PLAYER_PLACES];
+    /* 4cc */ PlaneVector mPrevPlayerOffsets[PLAYER_PLACES];
     /* 4e4 */ u8 pad_4e4[4];
     /* 4e8 */ s16 mSpinAnglePerCall;
     /* 4ea */ s8 mSpeedHoldTimer;

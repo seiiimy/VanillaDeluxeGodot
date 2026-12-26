@@ -1649,7 +1649,7 @@ BOOL KoopaJr::AdvanceDefeatGroundContacts() {
         }
         if (mScripted == 0) {
             gSharedSlotIndex = GetObjectBySlot(gCurrentSlot)->mOwnerSlot;
-            gCourseEndFlags = gCourseEndFlags | (1 << gSharedSlotIndex);
+            gCourseEndFlags = gCourseEndFlags | (1 << SLOT_OF_TWO(gSharedSlotIndex));
         }
     } else if (mCurrentFuncStep != FUNC_STEP_EXIT) {
         AdvanceVelocityY();

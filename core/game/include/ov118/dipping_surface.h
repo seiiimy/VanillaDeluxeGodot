@@ -61,7 +61,7 @@ public:
     /* 3f4 */ u16 mBottomCoord;
     /* 3f6 */ u8 pad_3f6[2];
     /* 3f8 */ Segment mSegments[16];
-    /* af8 */ Dip mDips[2];
+    /* af8 */ Dip mDips[PLAYER_PLACES];
     /* b38 */ PlaneVector mControlPoints[0x22];
     /* cd0 */ PlaneVector mCurvePoints[0x81];
     /* 12dc */ PlaneVector *mControlPointsEnd;

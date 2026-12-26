@@ -21,7 +21,7 @@ void InitSlotInput(void) {
     SlotActionMasks *maskEntry;
 
     gSlotHistoryIndex = 0;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         gSlotDownBits[i] = 0;
         gSlotPressedBits[i] = 0;
         gSlotRepeatBits[i] = 0;
@@ -38,7 +38,7 @@ void InitSlotInput(void) {
     maskBits[1] = 0x200;
     maskBits[2] = 0x400;
     maskEntry = gSlotActionMasks;
-    for (i = 0; i < 2; i++, maskEntry++) {
+    for (i = 0; i < PLAYER_SLOTS; i++, maskEntry++) {
         maskEntry->mUnk_04 = 4;
         maskEntry->mUnk_06 = 8;
         maskEntry->mUnk_08 = 16;
@@ -60,7 +60,7 @@ BOOL UpdateSlotInputBits(void) {
     u32 bit;
     s32 writeIndex;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         if (gInputBufferMode != 1) {
             inputBits = gParticipantInputBits[i].mDownBits;
         } else {
@@ -139,20 +139,20 @@ u32 ReadInputBufferBits(s32 slotIndex) {
 }
 
 s32 gInputBytesRead;
-u16 gSlotDownBits[2];
-u16 gSlotPressedBits[2];
-u16 gSlotRepeatBits[2];
-u16 gSlotRepeatTimer[2];
-u16 gSlotRepeatDelay[2];
-u16 gSlotRepeatInterval[2];
-u16 gUnreadSlotDownHighNibble[2];
+u16 gSlotDownBits[PLAYER_PLACES];
+u16 gSlotPressedBits[PLAYER_PLACES];
+u16 gSlotRepeatBits[PLAYER_PLACES];
+u16 gSlotRepeatTimer[PLAYER_PLACES];
+u16 gSlotRepeatDelay[PLAYER_PLACES];
+u16 gSlotRepeatInterval[PLAYER_PLACES];
+u16 gUnreadSlotDownHighNibble[PLAYER_PLACES];
 s32 gInputBytesRemaining;
 s32 gSlotHistoryIndex;
 s32 gInputBufferMode;
 u8 *gInputBytePtr;
-u16 gSlotDownBitsHistory[2][4];
-u16 gSlotPressedBitsHistory[2][4];
-SlotActionMasks gSlotActionMasks[2] = {0};
+u16 gSlotDownBitsHistory[PLAYER_PLACES][4];
+u16 gSlotPressedBitsHistory[PLAYER_PLACES][4];
+SlotActionMasks gSlotActionMasks[PLAYER_PLACES] = {0};
 
 
 const s16 gSlotDownHighNibbleValues[16] = {0, 16384, -16384, 16384, -32768, 24576, -24576, 24576,

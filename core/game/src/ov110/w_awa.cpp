@@ -210,10 +210,8 @@ BOOL WAwa::AdvanceScaleCycleThenShrink() {
         mCurrentFuncStep = step + 1;
         mIsTimerRunning = 0;
         mTimer = 0;
-        mPushedSlot[0] = -1;
-        mPushedSlot[1] = -1;
-        mPushTimer[0] = 0;
-        mPushTimer[1] = 0;
+        for (s32 all = 0; all < PLAYER_SLOTS; all++) mPushedSlot[all] = -1;
+        for (s32 all = 0; all < PLAYER_SLOTS; all++) mPushTimer[all] = 0;
         mScaleCycleStep = ((AdvanceRandomAndSetCaller() & 0x7fff) << 2) >> 15;
         if (mScaleCycleStep == W_AWA_SCALE_CYCLE_STEP_SHRINK_Y) {
             mScale.y = 0x1100;
@@ -231,19 +229,15 @@ BOOL WAwa::AdvanceScaleCycleThenShrink() {
             }
             if (mTimer == 0) {
                 mIsTimerRunning = 0;
-                mPushedSlotsDuringTimer[0] = -1;
-                mPushedSlotsDuringTimer[1] = -1;
+                for (s32 all = 0; all < PLAYER_SLOTS; all++) mPushedSlotsDuringTimer[all] = -1;
                 AdvanceScaleCycle(0);
             } else {
                 AdvanceScaleCycle(1);
                 if (mTimer >= 16) {
-                    if (mPushedSlotsDuringTimer[0] >= 0) {
-                        SlotPlayer *firstSlotPlayer = GetObjectBySlot(0);
-                        firstSlotPlayer->mActionFlags |= PLAYER_FLAG_INPUT_CLEARED;
-                    }
-                    if (mPushedSlotsDuringTimer[1] >= 0) {
-                        SlotPlayer *secondSlotPlayer = GetObjectBySlot(1);
-                        secondSlotPlayer->mActionFlags |= PLAYER_FLAG_INPUT_CLEARED;
+                    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+                        if (mPushedSlotsDuringTimer[slot] >= 0) {
+                            GetObjectBySlot(slot)->mActionFlags |= PLAYER_FLAG_INPUT_CLEARED;
+                        }
                     }
                 }
             }
@@ -346,8 +340,7 @@ s32 WAwa::TryInitOnCreate() {
     mCenterOffset.x = 0;
     mCenterOffset.y = 0;
     mCenterOffset.z = 0;
-    mPushedSlotsDuringTimer[0] = -1;
-    mPushedSlotsDuringTimer[1] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mPushedSlotsDuringTimer[all] = -1;
     if (gCreationFlagHandles.mFlagHandles != 0 && (gCreationFlagMask & gFlags) != 0) {
         SetCurrentFunc(&gWAwaHiddenFuncEntry);
         return 1;

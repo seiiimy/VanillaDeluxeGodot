@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov010/model_projectile.h"
 #include "ov010/transient.h"
 #include "types.h"
@@ -886,7 +887,7 @@ void Transient::SetupThrottledParts() {
     mVelocityLimit.x = 0;
     mVelocityLimit.y = -0x4000;
     mVelocityLimit.z = 0;
-    s8 slot = mSlotIndex & 3;
+    s8 slot = mSlotIndex & coop_nobody();  // PORT: coop, was 3
     if (gThrottledPartsLive >= 16) {
         mCounter = 0x40;
         mUnk_90 = 2;
@@ -897,7 +898,7 @@ void Transient::SetupThrottledParts() {
         mCounter = 0x80;
         mUnk_90 = 4;
     }
-    if (slot != 3) {
+    if (slot != coop_nobody()) {
         if (IsSlotPlayerGiant(GetObjectBySlot(slot)) != 0) {
             rowIndex = 2;
         }

@@ -29,7 +29,7 @@ extern const u32 gNinePartQuadFileIds[5];
 
 extern u32 gShakePresets[10][6];
 
-extern Shake gShakes[2];
+extern Shake gShakes[PLAYER_PLACES];
 
 void StartShake(s32 presetIndex, u32 bitIndex, u32 slotIndex, BOOL applyBits);
 

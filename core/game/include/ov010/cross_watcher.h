@@ -28,5 +28,5 @@ public:
     /* 404 */ s32 mBandHeight;
     /* 408 */ s32 mDistanceLimitX;
     /* 40c */ s32 mCrossDivisor;
-    /* 410 */ s32 mOnLeft[2];
+    /* 410 */ s32 mOnLeft[PLAYER_PLACES];
 };

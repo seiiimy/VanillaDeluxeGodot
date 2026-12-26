@@ -176,7 +176,7 @@ BOOL SpringMushroom::AdvanceNormalState() {
     s32 slot;
     SlotPlayer *player;
     u8 *boostWindow = mBoostWindowBySlot[0];
-    for (slot = 0; slot < 2; slot++, boostWindow += 2) {
+    for (slot = 0; slot < PLAYER_SLOTS; slot++, boostWindow += 2) {
         if (boostWindow[0] != 0) {
             player = GetObjectBySlot(slot);
             if (player != NULL) {

@@ -35,7 +35,7 @@ public:
 
     /* 3f4 */ ThunderJugemLightningFn mCurrentFunc;
     /* 3fc */ ThunderJugem *mOwner;
-    /* 400 */ Vector mContactPositions[2];
+    /* 400 */ Vector mContactPositions[PLAYER_PLACES];
     /* 420 */ s32 mColliderOffsetX;
     /* 424 */ s32 mColliderOffsetY;
     /* 428 */ s32 mColliderHalfWidth;
@@ -57,10 +57,10 @@ public:
     /* 45b */ u8 mEnding;
     /* 45c */ u8 mActiveTimer;
     /* 45d */ s8 mCurrentFuncStep;
-    /* 45e */ u8 mContactedSlots[2];
+    /* 45e */ u8 mContactedSlots[PLAYER_PLACES];
 };
 
 ThunderJugemLightning *CreateThunderJugemLightningObject(Vector *position);
 
 extern const ColliderParams gThunderJugemLightningColliderParams;
-extern s32 gLightningContactSoundIdBySlot[2];
+extern s32 gLightningContactSoundIdBySlot[PLAYER_PLACES];

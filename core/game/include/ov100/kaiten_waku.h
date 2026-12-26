@@ -66,9 +66,9 @@ public:
     /* 590 */ s32 mCarriedObjectIds[16];
     /* 5d0 */ Vector mBackPos;
     /* 5e0 */ Vector mRotationCenter;
-    /* 5f0 */ s32 mPlayerOffsetX[2];
-    /* 5f8 */ s32 mPlayerOffsetY[2];
-    /* 600 */ s32 mPlayerOffsetZ[2];
+    /* 5f0 */ s32 mPlayerOffsetX[PLAYER_PLACES];
+    /* 5f8 */ s32 mPlayerOffsetY[PLAYER_PLACES];
+    /* 600 */ s32 mPlayerOffsetZ[PLAYER_PLACES];
     /* 608 */ s32 mCarriedOffsetX[16];
     /* 648 */ s32 mCarriedOffsetY[16];
     /* 688 */ s32 mCarriedOffsetZ[16];
@@ -80,8 +80,8 @@ public:
     /* 6f6 */ u16 mContactObjectCount;
     /* 6f8 */ u16 mDirection;
     /* 6fa */ u16 mIsTriggered;
-    /* 6fc */ u8 mIsPlayerAttached[2];
-    /* 6fe */ s8 mContactSlots[2];
+    /* 6fc */ u8 mIsPlayerAttached[PLAYER_PLACES];
+    /* 6fe */ s8 mContactSlots[PLAYER_PLACES];
     /* 700 */ s8 mCurrentFuncStep;
     /* 701 */ u8 pad_701[3];
 };

@@ -130,71 +130,39 @@ void RotatingPlatform::AdvanceCurrentFuncOrDefault() {
 
 BOOL RotatingPlatform::PlaceEachSlotObject() {
     Vector slotPositionCopy;
-    if (mRecordedSlots[0] >= 0) {
-        SlotPlayer *firstSlotObject = GetObjectBySlot(mRecordedSlots[0]);
-        Vector *firstSlotPosition = &firstSlotObject->mPos;
-        s32 firstHorizontalOffset = firstSlotPosition->x;
-        slotPositionCopy.x = firstHorizontalOffset;
-        slotPositionCopy.y = firstSlotPosition->y;
-        slotPositionCopy.z = firstSlotPosition->z;
-        s32 firstAnglePerCall;
-        s32 firstPlatformHorizontal = mPos.x;
-        firstAnglePerCall = mAnglePerCall;
-        firstHorizontalOffset = firstHorizontalOffset - firstPlatformHorizontal;
-        s32 firstSineAngle;
-        if (firstAnglePerCall != 0) {
-            firstSineAngle = 0x1000;
-            if (firstHorizontalOffset < 0) {
-                firstSineAngle = -0x7000;
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+        if (mRecordedSlots[slot] >= 0) {
+            SlotPlayer *firstSlotObject = GetObjectBySlot(mRecordedSlots[slot]);
+            Vector *firstSlotPosition = &firstSlotObject->mPos;
+            s32 firstHorizontalOffset = firstSlotPosition->x;
+            slotPositionCopy.x = firstHorizontalOffset;
+            slotPositionCopy.y = firstSlotPosition->y;
+            slotPositionCopy.z = firstSlotPosition->z;
+            s32 firstAnglePerCall;
+            s32 firstPlatformHorizontal = mPos.x;
+            firstAnglePerCall = mAnglePerCall;
+            firstHorizontalOffset = firstHorizontalOffset - firstPlatformHorizontal;
+            s32 firstSineAngle;
+            if (firstAnglePerCall != 0) {
+                firstSineAngle = 0x1000;
+                if (firstHorizontalOffset < 0) {
+                    firstSineAngle = -0x7000;
+                }
+            } else {
+                firstSineAngle = 0;
+                if (firstHorizontalOffset < 0) {
+                    firstSineAngle = -ANGLE_HALF_TURN;
+                }
             }
-        } else {
-            firstSineAngle = 0;
-            if (firstHorizontalOffset < 0) {
-                firstSineAngle = -ANGLE_HALF_TURN;
+            if (IsObjectLinked(firstSlotObject) == 0) {
+                if (firstHorizontalOffset < 0) {
+                    firstHorizontalOffset = -firstHorizontalOffset;
+                }
+                firstSlotObject->SetDrivenPosXAndAnglePerCall(
+                    firstPlatformHorizontal +
+                        MUL_FIXED12_ROUNDED(firstHorizontalOffset, FX_SinCosTable_[(((u16) firstSineAngle >> 4) << 1) + 1]),
+                    firstAnglePerCall + 0x600);
             }
-        }
-        if (IsObjectLinked(firstSlotObject) == 0) {
-            if (firstHorizontalOffset < 0) {
-                firstHorizontalOffset = -firstHorizontalOffset;
-            }
-            firstSlotObject->SetDrivenPosXAndAnglePerCall(
-                firstPlatformHorizontal +
-                    MUL_FIXED12_ROUNDED(firstHorizontalOffset, FX_SinCosTable_[(((u16) firstSineAngle >> 4) << 1) + 1]),
-                firstAnglePerCall + 0x600);
-        }
-    }
-    if (mRecordedSlots[1] >= 0) {
-        SlotPlayer *secondSlotObject = GetObjectBySlot(mRecordedSlots[1]);
-        Vector *secondSlotPosition = &secondSlotObject->mPos;
-        s32 secondHorizontalOffset = secondSlotPosition->x;
-        slotPositionCopy.x = secondHorizontalOffset;
-        slotPositionCopy.y = secondSlotPosition->y;
-        slotPositionCopy.z = secondSlotPosition->z;
-        s32 secondAnglePerCall;
-        s32 secondPlatformHorizontal = mPos.x;
-        secondAnglePerCall = mAnglePerCall;
-        secondHorizontalOffset = secondHorizontalOffset - secondPlatformHorizontal;
-        s32 secondSineAngle;
-        if (secondAnglePerCall != 0) {
-            secondSineAngle = 0x1000;
-            if (secondHorizontalOffset < 0) {
-                secondSineAngle = -0x7000;
-            }
-        } else {
-            secondSineAngle = 0;
-            if (secondHorizontalOffset < 0) {
-                secondSineAngle = -ANGLE_HALF_TURN;
-            }
-        }
-        if (IsObjectLinked(secondSlotObject) == 0) {
-            if (secondHorizontalOffset < 0) {
-                secondHorizontalOffset = -secondHorizontalOffset;
-            }
-            secondSlotObject->SetDrivenPosXAndAnglePerCall(
-                secondPlatformHorizontal +
-                    MUL_FIXED12_ROUNDED(secondHorizontalOffset,
-                                        FX_SinCosTable_[(((u16) secondSineAngle >> 4) << 1) + 1]),
-                secondAnglePerCall + 0x600);
         }
     }
     return FALSE;
@@ -216,7 +184,11 @@ BOOL RotatingPlatform::AdvanceAngleToTarget(s16 *anglePtr, s16 targetAngle, s16 
 }
 
 void RotatingPlatform::AdvanceAngle() {
-    if (mRecordedSlots[0] != -1 || mRecordedSlots[1] != -1) {
+    BOOL isRidden = FALSE;
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+        if (mRecordedSlots[slot] != -1) isRidden = TRUE;
+    }
+    if (isRidden) {
         mAnglePerCallRamp += 1;
         if (mAnglePerCallRamp >= 0x40) {
             mAnglePerCallRamp = 0x40;
@@ -255,8 +227,8 @@ void RotatingPlatform::AdvanceAngle() {
 
 void RotatingPlatform::AdvanceNodeOffsetAndBounds() {
     s32 timerRunning = 0;
-    if (mSlotTimers[0] != 0 || mSlotTimers[1] != 0) {
-        timerRunning = 1;
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+        if (mSlotTimers[slot] != 0) timerRunning = 1;
     }
     if (timerRunning != 0) {
         mNodeOffsetY -= 0x1000;
@@ -268,11 +240,10 @@ void RotatingPlatform::AdvanceNodeOffsetAndBounds() {
             loweredAmount = -loweredAmount;
         }
         s32 riderTopY = mPos.y + (0x1d000 - loweredAmount);
-        if (mRecordedSlots[0] != -1) {
-            SetPositionY(GetObjectBySlot(mRecordedSlots[0]), riderTopY);
-        }
-        if (mRecordedSlots[1] != -1) {
-            SetPositionY(GetObjectBySlot(mRecordedSlots[1]), riderTopY);
+        for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+            if (mRecordedSlots[slot] != -1) {
+                SetPositionY(GetObjectBySlot(mRecordedSlots[slot]), riderTopY);
+            }
         }
     } else {
         mNodeOffsetY += 0x3000;
@@ -374,10 +345,8 @@ s32 RotatingPlatform::TryInitOnCreate() {
     mRotation.mAngleX = 0;
     mRotation.mAngleY = 0;
     mRotation.mAngleZ = 0;
-    mRecordedSlots[0] = -1;
-    mRecordedSlots[1] = -1;
-    mSlotTimers[0] = 0;
-    mSlotTimers[1] = 0;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mRecordedSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mSlotTimers[all] = 0;
     mAnglePerCall = 0;
     mAngleToTargetPending = 0;
     mNodeOffsetY = 0;
@@ -396,13 +365,11 @@ s32 RotatingPlatform::TryInitOnCreate() {
 
 BOOL RotatingPlatform::AdvanceNormalState() {
     BOOL enabled;
-    s8 timer = mSlotTimers[0];
-    if (timer != 0) {
-        mSlotTimers[0] = timer - 1;
-    }
-    timer = mSlotTimers[1];
-    if (timer != 0) {
-        mSlotTimers[1] = timer - 1;
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+        s8 timer = mSlotTimers[slot];
+        if (timer != 0) {
+            mSlotTimers[slot] = timer - 1;
+        }
     }
     enabled = 1;
     if (mFirstFlagHandle != 0) {
@@ -419,8 +386,7 @@ BOOL RotatingPlatform::AdvanceNormalState() {
         AdvanceCurrentFuncOrDefault();
         mBounds.RefreshBounds();
     }
-    mRecordedSlots[0] = -1;
-    mRecordedSlots[1] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mRecordedSlots[all] = -1;
     this->RequestEndIfOutOfBounds(0);
     return TRUE;
 }

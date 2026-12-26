@@ -33,28 +33,28 @@
 #include "ov000/world_object.h"
 
 s16 gZoomFactorLimits[4] = {0x1400, 0x1400, 0x1400, 0x1400};
-u8 gUseZoomClamp[2];
+u8 gUseZoomClamp[PLAYER_PLACES];
 u16 gZoomHoldTimer;
-u8 gFollowLatch[2];
-u8 gUnreadSlotZoom[2];
+u8 gFollowLatch[PLAYER_PLACES];
+u8 gUnreadSlotZoom[PLAYER_PLACES];
 s32 gZoomState;
 s32 gZoomDecreasePerCall;
 s32 gZoomIncreasePerCall;
 s32 gZoomYOffset;
-s32 gZoomBeforeFactor[2];
-s32 gZoomPerCall[2];
-s32 gZoomFrameCount[2];
-s32 gFollowX[2];
-u8 gZoomFactorCounts[2][4];
-s32 gTargetZoom[2];
-s32 gPrevZoom[2];
-s32 gZoomFactor[2];
-s32 gEdgeZoomRequestXs[2];
+s32 gZoomBeforeFactor[PLAYER_PLACES];
+s32 gZoomPerCall[PLAYER_PLACES];
+s32 gZoomFrameCount[PLAYER_PLACES];
+s32 gFollowX[PLAYER_PLACES];
+u8 gZoomFactorCounts[PLAYER_PLACES][4];
+s32 gTargetZoom[PLAYER_PLACES];
+s32 gPrevZoom[PLAYER_PLACES];
+s32 gZoomFactor[PLAYER_PLACES];
+s32 gEdgeZoomRequestXs[PLAYER_PLACES];
 
 void ResetZoom(s32 zoom) {
     s32 i;
     s32 j;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         gTargetZoom[i] = zoom;
         gZoomBeforeFactor[i] = gTargetZoom[i];
         gZoom[i] = zoom;
@@ -68,7 +68,7 @@ void ResetZoom(s32 zoom) {
             gZoomFactorCounts[i][j] = 0;
         }
     }
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         gEdgeZoomRequestXs[i] = 0;
     }
     gZoomYOffset = 0;
@@ -111,7 +111,7 @@ void AdvanceEdgeZoom(void) {
     s32 secondX;
     s32 firstX;
     if ((u8) (gExecuteBlockedMask & 4) != 0) {
-        for (i = 0; i < 2; i++) {
+        for (i = 0; i < PLAYER_SLOTS; i++) {
             gEdgeZoomRequestXs[i] = 0;
         }
 
@@ -125,6 +125,12 @@ void AdvanceEdgeZoom(void) {
         }
         if (firstX == 0) {
             firstX = secondX;
+        }
+        for (i = 2; i < PLAYER_SLOTS; i++) {  // PORT: coop, the two who are farthest apart
+            if (gEdgeZoomRequestXs[i] == 0) continue;
+            if (firstX > secondX) { s32 swap = firstX; firstX = secondX; secondX = swap; }
+            if (gEdgeZoomRequestXs[i] < firstX) firstX = gEdgeZoomRequestXs[i];
+            if (gEdgeZoomRequestXs[i] > secondX) secondX = gEdgeZoomRequestXs[i];
         }
         BOOL nearEdge = UpdateEdgeYOffset(firstX, secondX);
         zoom = gZoom[0];
@@ -158,7 +164,7 @@ void AdvanceEdgeZoom(void) {
         }
         gZoom[0] = zoom;
     }
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         gEdgeZoomRequestXs[i] = 0;
     }
 
@@ -183,7 +189,7 @@ void AdvanceZoomToNormal(void) {
     if (zoom == 0x1000 && yOffset == 0) {
         gZoomState = 0;
     }
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         gEdgeZoomRequestXs[i] = 0;
     }
 }
@@ -238,7 +244,7 @@ void UpdateZoom(void) {
         return;
     }
     {
-        for (i = 0; i < 2; i++) {
+        for (i = 0; i < PLAYER_SLOTS; i++) {
             changed = 0;
             step = gZoomPerCall[i];
             if (step != 0) {
@@ -362,7 +368,7 @@ void ClearZoomFactorCounts(s32 slot) {
 
 void ResetFollowXAndHoldTimer(void) {
     s32 i;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         SlotPlayer *object = GetObjectBySlot(i);
         if (object != NULL) {
             gFollowX[i] = object->mPos.x;
@@ -381,7 +387,7 @@ void UpdateSlotPositionsAndZoom(Vector &pos, u32 positionBits, u8 rectId) {
     u8 i;
     s32 differenceX;
     positionBits = positionBits & 8;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         object = GetObjectBySlot(i);
         if (object == NULL) {
             continue;
@@ -448,7 +454,7 @@ void UpdateSlotPositionsAndZoom(Vector &pos, u32 positionBits, u8 rectId) {
 void RequestEdgeZoom(s32 requestedX) {
     s32 i;
     gZoomFactorMax[0] = 0x1800;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         if (gEdgeZoomRequestXs[i] == 0) {
             gEdgeZoomRequestXs[i] = requestedX;
             gZoomState = ZOOM_STATE_EDGE;

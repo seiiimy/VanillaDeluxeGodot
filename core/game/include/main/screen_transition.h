@@ -67,17 +67,17 @@ public:
     /* 0x5a4 */ s32 mFullLevelBrightness;
     /* 0x5a8 */ s32 mPlacementKind;
 // ScreenTransition.mLevel: 0 when shown, 0x1000 when hidden.
-    /* 0x5ac */ s32 mLevel[2];
-    /* 0x5b4 */ s32 mLevelPerFrame[2];
+    /* 0x5ac */ s32 mLevel[PLAYER_PLACES];
+    /* 0x5b4 */ s32 mLevelPerFrame[PLAYER_PLACES];
 // ScreenTransition.mScreenFlags: per slot, bit 0 lets the transition write the main screen's registers, bit 1 the
 // sub screen's.
-    /* 0x5bc */ u8 mScreenFlags[2];
+    /* 0x5bc */ u8 mScreenFlags[PLAYER_PLACES];
 // ScreenTransition.mLevelFlags: per slot, bits 0 to 2 are fade in busy, stepping and requested, bits 3 to 5 the
 // same for a fade out; bit 6 is stored when a fade out ends.
-    /* 0x5be */ u8 mLevelFlags[2];
+    /* 0x5be */ u8 mLevelFlags[PLAYER_PLACES];
 // ScreenTransition.mShapeIndex: per slot; mode 1 switches on it to pick the window outline, mode 2 uses it as the
 // index into mShapeModels.
-    /* 0x5c0 */ u8 mShapeIndex[2];
+    /* 0x5c0 */ u8 mShapeIndex[PLAYER_PLACES];
 // ScreenTransition.mMode: 0 brightness blend, 1 window insets, 2 drawn model; SetupTransition stores it and its
 // callers pass 0 or 2.
     /* 0x5c2 */ u8 mMode;

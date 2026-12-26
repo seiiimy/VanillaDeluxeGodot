@@ -6,7 +6,7 @@
 
 struct BoundsRect;
 
-extern u16 gSlotPressedBits[2];
+extern u16 gSlotPressedBits[PLAYER_PLACES];
 
 struct OamSourceEntry;
 

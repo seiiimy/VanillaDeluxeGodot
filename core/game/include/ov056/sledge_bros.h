@@ -107,7 +107,7 @@ public:
     /* 690 */ u16 mThrowStep;
     /* 692 */ u16 mJumpKind;
     /* 694 */ u16 mIsActionPending;
-    /* 696 */ s8 mCapturedSlots[2];
+    /* 696 */ s8 mCapturedSlots[PLAYER_PLACES];
     /* 698 */ s8 mCurrentFuncStep;
     /* 699 */ u8 pad_699[3];
 };

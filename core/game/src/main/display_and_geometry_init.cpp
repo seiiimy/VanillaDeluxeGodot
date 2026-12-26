@@ -1023,7 +1023,7 @@ void ResetFlagsSlotsAndRandom(void) {
     gUnreadClearedWithChildPending = 0;
     ClearFlagsAndTimers();
     ClearUnreadByteArray();
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         SetLifeRemovalCount(i, lifeRemovalCount);
         SetCollectedCoinCount(i, collectedCoinCount);
         SetStarCoinCount(i, starCoinCount);
@@ -1064,7 +1064,7 @@ RandomState gCountedRandomState;
 s32 gUnreadPressToggle;
 s32 gCurrentSlot;
 s32 gTimeRemainingRoundedUp;
-u32 gButtonLayouts[2];
+u32 gButtonLayouts[PLAYER_PLACES];
 u8 gUnreadBytes[8];
 SavedGameState gSavedGameState;
 

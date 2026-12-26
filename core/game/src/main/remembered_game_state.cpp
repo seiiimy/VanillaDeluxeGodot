@@ -57,10 +57,14 @@ void SetupCourseAndRequestObject(u32 objectId, s32 linkSessionKind, u8 groupInde
     if (slotMask & 2) {
         slotCount++;
     }
+    if (slotMask & 4) slotCount++;  // PORT: coop
+    if (slotMask & 8) slotCount++;
     SetSlotCount(slotCount);
     SetSlotMask(slotMask);
     SetSlotCharacter(0, firstSlotCharacter);
     SetSlotCharacter(1, secondSlotCharacter);
+    SetSlotCharacter(2, firstSlotCharacter);  // PORT: coop, the same two figures again, in other colours
+    SetSlotCharacter(3, secondSlotCharacter);
     SetSlotPower(0, slotPower);
     if (!coop_campaign()) SetSlotPower(1, slotPower);  // PORT: coop, the second player keeps his own
     *((u32 *) (&argumentFields)) = 0;
@@ -78,7 +82,7 @@ void SetupCourseAndRequestObject(u32 objectId, s32 linkSessionKind, u8 groupInde
         gCourseSetupFlags &= ~2;
     }
     SetActionMasksByButtonLayout(gButtonLayouts[0], 0);
-    SetActionMasksByButtonLayout(gButtonLayouts[1], 1);
+    for (s32 i = 1; i < PLAYER_SLOTS; i++) SetActionMasksByButtonLayout(gButtonLayouts[i], i);
     if (IsLinkSession()) {
         gCourseSetupFlags &= ~0x10;
     } else {

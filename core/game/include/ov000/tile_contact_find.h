@@ -66,35 +66,35 @@ extern u8 gLineScrollBufferIndex;
 
 extern u8 gUnreadFlagRampMask;
 
-extern u8 gPathScrollResetFlags[2];
+extern u8 gPathScrollResetFlags[PLAYER_PLACES];
 
-extern u8 gQuadGridFlags[2];
+extern u8 gQuadGridFlags[PLAYER_PLACES];
 
-extern u8 gIsKeyScrollDisabled[2];
+extern u8 gIsKeyScrollDisabled[PLAYER_PLACES];
 
-extern u8 gRegionTransitionRecordNumber[2];
+extern u8 gRegionTransitionRecordNumber[PLAYER_PLACES];
 
 extern u16 gFileAndHandlerTableIndex;
 
-extern u8 gScrollCatchUpRequested[2];
+extern u8 gScrollCatchUpRequested[PLAYER_PLACES];
 
-extern u8 gUnreadSlotExecuteBlocked[2];
+extern u8 gUnreadSlotExecuteBlocked[PLAYER_PLACES];
 
-extern u8 gRegionPartNumber[2];
+extern u8 gRegionPartNumber[PLAYER_PLACES];
 
-extern u8 gRegionMovePending[2];
+extern u8 gRegionMovePending[PLAYER_PLACES];
 
-extern u8 gSurfaceInitValueBySlot[2];
+extern u8 gSurfaceInitValueBySlot[PLAYER_PLACES];
 
 extern u16 gGlobalTimerCycle;
 
 extern u16 gGlobalTimerRemaining;
 
-extern u16 gBg1LineScrollKinds[2];
+extern u16 gBg1LineScrollKinds[PLAYER_PLACES];
 
 extern u8 *gTileImageFileBuffer;
 
-extern u8 *gSavedBg3ScreenBySlot[2];
+extern u8 *gSavedBg3ScreenBySlot[PLAYER_PLACES];
 
 extern u16 gBg3EntryScreenIndices[16];
 
@@ -146,17 +146,17 @@ extern s32 gSFlagPosY;
 
 extern s32 gSFlagPosX;
 
-extern s32 gViewHeight[2];
+extern s32 gViewHeight[PLAYER_PLACES];
 
-extern s32 gPrevSurfaceHeights[2];
+extern s32 gPrevSurfaceHeights[PLAYER_PLACES];
 
-extern s32 gLeftBoundOverrides[2];
+extern s32 gLeftBoundOverrides[PLAYER_PLACES];
 
-extern s32 gUnreadRightScrollBoundCopy[2];
+extern s32 gUnreadRightScrollBoundCopy[PLAYER_PLACES];
 
-extern s32 gSlotRectLeftRightFixed[2][2];
+extern s32 gSlotRectLeftRightFixed[PLAYER_PLACES][2];
 
-extern s32 gSlotRectTopBottomNegatedFixed[2][2];
+extern s32 gSlotRectTopBottomNegatedFixed[PLAYER_PLACES][2];
 
 typedef u32 (TileContact::*TileContactSideContactsInBoundsFn)(Bounds *, u32, s32);
 

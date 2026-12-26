@@ -45,17 +45,17 @@ public:
     BOOL SetCurrentFunc(WAwaFn *newFuncEntry);
 
     /* 4a0 */ WAwaFn *mCurrentFuncEntry;
-    /* 4a4 */ PlaneVector mPushVelocity[2];
+    /* 4a4 */ PlaneVector mPushVelocity[PLAYER_PLACES];
     /* 4bc */ s32 mScalePerCall;
     /* 4c0 */ s32 mScaleLimit;
     /* 4c4 */ s32 mUnk_4c4;
     /* 4c8 */ u16 mTimer;
-    /* 4ca */ u16 mPushTimer[2];
-    /* 4ce */ s8 mPushedSlotsDuringTimer[2];
+    /* 4ca */ u16 mPushTimer[PLAYER_PLACES];
+    /* 4ce */ s8 mPushedSlotsDuringTimer[PLAYER_PLACES];
     /* 4d0 */ u8 mUnk_4d0;
     /* 4d1 */ u8 mIsTimerRunning;
     /* 4d2 */ u8 mScaleCycleStep;
-    /* 4d3 */ s8 mPushedSlot[2];
+    /* 4d3 */ s8 mPushedSlot[PLAYER_PLACES];
     /* 4d5 */ s8 mCurrentFuncStep;
     /* 4d6 */ u8 pad_4d6[2];
 };

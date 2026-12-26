@@ -168,11 +168,10 @@ BOOL Battan::ResolveContactWithSlot(s32 slot) {
 }
 
 BOOL Battan::ResolveSlotContactsAndFlipFacing() {
-    if ((mSlotContactBlockRemaining[2] & 1) != 0) {
-        ResolveContactWithSlot(0);
-    }
-    if ((mSlotContactBlockRemaining[2] & 2) != 0) {
-        ResolveContactWithSlot(1);
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {  // PORT: coop, was written out for each of two
+        if ((mSlotContactBits & 1 << slot) != 0) {
+            ResolveContactWithSlot(slot);
+        }
     }
     if ((u16) (mCollider.mContactCategoryBits & 0x10) != 0) {
         s32 halfOverlap = mCollider.mHalfOverlapColumns[4];
@@ -188,11 +187,10 @@ BOOL Battan::ResolveSlotContactsAndFlipFacing() {
 }
 
 BOOL Battan::ResolveSlotContacts() {
-    if ((mSlotContactBlockRemaining[2] & 1) != 0) {
-        ResolveContactWithSlot(0);
-    }
-    if ((mSlotContactBlockRemaining[2] & 2) != 0) {
-        ResolveContactWithSlot(1);
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {  // PORT: coop, was written out for each of two
+        if ((mSlotContactBits & 1 << slot) != 0) {
+            ResolveContactWithSlot(slot);
+        }
     }
     return FALSE;
 }
@@ -233,14 +231,11 @@ BOOL Battan::ResolveTiltedContactWithSlot(s32 slot) {
 
 BOOL Battan::ResolveTiltedSlotContacts() {
     if (mIsTiltedFarEnough != 0) {
-        if ((mSlotContactBlockRemaining[2] & 1) != 0) {
-            if (ResolveTiltedContactWithSlot(0) != 0) {
-                return TRUE;
-            }
-        }
-        if ((mSlotContactBlockRemaining[2] & 2) != 0) {
-            if (ResolveTiltedContactWithSlot(1) != 0) {
-                return TRUE;
+        for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {  // PORT: coop, was written out for each of two
+            if ((mSlotContactBits & 1 << slot) != 0) {
+                if (ResolveTiltedContactWithSlot(slot) != 0) {
+                    return TRUE;
+                }
             }
         }
     }
@@ -787,7 +782,7 @@ s32 Battan::TryInitOnCreate() {
 BOOL Battan::AdvanceNormalState() {
     AdvanceCurrentFuncOrDefault();
     RequestEndIfOutOfBounds(0);
-    mSlotContactBlockRemaining[2] = 0;
+    mSlotContactBits = 0;
     return TRUE;
 }
 

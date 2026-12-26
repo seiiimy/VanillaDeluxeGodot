@@ -48,7 +48,7 @@ s32 CrossWatcher::TryInitOnCreate() {
     mRightX = mPos.x + (rangeUnits << 16);
     mBandHeight = params & 0xf0000;
     mDistanceLimitX = ((params & 0xf00000) >> 20) << 16;
-    for (s32 slotIndex = 0; slotIndex < 2; slotIndex++) {
+    for (s32 slotIndex = 0; slotIndex < PLAYER_SLOTS; slotIndex++) {
         SlotPlayer *slotObject = GetObjectBySlot(slotIndex);
         if (slotObject != NULL) {
             if (mPos.x > slotObject->mPos.x) {
@@ -73,7 +73,7 @@ s32 CrossWatcher::DrawObject() {
 
 s32 CrossWatcher::AdvanceOnExecute() {
     if (!this->RequestEndIfOutOfBounds(0)) {
-        for (s32 slotIndex = 0; slotIndex < 2; slotIndex++) {
+        for (s32 slotIndex = 0; slotIndex < PLAYER_SLOTS; slotIndex++) {
             SlotPlayer *slotObject = GetObjectBySlot(slotIndex);
             if (slotObject != NULL) {
                 u8 ownerSlot = slotObject->mOwnerSlot;

@@ -90,7 +90,7 @@ BOOL StraightQuadPlatform::AdvanceNormalState() {
     if (mVelocity.y > 0) {
         s32 lowestSlotTopBound = 0x7fffffff;
         u32 remainingSlotMask = GetSlotMask();
-        for (s32 slotIndex = 0; slotIndex < 2; slotIndex++) {
+        for (s32 slotIndex = 0; slotIndex < PLAYER_SLOTS; slotIndex++) {
             if (remainingSlotMask & 1) {
                 s32 slotTableValue = gSlotTopBounds[slotIndex];
                 if (slotTableValue < lowestSlotTopBound) {

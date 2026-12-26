@@ -212,7 +212,7 @@ void ResolveWNegiRightSideContact(WNegi *owner, ColliderObject *reactiveObject) 
 void WNegi::CarryFlaggedPlayers() {
     s32 delta = mPos.x - mPrevPos.x;
     u8 *flags = mIsSlotCarried;
-    for (s32 slot = 0; slot < 2; slot++) {
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
         if (*flags++ != 0) {
             SlotPlayer *player = GetObjectBySlot(slot);
             if (player != NULL) {

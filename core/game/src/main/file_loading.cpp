@@ -255,7 +255,7 @@ u32 UnloadOverlayWrapper(u32 selector, u32 index) {
 ScreenTransitionHolder::ScreenTransitionHolder() {
     s32 i;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         mScreenTransition.mScreenFlags[i] =
             SCREEN_TRANSITION_FLAG_MAIN_SCREEN | SCREEN_TRANSITION_FLAG_SUB_SCREEN;
     }
@@ -272,7 +272,7 @@ void ScreenTransition::SetupTransition(u8 mode, s32 isPositiveBrightness, s32 se
     } else {
         mFullLevelBrightness = -16;
     }
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         mLevelFlags[i] = 5;
         mLevelPerFrame[i] = 0;
     }
@@ -319,7 +319,7 @@ void ScreenTransition::UpdateTransition() {
 
     currentSlot = gCurrentSlot;
     isCurrentSlotActive = 0;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         if (mLevelFlags[i] == 0) {
             continue;
         }

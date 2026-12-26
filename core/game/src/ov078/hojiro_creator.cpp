@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov078/hojiro_creator.h"
 #include "types.h"
 #include "ov000/reactive_object.h"
@@ -143,8 +144,8 @@ BOOL HojiroCreator::AdvanceCreateWhileInRect() {
             }
         } else {
             SlotPlayer *secondPlayer;
-            SlotPlayer *firstPlayer = GetObjectBySlot(0);
-            secondPlayer = GetObjectBySlot(1);
+            SlotPlayer *firstPlayer = (SlotPlayer *) coop_zone_player(0, mRectId);  // PORT: coop
+            secondPlayer = (SlotPlayer *) coop_zone_player(1, mRectId);  // PORT: coop
             if (mCreatePerSlot == 0) {
                 u8 playerMask = 0;
                 if (firstPlayer != NULL) {
@@ -201,12 +202,7 @@ void HojiroCreator::RequestEndIfNoPlayerInZone() {
         }
         RequestEndAndAdjustEntry(1);
     } else {
-        u8 firstSlotValue = (GetObjectBySlot(0))->mContainingRectId;
-        u8 secondSlotValue = (GetObjectBySlot(1))->mContainingRectId;
-        if (firstSlotValue == mContainingRectId) {
-            return;
-        }
-        if (secondSlotValue == mContainingRectId) {
+        if (coop_in_rect(mContainingRectId)) {  // PORT: coop, was one question for each of two
             return;
         }
         RequestEndAndAdjustEntry(1);

@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov042/killer_creator.h"
 #include "main/sound_requests.h"
 #include "ov011/slot_player_state.h"
@@ -80,6 +81,16 @@ BOOL KillerCreator::TryFindPlayerInXRange() {
         s32 currentHorizontal = currentPlayer->mPos.x;
         if (mRangeMinX <= currentHorizontal && mRangeMaxX >= currentHorizontal) {
             return TRUE;
+        }
+        return FALSE;
+    }
+    if (coop_campaign()) {  // PORT: coop, any of them
+        for (s32 slot = 0; slot < GetSlotCount(); slot++) {
+            s32 horizontal = GetObjectBySlot(slot)->mPos.x;
+            if (mRangeMinX <= horizontal && mRangeMaxX >= horizontal) {
+                mSlotIndex = slot;
+                return TRUE;
+            }
         }
         return FALSE;
     }
@@ -239,14 +250,9 @@ void KillerCreator::RequestEndUnlessMatchesSlotObject() {
         }
         return;
     }
-    u8 firstSlotValue = GetObjectBySlot(0)->mContainingRectId;
-    u8 secondSlotValue = GetObjectBySlot(1)->mContainingRectId;
-    if (firstSlotValue == mContainingRectId) {
-        return;
-    }
-    if (secondSlotValue == mContainingRectId) {
-        return;
-    }
+    if (coop_in_rect(mContainingRectId)) {  // PORT: coop, was one question for each of two
+            return;
+        }
     RequestEndAndAdjustEntry(1);
 }
 

@@ -164,20 +164,20 @@ extern u8 *gQuadGridCellValues;
 
 extern void *gNeverAssignedBuffer;
 extern u8 *gFirstPaletteTable;
-extern u8 gDeathStartedForScroll[2];
-extern u8 gScrollEdgeKind[2];
-extern u8 gPathScrollNextPointIndex[2];
-extern u16 gBg3LineScrollKinds[2];
-extern s32 gLeftScrollBounds[2];
-extern s32 gSlotTopBounds[2];
-extern s32 gViewTop[2];
-extern s32 gViewWidth[2];
-extern s32 gZoom[2];
-extern s32 gSlotLeftBounds[2];
-extern s32 gRightScrollBounds[2];
-extern s32 gSlotRightBounds[2];
-extern s32 gViewLeft[2];
-extern s32 gZoomFactorMax[2];
+extern u8 gDeathStartedForScroll[PLAYER_PLACES];
+extern u8 gScrollEdgeKind[PLAYER_PLACES];
+extern u8 gPathScrollNextPointIndex[PLAYER_PLACES];
+extern u16 gBg3LineScrollKinds[PLAYER_PLACES];
+extern s32 gLeftScrollBounds[PLAYER_PLACES];
+extern s32 gSlotTopBounds[PLAYER_PLACES];
+extern s32 gViewTop[PLAYER_PLACES];
+extern s32 gViewWidth[PLAYER_PLACES];
+extern s32 gZoom[PLAYER_PLACES];
+extern s32 gSlotLeftBounds[PLAYER_PLACES];
+extern s32 gRightScrollBounds[PLAYER_PLACES];
+extern s32 gSlotRightBounds[PLAYER_PLACES];
+extern s32 gViewLeft[PLAYER_PLACES];
+extern s32 gZoomFactorMax[PLAYER_PLACES];
 extern u16 *gTileChangeFlagTables[4];
 extern ReservedByte gTileMapViewReservedByte;
 
@@ -188,10 +188,10 @@ struct BgScrolls {
     /* 0c */ s32 mBg3Scroll;
 };
 
-extern BgScrolls gHorizontalScrolls[2];
-extern BgScrolls gVerticalScrolls[2];
-extern Vector gSlotViewCenterPos[2];
-extern Vector gSlotViewVelocity[2];
+extern BgScrolls gHorizontalScrolls[PLAYER_PLACES];
+extern BgScrolls gVerticalScrolls[PLAYER_PLACES];
+extern Vector gSlotViewCenterPos[PLAYER_PLACES];
+extern Vector gSlotViewVelocity[PLAYER_PLACES];
 
 class CameraPose : public CameraProcess {
 public:

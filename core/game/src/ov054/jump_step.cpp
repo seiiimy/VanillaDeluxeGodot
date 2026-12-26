@@ -459,10 +459,8 @@ s32 JumpStep::TryInitOnCreate() {
     mCenterOffset.SetComponents(mColliderOffsetX, mColliderOffsetY, 0);
     mCompressTimer = 0;
     mCatchTimer = 0;
-    mWasJumpHeld[0] = 0;
-    mWasJumpHeld[1] = 0;
-    mReentryTimers[0] = 0;
-    mReentryTimers[1] = 0;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mWasJumpHeld[all] = 0;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mReentryTimers[all] = 0;
     mVerticalAcceleration = -0x200;
     mAlpha = 0xff;
     mUnk_49c = 0;
@@ -479,11 +477,10 @@ BOOL JumpStep::AdvanceNormalState() {
     if (mCatchTimer != 0) {
         mCatchTimer = mCatchTimer - 1;
     }
-    if (mReentryTimers[0] != 0) {
-        mReentryTimers[0] = mReentryTimers[0] - 1;
-    }
-    if (mReentryTimers[1] != 0) {
-        mReentryTimers[1] = mReentryTimers[1] - 1;
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+        if (mReentryTimers[slot] != 0) {
+            mReentryTimers[slot] = mReentryTimers[slot] - 1;
+        }
     }
     AdvanceCurrentFuncOrDefault();
     RequestEndIfOutOfBounds(0);

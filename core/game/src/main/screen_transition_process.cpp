@@ -141,7 +141,7 @@ BOOL ScreenTransitionProcess::TryPassExecuteGate() {
         }
         return FALSE;
     }
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         if (gScreenTransitionHolder.mScreenTransition.mLevelFlags[i] & SCREEN_TRANSITION_FLAG_FADE_IN_REQUEST) {
             gScreenTransitionHolder.mScreenTransition.StartFadeIn(32, i);
         }

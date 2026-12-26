@@ -42,7 +42,7 @@ public:
     /* 4b8 */ s32 mLength;
     /* 4bc */ s32 mLineHalfLength;
     /* 4c0 */ s32 mRiderOffsetSum;
-    /* 4c4 */ u8 mRiderFlags[2];
+    /* 4c4 */ u8 mRiderFlags[PLAYER_PLACES];
     /* 4c6 */ s8 mCurrentFuncStep;
     /* 4c7 */ u8 mRemoveFromListPending;
     /* 4c8 */ RiderPlatformFn mSecondCurrentFunc;

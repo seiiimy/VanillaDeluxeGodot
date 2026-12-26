@@ -198,7 +198,7 @@ public:
     /* 0x6427 */ u8 mMenuInputEnabled;
     /* 0x6428 */ u8 mMenuSlot;
     /* 0x6429 */ u8 mMenuRequested;
-    /* 0x642a */ u8 mInputClearPending[2];
+    /* 0x642a */ u8 mInputClearPending[PLAYER_PLACES];
     /* 0x642c */ u8 mExitRequested;
     /* 0x642d */ u8 mCloseRequested;
     /* 0x642e */ u8 pad_642e[2];
@@ -317,7 +317,7 @@ class TileMapView;
 typedef struct StartEntrySetup {
     /* 00 */ s32 mStartZoom;
     /* 04 */ s32 mTargetZoom;
-    /* 08 */ u8 mEntryIds[2];
+    /* 08 */ u8 mEntryIds[PLAYER_PLACES];
 } StartEntrySetup;
 
 extern StartEntrySetup gStartEntrySetup;

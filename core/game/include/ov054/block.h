@@ -98,7 +98,7 @@ public:
     /* 5a0 */ u32 mKind;
     /* 5a4 */ s32 mHoldIndex;
     /* 5a8 */ u8 pad_5a8[0x2];
-    /* 5aa */ u16 mPlayerColliderLatches[2];
+    /* 5aa */ u16 mPlayerColliderLatches[PLAYER_PLACES];
     /* 5ae */ u16 mHasColliderContact;
     /* 5b0 */ u16 mFlagIndex;
     /* 5b2 */ u16 mHasPlayerContact;
@@ -114,17 +114,14 @@ public:
     /* 5c4 */ PlaneVector mTileImageScale;
     /* 5d0 */ s32 mIsFlippable;
     /* 5d4 */ s32 mHomeY;
-    /* 5d8 */ s8 mTopContactSlotPlayerOne;
-    /* 5d9 */ s8 mTopContactSlotPlayerTwo;
-    /* 5da */ s8 mBottomContactSlotPlayerOne;
-    /* 5db */ s8 mBottomContactSlotPlayerTwo;
+    /* 5d8 */ s8 mTopContactSlots[PLAYER_PLACES];  // PORT: coop, was one for each of two
+    /* 5da */ s8 mBottomContactSlots[PLAYER_PLACES];  // PORT: coop, was one for each of two
     /* 5dc */ u8 pad_5dc[0x1];
     /* 5dd */ u8 mBumpDownward;
     /* 5de */ u8 pad_5de[0x2];
     /* 5e0 */ u8 mHasBottomContact;
     /* 5e1 */ u8 mUnk_5e1;
-    /* 5e2 */ s8 mSideContactSlotPlayerOne;
-    /* 5e3 */ s8 mSideContactSlotPlayerTwo;
+    /* 5e2 */ s8 mSideContactSlots[PLAYER_PLACES];  // PORT: coop, was one for each of two
     /* 5e4 */ u8 pad_5e4[0x2];
     /* 5e6 */ u8 mUnk_5e6;
 };

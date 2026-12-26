@@ -66,22 +66,12 @@ void ResolveFlagEntranceContact(Collider *collider, Collider *otherCollider) {
         owner->StartEntranceFromContact();
         return;
     }
-    SlotPlayer *firstPlayer = GetObjectBySlot(0);
-    SlotPlayer *secondPlayer = GetObjectBySlot(1);
-    if (!IsPlayerGiant(firstPlayer)) {
-        if (firstPlayer->IsUpKeyDownInGroundMove() != 0) {
-            firstPlayer->TryEnterInertAction(1);
-            owner->StartEntranceFromContact();
-        }
+    for (s32 slot = 0; slot < GetSlotCount(); slot++) {  // PORT: coop, was written out for each of two
+        SlotPlayer *player = GetObjectBySlot(slot);
+        if (IsPlayerGiant(player) || player->IsUpKeyDownInGroundMove() == 0) continue;
+        player->TryEnterInertAction(1);
+        owner->StartEntranceFromContact();
     }
-    if (IsPlayerGiant(secondPlayer)) {
-        return;
-    }
-    if (secondPlayer->IsUpKeyDownInGroundMove() == 0) {
-        return;
-    }
-    secondPlayer->TryEnterInertAction(1);
-    owner->StartEntranceFromContact();
 }
 
 BOOL FlagEntrance::SetCurrentFunc(FlagEntranceFn newFunc, s32 argument) {

@@ -57,9 +57,9 @@
 #include "angle.h"
 #include "main/sound_ids.h"
 
-const u16 gPlayerContactBitBySlot[2] = {1, 2};
+const u16 gPlayerContactBitBySlot[PLAYER_PLACES] = {1, 2, 4, 8};
 const s16 gSlideVelocityXHighByFacing[2] = {0x3000, -0x3000};
-const u16 gSecondContactBitBySlot[2] = {0x10, 0x20};
+const u16 gSecondContactBitBySlot[PLAYER_PLACES] = {0x10, 0x20, 0x40, 0x80};
 const u8 gFlipDepthFilterByIndex[4] = {0, 1, 0, 0};
 const s16 gStrikerSlideVelocityXByFacing[2] = {0x4000, -0x4000};
 const s16 gSlideVelocityXLowByFacing[2] = {0x2800, -0x2800};
@@ -801,10 +801,10 @@ u32 gGlobalReactionFlags;
 u8 *gLastEntryFlagsPointer;
 u64 gCreationFlagMask;
 u8 gRedCoinCounts[8];
-s32 gPrevEntryEdgeY[2];
-s32 gPrevEntryViewTop[2];
-s32 gPrevEntryViewLeft[2];
-s32 gPrevEntryEdgeX[2];
+s32 gPrevEntryEdgeY[PLAYER_PLACES];
+s32 gPrevEntryViewTop[PLAYER_PLACES];
+s32 gPrevEntryViewLeft[PLAYER_PLACES];
+s32 gPrevEntryEdgeX[PLAYER_PLACES];
 u32 gKnockUpRectMasks[2];
 u16 gUnreadClearedTableAtCourseInit[24];
 TileStrikeEntry gTileStrikeEntries[10] = {};
@@ -1341,9 +1341,9 @@ void CreateTimedBumpAndAddScore(s32 posX, s32 posY, u8 valueAtBit4, u32 unreadVa
     bumpPos.y = posY;
     bumpPos.z = 0;
     u32 startValues = (valueAtBit4 << 4) | (unreadValue << 8) | (((u32) bumpKind << 24) & 0x3000000) |
-                      ((slotIndex & 3) << 16) | (breakVariant << 20);
+                      ((slotIndex & coop_nobody()) << 16) | (breakVariant << 20);  // PORT: coop, was & 3
     CreateWithStartValues(PROCESS_KIND_TIMED_BUMP, startValues, &bumpPos, NULL, NULL, NULL);
-    if ((slotIndex & 3) != 3) {
+    if ((slotIndex & coop_nobody()) != coop_nobody()) {  // PORT: coop, was 3
         AddScore(slotIndex, 10);
     }
     StartSoundId(SE_OBJ_BLOCK_BREAK, &bumpPos);
@@ -1554,7 +1554,7 @@ BOOL WriteTileAndBreakBlock(u32 posX, s32 posY, u32 tileCode, s32 tableKind, u8 
 
     posX &= gWrapMask;
     if (slotIndex == -1) {
-        slotIndex = 3;
+        slotIndex = coop_nobody();  // PORT: coop, was 3
     }
     if (tableKind == 1) {
         tileCode &= 0x3f;
@@ -1586,7 +1586,7 @@ BOOL WriteTileAndBreakBlock(u32 posX, s32 posY, u32 tileCode, s32 tableKind, u8 
 void ClearTileCreateCoin(u32 posX, u32 posY, s32 slotIndex) {
     posX &= gWrapMask;
     if (slotIndex == -1) {
-        slotIndex = 3;
+        slotIndex = coop_nobody();  // PORT: coop, was 3
     }
     posY &= -0x1000;
     gTileMapView->WriteTileValueFromTable((posX & -0x1000) >> 12, -((s32) posY >> 12), 0, 0);
@@ -1762,8 +1762,7 @@ ReactiveObject::ReactiveObject() {
     mSurfaceVelocity.y = 0;
     mSurfaceVelocity.z = 0;
     mUnk_2ca = 0;
-    mSlotContactBlockRemaining[0] = 0;
-    mSlotContactBlockRemaining[1] = 0;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mSlotContactBlockRemaining[all] = 0;
     mReflectTimer = 0;
     mSpinByFacing = 0;
     mUnk_3ea = 0;
@@ -1827,11 +1826,10 @@ BOOL ReactiveObject::TryPassExecuteGate() {
             if (gPostStompTimer != 0) {
                 gPostStompTimer--;
             }
-            if (mSlotContactBlockRemaining[0] != 0) {
-                mSlotContactBlockRemaining[0]--;
-            }
-            if (mSlotContactBlockRemaining[1] != 0) {
-                mSlotContactBlockRemaining[1]--;
+            for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+                if (mSlotContactBlockRemaining[slot] != 0) {
+                    mSlotContactBlockRemaining[slot]--;
+                }
             }
             mIsExecuteHoldLatched = 1;
         }
@@ -1887,11 +1885,10 @@ BOOL ReactiveObject::TryPassExecuteGate() {
         if (mSecondTimer != 0) {
             mSecondTimer--;
         }
-        if (mSlotContactBlockRemaining[0] != 0) {
-            mSlotContactBlockRemaining[0]--;
-        }
-        if (mSlotContactBlockRemaining[1] != 0) {
-            mSlotContactBlockRemaining[1]--;
+        for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+            if (mSlotContactBlockRemaining[slot] != 0) {
+                mSlotContactBlockRemaining[slot]--;
+            }
         }
     }
     return mEndRequested == 0;
@@ -2478,7 +2475,7 @@ void InitFogAndClearTables(void) {
         CreateEntryObjectsForSlot(0, FALSE);
         CreateEntryObjectsForSlot(1, FALSE);
     } else {
-        for (s32 slot = 0; slot < GetSlotCount(); slot++) {  // PORT: coop, was only for the own slot
+        for (s32 slot = 0; slot < (GetSlotCount() > 2 ? 1 : GetSlotCount()); slot++) {  // PORT: coop, was only for the own slot. Three and four share one picture
             CreateEntryObjectsForSlot(coop_campaign() ? slot : gOwnParticipantIndex, FALSE);
         }
     }
@@ -3643,14 +3640,14 @@ void RecordPlayerContact(Collider *ownCollider, Collider *otherCollider) {
         ownObject->mPlayerContactRecords[i].mObject = otherObject;
         ownObject->mPlayerContactRecords[i].mOffsetX = ownCollider->mHalfOverlapColumns[0];
         ownObject->mPlayerContactRecords[i].mOffsetY = ownCollider->mHalfOverlapRows[0];
-        ownObject->mSlotContactBlockRemaining[2] |= gPlayerContactBitBySlot[i];
+        ownObject->mSlotContactBits |= gPlayerContactBitBySlot[i];
     } else {
         ownObject->mSecondContactRecords[i].mObject = otherObject;
         ownObject->mSecondContactRecords[i].mOffsetX = ownCollider->mHalfOverlapColumns[1];
         ownObject->mSecondContactRecords[i].mOffsetY = ownCollider->mHalfOverlapRows[1];
         ownObject->mSecondContactRecords[i].mSecondCategoryBits =
             ownCollider->mContactSecondCategoryBits & COLLIDER_NONZERO_SECOND_CATEGORY_BITS;
-        ownObject->mSlotContactBlockRemaining[2] |= gSecondContactBitBySlot[i];
+        ownObject->mSlotContactBits |= gSecondContactBitBySlot[i];
     }
 }
 
@@ -4022,6 +4019,14 @@ BOOL ReactiveObject::AdvanceRotationToLimit(const s16 *limits, const s16 *steps)
 }
 
 BOOL ReactiveObject::IsPlayerWithinDistance(s32 maxDistance) {
+    if (GetSlotCount() > 2) {  // PORT: coop
+        for (s32 slot = 0; slot < GetSlotCount(); slot++) {
+            s32 distance = GetObjectBySlot(slot)->mPos.x - mPos.x;
+            if (distance < 0) distance = -distance;
+            if (distance < maxDistance) return TRUE;
+        }
+        return FALSE;
+    }
     if (GetSlotCount() == 2) {
         SlotPlayer *firstObject = GetObjectBySlot(0);
         SlotPlayer *secondObject = GetObjectBySlot(1);
@@ -4050,6 +4055,16 @@ BOOL ReactiveObject::IsPlayerWithinDistance(s32 maxDistance) {
 }
 
 BOOL ReactiveObject::IsPlayerWithinXYDistance(s32 maxDistanceX, s32 maxDistanceY) {
+    if (GetSlotCount() > 2) {  // PORT: coop
+        for (s32 slot = 0; slot < GetSlotCount(); slot++) {
+            s32 dx = GetObjectBySlot(slot)->mPos.x - mPos.x;
+            s32 dy = GetObjectBySlot(slot)->mPos.y - mPos.y;
+            if (dx < 0) dx = -dx;
+            if (dy < 0) dy = -dy;
+            if (dx < maxDistanceX && dy < maxDistanceY) return TRUE;
+        }
+        return FALSE;
+    }
     if (GetSlotCount() == 2) {
         SlotPlayer *firstPlayer = GetObjectBySlot(0);
         SlotPlayer *secondPlayer = GetObjectBySlot(1);

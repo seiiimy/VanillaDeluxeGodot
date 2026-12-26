@@ -1449,7 +1449,7 @@ void SlotPlayer::StartBlockedThenStoreShapeIndex() {
 }
 
 void SlotPlayer::StartActionOnOtherSlots() {
-    for (s32 slotIndex = 0; slotIndex < 2; slotIndex++) {
+    for (s32 slotIndex = 0; slotIndex < PLAYER_SLOTS; slotIndex++) {
         SlotPlayer *otherObject = gObjectBySlot[slotIndex];
         if (otherObject != NULL && mOwnerSlot != otherObject->mOwnerSlot) {
             otherObject->StartBlockedThenStoreShapeIndex();
@@ -3129,7 +3129,7 @@ void SlotPlayer::CreateTimerDigitScoreBurst() {
 void SlotPlayer::StartTimerDigitCelebration() {
     mActionFuncStep = SLOT_PLAYER_POLE_STEP_GOAL_ANIMATION_END;
     StartBigGoalAnimationAndSound();
-    gCourseEndFlags |= 4 << mOwnerSlot;
+    gCourseEndFlags |= 4 << SLOT_OF_TWO(mOwnerSlot);
     mUnk_b6a = StartSequenceByTimerDigits();
     mUnk_b68 = 0x168;
 }
@@ -3200,7 +3200,7 @@ BOOL SlotPlayer::AdvanceGoalPole(s32 funcArgument) {
                         mTargetSpeed = 0;
                     }
                     if ((mMainTileContact.ClearDeltaRefreshTopContactWithLine() & TILE_CONTACT_TOP_MASK) != 0) {
-                        gCourseEndFlags |= 4 << mOwnerSlot;
+                        gCourseEndFlags |= 4 << SLOT_OF_TWO(mOwnerSlot);
                         if (mPos.x < gPosXClampLimit) {
                             mActionFuncStep++;
                             StartRunToRight(0);
@@ -3247,7 +3247,7 @@ BOOL SlotPlayer::AdvanceGoalPole(s32 funcArgument) {
                         mTargetSpeed = 0x1800;
                         mUnk_b6a = StartSequenceByTimerDigits();
                         mUnk_b68 = 360;
-                        gCourseEndFlags |= 4 << mOwnerSlot;
+                        gCourseEndFlags |= 4 << SLOT_OF_TWO(mOwnerSlot);
                     }
                     break;
                 case SLOT_PLAYER_POLE_STEP_GOAL_JUMP:
@@ -3264,7 +3264,7 @@ BOOL SlotPlayer::AdvanceGoalPole(s32 funcArgument) {
                             gViewScrollMode = 2;
                             gFocusCenterX = mPos.x - 0x80000;
                             gFocusCenterY = -mPos.y;
-                            StartZoomChange(0xc00, 0x1b, mOwnerSlot, 0);
+                            StartZoomChange(0xc00, 0x1b, coop_view_of(mOwnerSlot), 0);  // PORT: coop
                         }
                     }
                     break;
@@ -3311,7 +3311,7 @@ BOOL SlotPlayer::AdvanceGoalPole(s32 funcArgument) {
                         mMoveSpeed = 0x1800;
                         mTargetSpeed = 0x1800;
                         mPos.z = -0x80000;
-                        StartZoomChange(0x1000, 0x20, mOwnerSlot, 0);
+                        StartZoomChange(0x1000, 0x20, coop_view_of(mOwnerSlot), 0);  // PORT: coop
                         mActionFuncTimer = 60;
                         mUnk_b62 = 1;
                         mGoalPoleTimer = SLOT_PLAYER_GOAL_POLE_RUN_FRAMES;
@@ -3408,7 +3408,7 @@ BOOL SlotPlayer::AdvanceTimeUp(s32 funcArgument) {
         case 0:
             mActionFuncStep++;
             BlockActions();
-            gCourseSceneFlags |= 1 << mOwnerSlot;
+            gCourseSceneFlags |= 1 << SLOT_OF_TWO(mOwnerSlot);
             mUnk_b68 = 500;
             if (mOwnerSlot == gCurrentSlot) {
                 StartSoundStacked(0x152, &mPos);
@@ -3433,7 +3433,7 @@ BOOL SlotPlayer::AdvanceBlockedThenCreateRoundBanner(s32 funcArgument) {
         case 0:
             mActionFuncStep++;
             BlockActions();
-            gCourseSceneFlags |= 1 << mOwnerSlot;
+            gCourseSceneFlags |= 1 << SLOT_OF_TWO(mOwnerSlot);
             mUnk_b68 = 300;
             StopSequence(0);
             u32 createArgument;
@@ -9741,7 +9741,7 @@ void SlotPlayer::PlaceAtSlotObject() {
     if (otherSlot == mOwnerSlot) {
         return;
     }
-    if (otherSlot >= 2) {
+    if (otherSlot >= coop_slots()) {
         return;
     }
     SlotPlayer *otherObject = GetObjectBySlot(otherSlot);
@@ -17534,12 +17534,14 @@ void SlotPlayer::DrawModelWithViewFlag() {
 }
 
 void SlotPlayer::DrawModel(BOOL drawFlag) {
+    hw_paint = coop_campaign() && mOwnerSlot >= 2 ? mOwnerSlot - 1 : 0;  // PORT: coop, players 3 and 4 have other colours
     mCharacterModel.Draw(&gScratchMatrix, &gDrawModelScale, mPaletteRow, drawFlag,
                          deluxe_tint(mOwnerSlot, mPower, 0, (u16) ((mDiffuseColor.mChannels[0] >> 8) | ((mDiffuseColor.mChannels[1] >> 8) << 5) |
                                 ((mDiffuseColor.mChannels[2] >> 8) << 10))),
                          deluxe_tint(mOwnerSlot, mPower, 1, (u16) ((mAmbientColor.mChannels[0] >> 8) | ((mAmbientColor.mChannels[1] >> 8) << 5) |
                                 ((mAmbientColor.mChannels[2] >> 8) << 10))),
                          mStatusFlags & PLAYER_FLAG_INVINCIBLE_DRAW);
+    hw_paint = 0;
 }
 
 static inline BOOL IsKindThree(SlotPlayer *slotPlayer) {

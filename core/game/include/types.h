@@ -1,5 +1,12 @@
 #pragma once
 
+// PORT: coop. Places for players in a level. The original has two: Mario vs. Luigi. The campaign takes up to four.
+#define PLAYER_SLOTS 4
+#define PLAYER_PLACES 8  // of lists: things that nobody caused have a number behind the players, see coop_nobody()
+// What only knows a first and a second one: all others count as the second one
+#define SLOT_OF_TWO(slot) ((slot) > 1 ? 1 : (slot))
+
+
 // Fixed-width integer types.
 typedef unsigned char u8;
 typedef unsigned short u16;

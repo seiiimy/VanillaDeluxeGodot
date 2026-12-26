@@ -241,16 +241,11 @@ void BumpingBlock::KnockBackContactSlots() {
     if (mBumpDisabled != 0) {
         return;
     }
-    if (mSlotLaunched[0] == 0 && mContactSlots[0] != -1) {
-        KnockBackSlotPlayer(mContactSlots[0]);
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+        if (mSlotLaunched[slot] == 0 && mContactSlots[slot] != -1) {
+            KnockBackSlotPlayer(mContactSlots[slot]);
+        }
     }
-    if (mSlotLaunched[1] != 0) {
-        return;
-    }
-    if (mContactSlots[1] == -1) {
-        return;
-    }
-    KnockBackSlotPlayer(mContactSlots[1]);
 }
 
 void BumpingBlock::JumpSlotPlayer(u32 slot) {
@@ -270,33 +265,22 @@ void BumpingBlock::JumpContactSlots() {
     if (mBumpDisabled != 0) {
         return;
     }
-    if (mSlotLaunched[0] == 0 && mContactSlots[0] != -1) {
-        JumpSlotPlayer(mContactSlots[0]);
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+        if (mSlotLaunched[slot] == 0 && mContactSlots[slot] != -1) {
+            JumpSlotPlayer(mContactSlots[slot]);
+        }
     }
-    if (mSlotLaunched[1] != 0) {
-        return;
-    }
-    if (mContactSlots[1] == -1) {
-        return;
-    }
-    JumpSlotPlayer(mContactSlots[1]);
 }
 
 void BumpingBlock::ResetBumpState() {
     mBumpScale.mX = BUMPING_BLOCK_BUMP_SCALE_MIN;
     mBumpScale.mY = BUMPING_BLOCK_BUMP_SCALE_MIN;
-    mSlotLaunched[0] = 0;
-    mSlotLaunched[1] = 0;
-    mContactSlots[0] = -1;
-    mContactSlots[1] = -1;
-    mStrikerSlots[0] = -1;
-    mStrikerSlots[1] = -1;
-    mUnk_409[0] = -1;
-    mUnk_409[1] = -1;
-    mGiantSlots[0] = -1;
-    mGiantSlots[1] = -1;
-    mGiantVariants[0] = 0;
-    mGiantVariants[1] = 0;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mSlotLaunched[all] = 0;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mContactSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mStrikerSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mUnk_409[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mGiantSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mGiantVariants[all] = 0;
     mBumpActive = 0;
     mContentStruck = 0;
     mHasGiantContact = 0;

@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov118/w_turntable.h"
 #include "main/sound_requests.h"
 #include "registers.h"
@@ -72,7 +73,7 @@ void Dip::Start(PlaneVector *position, u32 slot, s32 minLowestY) {
     if (mAdvanceFunc == &Dip::AdvanceEaseToLowestY) {
         return;
     }
-    if (slot >= 2) {
+    if ((u32) slot >= (u32) coop_slots()) {
         return;
     }
     SlotPlayer *player = GetObjectBySlot(slot);
@@ -199,7 +200,7 @@ void DippingSurface::UpdateContactsAndStartDips() {
                 position->y = segment->mBounds.mLocalTopLeft.mY + mPos.y;
                 if (owner->mMotionFlags & PLAYER_FLAG_GROUND_POUND_DIVE) {
                     s8 slot = owner->mOwnerSlot;
-                    if ((u32) slot < 2) {
+                    if ((u32) slot < (u32) coop_slots()) {
                         PlaneVector dipPos;
                         dipPos.mX = position->x;
                         dipPos.mX = dipPos.mX - mPos.x;

@@ -54,9 +54,9 @@
 #include "cpu_clear_copy_fill_bytes.h"
 
 // Per slot: the state that selects the draw and advance handler.
-s32 gSubScreenStateBySlot[2];
-u8 gSlotEntrySetupPending[2];
-u8 gUnreadSlotEntry[2];
+s32 gSubScreenStateBySlot[PLAYER_PLACES];
+u8 gSlotEntrySetupPending[PLAYER_PLACES];
+u8 gUnreadSlotEntry[PLAYER_PLACES];
 u32 *gSubObjPaletteData;
 u32 *gSubObjGraphicsData;
 u32 *gMenuOptionGraphicsData;
@@ -108,10 +108,12 @@ void SubScreen::InitSubScreen() {
         LoadSubScreenGraphics(slot);
     }
     if (coop_campaign()) {  // PORT: coop
-        gBoxStates[1] = 0;
-        gBoxStateTimers[1] = 90;
-        gBoxAngles[1] = 0;
-        gBoxYOffsets[1] = 0;
+        for (s32 i = 1; i < coop_players; i++) {
+            gBoxStates[i] = 0;
+            gBoxStateTimers[i] = 90;
+            gBoxAngles[i] = 0;
+            gBoxYOffsets[i] = 0;
+        }
     }
     gSelectionScreenState = 0;
     gSubBgScrollHorizontal = 0;
@@ -139,7 +141,7 @@ void SubScreen::AdvanceSubScreen() {
             UploadSubObjPalettes(&mPanel);
         }
     }
-    if (coop_campaign() && gMenuOpen == 0) mPanel.RefreshSlotPanel(1);  // PORT: coop, his stored item
+    for (s32 i = 1; coop_campaign() && gMenuOpen == 0 && i < coop_players; i++) mPanel.RefreshSlotPanel(i);  // PORT: coop, their stored items
 }
 
 // The early return does not run: the only table entry that calls this is used when gMenuOpen is 0.

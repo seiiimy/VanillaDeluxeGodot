@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov054/view_top_object_creator.h"
 #include "main/sound_requests.h"
 #include "ov054/common.h"
@@ -154,10 +155,12 @@ BOOL ViewTopObjectCreator::AdvanceCreateInRect() {
                     StartCreatingFor(slot0Player);
                 }
             }
-            if ((gGlobalReactionFlags & 0x14) != 0) {
-                SlotPlayer *slot1Player = GetObjectBySlot(1);
-                if (IsInsideRect(slot1Player) != 0) {
-                    StartCreatingFor(slot1Player);
+            for (s32 slot = 1; slot < GetSlotCount(); slot++) {  // PORT: coop, was only the second one
+                if ((gGlobalReactionFlags & 0x14) != 0) {
+                    SlotPlayer *slot1Player = GetObjectBySlot(slot);
+                    if (IsInsideRect(slot1Player) != 0) {
+                        StartCreatingFor(slot1Player);
+                    }
                 }
             }
         }
@@ -169,7 +172,7 @@ BOOL ViewTopObjectCreator::AdvanceCreateInRect() {
             }
         }
 
-        for (j = 0; j < 2; j++) {
+        for (j = 0; j < PLAYER_SLOTS; j++) {
             if (mCreateRemaining[j] != 0) {
                 CreateObjectAtViewTop(j);
                 mCreateRemaining[j] = mCreateRemaining[j] - 1;
@@ -219,8 +222,7 @@ s32 ViewTopObjectCreator::TryInitOnCreate() {
     u32 packedValue = mCreationParam;
     mRectId = packedValue >> 8;
     mIsOneShot = (packedValue >> 28) & 0xf;
-    mCreateRemaining[0] = 0;
-    mCreateRemaining[1] = 0;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mCreateRemaining[all] = 0;
     mVisible = 0;
     mPendingReactions = 1;
     for (i = 0; i < 8; i++) {
@@ -243,12 +245,7 @@ void ViewTopObjectCreator::RequestEndIfNoPlayerInZone() {
         }
         RequestEndAndAdjustEntry(1);
     } else {
-        u8 slot0RectId = GetObjectBySlot(0)->mContainingRectId;
-        u8 slot1RectId = GetObjectBySlot(1)->mContainingRectId;
-        if (slot0RectId == mContainingRectId) {
-            return;
-        }
-        if (slot1RectId == mContainingRectId) {
+        if (coop_in_rect(mContainingRectId)) {  // PORT: coop, was one question for each of two
             return;
         }
         RequestEndAndAdjustEntry(1);

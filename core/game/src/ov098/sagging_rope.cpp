@@ -69,8 +69,8 @@ s32 SaggingRope::TryInitOnCreate() {
     mRopeNsbtx.mControlPoints[2].mY = pointOffset.mY;
     mRopeNsbtx.mControlPoints[3].mX = mCurvePoints[3].mX;
     mRopeNsbtx.mControlPoints[3].mY = mCurvePoints[3].mY;
-    mFirstSlotSag.Reset(0x400, 0x140, mCurvePoints[1].mY, 0x7fffffff);
-    mSecondSlotSag.Reset(0x400, 0x140, mCurvePoints[2].mY, 0x7fffffff);
+    mSlotSags[0].Reset(0x400, 0x140, mCurvePoints[1].mY, 0x7fffffff);
+    mSlotSags[1].Reset(0x400, 0x140, mCurvePoints[2].mY, 0x7fffffff);
     mPrevContactSlots = 0;
     mPendingReactions = 1;
     return TRUE;
@@ -120,27 +120,33 @@ s32 SaggingRope::DrawObject() {
 }
 
 BOOL SaggingRope::AdvanceNormalState() {
-    SlotPlayerState *contactObjects[2];
+    SlotPlayerState *contactObjects[PLAYER_PLACES];
     s32 contactCount = 0;
-    contactObjects[0] = NULL;
-    contactObjects[1] = NULL;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) contactObjects[all] = NULL;
     LineAttachment *contactNode = mCurve.mFirstRider;
     BOOL hasNoContact = TRUE;
     while (contactNode != NULL) {
         ColliderObject *contactObject = contactNode->mOwner;
         BOOL isKindOne = contactObject->mGroup == 1;
-        if (isKindOne) {
+        if (isKindOne && contactCount < PLAYER_SLOTS) {
             contactObjects[contactCount] = (SlotPlayerState *) contactObject;
             contactCount++;
         }
         contactNode = contactNode->mNextObject;
     }
-    if (contactCount == 2) {
-        if (contactObjects[0]->mPos.x > contactObjects[1]->mPos.x) {
-            SlotPlayerState *first = contactObjects[0];
-            contactObjects[0] = contactObjects[1];
-            contactObjects[1] = first;
+    for (s32 pass = 1; pass < contactCount; pass++) {
+        for (s32 i = 0; i < contactCount - pass; i++) {
+            if (contactObjects[i]->mPos.x > contactObjects[i + 1]->mPos.x) {
+                SlotPlayerState *first = contactObjects[i];
+                contactObjects[i] = contactObjects[i + 1];
+                contactObjects[i + 1] = first;
+            }
         }
+    }
+    if (contactCount > 2) {  // PORT: coop, the rope bends under the outer two, those between them hang on it
+        for (s32 i = 1; i < contactCount - 1; i++) contactObjects[i]->mNoGravityTimerMax = contactObjects[0]->mNoGravityTimerMax;
+        contactObjects[1] = contactObjects[contactCount - 1];
+        contactCount = 2;
     }
     u32 slotMask = 0;
     u8 slot;
@@ -154,7 +160,7 @@ BOOL SaggingRope::AdvanceNormalState() {
             mCurvePoints[pointIndex].mX = contactObjects[contactIndex]->mPos.x - mPos.x;
             slotMask |= slotBit;
             if ((mPrevContactSlots & slotBit) == 0) {
-                (&mFirstSlotSag)[slot].mValue =
+                mSlotSags[slot].mValue =
                     contactObjects[contactIndex]->mPos.y -
                     (mPos.y +
                      FX_Div(ComputeFixed12ProductForRope(mCurvePoints[pointIndex].mX, mCurve.mPointDifference.mY),
@@ -171,8 +177,8 @@ BOOL SaggingRope::AdvanceNormalState() {
                     targetSag = ((s64) ((mCurvePoints[pointIndex + 1].mX - alongOffset) >> 4) * -0x18000 + 0x800 >> 12);
                 }
             }
-            mCurvePoints[pointIndex].mY = (&mFirstSlotSag)[slot].AdvanceFractionToTarget(targetSag, 0x400, 0x1000, 16);
-            s32 sagRatio = FX_Div((&mFirstSlotSag)[slot].mValue, -0x18000);
+            mCurvePoints[pointIndex].mY = mSlotSags[slot].AdvanceFractionToTarget(targetSag, 0x400, 0x1000, 16);
+            s32 sagRatio = FX_Div(mSlotSags[slot].mValue, -0x18000);
             if (alongOffset > mHalfLength) {
                 alongOffset = (mHalfLength << 1) - alongOffset;
             }
@@ -190,11 +196,7 @@ BOOL SaggingRope::AdvanceNormalState() {
         if (contactCount == 1) {
             mCurvePoints[2].mX = mCurvePoints[1].mX;
             mCurvePoints[2].mY = mCurvePoints[1].mY;
-            if ((slotMask & 1) != 0) {
-                mSecondSlotSag = mFirstSlotSag;
-            } else {
-                mFirstSlotSag = mSecondSlotSag;
-            }
+            for (s32 all = 0; all < PLAYER_SLOTS; all++) mSlotSags[all] = mSlotSags[slot];
             mRopeNsbtx.mCurveKind = ROPE_CURVE_KIND_MIDPOINT_ENDS;
         } else {
             mRopeNsbtx.mCurveKind = ROPE_CURVE_KIND_ALL_POINTS;
@@ -206,8 +208,9 @@ BOOL SaggingRope::AdvanceNormalState() {
         }
         ApproachTargetValueByFraction(&mCurvePoints[1].mX, mHalfLength, 0x200, 0x1000, 16);
         ApproachTargetValueByFraction(&mCurvePoints[2].mX, mHalfLength, 0x200, 0x1000, 16);
-        mCurvePoints[1].mY = mFirstSlotSag.AdvanceSpringToTarget(-0x8000, 0);
-        mCurvePoints[2].mY = mSecondSlotSag.AdvanceSpringToTarget(-0x8000, 0);
+        mCurvePoints[1].mY = mSlotSags[0].AdvanceSpringToTarget(-0x8000, 0);
+        mCurvePoints[2].mY = mSlotSags[1].AdvanceSpringToTarget(-0x8000, 0);
+        for (s32 all = 2; all < PLAYER_SLOTS; all++) mSlotSags[all] = mSlotSags[0];
         mRopeNsbtx.mCurveKind = 1;
     }
     mCurve.mFirstInnerOffset.mX = mCurvePoints[1].mX;

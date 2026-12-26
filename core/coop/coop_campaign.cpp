@@ -16,10 +16,12 @@
 #include "main/wireless_connection_stages.h"
 #include "ov000/camera_process.h"
 #include "ov000/course_scene.h"
+#include "ov000/reactive_object.h"
 #include "ov000/tile_contact_find.h"
 #include "ov000/tile_map_view_ov000.h"
 #include "ov010/slot_player.h"
 #include "ov010/slot_zoom.h"
+#include "main/rect_records.h"
 
 enum {
     PLAYER = 0x15,          // kind of the player object
@@ -41,6 +43,7 @@ static struct {
     u32 frames;  // steps in this part of the level: fewer than before means a new part
 } sCamera;
 
+// Three and four always share one picture: the level keeps two views at most.
 int coop_campaign(void) { return coop_mode == COOP_CAMPAIGN && coop_players > 1; }
 
 // In menus and on the map the first player's buttons are those of everyone, if the rules say so.
@@ -86,10 +89,41 @@ int coop_limit_slots(int slot) {
 }
 
 int coop_rules_slots(void) { return coop_campaign() ? 1 : GetSlotCount(); }
-int coop_purse(int slot) { return coop_campaign() && !coop_rules.separate_lives && (u32) slot < 2 ? 0 : slot; }
+int coop_purse(int slot) { return coop_campaign() && !coop_rules.separate_lives && (u32) slot < COOP_MAX_PLAYERS ? 0 : slot; }
 
 // ---------------------------------------------------------------- who is in the game
 static BOOL plays(SlotPlayer *p) { return coop_player_plays(p); }
+
+static BOOL in_zone(SlotPlayer *p, int zone) {
+    s32 r[4];
+    if (FindZoneRectById(zone, r) == NULL) return FALSE;
+    return r[0] <= p->mPos.x && p->mPos.x <= r[0] + r[2] && r[1] >= p->mPos.y && p->mPos.y >= r[1] - r[3];
+}
+
+int coop_view_of(int slot) { return coop_campaign() && coop_rules.camera == COOP_CAMERA_SHARED ? 0 : slot; }
+int coop_slots(void) { return coop_campaign() && coop_players > 2 ? coop_players : 2; }
+int coop_nobody(void) { return coop_slots() > 3 ? 7 : 3; }
+
+void *coop_zone_player(int which, int zone) {
+    if (!coop_campaign() || coop_players <= 2) return GetObjectBySlot(which);
+    SlotPlayer *first = NULL, *second = NULL;  // farthest to the right, where the levels lead, and farthest to the left
+    for (s32 i = 0; i < coop_players; i++) {
+        SlotPlayer *p = GetObjectBySlot(i);
+        if (p == NULL || !in_zone(p, zone)) continue;
+        if (first == NULL || p->mPos.x > first->mPos.x) first = p;
+        if (second == NULL || p->mPos.x < second->mPos.x) second = p;
+    }
+    if (first == NULL) return GetObjectBySlot(which);
+    return which == 0 ? first : second != first ? second : GetObjectBySlot(first->mOwnerSlot == 0 ? 1 : 0);
+}
+
+int coop_in_rect(int rect) {
+    for (s32 i = 0; i < GetSlotCount(); i++) {
+        SlotPlayer *p = GetObjectBySlot(i);
+        if (p != NULL && p->mContainingRectId == rect) return 1;
+    }
+    return 0;
+}
 
 int coop_others_play(int slot) {
     if (!coop_campaign() || gCurrentKind != 3) return 0;
@@ -124,7 +158,7 @@ void coop_focus(void *process) {
         return;
     }
     if (p->mKindNumber == PLAYER)
-        for (s32 i = 1; i < 2; i++) {
+        for (s32 i = 1; i < PLAYER_SLOTS; i++) {
             gSurfaceInitValueBySlot[i] = gSurfaceInitValueBySlot[0];
             gSurfaceHeights[i] = gSurfaceHeights[0];
             gPrevSurfaceHeights[i] = gPrevSurfaceHeights[0];
@@ -155,11 +189,18 @@ void coop_view_center(int slot) {
         if (n == 0) {
             if (!sCamera.valid) return;  // the level starts
         } else {
+            const s32 winner = (gCourseEndFlags & COURSE_END_SLOT_BITS) != 0 ? gSharedSlotIndex : -1;  // took the flag: the picture goes on with him
+            if (winner >= 0 && winner < coop_players && n > 1 && plays(GetObjectBySlot(winner))) in[0] = GetObjectBySlot(winner), n = 1;
             Vector goal = gSlotViewCenterPos[in[0]->mOwnerSlot];
             if (in[0]->mOwnerSlot != 0) goal = in[0]->mPos;
             if (n > 1) {
-                SlotPlayer *a = in[0], *b = in[1];
-                if (a->mPos.x > b->mPos.x) a = in[1], b = in[0];  // a is left
+                SlotPlayer *a = in[0], *b = in[0], *low = in[0], *high = in[0];  // farthest left, right, down, up
+                for (s32 i = 1; i < n; i++) {
+                    if (in[i]->mPos.x < a->mPos.x) a = in[i];
+                    if (in[i]->mPos.x > b->mPos.x || (b == a && in[i]->mPos.x == b->mPos.x)) b = in[i];
+                    if (in[i]->mPos.y < low->mPos.y) low = in[i];
+                    if (in[i]->mPos.y > high->mPos.y || (high == low && in[i]->mPos.y == high->mPos.y)) high = in[i];
+                }
                 s32 half = gViewWidth[0] / 2 - EDGE;
                 goal.x = a->mPos.x / 2 + b->mPos.x / 2;
                 if (b->mPos.x - a->mPos.x > 2 * half) {
@@ -167,7 +208,7 @@ void coop_view_center(int slot) {
                     BOOL left = a->mVelocity.x < 0 && b->mVelocity.x <= 0;
                     goal.x = left ? a->mPos.x + half : b->mPos.x - half;
                 }
-                goal.y = a->mPos.y / 2 + b->mPos.y / 2;
+                goal.y = low->mPos.y / 2 + high->mPos.y / 2;
             }
             // Another part of the level, or a pipe to a place far away: there at once. Nothing wakes up before the camera sees it.
             s32 far_x = goal.x - sCamera.x, far_y = goal.y - sCamera.y;
@@ -188,7 +229,7 @@ void coop_view_center(int slot) {
 
 void coop_views_shared(void) {
     if (!coop_campaign() || coop_rules.camera != COOP_CAMERA_SHARED) return;
-    for (s32 i = 1; i < 2; i++) {
+    for (s32 i = 1; i < PLAYER_SLOTS; i++) {
         gViewLeft[i] = gViewLeft[0];
         gViewTop[i] = gViewTop[0];
         gViewWidth[i] = gViewWidth[0];

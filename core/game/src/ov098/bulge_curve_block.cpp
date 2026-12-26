@@ -225,26 +225,21 @@ void BulgeCurveBlock::KnockBackSlot(s32 slot) {
 }
 
 void BulgeCurveBlock::KnockBackContactSlots() {
-    if (mContactSlots[0] != -1) {
-        KnockBackSlot(mContactSlots[0]);
-    }
-    if (mContactSlots[1] != -1) {
-        KnockBackSlot(mContactSlots[1]);
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+        if (mContactSlots[slot] != -1) {
+            KnockBackSlot(mContactSlots[slot]);
+        }
     }
 }
 
 BOOL BulgeCurveBlock::ResolveStrikeAndBreak() {
     s8 breakCode;
     if (mIsBreakPending != 0) {
-        s8 firstBreakSlot = mBreakSlots[0];
-        if (firstBreakSlot != -1) {
-            mStrikerSlot = firstBreakSlot;
-            breakCode = mBreakCodes[0];
-        }
-        s8 secondBreakSlot = mBreakSlots[1];
-        if (secondBreakSlot != -1) {
-            mStrikerSlot = secondBreakSlot;
-            breakCode = mBreakCodes[1];
+        for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+            if (mBreakSlots[slot] != -1) {
+                mStrikerSlot = mBreakSlots[slot];
+                breakCode = mBreakCodes[slot];
+            }
         }
         mCurve.StartRetract();
         mIsHidden = 1;
@@ -257,13 +252,10 @@ BOOL BulgeCurveBlock::ResolveStrikeAndBreak() {
     if (mStrikeKind != 0) {
         if (mIsUsed == 0) {
             mStrikerSlot = 0;
-            s8 firstStrikeSlot = mVerticalContactSlots[0];
-            if (firstStrikeSlot != -1) {
-                mStrikerSlot = firstStrikeSlot;
-            }
-            s8 secondStrikeSlot = mVerticalContactSlots[1];
-            if (secondStrikeSlot != -1) {
-                mStrikerSlot = secondStrikeSlot;
+            for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
+                if (mVerticalContactSlots[slot] != -1) {
+                    mStrikerSlot = mVerticalContactSlots[slot];
+                }
             }
             mContentDirection = mStrikeKind;
             mContentOffsetY = 0;
@@ -371,12 +363,9 @@ s32 BulgeCurveBlock::TryInitOnCreate() {
     mContentDirection = 0;
     mIsVerticalContact = 0;
     mStrikeKind = 0;
-    mContactSlots[0] = -1;
-    mContactSlots[1] = -1;
-    mVerticalContactSlots[0] = -1;
-    mVerticalContactSlots[1] = -1;
-    mBreakSlots[0] = -1;
-    mBreakSlots[1] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mContactSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mVerticalContactSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mBreakSlots[all] = -1;
     mIsBreakPending = 0;
     if ((*gLastEntryFlagsPointer & 2) != 0) {
         mCurve.StartDecayedCycle();
@@ -421,12 +410,9 @@ BOOL BulgeCurveBlock::AdvanceNormalState() {
     mIsVerticalContact = 0;
     mSideContactCode = 0;
     mStrikeKind = 0;
-    mContactSlots[0] = -1;
-    mContactSlots[1] = -1;
-    mVerticalContactSlots[0] = -1;
-    mVerticalContactSlots[1] = -1;
-    mBreakSlots[0] = -1;
-    mBreakSlots[1] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mContactSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mVerticalContactSlots[all] = -1;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mBreakSlots[all] = -1;
     mIsBreakPending = 0;
     RequestEndIfOutOfBounds(0);
     return TRUE;

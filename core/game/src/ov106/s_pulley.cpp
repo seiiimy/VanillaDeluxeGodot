@@ -341,7 +341,7 @@ BOOL SPulley::AdvanceMoveByRiders(s32 funcArgument) {
                 PlatformRef *platform = mPlatforms;
                 PlatformRef *platformsEnd = platform + 2;
                 do {
-                    for (u32 slot = 0; slot < 2; slot++) {
+                    for (u32 slot = 0; slot < PLAYER_SLOTS; slot++) {
                         if (platform->IsRiderOn(slot) != 0) {
                             Vector *platformPosPtr = platform->GetPlatformPos();
                             if (platformPosPtr != NULL) {

@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov060/cloud_surface_drawer.h"
 #include "ov060/cloud_platform.h"
 #include "types.h"
@@ -83,7 +84,7 @@ void CloudPlatform::UpdateSinkTargets() {
                 u32 diveFlag = playerFlags & PLAYER_FLAG_GROUND_POUND_DIVE;
                 if (isTiny == 0 || diveFlag != 0) {
                     u32 slot = player->mOwnerSlot;
-                    if (slot < 2) {
+                    if ((u32) slot < (u32) coop_slots()) {
                         onSurface.mFlagBySlot[slot] = 1;
                         if (mSlotOnSurface.mFlagBySlot[slot] == 0) {
                             CreateEmitterAt(0xa8, &riderObject->mPos);
@@ -237,8 +238,7 @@ s32 CloudPlatform::TryInitOnCreate() {
     mPendingReactions = 1;
     mPos.z = 0x180000;
     u8 *slotOnSurface = mSlotOnSurface.mFlagBySlot;
-    slotOnSurface[0] = 0;
-    slotOnSurface[1] = 0;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) slotOnSurface[all] = 0;
     u32 creationLowBits = mCreationParam & 0xf;
     mDrawer.InitTextureParams();
     s32 lastSegmentIndex = (creationLowBits + 1) * 2 + 2;

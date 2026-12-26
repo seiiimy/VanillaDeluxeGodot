@@ -22,7 +22,7 @@ typedef struct PathEntry {
     /* 04 */ s32 mStartOffset;
 } PathEntry;
 
-extern s32 gSlotProgress[2];
+extern s32 gSlotProgress[PLAYER_PLACES];
 
 struct OamSourceEntry;
 

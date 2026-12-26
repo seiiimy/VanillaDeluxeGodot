@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov010/model_projectile_fourth_kind_model.h"
 #include "ov010/model_projectile_bone_0_kind_model.h"
 #include "ov010/model_projectile.h"
@@ -78,7 +79,7 @@ void RiderPlatform::UpdateRiders() {
         ColliderObject *carried = entry->mOwner;
         if (carried->mGroup == 1) {
             s32 index = carried->mOwnerSlot;
-            if ((u32) index < 2) {
+            if ((u32) index < (u32) coop_slots()) {
                 mRiderFlags[index] = 1;
                 offset = entry->mLineDistance - mLineHalfLength;
                 offset = (u32) offset;
@@ -161,7 +162,7 @@ s32 RiderPlatform::Release() {
 
 u32 RiderPlatform::IsAnyRiderOn() {
     u8 *flagCursor = mRiderFlags;
-    u8 *flagEnd = mRiderFlags + 2;
+    u8 *flagEnd = mRiderFlags + PLAYER_SLOTS;
     u32 anyFlag = 0;
     do {
         anyFlag |= *flagCursor;

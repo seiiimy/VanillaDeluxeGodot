@@ -431,7 +431,7 @@ void CourseScene::AdvanceActiveState() {
         RequestObjectAndFadeOut(4, 0);
     }
     RefreshTouchState();
-    for (s32 slotIndex = 0; slotIndex < 2; slotIndex++) {
+    for (s32 slotIndex = 0; slotIndex < PLAYER_SLOTS; slotIndex++) {
         if (mInputClearPending[slotIndex] != 0) {
             mInputClearPending[slotIndex] = 0;
             gSlotPressedBits[slotIndex] = 0;
@@ -856,13 +856,13 @@ void CourseScene::AdvanceCourseEndState() {
         gCourseEndFlags &= ~0x20;
         gCourseEndFlags |= 0x8000;
         mStep = COURSE_SCENE_END_ZOOM_FRAMES;
-        StartZoomChange(zoomTarget, COURSE_SCENE_END_ZOOM_FRAMES, gSharedSlotIndex, 0);
+        StartZoomChange(zoomTarget, COURSE_SCENE_END_ZOOM_FRAMES, coop_view_of(gSharedSlotIndex), 0);  // PORT: coop
     }
     if (gCourseEndFlags & 0x8000) {
         scrollStep = MUL_FIXED12_ROUNDED(scrollStep, 0x800);
-        s32 scrollOffset = gVerticalScrollOffsets[gSharedSlotIndex];
+        s32 scrollOffset = gVerticalScrollOffsets[coop_view_of(gSharedSlotIndex)];
         scrollOffset -= scrollStep;
-        gVerticalScrollOffsets[gSharedSlotIndex] = scrollOffset;
+        gVerticalScrollOffsets[coop_view_of(gSharedSlotIndex)] = scrollOffset;
         mStep -= 1;
         if (mStep == 0) {
             gCourseEndFlags &= ~0x8000;
@@ -889,16 +889,16 @@ void CourseScene::AdvanceCourseEndState() {
     if (gCourseEndFlags & 0x400) {
         gCourseEndFlags &= ~0x400;
         Vector firstBannerPos(0x80, gScaleLevelParams[GetCurrentSlotObject()->ComputeScaleLevel()].mFirstBannerY, 0);
-        if (gCourseEndFlags & (1 << gCurrentSlot)) {
+        if (gCourseEndFlags & (coop_campaign() ? COURSE_END_SLOT_BITS : 1 << gCurrentSlot)) {  // PORT: coop, whoever took the flag has won for all
             CreateWithStartValues(PROCESS_KIND_ROUND_BANNER,
-                                  ComputeCreateArgument(1, GetSlotCharacter(gCurrentSlot), 0), &firstBannerPos, NULL,
+                                  ComputeCreateArgument(1, GetSlotCharacter(coop_campaign() ? gSharedSlotIndex : gCurrentSlot), 0), &firstBannerPos, NULL,
                                   NULL, NULL);
         }
     }
     if (gCourseEndFlags & 0x10000) {
         gCourseEndFlags &= ~0x10000;
         Vector secondBannerPos(0x80, gScaleLevelParams[GetCurrentSlotObject()->ComputeScaleLevel()].mSecondBannerY, 0);
-        if (!(gCourseEndFlags & (1 << gCurrentSlot))) {
+        if (!coop_campaign() && !(gCourseEndFlags & (1 << gCurrentSlot))) {  // PORT: coop, nobody has lost
             CreateWithStartValues(PROCESS_KIND_ROUND_BANNER,
                                   ComputeCreateArgument(2, GetSlotCharacter(gCurrentSlot), 0), &secondBannerPos, NULL,
                                   NULL, NULL);
@@ -1130,7 +1130,7 @@ u8 gMenuCursorRow;
 u8 gIsChorotankIntroActive;
 u32 gShakeNudgeRectMask;
 StartEntrySetup gStartEntrySetup;
-Vector gSlotEntryPositions[2];
+Vector gSlotEntryPositions[PLAYER_PLACES];
 u16 gNonLinkLoadEntryIds[6] = {0xed, 0x9e, 0x9f, 0x12e, 0x181, 0};
 PausePanelPage gLinkPausePanelByPage[2] = {{1, 0}, {2, 1}};
 u32 gExtendedPaletteFileIds[2][4] = {{0xc0140115, 0xc0100113, 0xc0120116, 0xc0130117},
@@ -1138,7 +1138,7 @@ u32 gExtendedPaletteFileIds[2][4] = {{0xc0140115, 0xc0100113, 0xc0120116, 0xc013
 s32 gMenuLayoutIds[4][2] = {{0xa, 0xb}, {7, 7}, {7, 7}, {6, 6}};
 u16 gCommonLoadEntryIds[4] = {0x15, 0x1f, 0x53, 0x181};
 u16 gFingerBlockedBits;
-u32 gShakeKnockUpRectMasks[2];
+u32 gShakeKnockUpRectMasks[PLAYER_PLACES];
 u32 gSavedFrmTexVramRanges[10];
 Vector gFingerTargetPos;
 s32 gMenuPageAndNumberTable[4][2] = {{4, 0x14}, {5, 0x14}, {6, 0x14}, {7, 0x14}};

@@ -20,6 +20,8 @@
 //   --level W L A      every level start loads this one
 //   --save FILE        save memory at the start (never written)
 //   --no-draw          skips drawing
+//   --continue          begins on the map of file 1, as the program and the online game do
+//   --goal PREFIX      pictures of every end of a level, and who took the flag or beat the boss
 //   --watch            fails when a player is held still for ever, nobody plays any more or the clock of the level stands
 //   --hold STEP        player 2 is held still from this step on, for ever: the game must let him go
 //   --power N          both wear this when the level starts
@@ -207,6 +209,8 @@ static void flowers(int step) {
 }
 
 extern "C" int coop_bot_hold(int slot);
+extern "C" uint32_t gCourseEndFlags;
+extern "C" int8_t gSharedSlotIndex;
 extern "C" void coop_bot_memory_free(uint32_t out[4]);
 
 // What this program does to the game between two steps. Going back does it again.
@@ -276,7 +280,9 @@ int main(int argc, char **argv) {
     bool verbose = false, twice = false, watch = false;
     int power = -1, hold = -1;
     int objectsAt = -1;
-    std::string prefix, hashPath, savePath;
+    std::string prefix, hashPath, savePath, goalPrefix;
+    int goalAt = -1;
+    bool on_map = false;
     std::vector<std::pair<int, std::string>> shots;
     for (int i = 2; i < argc; i++) {
         std::string a = argv[i];
@@ -308,6 +314,8 @@ int main(int argc, char **argv) {
         else if (a == "--level") for (int k = 0; k < 3; k++) hw_level_override[k] = atoi(next());
         else if (a == "--save") savePath = next();
         else if (a == "--no-draw") hw_no_draw = 1;
+        else if (a == "--continue") on_map = true;
+        else if (a == "--goal") goalPrefix = next();
         else if (a == "--bot") sBot = atoi(next());
         else if (a == "--mash") sMash = strtoul(next(), nullptr, 0);
         else if (a == "--grab") sGrabSeed = strtoul(next(), nullptr, 0);
@@ -349,7 +357,7 @@ int main(int argc, char **argv) {
     memset(&sScene, 0, sizeof sScene);
     int e = hw_boot(rom.data(), (uint32_t) rom.size());
     if (!pass) chip.assign(hw_save, hw_save + sizeof hw_save);
-    if (e || (e = coop_start(&session))) return fprintf(stderr, "start failed: %d\n", e), 1;
+    if (e || (on_map && (e = core_start(0, 0, CORE_START_CONTINUE))) || (e = coop_start(&session))) return fprintf(stderr, "start failed: %d\n", e), 1;
     FILE *log = hashPath.empty() ? nullptr : fopen(hashPath.c_str(), "wb");
     if (back) state_open(back + 2);
     struct Kept { uint32_t save; CoopPad pads[COOP_MAX_PLAYERS]; };
@@ -368,7 +376,7 @@ int main(int argc, char **argv) {
             kept.push_back(k);
             if ((int) kept.size() > back) kept.erase(kept.begin());
         }
-        if (sWear && sScene.kind == 3 && step % 300 == 0) deluxe_wear(0, sWear), deluxe_wear(1, sWear);
+        if (sWear && sScene.kind == 3 && step % 300 == 0) for (int p = 0; p < session.players; p++) deluxe_wear(p, sWear);
         coop_step(pads);
         if (back && step > 60 && (int) kept.size() == back) {
             uint64_t want = state_hash();
@@ -378,7 +386,7 @@ int main(int argc, char **argv) {
                 if (i) kept[i].save = state_save();
                 int draw = hw_no_draw;
                 hw_no_draw = 1;
-                if (const int at = step - back + 1 + i; sWear && sScene.kind == 3 && at % 300 == 0) deluxe_wear(0, sWear), deluxe_wear(1, sWear);
+                if (const int at = step - back + 1 + i; sWear && sScene.kind == 3 && at % 300 == 0) for (int p = 0; p < session.players; p++) deluxe_wear(p, sWear);
                 coop_step(kept[i].pads);
                 hw_no_draw = draw;
                 for (size_t k = i + 1 < back ? sOutside.size() : 0; k > 0 && sOutside[k - 1].step >= step - back + 1 + i;)
@@ -425,6 +433,11 @@ int main(int argc, char **argv) {
         }
         for (auto &s : shots)
             if (s.first == step) write_bmp(s.second.c_str());
+        if (!goalPrefix.empty()) {
+            if (sScene.kind != 3) goalAt = -1;
+            else if (goalAt < 0 && gCourseEndFlags & 3) goalAt = step, printf("goal at step %d by player %d\n", step, gSharedSlotIndex + 1);
+            if (goalAt >= 0 && (step - goalAt) % 60 == 30 && step - goalAt < 600) write_bmp((goalPrefix + std::to_string(goalAt) + "_" + std::to_string(step - goalAt) + ".bmp").c_str());
+        }
         if (every && step % every == 0) {
             char name[32];
             snprintf(name, sizeof name, "%05d.bmp", step);

@@ -40,7 +40,7 @@ public:
     /* 474 */ s32 mOffsetX;
     /* 478 */ u16 mFallTimer;
     /* 47a */ u16 mContactTimer;
-    /* 47c */ s8 mContactSlots[2];
+    /* 47c */ s8 mContactSlots[PLAYER_PLACES];
     /* 47e */ u8 pad_47e[2];
     /* 480 */ s8 mCurrentFuncStep;
     /* 481 */ u8 pad_481[3];

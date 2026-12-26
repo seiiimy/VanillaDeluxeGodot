@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov080/gasagoso_creator.h"
 #include "autoload_2/process_create_delete.h"
 #include "main/sound_requests.h"
@@ -139,8 +140,8 @@ BOOL GasagosoCreator::AdvanceCreateWhileInRect() {
                 CreateChildPairWhenTimerEnds(slotObject, 0);
             }
         } else {
-            slotObject = GetObjectBySlot(0);
-            slotOneObject = GetObjectBySlot(1);
+            slotObject = (SlotPlayer *) coop_zone_player(0, mRectId);  // PORT: coop
+            slotOneObject = (SlotPlayer *) coop_zone_player(1, mRectId);  // PORT: coop
             if (mIsSecondTimerUsed == 0) {
                 u8 insideMask = 0;
                 if (slotObject != NULL && IsInsideRect(slotObject) != 0) {
@@ -189,12 +190,7 @@ void GasagosoCreator::RequestEndIfNoPlayerInZone() {
         }
         RequestEndAndAdjustEntry(1);
     } else {
-        u8 slotZeroRectId = GetObjectBySlot(0)->mContainingRectId;
-        u8 slotOneRectId = GetObjectBySlot(1)->mContainingRectId;
-        if (slotZeroRectId == mContainingRectId) {
-            return;
-        }
-        if (slotOneRectId == mContainingRectId) {
+        if (coop_in_rect(mContainingRectId)) {  // PORT: coop, was one question for each of two
             return;
         }
         RequestEndAndAdjustEntry(1);

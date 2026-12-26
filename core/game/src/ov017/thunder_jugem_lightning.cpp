@@ -155,10 +155,10 @@ BOOL ThunderJugemLightning::AdvanceStrike(s32 funcArgument) {
     return TRUE;
 }
 
-s32 gLightningContactSoundIdBySlot[2] = {0x80, 0x81};
+s32 gLightningContactSoundIdBySlot[PLAYER_PLACES] = {0x80, 0x81, 0x80, 0x81};
 
 s32 ThunderJugemLightning::TryInitOnCreate() {
-    mContactedSlots[0] = mContactedSlots[1] = 0;
+    for (s32 all = 0; all < PLAYER_SLOTS; all++) mContactedSlots[all] = 0;
     mScale.x = 0x1000;
     mScale.y = 0x1000;
     mScale.z = 0x1000;

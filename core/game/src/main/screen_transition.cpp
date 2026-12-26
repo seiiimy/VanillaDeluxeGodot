@@ -68,7 +68,7 @@ BOOL ScreenTransition::StartFadeIn(s32 frames, s32 slot) {
 BOOL ScreenTransition::StartFadeOutBothSlots(s32 frames) {
     s32 i;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         StartFadeOut(frames, i);
     }
     return IsAnySlotNotFadingOut() != 0;
@@ -115,7 +115,7 @@ u32 ScreenTransition::IsAnySlotNotFadingIn() {
     s32 i;
 
     anyNotBusy = 0;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         anyNotBusy |= (mLevelFlags[i] & SCREEN_TRANSITION_FLAG_FADE_IN_BUSY) == 0;
     }
     return anyNotBusy;
@@ -126,7 +126,7 @@ u32 ScreenTransition::IsAnySlotNotFadingOut() {
     s32 i;
 
     anyNotBusy = 0;
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         anyNotBusy |= (mLevelFlags[i] & SCREEN_TRANSITION_FLAG_FADE_OUT_BUSY) == 0;
     }
     return anyNotBusy;
@@ -135,7 +135,7 @@ u32 ScreenTransition::IsAnySlotNotFadingOut() {
 void ScreenTransition::EnableMainScreenBothSlots() {
     s32 i;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         mScreenFlags[i] |= SCREEN_TRANSITION_FLAG_MAIN_SCREEN;
     }
 }
@@ -143,7 +143,7 @@ void ScreenTransition::EnableMainScreenBothSlots() {
 void ScreenTransition::DisableMainScreenBothSlots() {
     s32 i;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         mScreenFlags[i] &= ~SCREEN_TRANSITION_FLAG_MAIN_SCREEN;
     }
 }
@@ -151,7 +151,7 @@ void ScreenTransition::DisableMainScreenBothSlots() {
 void ScreenTransition::EnableSubScreenBothSlots() {
     s32 i;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         mScreenFlags[i] |= SCREEN_TRANSITION_FLAG_SUB_SCREEN;
     }
 }
@@ -159,7 +159,7 @@ void ScreenTransition::EnableSubScreenBothSlots() {
 void ScreenTransition::DisableSubScreenBothSlots() {
     s32 i;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         mScreenFlags[i] &= ~SCREEN_TRANSITION_FLAG_SUB_SCREEN;
     }
 }
@@ -167,7 +167,7 @@ void ScreenTransition::DisableSubScreenBothSlots() {
 void ScreenTransition::RequestFadeInBothSlots() {
     s32 i;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         mLevelFlags[i] |= 5;
     }
 }
@@ -175,7 +175,7 @@ void ScreenTransition::RequestFadeInBothSlots() {
 void ScreenTransition::RequestFadeOutBothSlots() {
     s32 i;
 
-    for (i = 0; i < 2; i++) {
+    for (i = 0; i < PLAYER_SLOTS; i++) {
         mLevelFlags[i] |= 0x28;
     }
 }

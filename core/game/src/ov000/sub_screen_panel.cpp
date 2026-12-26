@@ -159,12 +159,12 @@ OamSourceEntry *gBoxFrameEntries[2] = {gBoxFrameEntriesNoLink, gBoxFrameEntry1};
 inline SubScreenPanelVoidNoArgFn SubScreenPanel::HandlerForGroup1(s32 use) {
     return use == HANDLER_SHRINK_MOSAIC ? &SubScreenPanel::ShrinkMosaic : &SubScreenPanel::ReloadBg3ScreenAtFullMosaic;
 }
-u32 gBoxStateTimers[2];
+u32 gBoxStateTimers[PLAYER_PLACES];
 const u16 gStoredPowerCreateKinds[6] = {0x1f, 0x1f, 0x1f, 0x1f, 0x1f, 0x0};  // PORT: C++ linkage, as in the header
 OamSourceEntry *gSlotCharacterMarkerEntries[2] = {gSlotCharacterMarkerEntry0, gSlotCharacterMarkerEntry1};
 const u16 gPickedCreateKinds[6] = {0x1f, 0x1f, 0x1f, 0x1f, 0x1f, 0x1f};  // PORT: C++ linkage, as in the header
 const u32 gStoredPowerCreateParams[5] = {0x1088, 0x1089, 0x108b, 0x1099, 0x1085};  // PORT: C++ linkage, as in the header
-u32 gBoxStates[2];
+u32 gBoxStates[PLAYER_PLACES];
 const s32 gPickLimitsMoreCoinsGoalCount10[18] = {0x3, 0xa,  0xe,  0xf, 0x10, 0x10, 0x3,  0x8,  0xc,  // PORT: C++ linkage, as in the header
                                                             0xe, 0x10, 0x10, 0x8, 0xe,  0xf,  0x10, 0x10, 0x10};
 const s32 gPickLimitsFewerCoinsGoalCount5[18] = {0x2, 0x6, 0xb,  0xd, 0x10, 0x10, 0x1, 0x3, 0x6,  // PORT: C++ linkage, as in the header
@@ -173,7 +173,7 @@ u32 gIsCheckpointFlagDefeated;
 const s32 gPickLimitsFewerCoinsGoalCount3[12] = {0x1, 0x3, 0x8, 0xa, 0xd, 0x10,  // PORT: C++ linkage, as in the header
                                                             0x0, 0x0, 0x2, 0x4, 0x8, 0x10};
 u8 gStarCoinPulseFlags;
-s32 gLastNonNegativeSlotProgress[2];
+s32 gLastNonNegativeSlotProgress[PLAYER_PLACES];
 // PORT: three numbers in the original. The marker's last step reads the one behind them, the first of gSubScreenPanelBg3FileIds.
 const s32 gRememberedMarkerLinearCoefficients[4] = {0x0, 0x83, 0x42, 0x755};  // PORT: C++ linkage, as in the header
 const s32 gPickLimitsEqualCoins[6] = {0x2, 0x9, 0xc, 0xd, 0x10, 0x10};  // PORT: C++ linkage, as in the header
@@ -314,8 +314,8 @@ u8 gSubBg3ScreenIndex;
 const u32 gPickedCreateParams[6] = {0x1099, 0x1088, 0x1089, 0x108b, 0x1081, 0x1085};  // PORT: C++ linkage, as in the header
 const s32 gPickLimitsMoreCoinsGoalCount3[12] = {0x3, 0xa, 0xe, 0xf,  0x10, 0x10,  // PORT: C++ linkage, as in the header
                                                            0x8, 0xe, 0xf, 0x10, 0x10, 0x10};
-u32 gBoxYOffsets[2];
-u16 gBoxAngles[2];
+u32 gBoxYOffsets[PLAYER_PLACES];
+u16 gBoxAngles[PLAYER_PLACES];
 void SubScreenPanel::RefreshSlotPanel(s32 slot) {
     u8 slotWins;
     u8 otherSlotWins;
@@ -407,7 +407,7 @@ boxTouch:  // PORT: coop
 
         storedPower = storedPower - 1;
         mCreateKind[slot] = gStoredPowerCreateKinds[storedPower];
-        mCreateParam[slot] = gStoredPowerCreateParams[storedPower] | ((slot & 1) << 16);
+        mCreateParam[slot] = gStoredPowerCreateParams[storedPower] | ((slot & 3) << 16);
         mCreateX[slot] = slotPos.x;
         mCreateY[slot] = -0x20000 - gViewTop[slot];
         currentSlot = gCurrentSlot;
@@ -945,7 +945,7 @@ void CreatePickedProcessByCoinsAndSound(s32 slotIndex) {
             i = 4;
         }
     }
-    CreateWithStartValues(gPickedCreateKinds[i], gPickedCreateParams[i] | (slotIndex & 1) << 16, &createPos, NULL, NULL,
+    CreateWithStartValues(gPickedCreateKinds[i], gPickedCreateParams[i] | (slotIndex & 3) << 16, &createPos, NULL, NULL,
                           NULL);
     StartSoundId(SE_SYS_STOCK_ITEM_USE, NULL);
 }
@@ -1230,7 +1230,7 @@ const s32 gPickLimitsMoreCoinsGoalCount5[18] = {0x3, 0xa,  0xe,  0xf, 0x10, 0x10
                                                            0xe, 0x10, 0x10, 0x8, 0xe,  0xf,  0x10, 0x10, 0x10};
 OamSourceEntry *gLivesDigitEntriesByCharacter[2] = {gLivesDigitEntriesCharacterZero, gLivesDigitEntriesCharacterOne};
 const u16 gSubBg1CycleTiles[4] = {0x80e0, 0x80e1, 0x8100, 0x8101};  // PORT: C++ linkage, as in the header
-PlaneVector gBoxScales[2];
+PlaneVector gBoxScales[PLAYER_PLACES];
 PlaneVector gBoxScaleByState[4] = {
     PlaneVector(0x1000, 0x1000),
     PlaneVector(0x10cc, 0xefe),

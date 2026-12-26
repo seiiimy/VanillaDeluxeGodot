@@ -82,7 +82,10 @@ void CourseIntroScreen::LoadCourseFiles() {
             AcquireHeapFileInActiveSlots(gExtendedPaletteFileIds[paletteSet][paletteIndex], 1);
         }
     }
-    if (GetSlotCharacter(gCurrentSlot) == 0) {
+    if (coop_campaign()) {  // PORT: coop, "Mario Clear" and "Luigi Clear": whoever takes the flag
+        LoadFileTableByIndex(12);
+        LoadFileTableByIndex(13);
+    } else if (GetSlotCharacter(gCurrentSlot) == 0) {
         LoadFileTableByIndex(12);
     } else {
         LoadFileTableByIndex(13);
@@ -151,11 +154,13 @@ void SetupCourseEntries(u32 packedValue) {
         gStartEntrySetup.mStartZoom = entryZoom;
         gStartEntrySetup.mTargetZoom = entryZoom;
     }
-    if (coop_campaign()) gStartEntrySetup.mEntryIds[1] = gStartEntrySetup.mEntryIds[0];  // PORT: coop, start together
+    for (s32 i = 1; coop_campaign() && i < PLAYER_SLOTS; i++) gStartEntrySetup.mEntryIds[i] = gStartEntrySetup.mEntryIds[0];  // PORT: coop, start together
     SetSlotEntryById(gStartEntrySetup.mEntryIds[0], 0);
     SetSlotEntryById(gStartEntrySetup.mEntryIds[1], 1);
+    for (s32 i = 2; coop_campaign() && i < coop_players; i++) SetSlotEntryById(gStartEntrySetup.mEntryIds[i], i);  // PORT: coop
     SetSlotPositionAndCopyFlag(0, 0, 0);
     SetSlotPositionAndCopyFlag(1, 0, 0);
+    for (s32 i = 2; coop_campaign() && i < coop_players; i++) SetSlotPositionAndCopyFlag(i, 0, 0);  // PORT: coop
     LoadGroupWhenIdDiffers();
 }
 
@@ -196,11 +201,13 @@ void CourseScene::InitCourseSetup() {
             gStartEntrySetup.mStartZoom = entryZoom;
             gStartEntrySetup.mTargetZoom = entryZoom;
         }
-        if (coop_campaign()) gStartEntrySetup.mEntryIds[1] = gStartEntrySetup.mEntryIds[0];  // PORT: coop, start together
+        for (s32 i = 1; coop_campaign() && i < PLAYER_SLOTS; i++) gStartEntrySetup.mEntryIds[i] = gStartEntrySetup.mEntryIds[0];  // PORT: coop, start together
         SetSlotEntryById(gStartEntrySetup.mEntryIds[0], 0);
         SetSlotEntryById(gStartEntrySetup.mEntryIds[1], 1);
+        for (s32 i = 2; coop_campaign() && i < coop_players; i++) SetSlotEntryById(gStartEntrySetup.mEntryIds[i], i);  // PORT: coop
         SetSlotPositionAndCopyFlag(0, 0, 0);
         SetSlotPositionAndCopyFlag(1, 0, 0);
+        for (s32 i = 2; coop_campaign() && i < coop_players; i++) SetSlotPositionAndCopyFlag(i, 0, 0);  // PORT: coop
         LoadGroupWhenIdDiffers();
     }
     gVerticalScrollOffsets[0] = 0;
@@ -269,7 +276,7 @@ void CourseScene::InitCourseSetup() {
     ForwardToProjectilePoolNop();
     if ((u8) (gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_SETS_SLOT_POWER) != 0) {
         SetSlotPower(0, 4);
-        SetSlotPower(1, 4);
+        for (s32 i = 1; i < PLAYER_SLOTS; i++) SetSlotPower(i, 4);
     }
     *&gSlotEntryPositions[0] = ComputeEntryPositionAndSetSlotBit(gStartEntrySetup.mEntryIds[0], 0);
     if (gStartEntrySetup.mEntryIds[0] == gStartEntrySetup.mEntryIds[1]) {
@@ -278,9 +285,13 @@ void CourseScene::InitCourseSetup() {
     } else {
         *&gSlotEntryPositions[1] = ComputeEntryPositionAndSetSlotBit(gStartEntrySetup.mEntryIds[1], 1);
     }
+    for (s32 i = 2; coop_campaign() && i < coop_players; i++) {  // PORT: coop, between and just behind the first two: there is ground for sure
+        *&gSlotEntryPositions[i] = *&gSlotEntryPositions[0];
+        gSlotEntryPositions[i].x -= i == 2 ? 0x8000 : 0x14000;
+    }
     Vector slotPosition;
     s32 entrySlot;
-    for (entrySlot = 0; entrySlot < 2; entrySlot++) {
+    for (entrySlot = 0; entrySlot < PLAYER_SLOTS; entrySlot++) {
         s32 zeroVelocity = 0;
         s32 slotPositionX = gSlotEntryPositions[entrySlot].x;
         s32 slotPositionY = gSlotEntryPositions[entrySlot].y;
@@ -323,7 +334,7 @@ void CourseScene::InitCourseSetup() {
     s32 slotIndex;
     Rotation *nullRotation = NULL;
     SlotPlayer *nullSlotPlayer = NULL;
-    for (slotIndex = 0; slotIndex < 2; slotIndex++) {
+    for (slotIndex = 0; slotIndex < PLAYER_SLOTS; slotIndex++) {
         nullSlotPlayer->SetSlotObject(slotIndex);
         if ((slotMask & (1 << slotIndex)) != 0) {
             s32 entranceTypeValue = LookupEntryEntranceTypeValue(gStartEntrySetup.mEntryIds[slotIndex]);
@@ -340,14 +351,14 @@ void CourseScene::InitCourseSetup() {
     if ((u8) (firstSlotFlags & 2) != 0) {
         gSlotFlags[0] = firstSlotFlags & ~2;
         gScreenTransitionHolder.mScreenTransition.mShapeIndex[0] = 9;
-        gScreenTransitionHolder.mScreenTransition.mShapeIndex[1] = 9;
+        for (s32 i = 1; i < PLAYER_SLOTS; i++) gScreenTransitionHolder.mScreenTransition.mShapeIndex[i] = 9;
     } else if ((u8) (firstSlotFlags & 4) != 0) {
         gSlotFlags[0] = firstSlotFlags & ~4;
         gScreenTransitionHolder.mScreenTransition.mShapeIndex[0] = 8;
-        gScreenTransitionHolder.mScreenTransition.mShapeIndex[1] = 8;
+        for (s32 i = 1; i < PLAYER_SLOTS; i++) gScreenTransitionHolder.mScreenTransition.mShapeIndex[i] = 8;
     } else {
         gScreenTransitionHolder.mScreenTransition.mShapeIndex[0] = GetShapeIndexForCharacter(GetSlotCharacter(0));
-        gScreenTransitionHolder.mScreenTransition.mShapeIndex[1] = GetShapeIndexForCharacter(GetSlotCharacter(1));
+        for (s32 i = 1; i < PLAYER_SLOTS; i++) gScreenTransitionHolder.mScreenTransition.mShapeIndex[i] = GetShapeIndexForCharacter(GetSlotCharacter(i));
     }
     ResetZoom(gStartEntrySetup.mStartZoom);
     if (gStartEntrySetup.mStartZoom != gStartEntrySetup.mTargetZoom) {
@@ -355,13 +366,13 @@ void CourseScene::InitCourseSetup() {
         do {
             StartZoomChange(gStartEntrySetup.mTargetZoom, 0x40, zoomSlot, 1);
             zoomSlot++;
-        } while (zoomSlot < 2);
+        } while (zoomSlot < PLAYER_SLOTS);
     }
     gTileMapView->ApplyRectsAndRefreshSlots();
     ClearShakesWrapper2();
     ResetToonTable();
     s32 objectSlot;
-    for (objectSlot = 0; objectSlot < 2; objectSlot++) {
+    for (objectSlot = 0; objectSlot < PLAYER_SLOTS; objectSlot++) {
         SlotPlayer *slotPlayer = GetObjectBySlot(objectSlot);
         if (slotPlayer != NULL) {
             slotPlayer->RefreshSurfaceFlagsAndClearBit();

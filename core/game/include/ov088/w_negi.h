@@ -43,7 +43,7 @@ public:
     /* 588 */ Bounds mRightBounds;
     /* 5f4 */ TileFollower mTileFollower;
     /* 668 */ Vector mPrevPos;
-    /* 678 */ u8 mIsSlotCarried[2];
+    /* 678 */ u8 mIsSlotCarried[PLAYER_PLACES];
     /* 67a */ u8 pad_67a[2];
     /* 67c */ WNegiFn mCurrentFunc;
     /* 684 */ s16 mAnglePerCall;

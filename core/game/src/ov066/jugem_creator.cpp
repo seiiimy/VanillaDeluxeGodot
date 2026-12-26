@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov066/jugem_creator.h"
 #include "main/sound_requests.h"
 #include "ov066/common.h"
@@ -140,8 +141,8 @@ BOOL JugemCreator::AdvanceCreateWhileInRect() {
         } else {
             mSecondChild = FindObjectById<ReactiveObject>(mSecondChildId);
             SlotPlayer *secondPlayer;
-            SlotPlayer *firstPlayer = GetObjectBySlot(0);
-            secondPlayer = GetObjectBySlot(1);
+            SlotPlayer *firstPlayer = (SlotPlayer *) coop_zone_player(0, mRectId);  // PORT: coop
+            secondPlayer = (SlotPlayer *) coop_zone_player(1, mRectId);  // PORT: coop
             if (mCreatePerSlot == 0) {
                 u8 playerMask = 0;
                 if (firstPlayer != NULL) {
@@ -204,9 +205,7 @@ void JugemCreator::RequestEndIfNoPlayerInZone() {
         RequestEndAndAdjustEntry(1);
         return;
     }
-    u8 firstSlotValue = GetObjectBySlot(0)->mContainingRectId;
-    u8 secondSlotValue = GetObjectBySlot(1)->mContainingRectId;
-    if (firstSlotValue != mContainingRectId && secondSlotValue != mContainingRectId) {
+    if (!coop_in_rect(mContainingRectId)) {  // PORT: coop, was one question for each of two
         RequestEndAndAdjustEntry(1);
     }
 }
