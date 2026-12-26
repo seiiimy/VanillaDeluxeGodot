@@ -13,9 +13,11 @@ const PLAIN := "clean"
 ## DS ground -> level and area of the Wii U game with the same kind of ground
 const GROUND := {"nohara": ["1-1", 1], "sabaku": ["2-1", 1], "sabaku_boss": ["2-1", 1], "kaigan": ["3-1", 1], "kaigan2": ["3-1", 1], "kaigan3": ["3-1", 1],
 	"setsugen": ["4-1", 1], "setsugen2": ["4-1", 1], "jungle": ["5-1", 1], "kazan": ["6-1", 1], "kazangake": ["6-1", 1], "kazangake2": ["6-1", 1],
-	"kumo": ["7-1", 1], "kumo2": ["7-1", 1], "koopa_heigen": ["8-1", 1], "koopa_iwa": ["8-1", 1], "yougan": ["8-2", 1], "yougantate": ["8-4", 1],
+	"kumo": ["7-3", 1], "kumo2": ["7-3", 1], "koopa_heigen": ["8-1", 1], "koopa_iwa": ["8-1", 1], "yougan": ["8-2", 1], "yougantate": ["8-4", 1],
 	"chika": ["1-2", 2], "chika2": ["1-2", 2], "chika3": ["1-2", 2], "chika4": ["1-2", 2], "suichu": ["3-2", 2], "dokannaka": ["1-2", 2], "dokansoto": ["1-1", 1],
 	"toride": ["1-21", 1], "toride_boss": ["1-21", 2], "yakata": ["1-23", 1], "yakata2": ["1-23", 1], "yakata_boss": ["1-23", 1], "obakeyasiki": ["4-20", 1]}
+## 7-1 has hardly any walls to learn from. It is only used with files that were read before 1.0.5
+const OLDER := {"7-3": ["7-1", 1]}
 ## DS background -> distant view
 ## The levels of World 1 of the Wii U game name Isiyama_3 and Isiyama_2, those of the other worlds what stands here for them.
 const DISTANCE := {"nohara": "Isiyama_3", "nohara_W1_1": "Isiyama_3", "nohara2": "Isiyama_2", "nohara_VS": "Isiyama_3", "dokansoto": "Isiyama_3", "dokan_W1": "Isiyama_3",
@@ -61,6 +63,9 @@ func open(from: HdCourse, style := "N_wiiu") -> void:
 	var place := from.tileset.get_slice("_M_", 1) if "_M_" in from.tileset else from.tileset
 	var at: Array = GROUND.get(place, [])
 	_example = Ground.of(files, at[0], at[1]) if files != "" and not at.is_empty() else null
+	if _example == null and files != "" and not at.is_empty() and OLDER.has(at[0]):
+		at = OLDER[at[0]]
+		_example = Ground.of(files, at[0], at[1])
 	if _example == null:
 		super.open(from, PLAIN)
 		_open_distance(files)
@@ -135,8 +140,33 @@ func _learn(c: Vector2i) -> void:
 	elif value & 0x400000: _slopes[c] = value & 0xff | 64
 
 
+var _whole := {}               # _solid, and two cells more where the picture of the game ends: the ground goes on there and has no edge
+
+func _go_on(only: Dictionary) -> void:
+	for c: Vector2i in only:
+		if _solid.has(c): _whole[c] = true
+		elif _seen(c): _whole.erase(c)
+	if not only.is_empty(): return
+	_whole = _solid.duplicate()
+	var last: Array = _solid.keys()
+	for ring in 2:
+		var more := []
+		for c: Vector2i in last:
+			for n: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+				if _whole.has(c + n) or _seen(c + n): continue
+				_whole[c + n] = true
+				more.append(c + n)
+		last = more
+
+
+func _seen(c: Vector2i) -> bool:
+	var r := Rect2i(c * 16, Vector2i(16, 16))
+	return course.views.any(func(v: Rect2i) -> bool: return v.intersects(r))
+
+
 func _ground_again(only := {}) -> void:
-	var picked: Dictionary = _example.pick(_solid, _slopes, only)
+	_go_on(only)
+	var picked: Dictionary = _example.pick(_whole, _slopes, only if not only.is_empty() else _solid)
 	if only.is_empty(): _picked = picked
 	else:
 		for c: Vector2i in only:
