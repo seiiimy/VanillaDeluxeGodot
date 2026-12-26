@@ -51,7 +51,7 @@ const TABLES := {"en": {
 	"skin.classic": "Classic", "skin.fire": "Fire", "skin.retro": "Retro", "skin.gold": "Gold",
 	"mode.vanilla": "Vanilla", "mode.deluxe": "Deluxe", "mode.world": "World %d", "mode.new": "NEW!!",
 	"mode.vanilla.info": "Vanilla: the original game.",
-	"mode.deluxe.info": "Deluxe: some Fire Flowers are Ice Flowers, Propeller Mushrooms or Super Acorns. All else is the original.",
+	"mode.deluxe.info": "Deluxe: some Fire Flowers are Ice Flowers, Propeller Mushrooms or Super Acorns.",
 	"mode.deluxe.first": "Deluxe mode: some Fire Flowers are Ice Flowers, Propeller Mushrooms or Super Acorns here. Vanilla has the original ones.",
 	"with.title": "Play Together", "with.online": "Online", "with.versus": "Mario Vs. Luigi", "with.coop": "Co-op", "with.mini": "Minigames",
 	"with.online.info": "With friends on other PCs: Mario Vs. Luigi, co-op and minigames.", "with.versus.info": "For two on this PC, everybody with a view of his own.",

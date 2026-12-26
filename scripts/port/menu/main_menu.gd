@@ -779,7 +779,7 @@ func _build_files() -> void:
 	for i in 2:
 		_p(Rect2(V.x - M - (2 - i) * (w + 16) + 16, 44, w, 62), 0, "", func(d: MenuDraw):
 			d.pill(UiText.t("mode." + GAMES[i]), [Color8(70, 180, 40), Color8(150, 60, 190)][i], Rect2(0, 0, w, 62), 0.48, i == game), _choose_game.bind(i)).sig = ["game", i, i == game]
-	_p(Rect2(M, BAND + 345, V.x - 2 * M, 44), 2, "", func(d: MenuDraw): d.info(UiText.t("mode.%s.info" % GAMES[game]), Rect2(0, 0, V.x - 2 * M, 44))).sig = ["mode", game]
+	_p(Rect2(M, BAND + 341, V.x - 2 * M, 33), 2, "", func(d: MenuDraw): d.info(UiText.t("mode.%s.info" % GAMES[game]), Rect2(0, 0, V.x - 2 * M, 33), 0.4)).sig = ["mode", game]
 	_hints = [["sides", "menu.file"], ["accept", "menu.start"], ["tabs", "menu.which"], ["alt", "menu.erase"], ["alt2", "menu.copy"]]
 
 
