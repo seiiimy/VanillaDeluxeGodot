@@ -63,6 +63,7 @@ const TABLES := {"en": {
 	"online.title": "Play a Friend", "online.create": "Create a Room", "online.join": "Join a Room", "online.versus": "Mario Vs. Luigi", "online.coop": "Co-op",
 	"online.game": "Game", "online.service": "Service",
 	"online.create.help": "Opens a private room. You get a short invitation to send to your friend.", "online.join.help": "For the one who got an invitation.",
+	"online.own": "(Solo cam)", "online.own.help": "Each player's camera follows their own character.",
 	"online.versus.help": "Race a friend to the Big Stars!", "online.coop.help": "Play the adventure together.",
 	"online.minigames": "Minigames", "online.minigames.help": "26 minigames for 2 to 4 friends.",
 	"online.service.help": "The service that brings you together.",

@@ -30,7 +30,7 @@ static bool text_of(const char *settings, const char *key, char *out, size_t siz
 }
 
 // Every PC starts the same game: a fixed clock, the settings of the host, and an empty save memory, for the campaign with
-// the host's file in it. Mario vs. Luigi: only the view differs. Campaign: one picture for all, nothing differs.
+// the host's file in it. Mario vs. Luigi: only the view differs. Campaign shares a view unless the host selects individual cameras.
 static int prepare(const char *settings) {
     if (!hw_rom) return 1;
     static uint8_t blank[0x2000];
@@ -60,6 +60,10 @@ static int prepare(const char *settings) {
     if (campaign) {
         CoopSession together = {COOP_CAMPAIGN, 2, 0, COOP_START_MAP, 1, 0, {}, {}};
         together.rules.deluxe = strstr(settings, "\"deluxe\":true") != nullptr;
+        if (strstr(settings, "\"own_camera\":true")) {
+            together.rules.camera = COOP_CAMERA_OWN;
+            together.view = net_own_place();
+        }
         net::net_ahead_versus(false);
         if (core_start(0, 0, goes_on ? CORE_START_CONTINUE : CORE_START_NEW)) return 6;
         return coop_start(&together) ? 5 : 0;
