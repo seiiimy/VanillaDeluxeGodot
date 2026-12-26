@@ -1,0 +1,215 @@
+extends Node
+## Local opt-in release verification. Explicit failures work even when Godot
+## removes assertions from a release template. Normal game files are untouched.
+const OUTPUT := "user://vd-checks/result.json"
+const FIRST_VIDEO := "d1a7f2e787628ec5013b3977201ed5865185008aafabd4f635ac7b97d0f2ff8f"
+const COUNTS := [9,10,10,11,11,12,11,12]
+var report := {"status":"running","checks":[],"courses":[],"failures":[]}
+var start_ms := 0
+
+func flush() -> void:
+	report["elapsed_ms"]=Time.get_ticks_msec()-start_ms
+	var f:=FileAccess.open(OUTPUT+".part",FileAccess.WRITE)
+	if not f:
+		printerr("Cannot record verification result")
+		get_tree().quit(2)
+		return
+	f.store_string(JSON.stringify(report,"\t")+"\n")
+	f.close()
+	if DirAccess.rename_absolute(ProjectSettings.globalize_path(OUTPUT+".part"),ProjectSettings.globalize_path(OUTPUT))!=OK:
+		printerr("Cannot commit verification result")
+		get_tree().quit(2)
+
+func check(value:bool,label:String) -> bool:
+	if value:
+		report.checks.append(label)
+	else:
+		report.failures.append(label)
+		printerr("VD CHECK FAILED ",label)
+	flush()
+	return value
+
+func finish() -> void:
+	var ok:bool=report.failures.is_empty() and report.courses.size()==86
+	report.status="pass" if ok else "fail"
+	flush()
+	print("VD104 CHECK ",report.status," ",report.courses.size()," openings ",report.failures.size()," failures")
+	get_tree().quit(0 if ok else 1)
+
+func sha(data:PackedByteArray) -> String:
+	var h:=HashingContext.new()
+	h.start(HashingContext.HASH_SHA256)
+	h.update(data)
+	return h.finish().hex_encode()
+
+func controls(i:int) -> int:
+	var a:bool=(i>=130 and i<=140) or (i>=200 and i<=211) or (i>=365 and i<=385) or (i>=700 and i<=727)
+	return (1 if a else 0) | (16 if i>=300 else 0)
+
+# A new cartridge already has three identical empty slots. Mark all three
+# with different scores in the private test file before testing a reset.
+func slot_fixture(data:PackedByteArray) -> PackedByteArray:
+	var chip:=data.duplicate()
+	for half in [0,4096]:
+		for slot in 3:
+			var start:int=half+256+slot*640
+			chip.encode_u32(start+10+4,1)
+			chip.encode_u32(start+10+20,(slot+1)*1000)
+			var sum16:=0
+			for i in range(start+2,start+10): sum16+=chip[i]
+			for i in range(start+10,start+594):
+				sum16=(((sum16<<1)|(sum16>>15))^chip[i])&65535
+			chip.encode_u16(start,sum16)
+	return chip
+
+func player_check(scene,rom:String) -> bool:
+	if not check(ClassDB.class_exists(&"VDConsole"),"native extension"): return false
+	var source:=FileAccess.get_file_as_bytes(rom)
+	if not check(scene._valid(source) and not scene._valid(PackedByteArray([0])),"cartridge check"): return false
+	for f in [scene.save_path,scene.save_path+".bak",scene.cartridge_path]:
+		if not f.begins_with("user://vd-checks/"): return false
+		if FileAccess.file_exists(f):
+			if DirAccess.remove_absolute(ProjectSettings.globalize_path(f))!=OK: return false
+	scene._select(rom)
+	if not check(scene.active_file==scene.cartridge_path and not scene.play.disabled,"local import"): return false
+	source.clear()
+	scene.mobile=true
+	scene._start(1)
+	if not check(scene.running,"fresh campaign"): return false
+	scene._layout()
+	scene._pointer(1,scene.pad+Vector2(scene.radius,0),true,true)
+	scene._pointer(2,scene.controls[1024][0],true,true)
+	scene._pointer(3,scene.controls[1][0],true,true)
+	check(scene._bits()==1041,"simultaneous direction run jump")
+	for index in [1,2,3]: scene._pointer(index,Vector2.ZERO,false,false)
+	check(scene._bits()==0,"release all fingers")
+	for swapped in [false,true]:
+		if swapped: scene._pointer(6,scene.change.get_center(),true,true)
+		scene._pointer(5,scene.views[1].get_center(),true,true)
+		check(scene.swapped==swapped and scene.touch.distance_to(Vector2i(128,96))<=2,"stylus swapped "+str(swapped))
+		scene._pointer(5,Vector2.ZERO,false,false)
+	scene._pointer(6,scene.change.get_center(),true,true)
+	scene._pause(true)
+	scene._process(0.3)
+	check(scene.tick==0,"no steps on pause")
+	scene._pause(false)
+	var count:=0
+	var peak:=0.0
+	for i in 800:
+		scene.tap|=controls(i)
+		scene._process(scene.FRAME)
+		if not scene.running or scene.tick!=i+1:
+			check(false,"step "+str(i+1))
+			return false
+		var sound:PackedVector2Array=scene.game.sound()
+		count+=sound.size()
+		for stereo in sound:
+			peak=maxf(peak,maxf(absf(stereo.x),absf(stereo.y)))
+		if i%12==0: await get_tree().process_frame
+	var s:Dictionary=JSON.parse_string(scene.game.state())
+	var digest:=sha(scene.game.image())
+	report["opening"]={"video":digest,"samples":count,"peak":roundi(peak*32768.0),"time":s.time}
+	check(scene.texture.get_width()==256 and scene.texture.get_height()==384 and digest==FIRST_VIDEO,"both screens and texture")
+	check(count==437503 and roundi(peak*32768.0)==26493,"audio samples and peak")
+	check(s.kind==3 and s.players.size()==1 and s.players[0].x==1212400 and s.time==1624416,"movement and jump")
+	scene._notification(MainLoop.NOTIFICATION_APPLICATION_PAUSED)
+	check(scene.paused and scene._save(),"background pause and save")
+	var saved:PackedByteArray=scene.game.save_data()
+	check(saved.size()==8192 and FileAccess.get_file_as_bytes(scene.save_path)==saved,"save bytes")
+	scene._stop()
+	if not check(not scene.running and scene.menu.visible,"return to menu"): return false
+	scene.character.select(1)
+	scene.powers.button_pressed=true
+	scene._start(0)
+	if not check(scene.running and scene.game.save_data()==saved,"resume from disk"): return false
+	for i in 120:
+		scene._process(scene.FRAME)
+		if i%12==0: await get_tree().process_frame
+	s=JSON.parse_string(scene.game.state())
+	check(s.kind==9 and s.character==1,"Luigi on map with Deluxe selected")
+	scene._stop()
+	var marked:=slot_fixture(saved)
+	if not scene._replace(scene.save_path,marked): return false
+	for slot in [1,2,0]:
+		var before:=FileAccess.get_file_as_bytes(scene.save_path)
+		scene.slot.select(slot)
+		scene._start(1)
+		if not check(scene.running,"start slot "+str(slot+1)): return false
+		for i in 120:
+			scene._process(scene.FRAME)
+			if i%12==0: await get_tree().process_frame
+		scene._stop()
+		var after:=FileAccess.get_file_as_bytes(scene.save_path)
+		var isolated:bool=after.size()==8192 and after!=before
+		for half in [0,4096]:
+			for j in 3:
+				var pos:int=half+256+j*640
+				var expected:PackedByteArray=saved if slot==j else before
+				isolated=isolated and after.slice(pos,pos+594)==expected.slice(pos,pos+594)
+		check(isolated,"reset only slot "+str(slot+1))
+		check(FileAccess.file_exists(scene.save_path+".bak") and FileAccess.get_file_as_bytes(scene.save_path+".bak").size()==8192,"backup slot "+str(slot+1))
+	var good:=FileAccess.get_file_as_bytes(scene.save_path)
+	var short_save:=FileAccess.open(scene.save_path,FileAccess.WRITE)
+	short_save.store_8(0)
+	short_save.close()
+	scene._start(0)
+	check(not scene.running and FileAccess.get_file_as_bytes(scene.save_path).size()==1,"refuse truncated save without overwrite")
+	if not scene._replace(scene.save_path,good): return false
+	scene._start(2)
+	if not check(scene.running,"minigame entry"): return false
+	for i in 180:
+		scene._process(scene.FRAME)
+		if i%12==0: await get_tree().process_frame
+	s=JSON.parse_string(scene.game.state())
+	check(s.kind==385,"minigame menu")
+	scene._stop()
+	return true
+
+func run(scene,rom:String) -> void:
+	start_ms=Time.get_ticks_msec()
+	report["platform"]=OS.get_name()
+	report["arch"]=Engine.get_architecture_name()
+	report["version"]=ProjectSettings.get_setting("application/config/version")
+	report["engine"]=Engine.get_version_info().string
+	flush()
+	var ok:bool=await player_check(scene,rom)
+	if not ok:
+		check(false,"player sequence interrupted")
+		finish()
+		return
+	var table:Array=JSON.parse_string(FileAccess.get_file_as_string("res://windows-courses.json"))
+	if not check(table.size()==86,"all courses present"):
+		finish()
+		return
+	var cart:=FileAccess.get_file_as_bytes(rom)
+	var game:RefCounted=ClassDB.instantiate(&"VDConsole")
+	var n:=0
+	for w in 8:
+		for j in COUNTS[w]:
+			var expected:Dictionary=table[n]
+			n+=1
+			if expected.world!=w+1 or expected.index!=j or not game.boot(cart,PackedByteArray()) or not game.start(0,0,1) or not game.check_course(w,j):
+				check(false,"load course %d-%d " % [w+1,j]+game.last_error())
+				game.stop()
+				finish()
+				return
+			var samples:=0
+			for i in 760:
+				if not game.step(controls(i),-1,-1):
+					check(false,"course %d-%d frame %d " % [w+1,j,i]+game.last_error())
+					game.stop()
+					finish()
+					return
+				samples+=game.sound().size()
+				if i%24==0: await get_tree().process_frame
+			var state:Dictionary=JSON.parse_string(game.state())
+			var video:=sha(game.image())
+			var match_state:bool=state.kind==3 and state.players.size()==1 and state.players[0].x==expected.x and state.players[0].y==expected.y and state.time==expected.time and state.turn==expected.turn
+			var passed:bool=match_state and video==expected.video and samples==expected.samples
+			report.courses.append({"world":w+1,"index":j,"video":video,"samples":samples,"pass":passed,"state":state if not passed else null})
+			if not passed: check(false,"course %d-%d parity" % [w+1,j])
+			game.stop()
+			flush()
+			await get_tree().process_frame
+		print("VD104 CHECK world ",w+1," complete ",n)
+	finish()

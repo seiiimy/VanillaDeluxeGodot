@@ -49,7 +49,7 @@ struct w2c_host {
     Mutex mutex;
     Fiber fibers[MAX_FIBERS];
     u32 current, audio;
-    int started, frames;
+    int started, frames, check_lead_in;
     char error[1024];
 };
 static u8 *memory(Console *c) { return w2c_vd_memory(&c->v)->data; }
@@ -187,7 +187,11 @@ void console_destroy(Console *c) {
 }
 const char *console_error(Console *c) { return c ? c->error : "Console allocation failed"; }
 int console_boot(Console *c,const void *rom,int size,const void *save,int bytes) {
-    if (!c || c->error[0] || c->started || size!=33554432 || (bytes && bytes!=8192)) return 0;
+    if (!c || c->error[0] || c->started || !rom || (bytes && bytes!=8192)) return 0;
+    // The tagged importer's normalized iQue cartridge has a VDX1 directory
+    // appended to the original file. Keep allocations bounded on phones.
+    if (size!=33554432 && (size<16777216 || size>100663296 ||
+            memcmp((const char *)rom+0x1f8,"VDX1",4))) return 0;
     GUARD(c)
     // Advance RTC time from hardware ticks, using the same baseline as the
     // uninterrupted campaign recording. Avoid platform-dependent RNG seeds.
@@ -212,9 +216,26 @@ int console_start(Console *c,int file,int character,int mode) {
     memcpy(memory(c),memory(c)+*w2c_vd_hw_low_memory(&c->v),0x8040);
     return 1;
 }
+int console_check_course(Console *c,int world,int course) {
+    static const int counts[8]={9,10,10,11,11,12,11,12};
+    if (!c || !c->started || c->error[0] || world<0 || world>=8 || course<0 || course>=counts[world]) return 0;
+    GUARD(c)
+    if (w2c_vd_state_turn(&c->v)!=0) return 0;
+    // Same course selector as the Windows offline test. The first stage
+    // follows the normal map entry so the verifier checks both routes.
+    if (world || course) {
+        int32_t choice[5]={world,course,0,-1,-1};
+        memcpy(memory(c)+*w2c_vd_hw_level_override(&c->v),choice,sizeof choice);
+    }
+    // Skip the same 554 raster passes as the independent sweep. Never
+    // suppress captured displays, which the console itself reads back.
+    c->check_lead_in=555;
+    return 1;
+}
 int console_step(Console *c,int pad,int x,int y) {
     if (!c || !c->started || c->error[0]) return 0;
     GUARD(c)
+    if (c->check_lead_in) memory(c)[*w2c_vd_hw_no_draw(&c->v)] = --c->check_lead_in != 0;
     w2c_vd_hw_step(&c->v,pad,x,y);
     c->frames = w2c_vd_snd_ready(&c->v);
     if (c->frames < 0 || c->frames > 4096) { fail(c,"Invalid audio buffer length"); return 0; }

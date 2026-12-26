@@ -25,7 +25,7 @@ shim = work / "replay.c"
 shim.write_text('''#include "vd.h"
 void skip_raster(w2c_vd *v) { w2c_vd_memory(v)->data[*w2c_vd_hw_no_draw(v)] = 1; }
 ''')
-dll = work / "replay.dll"
+dll = work / ("replay-" + hashlib.sha256((base / "game.wasm").read_bytes()).hexdigest()[:12] + ".dll")
 names = ["console_"+s for s in "new destroy boot start step state error save".split()]+["skip_raster"]
 subprocess.run([tool("clang"), "-O2", "-fuse-ld=lld", "-shared", "-I"+str(src), "-I"+str(wabt/"include"),
                 "-DWASM_RT_USE_MMAP=0","-DWASM_RT_MEMCHECK_BOUNDS_CHECK=1","-DWASM_RT_STACK_DEPTH_COUNT=1",

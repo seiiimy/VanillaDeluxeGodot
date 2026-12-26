@@ -2,6 +2,7 @@ extends Control
 ## Native 1.0.4 console. All files live in this application's sandbox.
 const CARTRIDGE := "user://cartridge.nds"
 const SAVE := "user://campaign.sav"
+const Versions = preload("res://rom_versions.gd")
 const HASH := "a22713711b5cd58dfbafc9688dadea66c59888ce"
 const FRAME := 547.06/32728.5
 const INK := Color("#0d172a")
@@ -51,6 +52,10 @@ var font: Font
 var dim := Color("#a2bad6")
 var save_failed := false
 var fresh := Button.new()
+
+var save_path := SAVE
+var cartridge_path := CARTRIDGE
+var verifying := false
 
 func _ready() -> void:
 	font = ThemeDB.fallback_font
@@ -130,7 +135,7 @@ func _ready() -> void:
 	picker.file_mode = FileDialog.FILE_MODE_OPEN_FILE
 	picker.access = FileDialog.ACCESS_FILESYSTEM
 	picker.filters = PackedStringArray(["*.nds ; Nintendo DS"])
-	picker.title = "Choose your USA game file"
+	picker.title = "Choose your USA or iQue game file"
 	picker.use_native_dialog = true
 	picker.file_selected.connect(_select)
 	add_child(picker)
@@ -143,7 +148,29 @@ func _ready() -> void:
 	add_child(audio)
 	resized.connect(_layout)
 	menu.resized.connect(_layout)
-	if FileAccess.file_exists(CARTRIDGE): active_file=CARTRIDGE
+	# The verifier needs an explicit launch request and isolated private files.
+	# It never uses or replaces normal cartridge data or saves.
+	var args := OS.get_cmdline_user_args()
+	var request := "user://vd-checks/request.txt"
+	var check_rom := ""
+	if args.size()==2 and args[0]=="--verify-vd104" and not OS.has_feature("mobile"):
+		check_rom=args[1]
+	elif FileAccess.file_exists(request) and FileAccess.get_file_as_string(request).strip_edges()=="verify-vd104":
+		if DirAccess.remove_absolute(ProjectSettings.globalize_path(request))==OK:
+			check_rom="user://vd-checks/fixture.nds"
+	if check_rom!="":
+		verifying=true
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://vd-checks"))
+		save_path="user://vd-checks/test.sav"
+		cartridge_path="user://vd-checks/import.nds"
+		audio.volume_db=-100.0
+		set_process(false)
+		set_process_input(false)
+		var checks=preload("res://validate_port.gd").new()
+		add_child(checks)
+		checks.run.call_deferred(self,check_rom)
+		return
+	if FileAccess.file_exists(cartridge_path): active_file=cartridge_path
 	if OS.has_feature("ios") and active_file=="": _find_ios()
 	_refresh()
 	_layout()
@@ -155,7 +182,7 @@ func _refresh(note := "") -> void:
 	fresh.disabled = play.disabled
 	if not valid: message.text="The native game library could not be loaded."
 	elif note!="": message.text=note
-	elif active_file=="": message.text="Choose your own USA .nds file to begin. It stays on this device."
+	elif active_file=="": message.text="Choose your own USA or iQue .nds file to begin. It stays on this device."
 	elif mobile: message.text="Tap the lower screen for touch controls. Use the top bar to pause or swap screens."
 	else: message.text="Arrows to move   ·   Z to jump   ·   Shift to run\nEnter to start   ·   Tab to swap   ·   Esc to pause"
 	if play.disabled: choose.grab_focus()
@@ -179,6 +206,27 @@ func _valid(data: PackedByteArray) -> bool:
 	sha.update(data)
 	return sha.finish().hex_encode()==HASH
 
+# Keep the original in app storage. A converted copy only lives in memory
+# during a session and can always be regenerated from the selected file.
+var converted := PackedByteArray()
+var converted_sha := ""
+
+func _prepare(data:PackedByteArray) -> PackedByteArray:
+	if _valid(data): return data
+	if data.size()<16777216 or data.size()>67108864 or data.decode_u16(0x15c)!=0xcf56:
+		return PackedByteArray()
+	if data.slice(12,16).get_string_from_ascii()!="A2DC": return PackedByteArray()
+	var hash_ctx := HashingContext.new()
+	hash_ctx.start(HashingContext.HASH_SHA256)
+	hash_ctx.update(data)
+	var digest := hash_ctx.finish().hex_encode()
+	if digest==converted_sha: return converted
+	var result:Dictionary = Versions.to_usa(data)
+	if not result.ok or result.bytes.size()>100663296: return PackedByteArray()
+	converted_sha=digest
+	converted=result.bytes
+	return converted
+
 func _replace(path: String,data: PackedByteArray) -> bool:
 	var tmp := path+".tmp"
 	var file := FileAccess.open(tmp,FileAccess.WRITE)
@@ -189,35 +237,38 @@ func _replace(path: String,data: PackedByteArray) -> bool:
 	file.close()
 	if not ok: return false
 	var dir := DirAccess.open("user://")
-	if path==SAVE and dir.file_exists(path) and dir.copy(path,path+".bak")!=OK: return false
+	if path==save_path and dir.file_exists(path) and dir.copy(path,path+".bak")!=OK: return false
 	return dir.rename(tmp,path)==OK
 
 func _select(path: String) -> void:
 	var file := FileAccess.open(path,FileAccess.READ)
-	if not file or file.get_length()!=33554432:
-		_refresh("Choose a clean 32 MiB USA .nds file.")
+	if not file or file.get_length()<16777216 or file.get_length()>67108864:
+		_refresh("Choose a USA or iQue .nds file.")
 		return
 	var data := file.get_buffer(file.get_length())
 	file.close()
-	if not _valid(data):
-		_refresh("That file does not match the supported USA cartridge.")
+	if _prepare(data).is_empty():
+		_refresh("Select an unmodified USA or supported iQue cartridge.")
 		return
-	if path!=CARTRIDGE and not _replace(CARTRIDGE,data):
+	if path!=cartridge_path and not _replace(cartridge_path,data):
 		_refresh("Could not copy the game into local storage.")
 		return
-	active_file=CARTRIDGE
-	_refresh("Game file verified. Choose a save file to play.")
+	if data.slice(12,16).get_string_from_ascii()=="A2DE":
+		converted=PackedByteArray()
+		converted_sha=""
+	active_file=cartridge_path
+	_refresh("Game file imported. Choose a save file to play.")
 
 func _start(mode: int) -> void:
 	if running or active_file=="" or not ClassDB.class_exists(&"VDConsole"): return
-	var data := FileAccess.get_file_as_bytes(active_file)
-	if not _valid(data):
+	var data := _prepare(FileAccess.get_file_as_bytes(active_file))
+	if data.is_empty():
 		active_file=""
-		_refresh("Choose a clean USA cartridge to continue.")
+		_refresh("Choose a clean USA or iQue cartridge to continue.")
 		return
 	saved = PackedByteArray()
-	if FileAccess.file_exists(SAVE):
-		saved = FileAccess.get_file_as_bytes(SAVE)
+	if FileAccess.file_exists(save_path):
+		saved = FileAccess.get_file_as_bytes(save_path)
 		if saved.size()!=8192:
 			_refresh("The save file is damaged. The original and backup have been kept.")
 			return
@@ -246,7 +297,7 @@ func _save() -> bool:
 	if not running: return true
 	var data: PackedByteArray=game.save_data()
 	if data==saved: return true
-	save_failed = data.size()!=8192 or not _replace(SAVE,data)
+	save_failed = data.size()!=8192 or not _replace(save_path,data)
 	if save_failed: return false
 	saved=data
 	return true
@@ -415,6 +466,9 @@ func _input(e: InputEvent) -> void:
 func _bits() -> int:
 	var bits := tap
 	tap=0
+	if verifying:
+		for point: Vector2 in fingers.values(): bits|=_hit(point)
+		return bits
 	for key: int in KEYS:
 		if Input.is_key_pressed(key): bits|=KEYS[key]
 	for id in Input.get_connected_joypads():

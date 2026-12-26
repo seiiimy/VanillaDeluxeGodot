@@ -56,7 +56,20 @@ def stage(team, linux=False):
     (STAGE / "project.godot").write_text(PROJECT)
     (STAGE / "main.tscn").write_text('[gd_scene load_steps=2 format=3]\n[ext_resource type="Script" path="res://player.gd" id="1"]\n[node name="VanillaDeluxe" type="Control"]\nanchors_preset=15\nanchor_right=1.0\nanchor_bottom=1.0\nscript=ExtResource("1")\n')
     shutil.copyfile(HERE / "icon.svg",STAGE/"icon.svg")
-    shutil.copyfile(HERE / "player.gd",STAGE/"player.gd")
+    for file in ("player.gd","validate_port.gd","windows-courses.json"):
+        shutil.copyfile(HERE/file, STAGE/file)
+    # Use the tagged project's cartridge importer. RomStore also depends on
+    # the original Windows frontend, so stage only the table the importer reads.
+    store = (ROOT/"scripts/port/rom_store.gd").read_text(encoding="utf-8")
+    table = re.search(r"(?ms)^const OV0_TABLES := \{.*?^\}",store).group()
+    versions = (ROOT/"scripts/ui/data/rom_versions.gd").read_text(encoding="utf-8")
+    versions = versions.replace("RomStore.OV0_TABLES","OV0_TABLES")
+    versions = versions.replace("class_name RomVersions", "extends RefCounted\nconst NdsRom = preload(\"res://nds_rom.gd\")\n"+table)
+    (STAGE/"rom_versions.gd").write_text(versions, encoding="utf-8")
+    reader = (ROOT/"scripts/port/nds_rom.gd").read_text(encoding="utf-8")
+    (STAGE/"nds_rom.gd").write_text(reader.replace("class_name NdsRom",""), encoding="utf-8")
+    (STAGE/"data").mkdir(exist_ok=True)
+    shutil.copyfile(ROOT/"data/ds_names.json",STAGE/"data/ds_names.json")
     for folder,original,dest in [("windows","vd.dll","vd.dll"),("android-arm64","libvd.so","libvd.arm64.so"),
                                 ("android-x64","libvd.so","libvd.x86_64.so")]:
         shutil.copyfile(CORE / folder / original,lib / dest)
@@ -77,6 +90,11 @@ def stage(team, linux=False):
         shutil.copyfile(CORE/"linux-x64/libvd.so",lib/"libvd.so")
         extension += 'linux.x86_64 = "res://bin/libvd.so"\n'
     (STAGE / "vd.gdextension").write_text(extension)
+    # Register the extension at startup on the first import too. Late
+    # registration during the initial scan crashed the 4.8 Windows editor.
+    cache=STAGE/".godot"
+    cache.mkdir(exist_ok=True)
+    (cache/"extension_list.cfg").write_text("res://vd.gdextension\n", newline="\n")
     (STAGE / "export_presets.cfg").write_text(presets("Vanilla Deluxe","org.vanilladeluxe.campaign",team or "LOCALTEAM0"))
 
 
@@ -107,13 +125,18 @@ def main():
             copy_ref=re.search(r'(?m)^\s*(\w+) = \{isa = PBXBuildFile; fileRef = '+ref+r'; [^\n]*CodeSignOnCopy',text)
             if copy_ref:
                 text=re.sub(r"(?m)^[ \t]*"+copy_ref[1]+r"(?:,| = .*?)$","",text)
-            text=text.replace("-Wl,-U,_vd_init","-Wl,-u,_vd_init")
+            text=text.replace("-Wl,-U,_vd_init","-Wl,-u,_vd_init -Wl,-export_dynamic")
             if not team:
                 text=re.sub(r"(?m)^[ \t]*(?:DevelopmentTeam|DEVELOPMENT_TEAM) = LOCALTEAM0;\n","",text)
                 opts=out/"VD104/export_options.plist"
                 opts.write_text(opts.read_text().replace("LOCALTEAM0",""),newline="\n")
             proj.write_text(text,newline="\n")
             simulator=(HERE/"simulator.command").read_text().replace("VDTrial","VD104").replace("Trial.nds","Game.nds")
+            simulator=simulator.replace('cd "$(dirname "$0")"', 'cd "$(dirname "$0")"\nbash ./prepare-simulator.command')
+            simulator=simulator.replace('ARCHS="$(uname -m)"', 'ARCHS=arm64 ENABLE_DEBUG_DYLIB=NO')
+            prep=out/"prepare-simulator.command"
+            prep.write_text((HERE/prep.name).read_text(),newline="\n")
+            prep.chmod(0o755)
             launcher=out/"simulator.command"
             launcher.write_text(simulator,newline="\n")
             launcher.chmod(0o755)

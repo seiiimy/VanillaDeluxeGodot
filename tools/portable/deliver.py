@@ -100,6 +100,11 @@ def deliver(dest,qa):
         folder="sim-arm64" if part.get("SupportedPlatformVariant")=="simulator" else "ios-arm64"
         a=(core/part["LibraryIdentifier"]/part["LibraryPath"]).read_bytes()
         assert a==(CORE/folder/"libvd.a").read_bytes() and b"_vd_init\0" in a
+    assert (ios/"prepare-simulator.command").is_file()
+    assert "prepare-simulator.command" in (ios/"simulator.command").read_text()
+    # The 4.8 engine simulator archive can be Intel-only despite its plist.
+    # The Mac runner must check the actual object code before invoking Xcode.
+    assert "lipo -verify_arch arm64" in (ios/"prepare-simulator.command").read_text()
     zip_path=dest/(prefix+"-iOS-Xcode.zip")
     with ZipFile(zip_path,"w",compression=ZIP_DEFLATED,compresslevel=1) as z:
         for p in sorted(ios.rglob("*")):
@@ -112,6 +117,8 @@ def deliver(dest,qa):
         verify_macho(probe.read_bytes())
         (dest/"Checks").mkdir(exist_ok=True)
         shutil.copyfile(probe,dest/"Checks/native-mac")
+        for item in ["windows-courses.json","check_results.py"]:
+            shutil.copyfile(HERE/item,dest/"Checks"/item)
         (dest/"Check-Apple.command").write_text((HERE/"Check-Apple.command").read_text(),newline="\n")
 
 

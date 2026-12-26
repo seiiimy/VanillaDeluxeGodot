@@ -28,6 +28,9 @@ void boot(void *self,const void *const *args,Var &ret) {
 void start(void *self,const void *const *args,Var &ret) {
     ret = Var::boolean(console_start(((Game *)self)->c,to_int(args[0]),to_int(args[1]),to_int(args[2])));
 }
+void check_course(void *self,const void *const *args,Var &ret) {
+    ret = Var::boolean(console_check_course(((Game *)self)->c,to_int(args[0]),to_int(args[1])));
+}
 void step(void *self,const void *const *args,Var &ret) {
     ret = Var::boolean(console_step(((Game *)self)->c,to_int(args[0]),to_int(args[1]),to_int(args[2])));
 }
@@ -78,6 +81,7 @@ constexpr auto text = GDEXTENSION_VARIANT_TYPE_STRING;
 const MethodDef methods[] = {
     {"boot",boot,2,{bytes,bytes},boolean},
     {"start",start,3,{integer,integer,integer},boolean},
+    {"check_course",check_course,2,{integer,integer},boolean},
     {"step",step,3,{integer,integer,integer},boolean},
     {"image",image,0,{},bytes},
     {"sound",sound,0,{},GDEXTENSION_VARIANT_TYPE_PACKED_VECTOR2_ARRAY},

@@ -14,7 +14,9 @@ common=(-O2 -fPIC -fvisibility=hidden -fno-strict-aliasing -DWASM_RT_USE_MMAP=0
 for src in "$base"/native/vd_*.c "$rt"/wasm-rt-{impl,mem-impl}.c portable/console.c ext/gd.cpp portable/bridge.cpp; do
   name=$(basename "$src")
   obj="$out/$(basename "$name" | cut -d. -f1).o"
-  if [[ "$obj" -nt "$src" && "$obj" -nt "$base/native/vd.h" && "$obj" -nt "$base/native/vd-impl.h" && "$obj" -nt portable/console.h ]]; then continue; fi
+  if [[ "$obj" -nt "$src" && "$obj" -nt "$base/native/vd.h" && "$obj" -nt "$base/native/vd-impl.h" ]]; then
+    if [[ "$name" != console.c && "$name" != bridge.cpp ]] || [[ "$obj" -nt portable/console.h ]]; then continue; fi
+  fi
   echo "$name"
   if [[ "$src" == *.cpp ]]; then
     g++ -std=c++17 -fno-rtti -fno-exceptions "${common[@]}" -c "$src" -o "$obj"
