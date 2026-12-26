@@ -115,7 +115,7 @@ u32 ScreenTransition::IsAnySlotNotFadingIn() {
     s32 i;
 
     anyNotBusy = 0;
-    for (i = 0; i < PLAYER_SLOTS; i++) {
+    for (i = 0; i < 2; i++) {
         anyNotBusy |= (mLevelFlags[i] & SCREEN_TRANSITION_FLAG_FADE_IN_BUSY) == 0;
     }
     return anyNotBusy;
@@ -126,7 +126,7 @@ u32 ScreenTransition::IsAnySlotNotFadingOut() {
     s32 i;
 
     anyNotBusy = 0;
-    for (i = 0; i < PLAYER_SLOTS; i++) {
+    for (i = 0; i < 2; i++) {
         anyNotBusy |= (mLevelFlags[i] & SCREEN_TRANSITION_FLAG_FADE_OUT_BUSY) == 0;
     }
     return anyNotBusy;

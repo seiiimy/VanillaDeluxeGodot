@@ -769,7 +769,7 @@ func _styles_flow() -> void:
 	# Looking for another DS
 	game.d.kind = 6
 	game.d.search = true
-	await _hold_frames(1.6)
+	await _until(func(): return not app.stack.is_empty(), 8000)
 	ok(app.top() is MainMenu and _menu().state == MainMenu.S.WITH, "while the DS menu looks for somebody, the ways to play together are offered")
 	pad(JOY_BUTTON_B)
 	ok(app.stack.is_empty(), "Back returns to the DS menu")
