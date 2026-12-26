@@ -35,6 +35,7 @@ var row := 0
 var skin := 0
 var file := 0
 var pieces: Array[Dictionary] = []
+var _slide_counts := {}
 var gone: Array[Dictionary] = []        # pieces of the last screen, sliding out
 var files: Array[Dictionary] = []
 var _gone_at := -9.0
@@ -45,8 +46,8 @@ var _born := {}             # key -> time a "pop" piece appeared
 var _header := ""
 var _hints: Array = []
 var _live := {}             # name -> 3D viewport
-var _old := Node2D.new()         # parts of the last screen
-var _new := Node2D.new()
+var _old: Node2D         # parts of the last screen
+var _new: Node2D
 var _logo: Array[TextureRect] = []       # shadow and logo of the title
 var _snd: PortSound
 var _playing := ""
@@ -77,6 +78,8 @@ static func controls() -> MainMenu:
 
 
 func build() -> void:
+	_old = Node2D.new()
+	_new = Node2D.new()
 	for n in [_old, _new]:
 		add_child(n)
 	move_child(face_part, -1)
@@ -133,9 +136,8 @@ func _load_files() -> void:
 ## `anim`: "sel", "spin", "bob", "bob2", "pop", "pulse", "char", "tag" or "". `draw` gets a MenuDraw with (0, 0) at r's corner.
 ## `act`: called on a click. `hover`: called when the mouse comes over it.
 func _p(r: Rect2, slide: int, anim: String, draw: Callable, act := Callable(), hover := Callable(), key := "") -> Dictionary:
-	var n := 0
-	for q in pieces:
-		n += 1 if q.slide == slide else 0
+	var n: int = _slide_counts.get(slide, 0)
+	_slide_counts[slide] = n + 1
 	var p := {"r": Rect2(r.position + Vector2(0, y0()), r.size), "slide": slide, "anim": anim, "draw": draw, "act": act, "hover": hover, "key": key, "n": n, "live": false, "watch": Callable(), "part": null, "sig": null}
 	pieces.append(p)
 	return p
@@ -164,6 +166,7 @@ func _show(s: int, animate := true) -> void:
 
 ## The pieces of the screen that is shown now.
 func _fill() -> void:
+	_slide_counts.clear()
 	_hints = []
 	_header = ""
 	match state:
@@ -954,7 +957,8 @@ func _list(count: int, draw: Callable, click: Callable, key: Callable, watch := 
 			p.watch = watch.bind(n)
 		elif n != row:
 			p.sig = ["row", cat, n, key.call(n)]
-		p.act = func(): click.call(n, _last_mouse.x / k - p.r.position.x, w - 28)
+		var left: float = p.r.position.x
+		p.act = func(): click.call(n, _last_mouse.x / k - left, w - 28)
 	if top > 0:
 		_p(Rect2(x + w / 2.0 - 20, BAND - 20, 40, 22), 0, "bob", func(d: MenuDraw): d.triangle(Vector2(20, 11), 12, Vector2.UP, MenuDraw.YELLOW, Color8(80, 50, 0)))
 	if top + ROWS < count:
