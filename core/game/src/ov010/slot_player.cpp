@@ -3264,7 +3264,7 @@ BOOL SlotPlayer::AdvanceGoalPole(s32 funcArgument) {
                             gViewScrollMode = 2;
                             gFocusCenterX = mPos.x - 0x80000;
                             gFocusCenterY = -mPos.y;
-                            StartZoomChange(0xc00, 0x1b, mOwnerSlot, 0);
+                            StartZoomChange(0xc00, 0x1b, coop_view_of(mOwnerSlot), 0);  // PORT: coop
                         }
                     }
                     break;
@@ -3311,7 +3311,7 @@ BOOL SlotPlayer::AdvanceGoalPole(s32 funcArgument) {
                         mMoveSpeed = 0x1800;
                         mTargetSpeed = 0x1800;
                         mPos.z = -0x80000;
-                        StartZoomChange(0x1000, 0x20, mOwnerSlot, 0);
+                        StartZoomChange(0x1000, 0x20, coop_view_of(mOwnerSlot), 0);  // PORT: coop
                         mActionFuncTimer = 60;
                         mUnk_b62 = 1;
                         mGoalPoleTimer = SLOT_PLAYER_GOAL_POLE_RUN_FRAMES;

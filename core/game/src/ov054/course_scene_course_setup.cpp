@@ -82,7 +82,10 @@ void CourseIntroScreen::LoadCourseFiles() {
             AcquireHeapFileInActiveSlots(gExtendedPaletteFileIds[paletteSet][paletteIndex], 1);
         }
     }
-    if (GetSlotCharacter(gCurrentSlot) == 0) {
+    if (coop_campaign()) {  // PORT: coop, "Mario Clear" and "Luigi Clear": whoever takes the flag
+        LoadFileTableByIndex(12);
+        LoadFileTableByIndex(13);
+    } else if (GetSlotCharacter(gCurrentSlot) == 0) {
         LoadFileTableByIndex(12);
     } else {
         LoadFileTableByIndex(13);

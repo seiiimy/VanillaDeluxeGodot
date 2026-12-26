@@ -103,6 +103,7 @@ int coop_limit_slots(int slot);   // bits of the players whose camera gets a lim
 int coop_purse(int slot);         // whose lives, coins and score
 void *coop_zone_player(int which, int zone);  // things that know two players: 0 = the first of them, 1 = the second
 extern int hw_paint;                // the 3D pictures: 0 = as they are, 1 = the colours of player 3, 2 = those of player 4 (core/hw/gfx3d.cpp)
+int coop_view_of(int slot);         // whose view shows this player: with one picture for all the first one's
 int coop_slots(void);               // how many can own something: 2 as in the original, or the players of the campaign
 int coop_nobody(void);              // whose it is when nobody did it: 3 as in the original, 7 when that is the fourth player
 int coop_in_rect(int rect);        // 1 = one of the players of this level is in this part of it (what the original asks for two)

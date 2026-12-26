@@ -856,13 +856,13 @@ void CourseScene::AdvanceCourseEndState() {
         gCourseEndFlags &= ~0x20;
         gCourseEndFlags |= 0x8000;
         mStep = COURSE_SCENE_END_ZOOM_FRAMES;
-        StartZoomChange(zoomTarget, COURSE_SCENE_END_ZOOM_FRAMES, gSharedSlotIndex, 0);
+        StartZoomChange(zoomTarget, COURSE_SCENE_END_ZOOM_FRAMES, coop_view_of(gSharedSlotIndex), 0);  // PORT: coop
     }
     if (gCourseEndFlags & 0x8000) {
         scrollStep = MUL_FIXED12_ROUNDED(scrollStep, 0x800);
-        s32 scrollOffset = gVerticalScrollOffsets[gSharedSlotIndex];
+        s32 scrollOffset = gVerticalScrollOffsets[coop_view_of(gSharedSlotIndex)];
         scrollOffset -= scrollStep;
-        gVerticalScrollOffsets[gSharedSlotIndex] = scrollOffset;
+        gVerticalScrollOffsets[coop_view_of(gSharedSlotIndex)] = scrollOffset;
         mStep -= 1;
         if (mStep == 0) {
             gCourseEndFlags &= ~0x8000;
@@ -889,16 +889,16 @@ void CourseScene::AdvanceCourseEndState() {
     if (gCourseEndFlags & 0x400) {
         gCourseEndFlags &= ~0x400;
         Vector firstBannerPos(0x80, gScaleLevelParams[GetCurrentSlotObject()->ComputeScaleLevel()].mFirstBannerY, 0);
-        if (gCourseEndFlags & (1 << gCurrentSlot)) {
+        if (gCourseEndFlags & (coop_campaign() ? COURSE_END_SLOT_BITS : 1 << gCurrentSlot)) {  // PORT: coop, whoever took the flag has won for all
             CreateWithStartValues(PROCESS_KIND_ROUND_BANNER,
-                                  ComputeCreateArgument(1, GetSlotCharacter(gCurrentSlot), 0), &firstBannerPos, NULL,
+                                  ComputeCreateArgument(1, GetSlotCharacter(coop_campaign() ? gSharedSlotIndex : gCurrentSlot), 0), &firstBannerPos, NULL,
                                   NULL, NULL);
         }
     }
     if (gCourseEndFlags & 0x10000) {
         gCourseEndFlags &= ~0x10000;
         Vector secondBannerPos(0x80, gScaleLevelParams[GetCurrentSlotObject()->ComputeScaleLevel()].mSecondBannerY, 0);
-        if (!(gCourseEndFlags & (1 << gCurrentSlot))) {
+        if (!coop_campaign() && !(gCourseEndFlags & (1 << gCurrentSlot))) {  // PORT: coop, nobody has lost
             CreateWithStartValues(PROCESS_KIND_ROUND_BANNER,
                                   ComputeCreateArgument(2, GetSlotCharacter(gCurrentSlot), 0), &secondBannerPos, NULL,
                                   NULL, NULL);

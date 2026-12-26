@@ -16,6 +16,7 @@
 #include "main/wireless_connection_stages.h"
 #include "ov000/camera_process.h"
 #include "ov000/course_scene.h"
+#include "ov000/reactive_object.h"
 #include "ov000/tile_contact_find.h"
 #include "ov000/tile_map_view_ov000.h"
 #include "ov010/slot_player.h"
@@ -99,6 +100,7 @@ static BOOL in_zone(SlotPlayer *p, int zone) {
     return r[0] <= p->mPos.x && p->mPos.x <= r[0] + r[2] && r[1] >= p->mPos.y && p->mPos.y >= r[1] - r[3];
 }
 
+int coop_view_of(int slot) { return coop_campaign() && coop_rules.camera == COOP_CAMERA_SHARED ? 0 : slot; }
 int coop_slots(void) { return coop_campaign() && coop_players > 2 ? coop_players : 2; }
 int coop_nobody(void) { return coop_slots() > 3 ? 7 : 3; }
 
@@ -187,6 +189,8 @@ void coop_view_center(int slot) {
         if (n == 0) {
             if (!sCamera.valid) return;  // the level starts
         } else {
+            const s32 winner = (gCourseEndFlags & COURSE_END_SLOT_BITS) != 0 ? gSharedSlotIndex : -1;  // took the flag: the picture goes on with him
+            if (winner >= 0 && winner < coop_players && n > 1 && plays(GetObjectBySlot(winner))) in[0] = GetObjectBySlot(winner), n = 1;
             Vector goal = gSlotViewCenterPos[in[0]->mOwnerSlot];
             if (in[0]->mOwnerSlot != 0) goal = in[0]->mPos;
             if (n > 1) {
