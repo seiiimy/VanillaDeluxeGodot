@@ -104,7 +104,7 @@ const THINGS := {
 		"column": ["CS_W8b_World", [-130, 130, -30, 230], ["RockGround", "YouganWall"]]}}
 ## Marks and buildings: name -> archive in content/Common/actor
 const MARKS := {"mark": "cobCourse", "ring": "cobRing", "tower_door": "cobToride", "castle_door": "cobCastle", "ghost_door": "cobGhost", "house_red": "cobKinokoRed",
-	"house_green": "cobKinoko1up", "house_star": "cobKinokoStar", "cannon": "cobCannon", "star_coin": "cobStarCoin", "bones": "cobTomb"}
+	"house_green": "cobKinoko1up", "house_star": "cobKinokoStar", "cannon": "cobCannon", "pipe": "cobDokan", "star_coin": "cobStarCoin", "bones": "cobTomb"}
 ## Buildings that stand in the scenes of single worlds and are used in all
 const SHARED := {"W1": {"tower": ["CS_W1_World", [392, 566, -840, -629], ["Object", "ObjectBase"]], "castle": ["CS_W1_World", [-17, 197, -1982, -1769], ["Object", "ObjectBase"]]},
 	"W4": {"house_ghost": ["CS_W4_World", [2561, 2778, -1352, -1170], ["GhostBody", "GhostBase", "WindowGlass"]]}, "W3": {}}

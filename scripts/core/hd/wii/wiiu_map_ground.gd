@@ -71,7 +71,7 @@ func read(n: int) -> bool:
 	return not paths.is_empty()
 
 
-## Cannon and ghost house are part of the DS ground: known by their pictures and sizes.
+## Cannon, ghost house and warp pipes are part of the DS ground: known by their pictures and sizes.
 func _building(s: Dictionary) -> bool:
 	if s.image == null: return false
 	var b := AABB(s.verts[0], Vector3.ZERO)
@@ -80,6 +80,18 @@ func _building(s: Dictionary) -> bool:
 	var what := ""
 	if size == Vector2i(128, 128) and b.size.y > 35.0 and b.size.y < 42.0 and b.size.x > 34.0 and b.size.x < 46.0: what = "cannon"
 	elif size == Vector2i(32, 128) and b.size.y > 30.0 and b.size.y < 40.0 and b.size.x > 45.0 and b.size.x < 60.0: what = "house_ghost"
+	if size == Vector2i(32, 32) and b.size.y < 0.5 and absf(b.position.y - 5.0) < 1.0:      # the yellow rings of all pipes of a world are one piece
+		var found := []                # boxes of single pipes
+		for p: Vector3 in s.verts:
+			var near := -1
+			for i in found.size():
+				if (found[i] as AABB).get_center().distance_to(p) < 30.0: near = i
+			if near < 0: found.append(AABB(p, Vector3.ZERO))
+			else: found[near] = (found[near] as AABB).expand(p)
+		for q: AABB in found:
+			things.append(["pipe", Vector3(q.get_center().x, 0.0, q.get_center().z)])
+			buildings.append(Rect2(q.position.x - 4.0, q.position.z - 14.0, q.size.x + 8.0, q.size.z + 18.0))
+		return true
 	if what == "": return false
 	things.append([what, Vector3(b.get_center().x, 0.0, b.get_center().z)])
 	buildings.append(Rect2(b.position.x - 4.0, b.position.z - 10.0, b.size.x + 8.0, b.size.z + 16.0))
