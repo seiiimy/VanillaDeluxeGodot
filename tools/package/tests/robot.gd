@@ -3,7 +3,7 @@ extends Node
 ## copy with an override.cfg beside the program. It uses the same way as a player: files dropped on the window, keys, the
 ## mouse, closing the window. It only reads the game's state.
 ##
-## VD_ROBOT        steps to do, separated by spaces: rom style=0..3 pixels exact level move look speed sound keys minigame deluxe wait=SECONDS die close
+## VD_ROBOT        steps to do, separated by spaces: rom style=0..3 pixels pixels43 exact level move look speed sound keys minigame deluxe wait=SECONDS die close
 ## VD_ROBOT_ROM    the ROM for "rom"
 ## VD_ROBOT_OUT    folder for the report and the pictures
 
@@ -15,7 +15,7 @@ var exact := false      # the robot itself makes the game's steps, so two runs h
 ## The controller thread of the native module asks Windows for the real keys. A robot on a hidden desktop has none, so its
 ## key events go the way of the pads that this thread cannot read. The thread itself is NOT tested here.
 class SlowKeys extends CoreFastControls:
-	func _list(_devices: Array[CoreDevice]) -> PackedInt32Array:
+	func _list(_devices: Array[CoreDevice], _input: CoreInput) -> PackedInt32Array:
 		_fast.clear()
 		return PackedInt32Array()
 
@@ -300,15 +300,37 @@ func do_style(i: String) -> bool:
 	return UiStyles.now() == int(i)
 
 
+## Original in 4:3, as on a DS: the same level, both screens, dot for dot. Then back to the wide pair.
+func do_pixels43(_a := "") -> bool:
+	if DisplayServer.get_name() == "headless": return true
+	var view: PlayView = get_tree().current_scene.view
+	var before := [UiSettings.num("layout"), CoreOptions.classic_wide()]
+	UiSettings.put("layout", 3)
+	CoreOptions._write("classic_wide", false)
+	view.refresh_all()
+	await get_tree().create_timer(1.5).timeout
+	var ok: bool = not view.strip() and view.place.main.size.x / view.place.main.size.y < 1.4 and await do_pixels()
+	UiSettings.put("layout", before[0])
+	CoreOptions._write("classic_wide", before[1])
+	view.refresh_all()
+	await get_tree().create_timer(1.0).timeout
+	return ok
+
+
 ## Original: every pixel of both pictures in the window against the two screens the game made.
 func do_pixels(_a := "") -> bool:
 	if DisplayServer.get_name() == "headless": return true
 	var view: PlayView = get_tree().current_scene.view
+	var wide := view.strip()
+	if wide:                                       # until the level has opened, then it stands still
+		await get_tree().create_timer(3.0).timeout
+		view.game.set_paused(true)
+		await get_tree().create_timer(0.5).timeout
 	await RenderingServer.frame_post_draw
 	var window := get_viewport().get_texture().get_image()
 	window.convert(Image.FORMAT_RGB8)
 	var other := 0; var all := 0
-	for pair: Array in [[view.top, view.place.main], [view.bottom, view.place.sub]]:
+	for pair: Array in [[view.top, view.place.main]] if wide else [[view.top, view.place.main], [view.bottom, view.place.sub]]:
 		var dots: Image = (pair[0] as TextureRect).texture.get_image()
 		dots.convert(Image.FORMAT_RGB8)
 		var r: Rect2 = pair[1]
@@ -316,12 +338,14 @@ func do_pixels(_a := "") -> bool:
 			note("pixels: the picture at %s is not inside the window %s, view %s" % [r, window.get_size(), view.size])
 			return false
 		var size := r.size.x / dots.get_width()
-		for y in int(r.size.y):
+		if wide: size = r.size.y / 192.0
+		for y in range(int(16 * size) if wide else 0, int(r.size.y)):      # in the wide picture coins and time stand at its own edges
 			for x in int(r.size.x):
 				all += 1
-				other += int(window.get_pixel(int(r.position.x) + x, int(r.position.y) + y) != dots.get_pixel(int(x / size), int(y / size)))
+				other += int(window.get_pixel(int(r.position.x) + x, int(r.position.y) + y) != dots.get_pixel(x * dots.get_width() / int(r.size.x), y * dots.get_height() / int(r.size.y)))
 	await shot("original")
 	note("pixels: %d of %d differ from the two DS screens, %s and %s" % [other, all, view.place.main, view.place.sub])
+	if wide: view.game.set_paused(false)
 	return all > 0 and other == 0
 
 
