@@ -182,6 +182,8 @@ func _here() -> Dictionary:
 
 func _failed(message: String) -> void:
 	problem = message
+	if AskScreen.is_blocked(message):
+		m.app.push(AskScreen.nostart(message))
 	UiSound.play("no")
 	if page == Page.TEXT:
 		_copied = ""

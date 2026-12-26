@@ -159,16 +159,18 @@ bool start_follower(int seat) {
     si.lpAttributeList = (LPPROC_THREAD_ATTRIBUTE_LIST) malloc(size);
     PROCESS_INFORMATION pi = {};
     bool ok = si.lpAttributeList && InitializeProcThreadAttributeList(si.lpAttributeList, 1, 0, &size);
+    DWORD why = 0;
     if (ok) {
         // Only these handles go to it. It is in the same job as this process, so it ends with the display.
         ok = UpdateProcThreadAttribute(si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, pass, sizeof(HANDLE) * (logs ? 5 : 4), nullptr, nullptr) &&
              CreateProcessW(program, line, nullptr, nullptr, TRUE, CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr, &si.StartupInfo, &pi);
+        if (!ok) why = GetLastError();
         DeleteProcThreadAttributeList(si.lpAttributeList);
     }
     free(si.lpAttributeList);
     if (self) CloseHandle(self);
     if (!ok) {
-        snprintf(sError, sizeof sError, "The game program for player %d could not be started (Windows error %lu).", seat + 1, GetLastError());
+        snprintf(sError, sizeof sError, "The game program for player %d could not be started (Windows error %lu).", seat + 1, why);
         return false;
     }
     CloseHandle(pi.hThread);

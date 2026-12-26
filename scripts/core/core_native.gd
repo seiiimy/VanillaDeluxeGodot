@@ -53,7 +53,7 @@ static func new_core(program := "") -> RefCounted:
 	if program == "":
 		program = file_path(GAME)
 	if not FileAccess.file_exists(program):
-		_why = "%s is missing. Build it with core/build.py core.lib and core/ext/build.py." % program.get_file()
+		_why = "%s is missing." % program.get_file() + (" Build it with core/build.py core.lib and core/ext/build.py." if OS.has_feature("editor") else "")
 		return null
 	var core: RefCounted = ClassDB.instantiate(&"NsmbCore")
 	return core if core.open_core(ProjectSettings.globalize_path(program), ProjectSettings.globalize_path(LOG)) else null

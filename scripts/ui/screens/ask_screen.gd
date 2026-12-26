@@ -5,6 +5,7 @@ extends UiScreen
 const SC := 0.42
 const ROW := 42.0
 const W := 760.0
+const APP_CONTROL := "windowsdefender://appbrowser"   # App & browser control in Windows Security
 
 var text := ""
 var head := ""
@@ -18,6 +19,23 @@ static func ask(question: String, on_yes: Callable) -> AskScreen:
 
 static func tell(message: String) -> AskScreen:
 	return choose(message, [[UiText.t("ok"), Color8(70, 180, 40), Callable()]])
+
+
+## True when Windows or a virus scanner kept the game program from starting.
+static func is_blocked(problem: String) -> bool:
+	return problem.contains("Windows error ") or problem.contains(".exe is missing")
+
+
+## The game did not start. When Windows or a virus scanner is the reason, this says so and what to do about it.
+static func nostart(problem := "") -> AskScreen:
+	var found := RegEx.create_from_string("Windows error (\\d+)").search(problem)
+	var code := found.get_string(1).to_int() if found else 0
+	var fine := [UiText.t("ok"), Color8(70, 180, 40), Callable()]
+	if code == 4551:                                       # Smart App Control of Windows 11
+		return choose(UiText.t("start.control"), [[UiText.t("start.control.open"), Color8(40, 120, 220), func(): OS.shell_open(APP_CONTROL)], fine], 1, UiText.t("start.blocked"))
+	if code in [2, 3, 5, 225, 226, 1260] or problem.contains(".exe is missing"):
+		return choose(UiText.t("start.scanner") + ("\n(Windows error %d)" % code if code else ""), [fine], 0, UiText.t("start.blocked"))
+	return tell(UiText.t("hud.nostart") + ("\n" + problem if problem != "" else ""))
 
 
 static func choose(message: String, list: Array, safe_choice := 0, heading := "") -> AskScreen:
