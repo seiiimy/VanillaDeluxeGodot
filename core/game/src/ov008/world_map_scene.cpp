@@ -1,3 +1,4 @@
+#include "deluxe.h"  // PORT
 #include "ov054/world_map_oam_entries.h"
 #include "ov008/world_map_scene.h"
 #include "autoload_3/course_node_bits.h"
@@ -1791,7 +1792,7 @@ s32 WorldMapScene::DrawObject() {
     }
     OamSourceEntry *storedPowerEntry = gStoredPowerSourceEntries[GetSlotStoredPower(currentSlot)];
     if (storedPowerEntry != NULL) {
-        AddMainOamEntriesAtEntryPos(7, storedPowerEntry, 0, 0, 0, 0, 0, NULL, 0, 0, 0);
+        AddMainOamEntriesAtEntryPos(7, deluxe_map_entries(currentSlot, storedPowerEntry), 0, 0, 0, 0, 0, NULL, 0, 0, 0);  // PORT: Deluxe mode
     }
     AddMainOamEntriesAtEntryPos(7, gWorldMapDigitEntryList35, 0, 0, 0, 0, 0, NULL, 0, 0, 0);
     if (gStuckWatchEnabled != 0) {

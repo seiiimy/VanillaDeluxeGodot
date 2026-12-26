@@ -2136,7 +2136,8 @@ s32 ContentObject::DrawObject() {
     } else {
         offsetY = 0x8000;
     }
-    AddMainOamEntriesScrolled(gFileTableSlot9Tables7[frameIndex], drawPos.x, drawPos.y + offsetY,
+    OamSourceEntry *entries = deluxe_item_entries(this, gFileTableSlot9Tables7[frameIndex]);  // PORT: Deluxe mode
+    AddMainOamEntriesScrolled(entries, drawPos.x, drawPos.y + offsetY,
                               drawFlags | extraDrawFlags, toggleValue, 3, &drawScale, 0, NULL, 0);
     if (gWrapLevel == 1) {
         s32 isWrapped = 0;
@@ -2148,7 +2149,7 @@ s32 ContentObject::DrawObject() {
             isWrapped = 1;
         }
         if (isWrapped != 0) {
-            AddMainOamEntriesScrolled(gFileTableSlot9Tables7[frameIndex], drawPos.x, drawPos.y + offsetY,
+            AddMainOamEntriesScrolled(entries, drawPos.x, drawPos.y + offsetY,
                                       drawFlags | extraDrawFlags, toggleValue, 3, &drawScale, 0, NULL, 2);
         }
     }

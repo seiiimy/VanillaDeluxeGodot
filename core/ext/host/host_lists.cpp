@@ -19,6 +19,7 @@ extern "C" {
 int link_no_carry(int32_t *) { return 0; }
 int link_no_deluxe(int32_t *, int) { return 0; }
 int link_no_kind(uint32_t) { return 0; }
+int link_no_items(uint32_t *) { return 0; }
 void *link_no_player(int) { return nullptr; }
 int link_no_actors(ActorStep *) { return 0; }
 int link_no_campaign(void) { return 0; }
@@ -47,6 +48,7 @@ int link_zero_width;
 #pragma comment(linker, "/alternatename:_coop_player_plays=_link_no_plays")
 #pragma comment(linker, "/alternatename:_deluxe_list=_link_no_deluxe")
 #pragma comment(linker, "/alternatename:_deluxe_item_kind=_link_no_kind")
+#pragma comment(linker, "/alternatename:_deluxe_box_pixels=_link_no_items")
 #pragma comment(linker, "/alternatename:_state_objects=_link_no_objects")
 #pragma comment(linker, "/alternatename:_coop_player_object=_link_no_player")
 #pragma comment(linker, "/alternatename:_gfx3d_draw_list=_link_no_list")
@@ -343,7 +345,7 @@ static void pack_3d(LinkFrame *f, const gfx3d_list *l) {
     float *af = floats(f, "d3_anim_f", l->model_count * 18);
     for (int i = 0; m && mk && mf && a && af && i < l->model_count; i++, m += 12, mf += 24) {
         const gfx3d_model &q = l->model[i];
-        const int32_t row[12] = {q.file, q.index, (int32_t) q.object, q.object_kind, q.part, q.is_new, q.first_bone, q.bone_count, q.anim_count, q.bone_scaling, q.camera, q.paint};
+        const int32_t row[12] = {q.file, q.index, (int32_t) q.object, q.object_kind, q.part, q.is_new, q.first_bone, q.bone_count, q.anim_count, q.bone_scaling, q.camera, q.paint & 3};
         memcpy(m, row, sizeof row);
         mk[i] = (int64_t) q.key;
         memcpy(mf, q.base, 48);
@@ -383,16 +385,8 @@ static void pack_3d(LinkFrame *f, const gfx3d_list *l) {
 // ---------------------------------------------------------------- the level
 static double px(wide_fx v) { return v / 4096.0; }
 
-// Deluxe mode: the Fire Flower's picture in other colours: blue for ice, green for the propeller, brown for the acorn. 0xAABBGGRR
-static void recolour(uint32_t *p, int n, int power) {
-    for (; n > 0; n--, p++) {
-        const uint32_t r = *p & 255, g = *p >> 8 & 255, b = *p >> 16 & 255, a = *p & 0xff000000;
-        *p = a | (power == EXTRA_ICE ? b | g << 8 | r << 16 : power == EXTRA_PROPELLER ? g | r << 8 | b << 16 : r * 3 / 4 | (g / 2 + r / 8) << 8 | b / 3 << 16);
-    }
-}
-
 // w_sprite: 24 numbers per sprite, front to back. The last but one: offset of its picture in w_sprite_pixels, -1 = sent
-// before. w_sprite_key: equal = equal pixels
+// before. The last one: what a flower of the Deluxe mode is (ExtraPower), its picture is one of deluxe_pictures.cpp then. w_sprite_key: equal = equal pixels
 static void pack_sprites(LinkFrame *f, int count, const WideSprite *q, void (*pixels)(int, uint32_t *, int)) {
     int64_t *key = (int64_t *) host_array(f, "w_sprite_key", LINK_I64, (uint32_t) count);
     int32_t *s = ints(f, "w_sprite", count * 24);
@@ -401,17 +395,15 @@ static void pack_sprites(LinkFrame *f, int count, const WideSprite *q, void (*pi
     uint32_t used = 0;
     for (int i = 0; i < count; i++, q++, s += 24) {
         const int power = deluxe_item_kind(q->object);
-        const auto look = q->picture ^ (decltype(q->picture)) power;
-        key[i] = (int64_t) look;
+        key[i] = (int64_t) q->picture;
         int32_t at = -1;
-        if (used + 64 * 64 <= sizeof picture / 4 && sprite_pictures.wanted(look, list_number)) {
+        if (used + 64 * 64 <= sizeof picture / 4 && sprite_pictures.wanted(q->picture, list_number)) {
             pixels(i, picture + used, q->w);
-            if (power) recolour(picture + used, q->w * q->h, power);
             at = (int32_t) used * 4;
             used += (uint32_t) q->w * q->h;
         }
         const int32_t row[24] = {(int32_t) q->id, (int32_t) q->object, q->kind, q->part, (int32_t) q->flags, q->x, q->y, q->prev_x, q->prev_y, q->w, q->h, q->box_w, q->box_h,
-                                 q->priority, q->palette, q->alpha, q->tile, q->pa, q->pb, q->pc, q->pd, q->slot, at, 0};
+                                 q->priority, q->palette, q->alpha, q->tile, q->pa, q->pb, q->pc, q->pd, q->slot, at, power};
         memcpy(s, row, sizeof row);
     }
     if (uint8_t *o = (uint8_t *) host_array(f, "w_sprite_pixels", LINK_U8, used * 4)) memcpy(o, picture, used * 4);
@@ -676,6 +668,11 @@ int host_query(const LinkCommand *c) {
             r.type = LINK_U8, r.count = (uint32_t) (w * h * 4);
             break;
         }
+        case LINK_ASK_ITEM_PIXELS:
+            if (!deluxe_box_pixels(out)) return 1;
+            w = 64, h = 3 * 64;
+            r.type = LINK_U8, r.count = (uint32_t) (w * h * 4);
+            break;
         default: return 1;
     }
     host_link->reply_w = w, host_link->reply_h = h;

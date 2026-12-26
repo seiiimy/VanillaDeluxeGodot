@@ -153,6 +153,7 @@ func parse(d: PackedByteArray, model_index := 0) -> bool:
 	var cur_scale := 1.0
 	var down_scale := fx(s32(d, mo + 32))
 	var mat := -1
+	var shown := true        # false: a part the file switches off (0x02), such as the second body inside the shell of the Koopa
 	var draws := []
 	var p := sbc
 	while p < d.size():
@@ -168,6 +169,7 @@ func parse(d: PackedByteArray, model_index := 0) -> bool:
 			0x2B:
 				cur_scale *= down_scale
 			0x02:
+				shown = d[p + 1] & 1 == 1
 				p += 2
 			0x03:
 				cur_bone = stack_bone.get(d[p], 0)
@@ -178,7 +180,7 @@ func parse(d: PackedByteArray, model_index := 0) -> bool:
 				mat = d[p]
 				p += 1
 			0x05:
-				draws.append([d[p], mat, cur_bone, cur_scale, cur_env])
+				if shown: draws.append([d[p], mat, cur_bone, cur_scale, cur_env])
 				p += 1
 			0x06, 0x26, 0x46, 0x66:
 				var obj := d[p]

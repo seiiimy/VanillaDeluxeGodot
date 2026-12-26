@@ -17,7 +17,7 @@ const PICTURES := {
 		"head": "CmnIndexBaseT_00^t", "foot": "CmnIndexBaseU_00^t", "guide_left": "GuideBase_00^f", "arrow": "ArrowBtn_00^q",
 		"file1": "FileNum_00^q", "file2": "FileNum_01^q", "file3": "FileNum_02^q",
 		"im_marioIcon_01": "MarioIcon_80x80^l", "im_luijiIcon_01": "LuijiIcon_80x80^l", "im_star_02": "Star_00^l", "im_kinoko_02": "Kinoko_00^l", "im_fireFlower_02": "FireFlower_00^l",
-		"im_mameKinoko_02": "MameKinoko_00^l", "im_propeller_02": "Propeller_00^l", "im_iceFlower_02": "IceFlower_00^l", "im_coin_01": "Coin40x40^q", "im_collectionCoin_01": "StarCoin_40x40^l",
+		"im_mameKinoko_02": "MameKinoko_00^l", "im_propeller_02": "Propeller_00^l", "im_iceFlower_02": "IceFlower_00^l", "im_acorn_02": "NutKinoko_00^l", "im_coin_01": "Coin40x40^q", "im_collectionCoin_01": "StarCoin_40x40^l",
 		"key_a": "DRCAbtnIcon_00^q", "key_b": "DRCBbtnIcon_00^q", "key_x": "DRCXbtnIcon_00^q", "key_y": "DRCYbtnIcon_00^q", "im_timer_00": "TimerIcon_34x34^t", "hud_bar": "GuideBtnBaseOff_00^l"},
 	"Common/layout/Game.szs": {"hud_face0": "MarioIcon_48x48^q", "hud_face1": "LuijiIcon_48x48^l", "hud_star_off": "StarCoinBase_64x64^t", "hud_coin": "Coin40x40^l", "hud_clock": "TimerIcon_34x34^k"},
 	"Common/layout/Title.szs": {"logo": "wiiMario_Title_logo_00^l", "field": "NoharaBG_00^o"}}
@@ -39,6 +39,7 @@ static func make(read: Callable, folder: String) -> bool:
 		var files := Packs.files(Packs.unpack(d))
 		for n: String in PICTURES[archive]:
 			var img := Layout.decode(files.get("lyt_root/timg/%s.bflim" % PICTURES[archive][n], PackedByteArray()))
+			if img == null and n == "im_acorn_02": continue          # newer than the rest: ours takes its place
 			if img == null: return false
 			img.fix_alpha_edges()
 			if img.save_png(folder.path_join(n + ".png")) != OK: return false

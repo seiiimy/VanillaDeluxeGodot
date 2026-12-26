@@ -43,7 +43,7 @@ static void pack_models(LinkPast *p, const gfx3d_list *l, const uint32_t *object
     memset(af, 0, (size_t) n * 72);
     for (int i = 0, first = 0; i < n; i++) {
         const gfx3d_model &q = l->model[row[i]];
-        const int32_t numbers[12] = {q.file, q.index, (int32_t) q.object, q.object_kind, q.part, q.is_new, first, q.bone_count, q.anim_count, q.bone_scaling, q.camera, q.paint};
+        const int32_t numbers[12] = {q.file, q.index, (int32_t) q.object, q.object_kind, q.part, q.is_new, first, q.bone_count, q.anim_count, q.bone_scaling, q.camera, q.paint & 3};
         memcpy(m + i * 12, numbers, sizeof numbers);
         memcpy(mf + i * 24, q.base, 48);
         memcpy(mf + i * 24 + 12, q.prev_base, 48);

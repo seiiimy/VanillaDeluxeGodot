@@ -1,3 +1,4 @@
+#include "deluxe.h"  // PORT
 #include "coop.h"  // PORT: coop
 #include "ov008/world_map.h"
 #include "main/save_blocks.h"
@@ -1166,7 +1167,9 @@ s32 WorldMap::DrawObject() {
                 drawMatrix.mAxes.mElements[index] = gFacingAxes[mFacingIndex][index];
             }
         }
+        if (mCharacterModels[mCharacterIndex].mBodyRow[1] == 1) hw_paint = deluxe_power(0) << 2;  // PORT: Deluxe mode, the suit he wears
         mCharacterModels[mCharacterIndex].DrawWithMatrixAndScale(&drawMatrix, &mCharacterScale);
+        hw_paint = 0;
         if (coop_campaign()) {  // PORT: coop, the partner stands behind his shoulder. Only a picture: the map knows one player
             static const s32 kSide[COOP_MAX_PLAYERS] = {0, 0x9000, -0x9000, 0}, kBehind[COOP_MAX_PLAYERS] = {0, 0xb000, 0xb000, 0x14000};
             const auto leader = drawMatrix.mRows[3];

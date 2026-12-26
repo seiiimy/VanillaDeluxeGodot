@@ -1,4 +1,5 @@
 #include "coop.h"  // PORT: coop
+#include "deluxe.h"  // PORT
 #include "ov000/sub_screen.h"
 #include "registers.h"
 #include "ov000/sub_screen_panel.h"
@@ -1121,7 +1122,7 @@ void SubScreenPanel::DrawBoxAndContent(s32 slot) {
         contentIndex = GetSlotStoredPower(slot) + 6;
     }
     if (mIsContentShown[slot] != 0 && (s32) gBoxYOffsets[slot] > -192) {
-        AddSubOamEntriesAtEntryPos(gBoxContentEntryIndices[contentIndex], gBoxContentEntries[contentIndex], 0,
+        AddSubOamEntriesAtEntryPos(gBoxContentEntryIndices[contentIndex], deluxe_box_entries(slot, gBoxContentEntries[contentIndex]), 0,  // PORT: Deluxe mode
                                    entryAddend, 0, &gBoxScales[slot], gBoxAngles[slot], NULL, 0, screenX,
                                    screenY + gBoxYOffsets[slot]);
     }

@@ -11,6 +11,7 @@ const FRAME := 1.0 / 60.0
 const SIDE := 178.0            # units the corners need beside a 4:3 picture
 const ITEMS := ["", "im_kinoko_02", "im_fireFlower_02", "im_shell_DS", "im_mameKinoko_02", "im_mega_DS"]
 const PAUSE := [Color8(70, 180, 40), Color8(40, 120, 220), Color8(220, 120, 40), Color8(210, 50, 45)]      # Continue, map, options, leave
+const EXTRAS := ["im_fireFlower_02", "im_iceFlower_02", "im_propeller_02", "im_acorn_02"]      # Deluxe mode: which flower it is
 const EDGE := 26.0             # distance to the edges of the window
 const AIR := 14.0              # least distance to a picture beside the HUD
 
@@ -31,6 +32,7 @@ var now := 0.0
 var star_at := [-9.0, -9.0, -9.0]
 var item_at := -9.0        # last change of the item box
 var item_gone := 0         # item that is flying out
+var _kinds := [0, 0]       # which flower it was, and is
 var life_at := -9.0
 var coin_at := -9.0
 
@@ -51,13 +53,14 @@ func happened(events: Array[String], old_item: int) -> void:
 		match e:
 			"star0", "star1", "star2": star_at[int(e[4])] = now
 			"item_new": item_at = now; item_gone = 0
-			"item_used": item_at = now; item_gone = old_item
+			"item_used": item_at = now; item_gone = old_item; _kinds[0] = _kinds[1]
 			"life": life_at = now
 			"coin": coin_at = now
 
 
 func _process(delta: float) -> void:
 	now += delta
+	if st and st.reserve > 0: _kinds[1] = st.reserve_kind
 	if visible and (how != "none" or room.has_area()) and st:
 		var sig := [menu_here, st.page if menu_here else 0, room, friend.duplicate(), how, area, gap, taken, counters, picking, UiNav.picture_kind(), st.scene, st.sub, st.panel, st.wallpaper, st.world, st.node, st.lives, st.coins, st.score, st.time, st.star_coins.duplicate(),
 			st.star_total, st.battle, st.progress, st.checkpoint, st.character, st.reserve, st.reserve_kind, st.reserve_ready, st.crew, st.look, st.alive, st.challenge, st.bonus, st.worlds.duplicate()]
@@ -276,19 +279,17 @@ func _course(d: MenuDraw, r: Rect2) -> void:
 		d.icon(_face(), Vector2(road.position.x + maxf(4.0, span * st.progress), y - 5), 28)
 
 
+static func item_pic(what: int, kind: int) -> String: return EXTRAS[kind] if what == 2 else ITEMS[what]
+
+
 ## Reserve item in a round frame. It grows in, wobbles now and then and flies up when used, as in the original.
-## Colour behind the stored item: blue as always, and in the Deluxe mode one for the Ice Flower, the propeller and the acorn.
-const BOXES := [[[0.0, Color8(28, 52, 124)], [1.0, Color8(56, 108, 190)]], [[0.0, Color8(60, 190, 235)], [1.0, Color8(190, 245, 255)]],
-	[[0.0, Color8(30, 120, 50)], [1.0, Color8(110, 200, 90)]], [[0.0, Color8(96, 56, 24)], [1.0, Color8(190, 130, 70)]]]
-
-
-func _frame(d: MenuDraw, m: Vector2, full: bool, kind: int, s := 1.0) -> Rect2:
+func _frame(d: MenuDraw, m: Vector2, full: bool, s := 1.0) -> Rect2:
 	var r := Rect2(m - Vector2(46, 46) * s, Vector2(92, 92) * s)
 	d.alpha = 1.0 if full else 0.55
 	d.soft(Rect2(r.position + Vector2(0, 4), r.size), 46 * s, 14, Color(0, 0, 0, 0.45))
 	d.fill(r, 46 * s, [[0.0, Color.WHITE], [1.0, Color8(196, 212, 238)]])
 	d.line(r, 46 * s, 1.5, Color8(60, 74, 120), Color8(28, 36, 74))
-	d.fill(r.grow(-6 * s), 40 * s, BOXES[kind])
+	d.fill(r.grow(-6 * s), 40 * s, [[0.0, Color8(28, 52, 124)], [1.0, Color8(56, 108, 190)]])
 	d.line(r.grow(-6 * s), 40 * s, 2, Color(0, 0.03, 0.15, 0.55), Color(1, 1, 1, 0.25))
 	d.fill(Rect2(m.x - 28 * s, m.y - 37 * s, 56 * s, 26 * s), 13 * s, [[0.0, Color(1, 1, 1, 0.32)], [1.0, Color(1, 1, 1, 0.02)]])
 	d.alpha = 1.0
@@ -298,11 +299,11 @@ func _frame(d: MenuDraw, m: Vector2, full: bool, kind: int, s := 1.0) -> Rect2:
 ## The item of one of several players. s: how large. The button is only named for those who sit here.
 func _box(d: MenuDraw, m: Vector2, i: int, s: float) -> void:
 	var q := st.crew[i]
-	var r := _frame(d, m, q.reserve > 0, q.kind, s)
+	var r := _frame(d, m, q.reserve > 0, s)
 	if q.reserve > 0:
 		if q.slot == 0 and not st.panel.is_empty():      # the game tells how that of player 1 moves
-			_turned(d, ITEMS[q.reserve], m + Vector2(0, float(st.panel[5]) * MenuDraw.H / 192.0), 58.0 * s * float(st.panel[3]) / 4096.0, float(st.panel[4]) * TAU / 65536.0)
-		else: d.icon(ITEMS[q.reserve], m, 58.0 * s * (1.0 + 0.09 * maxf(0.0, sin(now * 6.0)) if q.ready else 1.0))
+			_turned(d, item_pic(q.reserve, q.kind), m + Vector2(0, float(st.panel[5]) * MenuDraw.H / 192.0), 58.0 * s * float(st.panel[3]) / 4096.0, float(st.panel[4]) * TAU / 65536.0)
+		else: d.icon(item_pic(q.reserve, q.kind), m, 58.0 * s * (1.0 + 0.09 * maxf(0.0, sin(now * 6.0)) if q.ready else 1.0))
 	d.icon(face_of(i), m + Vector2(-38, -40) * s, 32 if s == 1.0 else 30, _dim(i))
 	areas["item" if i == 0 else "item%d" % (i + 1)] = d.px(r)
 	if q.ready and q.mine >= 0:
@@ -316,20 +317,20 @@ func _item(d: MenuDraw, m: Vector2) -> void:
 		return
 	var f := (now - item_at) / FRAME
 	var full := st.reserve > 0 or f < 40.0
-	var r := _frame(d, m, full, st.reserve_kind)
+	var r := _frame(d, m, full)
 	var h := 58.0
 	if not st.panel.is_empty():                # exactly as the game moves it: it grows in, wobbles, and turns while it flies up
 		if st.reserve > 0:
-			_turned(d, ITEMS[st.reserve], m + Vector2(0, float(st.panel[5]) * MenuDraw.H / 192.0), h * float(st.panel[3]) / 4096.0, float(st.panel[4]) * TAU / 65536.0)
+			_turned(d, item_pic(st.reserve, st.reserve_kind), m + Vector2(0, float(st.panel[5]) * MenuDraw.H / 192.0), h * float(st.panel[3]) / 4096.0, float(st.panel[4]) * TAU / 65536.0)
 	elif item_gone > 0 and f < 31.0:
 		var up := maxf(0.0, f - 10.0)
-		d.icon(ITEMS[item_gone], m - Vector2(0, up * 13.0), h * (0.8 + 0.2 * absf(f - 5.0) / 5.0 if f < 10.0 else 1.0), Color(1, 1, 1, clampf((31.0 - f) / 6.0, 0.0, 1.0)))
+		d.icon(item_pic(item_gone, _kinds[0]), m - Vector2(0, up * 13.0), h * (0.8 + 0.2 * absf(f - 5.0) / 5.0 if f < 10.0 else 1.0), Color(1, 1, 1, clampf((31.0 - f) / 6.0, 0.0, 1.0)))
 	elif st.reserve > 0:
 		var g := 1.2 * f / 15.0 if f < 15.0 else (1.2 - 0.04 * (f - 15.0) if f < 20.0 else 1.0)
 		if st.reserve_ready and f > 20.0:
 			g *= 1.0 + 0.09 * maxf(0.0, sin(fmod(now, 1.9) * 9.0)) * (1.0 if fmod(now, 1.9) < 0.7 else 0.0)
 		if g > 0.05:
-			d.icon(ITEMS[st.reserve], m, h * g)
+			d.icon(item_pic(st.reserve, st.reserve_kind), m, h * g)
 	areas["item"] = d.px(r)
 	if st.reserve_ready:
 		_key(d, "touch", Vector2(m.x, m.y + 50), 34.0, 1)

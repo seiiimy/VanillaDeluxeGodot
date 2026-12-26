@@ -17538,11 +17538,12 @@ void SlotPlayer::DrawModelWithViewFlag() {
 
 void SlotPlayer::DrawModel(BOOL drawFlag) {
     hw_paint = coop_campaign() && mOwnerSlot >= 2 ? mOwnerSlot - 1 : 0;  // PORT: coop, players 3 and 4 have other colours
+    if (mPaletteRow == 1) hw_paint |= deluxe_power(mOwnerSlot) << 2;  // PORT: Deluxe mode, cap and shirt of the suit in place of the fire suit
     mCharacterModel.Draw(&gScratchMatrix, &gDrawModelScale, mPaletteRow, drawFlag,
-                         deluxe_tint(mOwnerSlot, mPower, 0, (u16) ((mDiffuseColor.mChannels[0] >> 8) | ((mDiffuseColor.mChannels[1] >> 8) << 5) |
-                                ((mDiffuseColor.mChannels[2] >> 8) << 10))),
-                         deluxe_tint(mOwnerSlot, mPower, 1, (u16) ((mAmbientColor.mChannels[0] >> 8) | ((mAmbientColor.mChannels[1] >> 8) << 5) |
-                                ((mAmbientColor.mChannels[2] >> 8) << 10))),
+                         (u16) ((mDiffuseColor.mChannels[0] >> 8) | ((mDiffuseColor.mChannels[1] >> 8) << 5) |
+                                ((mDiffuseColor.mChannels[2] >> 8) << 10)),
+                         (u16) ((mAmbientColor.mChannels[0] >> 8) | ((mAmbientColor.mChannels[1] >> 8) << 5) |
+                                ((mAmbientColor.mChannels[2] >> 8) << 10)),
                          mStatusFlags & PLAYER_FLAG_INVINCIBLE_DRAW);
     hw_paint = 0;
 }

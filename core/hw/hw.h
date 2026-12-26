@@ -72,6 +72,7 @@ extern int snd_direct;                    // 1 (normal): the game's surround eff
 extern const int *snd_effect_type;        // where the game keeps its choice: 0 stereo, 1 surround, 2 headphones, 3 mono
 // Who is drawn right now: 0 = as it is, 1 = player 3, 2 = player 4. The game sets it around the drawing of a player. Every polygon
 // that is sent meanwhile remembers it, and the red and green cloth in its texture becomes yellow (1) or light blue (2).
+// Bits 2 and 3: a suit of the Deluxe mode (ExtraPower), its cloth takes the place of the white one of the fire suit.
 extern int hw_paint;
 
 // For online play: called for every command the driver takes, and with id -1 after each driver step. owner: see sound_owner.

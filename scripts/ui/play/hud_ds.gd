@@ -136,6 +136,8 @@ static func _item(d: MenuDraw, m: Vector2, p: float, hud: HudView, who: int, siz
 	var st := hud.st
 	var q := p * HALF * size
 	var what: int = st.reserve if st.crew.is_empty() else st.crew[who].reserve
+	var kind: int = st.reserve_kind if st.crew.is_empty() else st.crew[who].kind
+	var pic := "item%d" % what + ("x%d" % kind if kind > 0 else "")
 	MenuDsParts.put(d, "ring", m, q)
 	if what == 0: MenuDsParts.put(d, "none", m, q)
 	if what > 0 and d.ci:
@@ -144,10 +146,10 @@ static func _item(d: MenuDraw, m: Vector2, p: float, hud: HudView, who: int, siz
 			g = float(st.panel[3]) / 4096.0
 			turn = float(st.panel[4]) * TAU / 65536.0
 			up = float(st.panel[5])
-		if is_zero_approx(turn): MenuDsParts.put(d, "item%d" % what, m + Vector2(0, up) * q, q * g)
+		if is_zero_approx(turn): MenuDsParts.put(d, pic, m + Vector2(0, up) * q, q * g)
 		else:
 			d.ci.draw_set_transform(m + Vector2(0, up) * q, turn)
-			MenuDsParts.put(d, "item%d" % what, Vector2.ZERO, q * g)
+			MenuDsParts.put(d, pic, Vector2.ZERO, q * g)
 			d.ci.draw_set_transform(Vector2.ZERO)
 	if not st.crew.is_empty(): _face(d, st.crew[who].character, m + Vector2(-38.0, -36.0) * q, q, st.crew[who].look, hud._dim(who))
 	hud.areas["item" if who == 0 else "item%d" % (who + 1)] = Rect2(m - Vector2(32, 32) * q, Vector2(64, 64) * q)

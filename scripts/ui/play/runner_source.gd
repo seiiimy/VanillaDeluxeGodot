@@ -111,6 +111,7 @@ class Gate extends RefCounted:
 
 
 const SCENE := "res://scenes/core/core_player.tscn"
+const ITEM_PIXELS := 3       # LINK_ASK_ITEM_PIXELS of core/ext/link.h
 const BLANK_STEPS := 45      # a lower screen that stays black this long is not shown
 
 var player: CorePlayer
@@ -247,6 +248,9 @@ func collect() -> void:
 		_page = _page or int(_state.get("kind", 0)) == 6
 		if _page and int(_state.get("kind", 0)) == 4:
 			_state = _state.merged({"left": 1}, true)
+	if not MenuDsParts.knows_extras():          # Deluxe mode: the pictures of the new items, when the first one is kept
+		for p: Dictionary in _state.get("players", []):
+			if int(p.get("box_kind", 0)) > 0: MenuDsParts.learn(core.query(ITEM_PIXELS, PackedInt32Array()).get("data", PackedByteArray()))
 	_main_on_top = core.get_info().top_is_main
 	if _black.is_empty():
 		_black.resize(256 * 192 * 4)

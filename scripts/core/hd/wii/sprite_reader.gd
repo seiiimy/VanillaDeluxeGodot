@@ -56,6 +56,7 @@ func learn(s: PackedInt32Array, keys: PackedInt64Array, pixels: PackedByteArray)
 			if g > r + 24 and g > b + 24: green += 1
 			elif r > g * 2 and r > 90: red += 1
 		var hit: Array = _shapes.get(_key(mask, w), [])
+		if s[o + 23] > 0: hit = ["item", 2, 0, 0]        # an Ice Flower, Propeller Mushroom or Super Acorn: the core draws those pictures itself
 		_known[keys[i]] = [] if hit.is_empty() else [hit[0], hit[1], hit[2], hit[3], Color(sum.x, sum.y, sum.z) / maxf(n * 255.0, 1.0), w, h, "red" if red > green else "green"]
 
 

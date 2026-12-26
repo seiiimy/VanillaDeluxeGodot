@@ -29,10 +29,11 @@ const DEFAULTS := {
 	"styles_of": 0,     # which version the first settings of the styles are from, see UiStyles.renew
 	"wiiu_asked": 0,    # the question for files that an older version read, see StyleScreen.ask_again
 	"hinted": 0,        # the line that says how to open the menu of the PC version was shown
+	"deluxe_told": 0,   # the note about the other power-ups was shown, once when the first Deluxe file starts
 	"more": 0,          # options: 0 only what most players look for, 1 everything
 }
 const TOP := {"window": 2, "size": 4, "monitor": 15, "smooth": 1, "music": 10, "effects": 10, "mute": 1, "confirm": 2, "pics": 4,
-	"pointer": 10, "wall": 2, "touch": 2, "boot": 1, "file": 2, "who": 5, "mic": 1, "micgain": 10, "split": 1, "look": 4, "look_wanted": 4, "more": 1, "hinted": 1, "wiiu_asked": 99, "lang": 2, "styles_of": 9999}
+	"pointer": 10, "wall": 2, "touch": 2, "boot": 1, "file": 2, "who": 5, "mic": 1, "micgain": 10, "split": 1, "look": 4, "look_wanted": 4, "more": 1, "hinted": 1, "deluxe_told": 1, "wiiu_asked": 99, "lang": 2, "styles_of": 9999}
 
 static var values := {}
 static var listeners: Array[Callable] = []
