@@ -1,0 +1,123 @@
+"""Stage the 1.0.4 core with a native Godot player. No cartridge data is staged."""
+import argparse
+import os
+from pathlib import Path
+import plistlib
+import re
+import shutil
+import sys
+from export import HERE, ROOT, WORK, pkg, engine, presets, VERSION
+
+sys.path.insert(0,str(ROOT / "core/portable"))
+from bundle import universal
+
+STAGE = WORK / "campaign-stage"
+CORE = WORK / "full104"
+OUT = WORK / "out/campaign"
+PROJECT = '''config_version=5
+[application]
+config/name="Vanilla Deluxe"
+config/version="1.0.4"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="VanillaDeluxe-Portable"
+config/icon="res://icon.svg"
+run/main_scene="res://main.tscn"
+[display]
+window/size/viewport_width=1152
+window/size/viewport_height=648
+window/handheld/orientation=6
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+[rendering]
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
+textures/default_filters/use_nearest_mipmap_filter=false
+'''
+EXTENSION = '''[configuration]
+entry_symbol = "vd_init"
+compatibility_minimum = "4.8"
+reloadable = false
+
+[libraries]
+windows.x86_64 = "res://bin/vd.dll"
+android.arm64 = "res://bin/libvd.arm64.so"
+android.x86_64 = "res://bin/libvd.x86_64.so"
+macos = "res://bin/libvd.dylib"
+ios = "res://bin/VDCore.xcframework"
+'''
+
+
+def stage(team, linux=False):
+    pkg.WORK = WORK
+    pkg.STAGE = STAGE
+    lib = STAGE / "bin"
+    lib.mkdir(parents=True,exist_ok=True)
+    (STAGE / "project.godot").write_text(PROJECT)
+    (STAGE / "main.tscn").write_text('[gd_scene load_steps=2 format=3]\n[ext_resource type="Script" path="res://player.gd" id="1"]\n[node name="VanillaDeluxe" type="Control"]\nanchors_preset=15\nanchor_right=1.0\nanchor_bottom=1.0\nscript=ExtResource("1")\n')
+    shutil.copyfile(HERE / "icon.svg",STAGE/"icon.svg")
+    shutil.copyfile(HERE / "player.gd",STAGE/"player.gd")
+    for folder,original,dest in [("windows","vd.dll","vd.dll"),("android-arm64","libvd.so","libvd.arm64.so"),
+                                ("android-x64","libvd.so","libvd.x86_64.so")]:
+        shutil.copyfile(CORE / folder / original,lib / dest)
+    universal(CORE,lib/"libvd.dylib")
+    xc = lib/"VDCore.xcframework"
+    slices = []
+    for folder,variant in [("ios-arm64",""),("sim-arm64","simulator")]:
+        name = "ios-arm64" + ("-simulator" if variant else "")
+        (xc / name).mkdir(parents=True,exist_ok=True)
+        shutil.copyfile(CORE / folder / "libvd.a",xc / name / "libvd.a")
+        info = dict(LibraryIdentifier=name,LibraryPath="libvd.a",SupportedArchitectures=["arm64"],SupportedPlatform="ios")
+        if variant:
+            info["SupportedPlatformVariant"]=variant
+        slices.append(info)
+    (xc/"Info.plist").write_bytes(plistlib.dumps(dict(AvailableLibraries=slices,CFBundlePackageType="XFWK",XCFrameworkFormatVersion="1.0")))
+    extension=EXTENSION
+    if linux:
+        shutil.copyfile(CORE/"linux-x64/libvd.so",lib/"libvd.so")
+        extension += 'linux.x86_64 = "res://bin/libvd.so"\n'
+    (STAGE / "vd.gdextension").write_text(extension)
+    (STAGE / "export_presets.cfg").write_text(presets("Vanilla Deluxe","org.vanilladeluxe.campaign",team or "LOCALTEAM0"))
+
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("targets",nargs="*",choices=["macos","ios","android","linux","smoke","stage"])
+    p.add_argument("--godot",type=Path,required=True)
+    p.add_argument("--rom",type=Path)
+    args=p.parse_args()
+    team=os.getenv("APPLE_TEAM_ID","")
+    stage(team, "linux" in args.targets)
+    if args.targets==["stage"]: return
+    engine(args.godot,"--import")
+    for key in args.targets:
+        if key=="smoke":
+            log=engine(args.godot,"--script",HERE/"native_smoke.gd","--",args.rom.resolve())
+            if "NATIVE PASS" not in log: raise RuntimeError("Native test incomplete")
+            continue
+        out=OUT / key
+        out.mkdir(parents=True,exist_ok=True)
+        target=out / {"android":"VD104.apk","linux":"VD104.x86_64"}.get(key,"VD104.zip")
+        engine(args.godot,"--export-release" if key in ("macos","linux") else "--export-debug",key,target)
+        if key=="ios":
+            proj=out/"VD104.xcodeproj/project.pbxproj"
+            text=proj.read_text()
+            # Static XCFrameworks belong in Link Binary With Libraries only.
+            ref=re.search(r'(?m)^\s*(\w+) = \{isa = PBXFileReference;[^\n]+name = "VDCore.xcframework";',text)[1]
+            copy_ref=re.search(r'(?m)^\s*(\w+) = \{isa = PBXBuildFile; fileRef = '+ref+r'; [^\n]*CodeSignOnCopy',text)
+            if copy_ref:
+                text=re.sub(r"(?m)^[ \t]*"+copy_ref[1]+r"(?:,| = .*?)$","",text)
+            text=text.replace("-Wl,-U,_vd_init","-Wl,-u,_vd_init")
+            if not team:
+                text=re.sub(r"(?m)^[ \t]*(?:DevelopmentTeam|DEVELOPMENT_TEAM) = LOCALTEAM0;\n","",text)
+                opts=out/"VD104/export_options.plist"
+                opts.write_text(opts.read_text().replace("LOCALTEAM0",""),newline="\n")
+            proj.write_text(text,newline="\n")
+            simulator=(HERE/"simulator.command").read_text().replace("VDTrial","VD104").replace("Trial.nds","Game.nds")
+            launcher=out/"simulator.command"
+            launcher.write_text(simulator,newline="\n")
+            launcher.chmod(0o755)
+
+
+if __name__=="__main__":
+    main()

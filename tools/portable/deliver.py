@@ -1,0 +1,134 @@
+"""Check native package contents and create local artifacts, without importing game data."""
+import argparse
+import hashlib
+from pathlib import Path
+import plistlib
+import shutil
+import struct
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+from campaign import OUT, CORE, VERSION, WORK, HERE
+
+
+def verify_macho(data):
+    """Check architectures and every signed code page, without assuming Gatekeeper approval."""
+    assert struct.unpack_from(">II",data)==(0xcafebabe,2)
+    arch=set()
+    for i in range(2):
+        cpu,sub,off,size,align=struct.unpack_from(">5I",data,8+i*20)
+        arch.add(cpu)
+        buf=memoryview(data)[off:off+size]
+        assert struct.unpack_from("<II",buf)==(0xfeedfacf,cpu)
+        pos=32
+        for _ in range(struct.unpack_from("<I",buf,16)[0]):
+            cmd,length=struct.unpack_from("<II",buf,pos)
+            if cmd==29:
+                sig,total=struct.unpack_from("<II",buf,pos+8)
+                assert sig+total<=size and struct.unpack_from(">I",buf,sig)[0]==0xfade0cc0
+                code=sig+struct.unpack_from(">I",buf,sig+16)[0]
+                magic,_,_,flags,start,_,_,n,limit,sz,kind,_,bits=struct.unpack_from(">9I4B",buf,code)
+                assert magic==0xfade0c02 and flags&2 and kind==2 and sz==32
+                page=1<<bits
+                assert limit==sig and n==(limit+page-1)//page
+                for j in range(n):
+                    a=code+start+sz*j
+                    assert hashlib.sha256(buf[page*j:min(limit,page*(j+1))]).digest()==buf[a:a+sz]
+                break
+            pos+=length
+        else:
+            raise ValueError("Missing code signature")
+    assert arch=={0x1000007,0x100000c}
+
+
+def add(z,path,name,execute=False):
+    item=ZipInfo.from_file(path,name)
+    item.create_system=3
+    item.external_attr=(0o100755 if execute else 0o100644)<<16
+    item.compress_type=ZIP_DEFLATED
+    with z.open(item,"w") as output, path.open("rb") as inp:
+        shutil.copyfileobj(inp,output,1024*1024)
+
+
+def validate(path):
+    with ZipFile(path) as z:
+        assert z.testzip() is None
+        for file in z.namelist():
+            assert not file.lower().endswith((".sav",".nds",".dsv",".keys",".bak",".keystore"))
+            assert not file.startswith(("/","\\")) and ".." not in Path(file).parts
+    print(path.name,path.stat().st_size,flush=True)
+
+
+def deliver(dest,qa):
+    dest.mkdir(exist_ok=True,parents=True)
+    prefix="Vanilla-Deluxe-"+VERSION
+    apk=OUT/"android/VD104.apk"
+    with ZipFile(apk) as z:
+        for abi,folder in [("arm64-v8a","android-arm64"),("x86_64","android-x64")]:
+            name=next(n for n in z.namelist() if n.startswith("lib/"+abi+"/libvd."))
+            assert z.read(name)==(CORE/folder/"libvd.so").read_bytes()
+        if qa:
+            with ZipFile(WORK/"VD-QA.apk") as t:
+                for name in z.namelist():
+                    if name=="assets/player.gdc" or "/libvd." in name:
+                        assert t.read(name)==z.read(name)
+                assert "assets/player.gdc" in z.namelist() and "assets/qa.gdc" not in z.namelist()
+    validate(apk)
+    shutil.copyfile(apk,dest/(prefix+"-Android.apk"))
+    mac=OUT/"macos/VD104.zip"
+    with ZipFile(mac) as z:
+        app="Vanilla Deluxe.app/Contents/"
+        plist=plistlib.loads(z.read(app+"Info.plist"))
+        assert plist["CFBundleShortVersionString"]==VERSION
+        exe=app+"MacOS/"+plist["CFBundleExecutable"]
+        assert z.getinfo(exe).external_attr>>16&0o111
+        verify_macho(z.read(exe))
+        dylib=z.read(app+"Frameworks/libvd.dylib")
+        verify_macho(dylib)
+        assert b"_vd_init\0" in dylib
+        assert len(z.read(app+"Resources/Vanilla Deluxe.pck"))<1048576
+    validate(mac)
+    shutil.copyfile(mac,dest/(prefix+"-Mac.zip"))
+    ios=OUT/"ios"
+    pbx=(ios/"VD104.xcodeproj/project.pbxproj").read_text()
+    assert "LOCALTEAM0" not in pbx and pbx.count("-Wl,-u,_vd_init")==2
+    assert "VDCore.xcframework" in pbx and "MARKETING_VERSION = "+VERSION+";" in pbx
+    plist=plistlib.loads((ios/"VD104/VD104-Info.plist").read_bytes())
+    assert plist["UIFileSharingEnabled"] and plist["LSSupportsOpeningDocumentsInPlace"]
+    core=ios/"VD104/dylibs/bin/VDCore.xcframework"
+    meta=plistlib.loads((core/"Info.plist").read_bytes())
+    assert len(meta["AvailableLibraries"])==2
+    for part in meta["AvailableLibraries"]:
+        folder="sim-arm64" if part.get("SupportedPlatformVariant")=="simulator" else "ios-arm64"
+        a=(core/part["LibraryIdentifier"]/part["LibraryPath"]).read_bytes()
+        assert a==(CORE/folder/"libvd.a").read_bytes() and b"_vd_init\0" in a
+    zip_path=dest/(prefix+"-iOS-Xcode.zip")
+    with ZipFile(zip_path,"w",compression=ZIP_DEFLATED,compresslevel=1) as z:
+        for p in sorted(ios.rglob("*")):
+            if p.is_file() and not any(s.startswith(".") or s=="xcuserdata" for s in p.relative_to(ios).parts):
+                add(z,p,"VD104-iOS/"+p.relative_to(ios).as_posix(),p.suffix==".command")
+    validate(zip_path)
+    deliver_linux(dest)
+    probe=CORE/"native-mac"
+    if probe.is_file():
+        verify_macho(probe.read_bytes())
+        (dest/"Checks").mkdir(exist_ok=True)
+        shutil.copyfile(probe,dest/"Checks/native-mac")
+        (dest/"Check-Apple.command").write_text((HERE/"Check-Apple.command").read_text(),newline="\n")
+
+
+def deliver_linux(dest):
+    prefix="Vanilla-Deluxe-"+VERSION
+    linux=OUT/"linux/VD104.x86_64"
+    if linux.is_file():
+        zip_path=dest/(prefix+"-Linux.zip")
+        with ZipFile(zip_path,"w") as z:
+            add(z,linux,"Vanilla-Deluxe/VanillaDeluxe.x86_64",True)
+            add(z,linux.with_name("libvd.so"),"Vanilla-Deluxe/libvd.so",True)
+        validate(zip_path)
+
+
+if __name__=="__main__":
+    parser=argparse.ArgumentParser()
+    parser.add_argument("dest",type=Path)
+    parser.add_argument("--qa",action="store_true")
+    args=parser.parse_args()
+    deliver(args.dest,args.qa)

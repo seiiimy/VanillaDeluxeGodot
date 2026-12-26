@@ -65,7 +65,7 @@ Process *CreateChildOrNullIfEndRequested(u16 objectId, Process *parentProcess, u
 
 Process *CreateObjectOrNullIfEndRequested(u32 objectId, u32 objectArgument, u32 category) {
     Process *rootProcess =
-        ((Process * (*) (u32, u32, u32)) CreateRootProcessOfKind)(objectId, objectArgument, category);
+        CreateRootProcessOfKind((u16) objectId, objectArgument, category);
     if (rootProcess->mEndRequested != 0) {
         return NULL;
     }

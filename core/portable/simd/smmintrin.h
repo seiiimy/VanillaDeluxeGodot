@@ -1,0 +1,51 @@
+// SSE operations used by the two scanline compositors, mapped to 128-bit Wasm SIMD.
+#pragma once
+#include <wasm_simd128.h>
+typedef v128_t __m128i;
+#define _mm_setzero_si128() wasm_i32x4_splat(0)
+#define _mm_loadu_si128 wasm_v128_load
+#define _mm_loadl_epi64 wasm_v128_load64_zero
+#define _mm_storeu_si128 wasm_v128_store
+#define _mm_storel_epi64(p,x) wasm_v128_store64_lane(p,x,0)
+#define _mm_movemask_epi8 wasm_i8x16_bitmask
+#define _mm_min_epi16 wasm_i16x8_min
+#define _mm_packus_epi16 wasm_u8x16_narrow_i16x8
+#define _mm_packs_epi16 wasm_i8x16_narrow_i16x8
+#define _mm_packs_epi32 wasm_i16x8_narrow_i32x4
+#define _mm_setr_epi8 wasm_i8x16_make
+#define _mm_set_epi8(a,b,c,d,e,f,g,h,i,j,k,l,m,n,o,p) wasm_i8x16_make(p,o,n,m,l,k,j,i,h,g,f,e,d,c,b,a)
+#define _mm_set_epi16(a,b,c,d,e,f,g,h) wasm_i16x8_make(h,g,f,e,d,c,b,a)
+#define _mm_cvtsi32_si128(v) wasm_i32x4_make(v,0,0,0)
+#define _mm_andnot_si128(a,b) wasm_v128_andnot(b,a)
+#define _mm_testz_si128(a,b) (!wasm_v128_any_true(wasm_v128_and(a,b)))
+#define _mm_shuffle_epi8(a,x) wasm_i8x16_swizzle(a, wasm_v128_and(x,wasm_i8x16_splat(-113)))
+#define _mm_shuffle_epi32(a,x) wasm_i32x4_shuffle(a,a,x&3,(x>>2)&3,(x>>4)&3,(x>>6)&3)
+#define _mm_blendv_epi8(a,b,m) wasm_v128_bitselect(b,a,wasm_i8x16_lt(m,_mm_setzero_si128()))
+#define _mm_and_si128 wasm_v128_and
+#define _mm_or_si128 wasm_v128_or
+#define _mm_xor_si128 wasm_v128_xor
+#define _mm_set1_epi8 wasm_i8x16_splat
+#define _mm_cmpeq_epi8 wasm_i8x16_eq
+#define _mm_cmpgt_epi8 wasm_i8x16_gt
+#define _mm_unpacklo_epi8(a,b) wasm_i8x16_shuffle(a,b,0,16,1,17,2,18,3,19,4,20,5,21,6,22,7,23)
+#define _mm_unpackhi_epi8(a,b) wasm_i8x16_shuffle(a,b,8,24,9,25,10,26,11,27,12,28,13,29,14,30,15,31)
+#define _mm_set1_epi16 wasm_i16x8_splat
+#define _mm_cmpeq_epi16 wasm_i16x8_eq
+#define _mm_cmpgt_epi16 wasm_i16x8_gt
+#define _mm_mullo_epi16 wasm_i16x8_mul
+#define _mm_add_epi16 wasm_i16x8_add
+#define _mm_sub_epi16 wasm_i16x8_sub
+#define _mm_slli_epi16 wasm_i16x8_shl
+#define _mm_srli_epi16 wasm_u16x8_shr
+#define _mm_unpacklo_epi16(a,b) wasm_i16x8_shuffle(a,b,0,8,1,9,2,10,3,11)
+#define _mm_unpackhi_epi16(a,b) wasm_i16x8_shuffle(a,b,4,12,5,13,6,14,7,15)
+#define _mm_set1_epi32 wasm_i32x4_splat
+#define _mm_cmpeq_epi32 wasm_i32x4_eq
+#define _mm_cmpgt_epi32 wasm_i32x4_gt
+#define _mm_mullo_epi32 wasm_i32x4_mul
+#define _mm_add_epi32 wasm_i32x4_add
+#define _mm_sub_epi32 wasm_i32x4_sub
+#define _mm_slli_epi32 wasm_i32x4_shl
+#define _mm_srli_epi32 wasm_u32x4_shr
+#define _mm_unpacklo_epi32(a,b) wasm_i32x4_shuffle(a,b,0,4,1,5)
+#define _mm_unpackhi_epi32(a,b) wasm_i32x4_shuffle(a,b,2,6,3,7)

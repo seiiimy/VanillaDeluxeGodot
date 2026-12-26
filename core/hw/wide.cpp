@@ -15,7 +15,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef __wasm32__
 #pragma clang attribute push(__attribute__((target("sse4.1"))), apply_to = function)
+#endif
 
 typedef uint8_t u8;
 typedef uint16_t u16;
@@ -1078,4 +1080,6 @@ extern "C" void wide_compose(uint32_t *out, const WideView *view) {
     }
 }
 
+#ifndef __wasm32__
 #pragma clang attribute pop
+#endif

@@ -2227,7 +2227,7 @@ u32 TileContact::ProbePipeEntranceSide(Vector *position, s32 facing) {
     probeX = posX + offsetX;
     tileColumn = probeX >> 12;
     tileY = (posY + lowY) >> 12;
-    tileValue = ((u32(*)(u16, u16)) GetTileValueAt)(tileColumn, -tileY) & ~0xe0;
+    tileValue = GetTileValueAt((u16) tileColumn, -tileY) & ~0xe0;
     if (tileValue == tinyOnlyTileValue) {
         if (mOwnerSlot < 0) {
             return 0;
@@ -2240,7 +2240,7 @@ u32 TileContact::ProbePipeEntranceSide(Vector *position, s32 facing) {
         return 0;
     }
     tileY = (posY + highY) >> 12;
-    tileValue = ((u32(*)(u16, u16)) GetTileValueAt)(tileColumn, -tileY) & ~0xe0;
+    tileValue = GetTileValueAt((u16) tileColumn, -tileY) & ~0xe0;
     if (tileValue == tinyOnlyTileValue) {
         if (mOwnerSlot < 0) {
             return 0;
@@ -2782,8 +2782,8 @@ void TileRunScan::CreateColumnPairRun() {
         AddGaugeValueClamped(mOwnerSlot, 100);
     }
     mKindAndSetIndex |= pairSetOffset << 5;
-    if (((BOOL(*)(s32, s32, u16, u8, u8, u8, s8)) TryCreateTileRunProcess)(
-            column << 12, -(row << 12), mKindAndSetIndex, tileCount, tileCount, mDirection, mOwnerSlot) == 0) {
+    if (TryCreateTileRunProcess(
+            column << 12, -(row << 12), (u16) mKindAndSetIndex, (u8) tileCount, tileCount, mDirection, mOwnerSlot) == 0) {
         return;
     }
     if (tileCount == 0) {

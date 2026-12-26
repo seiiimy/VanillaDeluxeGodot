@@ -1602,6 +1602,10 @@ void WorldMap::AdvanceLeaveTimer() {
     }
 }
 
+// Return travel needs its own storage. Bytes beyond the 32-bit scene flags
+// can belong to the unrelated path reveal script on other linkers.
+static struct { u8 node, reversed, path; } sTravelReturn;
+
 void WorldMap::EnterTravel() {
     gWorldMapFlags = gWorldMapFlags | 0x20;
     u8 pathIndex;
@@ -1615,9 +1619,9 @@ void WorldMap::EnterTravel() {
             mCursorReversed = 0;
         }
     } else {
-        mDestinationNode = ((u8 *) &gSceneStateFlags)[4];
-        mCursorReversed = ((u8 *) &gSceneStateFlags)[5];
-        pathIndex = ((u8 *) &gSceneStateFlags)[6];
+        mDestinationNode = sTravelReturn.node;
+        mCursorReversed = sTravelReturn.reversed;
+        pathIndex = sTravelReturn.path;
     }
     mPlayerCursorNsbmdAndMoveNsbca.StartAnimation(gCurrentPaths[pathIndex].mAnimationIndex, 0x40000000, 0x1000, 0);
     if (mCursorReversed != 0) {
@@ -1627,9 +1631,9 @@ void WorldMap::EnterTravel() {
         mCursorFrame = 0;
         mCursorEndFrame = mPlayerCursorNsbmdAndMoveNsbca.mFrameIndexCounter.GetFrameCount() << 12;
     }
-    ((u8 *) &gSceneStateFlags)[4] = gSaveCache.mCourseIndex;
-    ((u8 *) &gSceneStateFlags)[5] = mCursorReversed ^ 1;
-    ((u8 *) &gSceneStateFlags)[6] = pathIndex;
+    sTravelReturn.node = gSaveCache.mCourseIndex;
+    sTravelReturn.reversed = mCursorReversed ^ 1;
+    sTravelReturn.path = pathIndex;
     mUnk_22ef = 0;
     s32 animationSpeed = mCharacterAnimationSpeed;
     if ((u8) (gCurrentPaths[pathIndex].mBits & WORLD_MAP_PATH_BIT_FREEZES_ANIMATION) != 0) {

@@ -1,7 +1,7 @@
 """Compile the freestanding part of the production core with 32-bit pointers.
 
-No host SDK, game data or Windows dependencies. Output is a relocatable object,
-not a standalone game. See docs/PLATFORMS.md for the remaining host work.
+The resulting relocatable object is the first stage of the build.
+See docs/CAMPAIGN_PORT.md for the runtime, native libraries and exports.
 """
 import argparse
 import concurrent.futures
@@ -73,6 +73,7 @@ def data_source(src):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("-j", type=int, default=4)
+    parser.add_argument("--incremental", action="store_true", help="reuse objects for source-only changes, omit after header or compiler changes")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     cc, ld = tool("clang++"), tool("wasm-ld")
@@ -87,6 +88,8 @@ def main():
     def compile_one(job):
         group, path, lang = job
         obj = group + "_" + base.obj_name(path.relative_to(CORE)).split("/")[-1] + ".o"
+        if args.incremental and (OUT / obj).exists() and (OUT / obj).stat().st_mtime > path.stat().st_mtime:
+            return obj
         # These record diagnostic addresses and profiling timestamps only.
         if path.name in ("kind_overlays.cpp", "sys_checks.cpp"):
             lang = lang + ["-D__builtin_return_address(n)=((void*)0)"]

@@ -1,6 +1,8 @@
-# Vanilla Deluxe platform tests
+# Earlier World 1 platform tests
 
-These builds run the earlier World 1 GDScript game from GitHub. The full eight-world Windows release still needs a portable game runtime. Keep the tests separate from public releases. They use their own save folder and require a local USA .nds file.
+For the native 1.0.4 campaign, builds and test coverage, see [Campaign port](CAMPAIGN_PORT.md). This page records the earlier GDScript trial.
+
+These builds run the earlier World 1 GDScript game from GitHub. Keep the tests separate from public releases. They use their own save folder and require a local USA .nds file.
 
 ## Try a build
 
@@ -24,7 +26,7 @@ The first launch uses **Choose .nds file** and **Play 1-1**. Move with arrows or
 - In the Windows Godot runtime, the exported data packs for all five targets passed a headless 1-1 test with the local file. The test simulated three simultaneous touches, verified movement and jumping, released the buttons, paused and resumed. No full-level completion, full campaign, online or actual touchscreen play was verified. All five packages passed the resource scan and local ROM comparison.
 - The Windows release uses `scripts/core/core_native.gd` to load a 64-bit GDExtension DLL and launch `nsmb_core.exe` as a separate 32-bit process. See `core/hw/hw.h`, `core/build.py`, `core/ext/link_win.cpp`, `core/platform/host_fiber.cpp`, `core/platform/host_win.cpp` and `core/platform/state.cpp`. The old GDScript loader and the completed release menu have different entry scenes. Replacing the C++ with the old loader drops campaign content, co-op, Deluxe rendering and rollback parity.
 
-## Fastest path to the complete game
+## Original port plan
 
 1. Keep one game implementation. The experimental `core/portable/build.py` compiles all 993 freestanding translation units selected from the production build into a single relocatable wasm32 object using LLVM 23. This retains 32-bit pointers on a 64-bit host. The build translates the data-only assembly table, fixes a mismatched declaration and replaces the Windows linker aliases. Two profiling and diagnostic counters lose their machine-specific address or cycle information. The standalone runtime check executes matrix, memory and save operations with no imports.
 2. Prove the first complete frame before investing in more platform packaging. The object still has 66 unresolved symbols, including toolchain symbols. Implement host memory and overlay initialization, stack switching, timers, arithmetic edge cases, graphics, sound, state and file services. Check indirect calls and data layouts against Windows. Run an offline replay and compare frame state and save bytes. The object is a compilation milestone and cannot start gameplay on its own.

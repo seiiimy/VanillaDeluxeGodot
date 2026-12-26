@@ -8,6 +8,18 @@
 namespace {
 
 // ---------------------------------------------------------------- threads
+#if defined(__wasm32__)
+struct Pool {
+    typedef void (*Fn)(void *, int, int);
+    enum { MAX = 1 };
+    int wanted = 1, running = 0;
+    void start() {}
+    void stop() {}
+    void run(Fn f, void *c, int n) {
+        for (int i = 0; i < n; i++) f(c, i, 0);
+    }
+} g_pool;
+#else
 struct Pool {
     typedef void (*Fn)(void *ctx, int index, int thread);
     enum { MAX = 16 };
@@ -162,6 +174,7 @@ void Pool::run(Fn f, void *c, int n) {
 }
 #endif
 
+#endif // single-threaded Wasm or native workers
 // ---------------------------------------------------------------- texture memory
 // Copies of the texture and palette slots as mapped by VRAMCNT, with a change number per KB. Decoded textures are kept
 // until the memory they came from changes.
@@ -1049,6 +1062,11 @@ namespace {
 #include "gfx3d_simd.inl"
 #undef VW
 #undef VNAME
+#ifdef __wasm32__
+namespace v8 = v4;
+int g_simd = 4;
+int simd_width() { return g_simd; }
+#else
 #pragma clang attribute push(__attribute__((target("avx2"))), apply_to = function)
 #define VW 8
 #define VNAME v8
@@ -1076,6 +1094,7 @@ int simd_width() {
     return g_simd;
 }
 
+#endif
 // ---------------------------------------------------------------- one polygon on one line
 struct SlowArg { Worker *w; const RPoly *p; Across<false> *at; };
 void slow_pixel(void *self, int x) {

@@ -1,0 +1,2 @@
+core/portable/*.sh text eol=lf
+tools/portable/*.command text eol=lf

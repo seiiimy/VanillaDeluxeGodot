@@ -19,7 +19,7 @@
 #define NOMINMAX
 #endif
 #include <windows.h>
-#else
+#elif !defined(__wasm32__)
 #include <pthread.h>
 #include <unistd.h>
 #endif
@@ -135,6 +135,8 @@ struct Locked {
     Locked() { AcquireSRWLockExclusive(&g_lock); }
     ~Locked() { ReleaseSRWLockExclusive(&g_lock); }
 };
+#elif defined(__wasm32__)
+struct Locked {}; // A single owner calls the renderer synchronously.
 #else
 pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 struct Locked {

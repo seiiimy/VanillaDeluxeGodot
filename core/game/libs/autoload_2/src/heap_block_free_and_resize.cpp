@@ -399,12 +399,12 @@ s32 ComputeRoundedAlignment(s32 alignment, u32 minimumAlignment) {
     return minimumAlignment * sign;
 }
 
-void AllocExpHeapBlock(Heap *self, void *a, s32 b) {
-    NNS_FndAllocFromExpHeapEx(self->mHandle, (u32) a, ComputeRoundedAlignment(b, 4));
+void *AllocExpHeapBlock(Heap *self, void *a, s32 b) {
+    return NNS_FndAllocFromExpHeapEx(self->mHandle, (u32) a, ComputeRoundedAlignment(b, 4));
 }
 
-void AllocFrameHeapBlock(Heap *self, void *a, s32 b) {
-    NNS_FndAllocFromFrmHeapEx(self->mHandle, (u32) a, ComputeRoundedAlignment(b, 4));
+void *AllocFrameHeapBlock(Heap *self, void *a, s32 b) {
+    return NNS_FndAllocFromFrmHeapEx(self->mHandle, (u32) a, ComputeRoundedAlignment(b, 4));
 }
 
 s32 NopAlwaysOneExpHeapSlotNine(void) {

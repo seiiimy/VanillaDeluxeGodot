@@ -11,7 +11,9 @@
 #include <string.h>
 
 // SSE4.1 for this file only, whatever the build flags say. The engine that hosts the game needs SSE4.2 anyway.
+#ifndef __wasm32__
 #pragma clang attribute push(__attribute__((target("sse4.1"))), apply_to = function)
+#endif
 
 typedef uint8_t u8;
 typedef uint16_t u16;
@@ -1303,4 +1305,6 @@ extern "C" int gfx2d_wrap_x(int x9, int box_w, int extra) {
     return (x9 & 511) >= (right + left + 1) / 2 ? (x9 & 511) - 512 : x9 & 511;
 }
 
+#ifndef __wasm32__
 #pragma clang attribute pop
+#endif
