@@ -1103,7 +1103,7 @@ func _consoles() -> void:
 	eq(game.pens, [GameSource.NO_TOUCH, Vector2i(128, 96), Vector2i(128, 96), GameSource.NO_TOUCH] as Array[Vector2i], "the second and the third controller touch at the same time")
 	fake.down.clear()
 	fake.down["1 a0"] = 1.0
-	await _hold_frames()
+	await _until(func(): return many.pointer[1].x > 140.0, 8000)      # a busy PC draws only a few pictures in the time
 	ok(many.pointer[1].x > 140.0 and many.pointer[0] == Vector2(128, 96) and many.pointer[2] == Vector2(128, 96), "a stick moves only the pointer of its player")
 	fake.down.clear()
 	await frames(3)
