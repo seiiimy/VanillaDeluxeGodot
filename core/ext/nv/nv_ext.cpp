@@ -105,21 +105,29 @@ const gd::ClassDef classes[] = {
 // If portable.txt is beside the program, keep Godot's user:// data under data/ beside it.
 // A launcher-provided data folder takes precedence. Existing AppData files are never moved or removed.
 void use_portable_folder() {
-    if (GetEnvironmentVariableW(L"RECOMPLAUNCHER_DATA", nullptr, 0) != 0) return;
-    wchar_t folder[32768], marker[32768], data[32768];
-    const DWORD n = GetModuleFileNameW(nullptr, folder, (DWORD) (sizeof(folder) / sizeof(*folder)));
-    if (n == 0 || n >= sizeof(folder) / sizeof(*folder)) return;
-    wchar_t *slash = wcsrchr(folder, L'\\');
-    if (!slash) slash = wcsrchr(folder, L'/');
-    if (!slash) return;
-    *slash = 0;
-    if (swprintf(marker, sizeof(marker) / sizeof(*marker), L"%ls\\portable.txt", folder) < 0) return;
-    const DWORD attributes = GetFileAttributesW(marker);
-    if (attributes == INVALID_FILE_ATTRIBUTES || (attributes & FILE_ATTRIBUTE_DIRECTORY)) return;
-    if (swprintf(data, sizeof(data) / sizeof(*data), L"%ls\\data", folder) < 0) return;
-    if (!CreateDirectoryW(data, nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return;
-    const DWORD data_attributes = GetFileAttributesW(data);
-    if (data_attributes == INVALID_FILE_ATTRIBUTES || !(data_attributes & FILE_ATTRIBUTE_DIRECTORY)) return;
+    static wchar_t data[32768], path[32768];
+    const DWORD cap = 32768;
+    DWORD n = GetEnvironmentVariableW(L"RECOMPLAUNCHER_DATA", data, cap);
+    if (n >= cap) return;
+    if (!n) {
+        n = GetModuleFileNameW(nullptr, data, cap);
+        if (!n || n >= cap) return;
+        wchar_t *slash = wcsrchr(data, L'\\');
+        if (!slash) return;
+        *slash = 0;
+        if (swprintf(path, cap, L"%ls\\portable.txt", data) < 0) return;
+        const DWORD attr = GetFileAttributesW(path);
+        if (attr == INVALID_FILE_ATTRIBUTES || (attr & FILE_ATTRIBUTE_DIRECTORY)) return;
+        if (cap - (slash - data) < 6) return;
+        wcscpy(slash, L"\\data");
+    }
+    if (swprintf(path, cap, L"%ls\\VanillaDeluxe", data) < 0) return;
+    const wchar_t *dirs[] = {data, path};
+    for (const wchar_t *dir : dirs) {
+        if (!CreateDirectoryW(dir, nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return;
+        const DWORD attr = GetFileAttributesW(dir);
+        if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY)) return;
+    }
     SetEnvironmentVariableW(L"APPDATA", data);
 }
 
