@@ -226,8 +226,10 @@ void LoadFontWrapper(NNSG2dFont *font, u32 fileId) {
     LoadFont(font, fileId);
 }
 
+extern "C" void *rom_large_font(u32 file);  // core/platform/sys_romdata.cpp
 void LoadFont(NNSG2dFont *font, u32 fileId) {
-    NNS_G2dFontInitUTF16(font, LoadFileToHeapAndStoreCache(fileId));
+    void *large = rom_large_font(fileId);  // PORT: the Chinese font does not fit into the heap
+    NNS_G2dFontInitUTF16(font, large != NULL ? large : LoadFileToHeapAndStoreCache(fileId));
 }
 
 u32 ReadWordReversed(void *source) {

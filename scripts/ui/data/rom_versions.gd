@@ -1,0 +1,337 @@
+class_name RomVersions
+## Other versions of the DS game. The port is made from the code of the USA version, and that code knows its files by their number. The
+## Chinese version (iQue, A2DC) has the same files with other texts, pictures and fonts, in another order. When the player chooses it,
+## it is put into the order of the USA version once, and the result is what the game keeps and starts. Files are found by their names.
+##
+##   var r := RomVersions.to_usa(bytes)      {ok, bytes, notes}. notes: what was not found, for reports\rom.txt. Slow: use a thread
+##
+## What lies inside the program of the DS game (menu and text archives, some packed pictures) has other places and sizes there. It gets a
+## list of its own behind the files: core/platform/sys_romdata.cpp reads it.
+
+const OTHERS := {"A2DC": "iQue, China"}
+const LIST := "res://data/ds_names.json"
+const MARK := 0x1f8                      # in the header, free in every DS game: "VDX1" and the place of the list
+## Tables of the first program part, see RomStore.OV0_TABLES. They keep their distances in every version, so the first one leads to all.
+const TABLE_FIRST := "unt_hd"
+const TABLE_ROWS := 76
+## Numbers of the packed pictures in the list: 3 + place in kData (sys_romdata.cpp). The buttons hang on one table of 44 pointers.
+const BUTTONS := [27, 22, 35, 30, 17, 33, 34, 29, 28, 24, 25, 8, 32, 31, 39, 38, 36, 19, 7, 5, 23, 26, 13, 21, 6, 14, 14, 14, 14, 20, 20, 20, 20, 20, 20, 20,
+	10, 9, 11, 16, 12, 18, 15, 37]
+
+
+static func to_usa(rom: PackedByteArray) -> Dictionary:
+	var notes := PackedStringArray()
+	var out := {"ok": false, "bytes": PackedByteArray(), "notes": notes}
+	var from := NdsRom.new()
+	if from.open(rom) != "": return out
+	var list = JSON.parse_string(FileAccess.get_file_as_string(LIST))
+	if not list is Dictionary: return out
+	notes.append("game code %s, %d bytes, sum %s" % [from.game_code, rom.size(), _sum(rom)])
+	# ---- which file is which
+	var mine := {}                       # check number of the name -> path
+	for p: String in from._paths: mine[number(p)] = p
+	var first: int = list.first
+	var paths := PackedStringArray()     # in the order of the USA version, "" = this version has no such file
+	for n in list.files: paths.append(mine.get(int(n), ""))
+	var lost := 0
+	for i in paths.size():
+		if paths[i] == "": lost += 1; notes.append("file %d of the USA version is not there" % i)
+	notes.append("%d files, %d of %d found" % [from._paths.size(), paths.size() - lost, paths.size()])
+	if lost > paths.size() / 20: return out
+	var whole := StreamPeerBuffer.new()  # everything new goes behind the old file
+	whole.big_endian = false
+	var base := rom.size()
+	var put := func(d: PackedByteArray) -> int:
+		while whole.get_position() & 511: whole.put_u8(0)
+		var at := base + whole.get_position()
+		whole.put_data(d)
+		return at
+	# ---- where the files are
+	var fat := PackedByteArray()
+	fat.resize((first + paths.size()) * 8)
+	var old_fat := NdsRom.u32(rom, 0x48); var parts := NdsRom.u32(rom, 0x54) / 32
+	for i in paths.size():
+		if paths[i] == "": continue
+		var id: int = from._paths[paths[i]]
+		var a := NdsRom.u32(rom, old_fat + id * 8); var b := NdsRom.u32(rom, old_fat + id * 8 + 4)
+		var want: Array = list.packs.get(str(int(list.files[i])), [])
+		if not want.is_empty():          # an archive: its files have numbers, too
+			var pack := rom.slice(a, b)
+			var sorted := _sort_archive(pack, want, notes, paths[i])
+			if sorted != pack: a = put.call(sorted); b = a + sorted.size()
+		fat.encode_u32((first + i) * 8, a); fat.encode_u32((first + i) * 8 + 4, b)
+	# ---- the program parts. Only the first one is read by number, for its tables of level pictures
+	var table := PackedByteArray()
+	table.resize(first * 32)
+	for k in mini(parts, first):
+		for x in 32: table[k * 32 + x] = rom[NdsRom.u32(rom, 0x50) + k * 32 + x]
+		var id := table.decode_u32(k * 32 + 24)
+		for x in 8: fat[k * 8 + x] = rom[old_fat + id * 8 + x]
+		table.encode_u32(k * 32 + 24, k)
+	var levels := _level_tables(from, paths, first, notes)
+	if levels.is_empty(): return out
+	var at: int = put.call(levels)
+	fat.encode_u32(0, at); fat.encode_u32(4, at + levels.size())
+	table.encode_u32(8, levels.size()); table.encode_u32(28, 0)
+	# ---- what is inside the program
+	var inside := _inside(from, list, notes)
+	if not (inside.has(0) and inside.has(1) and inside.has(2)): return out
+	var rows := PackedInt32Array([inside.size()])
+	for n: int in inside: rows.append_array(PackedInt32Array([n, put.call(inside[n]), inside[n].size()]))
+	var places: int = put.call(rows.to_byte_array())
+	var names := _name_table(paths, first)
+	var names_at: int = put.call(names); var fat_at: int = put.call(fat); var table_at: int = put.call(table)
+	put.call(PackedByteArray())
+	var bytes := rom.duplicate()
+	bytes.append_array(whole.data_array)
+	for i in 4: bytes[0x0c + i] = "A2DE".unicode_at(i); bytes[MARK + i] = "VDX1".unicode_at(i)
+	bytes.encode_u32(MARK + 4, places)
+	for v in [[0x40, names_at], [0x44, names.size()], [0x48, fat_at], [0x4c, fat.size()], [0x50, table_at], [0x54, table.size()]]: bytes.encode_u32(v[0], v[1])
+	out.ok = true
+	out.bytes = bytes
+	return out
+
+
+## Made by to_usa().
+static func is_made(rom: PackedByteArray) -> bool: return rom.size() > 0x200 and rom.slice(MARK, MARK + 4).get_string_from_ascii() == "VDX1"
+
+
+static func _sum(d: PackedByteArray) -> String:
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_SHA1)
+	h.update(d)
+	return h.finish().hex_encode()
+
+
+## Check number of a name (FNV-1a), as in tools/names/make_ds_names.py. A folder of three capital letters is the region and counts as USA.
+static func number(path: String) -> int:
+	var parts := path.trim_prefix("/").split("/")
+	for i in parts.size() - 1:
+		var p := parts[i]
+		if p.length() == 3 and p == p.to_upper() and p != p.to_lower() and p.is_valid_ascii_identifier() and not "_" in p and not p[1].is_valid_int() and not p[2].is_valid_int(): parts[i] = "USA"
+	var h := 0x811c9dc5
+	for c in "/".join(parts).to_ascii_buffer(): h = (h ^ c) * 0x01000193 & 0xffffffff
+	return h
+
+
+# ---------------------------------------------------------------- names
+## The table of names: folders with their first file number, then per folder the names.
+static func _name_table(paths: PackedStringArray, first: int) -> PackedByteArray:
+	var folders := [""]                  # number - 0xf000 -> path
+	var starts := {"": first}
+	var inside := {"": []}               # folder -> [name, is a folder]
+	var now := ""
+	for i in paths.size():
+		var p := paths[i]
+		var folder := p.get_base_dir().trim_prefix("/") if p != "" else now       # what is missing keeps its number
+		if p == "": p = "missing_%d" % i
+		if not inside.has(folder):
+			var up := ""
+			for part in folder.split("/"):
+				var whole := part if up == "" else up + "/" + part
+				if not inside.has(whole):
+					inside[whole] = []
+					folders.append(whole)
+					inside[up].append([part, true])
+				up = whole
+		if not starts.has(folder): starts[folder] = first + i
+		inside[folder].append([p.get_file(), false])
+		now = folder
+	var head := StreamPeerBuffer.new(); var body := StreamPeerBuffer.new()
+	for n in folders.size():
+		var folder: String = folders[n]
+		head.put_u32(folders.size() * 8 + body.get_position())
+		head.put_u16(starts.get(folder, first))
+		head.put_u16(folders.size() if n == 0 else 0xf000 + folders.find(folder.get_base_dir()))
+		for one: Array in inside[folder]:
+			var name: PackedByteArray = one[0].to_ascii_buffer()
+			body.put_u8(name.size() | (128 if one[1] else 0))
+			body.put_data(name)
+			if one[1]: body.put_u16(0xf000 + folders.find(one[0] if folder == "" else folder + "/" + one[0]))
+		body.put_u8(0)
+	return head.data_array + body.data_array
+
+
+# Names of an archive (NARC): [path, ...] by number, and where its table of places is.
+static func _archive_names(d: PackedByteArray) -> Array:
+	if d.size() < 16 or d.slice(0, 4).get_string_from_ascii() != "NARC": return []
+	var o := 16; var at := {}
+	while o + 8 <= d.size():
+		at[d.slice(o, o + 4).get_string_from_ascii()] = o
+		var size := d.decode_u32(o + 4)
+		if size < 8: break
+		o += size
+	if not (at.has("BTAF") and at.has("BTNF")): return []
+	var out := {}
+	var from: int = at.BTNF + 8
+	var todo := [[0xf000, ""]]
+	while todo.size():
+		var one: Array = todo.pop_back()
+		var row: int = from + (one[0] & 0xfff) * 8
+		var p := from + d.decode_u32(row); var id := d.decode_u16(row + 4)
+		while p < d.size() and d[p]:
+			var n := d[p] & 127
+			var name := d.slice(p + 1, p + 1 + n).get_string_from_ascii()
+			p += 1 + n
+			if d[p - n - 1] & 128: todo.append([d.decode_u16(p), one[1] + name + "/"]); p += 2
+			else: out[id] = one[1] + name; id += 1
+	var names := PackedStringArray()
+	names.resize(out.size())
+	for i: int in out: if i < names.size(): names[i] = out[i]
+	return [names, at.BTAF + 12]
+
+
+## The files of an archive in the order of the USA version. Most have it already, then it stays as it is.
+static func _sort_archive(d: PackedByteArray, want: Array, notes: PackedStringArray, title: String) -> PackedByteArray:
+	var got := _archive_names(d)
+	if got.is_empty(): notes.append("%s is no archive" % title); return d
+	var mine := {}
+	for i in got[0].size(): mine[number(got[0][i])] = i
+	var order := PackedInt32Array()
+	for n in want: order.append(mine.get(int(n), -1))
+	var plain: bool = got[0].size() >= order.size()
+	for i in order.size():
+		if order[i] < 0: notes.append("%s: file %d is not there" % [title, i])
+		if order[i] != i: plain = false
+	if plain: return d
+	notes.append("%s: %d files, another order" % [title, got[0].size()])
+	var out := d.duplicate()
+	var row: int = got[1]
+	var count: int = got[0].size()
+	if order.size() > count: return _grow_archive(d, order, row, count)
+	for i in order.size():
+		var k := order[i]
+		out.encode_u32(row + i * 8, d.decode_u32(row + k * 8) if k >= 0 else 0)
+		out.encode_u32(row + i * 8 + 4, d.decode_u32(row + k * 8 + 4) if k >= 0 else 0)
+	return out
+
+
+# Fewer files than the USA version: the table of places gets longer. The game never asks an archive for a name.
+static func _grow_archive(d: PackedByteArray, order: PackedInt32Array, row: int, count: int) -> PackedByteArray:
+	var fresh := PackedByteArray()
+	fresh.resize(order.size() * 8)
+	for i in order.size():
+		if order[i] < 0: continue
+		for x in 8: fresh[i * 8 + x] = d[row + order[i] * 8 + x]
+	var out := d.slice(0, row) + fresh + d.slice(row + count * 8)
+	out.encode_u32(row - 8, 12 + fresh.size())
+	out.encode_u16(row - 4, order.size())
+	out.encode_u32(8, out.size())
+	return out
+
+
+# ---------------------------------------------------------------- tables of level pictures
+## The first program part with nothing but the tables RomStore reads, at the places of the USA version and with its file numbers. Only the
+## lower half of an entry is the number.
+static func _level_tables(from: NdsRom, paths: PackedStringArray, first: int, notes: PackedStringArray) -> PackedByteArray:
+	var part := from.get_overlay(0)
+	var kind := {}                       # number in the table -> path, only the level pictures
+	var parts := NdsRom.u32(from.data, 0x54) / 32
+	for p: String in from._paths:
+		if p.begins_with("/BG_"): kind[from._paths[p] - parts] = p
+	var ours: Dictionary = RomStore.OV0_TABLES
+	var at := -1
+	var o := 0
+	while at < 0 and o + TABLE_ROWS * 4 <= part.size():
+		var row := 0
+		while row < TABLE_ROWS and String(kind.get(part.decode_u16(o + row * 4), "")).ends_with("_hd.bin"): row += 1
+		if row == TABLE_ROWS and String(kind.get(part.decode_u16(o + TABLE_ROWS * 4), "")).begins_with("/BG_unt/"): at = o
+		o += 4
+	if at < 0:
+		notes.append("the tables of level pictures were not found")
+		return PackedByteArray()
+	notes.append("tables of level pictures at %x" % at)
+	var number_of := {}
+	for i in paths.size(): number_of[paths[i]] = i
+	var size := 0
+	for k: String in ours: size = maxi(size, ours[k] + TABLE_ROWS * 4)
+	var out := PackedByteArray()
+	out.resize(size)
+	for k: String in ours:
+		for row in TABLE_ROWS:
+			var place: int = at + ours[k] - ours[TABLE_FIRST] + row * 4
+			var path: String = kind.get(part.decode_u16(place), "") if place + 4 <= part.size() else ""
+			out.encode_u32(ours[k] + row * 4, number_of.get(path, 0xffff - first))
+	return out
+
+
+# ---------------------------------------------------------------- inside the program
+static func _inside(from: NdsRom, list: Dictionary, notes: PackedStringArray) -> Dictionary:
+	var out := {}
+	var main := from.get_program()
+	if main.is_empty(): notes.append("the program could not be unpacked"); return out
+	for i in range(0, main.size() - 16, 4):
+		var word := main.decode_u32(i)
+		if word == 0x4352414e:           # NARC
+			var size := main.decode_u32(i + 8)
+			if size > 16 and i + size <= main.size():
+				var pack := main.slice(i, i + size)
+				var names := _archive_names(pack)
+				if names.is_empty() or names[0].is_empty(): continue
+				for k in 2:
+					var title: String = ["menu", "message"][k]
+					if names[0][0].begins_with(title + "/") and not out.has(k): out[k] = _sort_archive(pack, list.packs[title], notes, title); notes.append("%s archive: %d bytes at %x" % [title, size, i])
+		elif word == 0x54414453 and not out.has(2):      # SDAT, the table of all sounds
+			var size := main.decode_u32(i + 8)
+			if size > 64 and i + size <= main.size(): out[2] = main.slice(i, i + size); notes.append("sound table: %d bytes at %x" % [size, i])
+	# pictures: a packed block says what it is by its size
+	_one_picture(main, NdsRom.u32(from.data, 0x28), 3072, 0, out, notes)
+	var start := _packed(from.get_overlay(1))
+	var four := []
+	for i in start.size() - 3:           # tiles, map, tiles, map
+		if start[i + 1][1] == 2048 and start[i + 3][1] == 2048 and start[i][1] > 2048 and start[i + 2][1] > 2048: four = start.slice(i, i + 4); break
+	for i in four.size(): out[3 + 1 + i] = four[i][2]
+	if four.is_empty(): notes.append("pictures of the start-up screen not found, %d packed blocks" % start.size())
+	_buttons(from, out, notes)
+	_one_picture(from.get_overlay(128), from.overlay_address(128), 3744, 40, out, notes)
+	_one_picture(from.get_overlay(130), from.overlay_address(130), 4096, 41, out, notes)
+	return out
+
+
+# All packed blocks of a program part: [place, size when unpacked, bytes]
+static func _packed(d: PackedByteArray) -> Array:
+	var out := []
+	var o := 0
+	while o + 8 < d.size():
+		if d[o] == 0x10:
+			var n := NdsRom.lz77_length(d, o)
+			if n > 12:
+				out.append([o, d.decode_u32(o) >> 8, d.slice(o, o + n)])
+				o += (n + 3) & ~3
+				continue
+		o += 4
+	return out
+
+
+static func _one_picture(d: PackedByteArray, base: int, size: int, n: int, out: Dictionary, notes: PackedStringArray) -> void:
+	var at := {}                         # address -> block of this size
+	for o in range(0, d.size() - 8, 4):
+		if d.decode_u32(o) != size << 8 | 0x10: continue
+		var long := NdsRom.lz77_length(d, o)
+		if long > 12: at[base + o] = d.slice(o, o + long)
+	var used := []
+	if at.size() > 1:                    # somebody points at the right one
+		for o in range(0, d.size() - 4, 4):
+			var v := d.decode_u32(o)
+			if at.has(v) and not v in used: used.append(v)
+	else: used = at.keys()
+	if used.size() == 1: out[3 + n] = at[used[0]]
+	else: notes.append("picture %d: %d of size %d found" % [n, used.size(), size])
+
+
+static func _buttons(from: NdsRom, out: Dictionary, notes: PackedStringArray) -> void:
+	var d := from.get_overlay(127); var base := from.overlay_address(127)
+	var best := []; var run := []
+	for o in range(0, d.size() - 4, 4):
+		var v := d.decode_u32(o) - base
+		if v >= 0 and v + 8 < d.size() and v & 3 == 0 and d[v] == 0x10 and d.decode_u32(v) >> 8 in [2048, 4096]:
+			run.append(v)
+			if run.size() > best.size(): best = run.duplicate()
+		else: run = []
+	if best.size() != BUTTONS.size():
+		notes.append("touch buttons: %d in the table, %d expected" % [best.size(), BUTTONS.size()])
+		if best.size() < BUTTONS.size(): return
+	for i in BUTTONS.size():
+		var n := NdsRom.lz77_length(d, best[i])
+		if n > 12: out[3 + BUTTONS[i]] = d.slice(best[i], best[i] + n)
+		else: notes.append("touch button %d is broken" % i)

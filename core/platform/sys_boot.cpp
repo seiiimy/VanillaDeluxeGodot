@@ -10,7 +10,9 @@ int game_main(void);  // the game's main(), renamed by build.py
 extern "C" {
 void NopBeforeRunInitFunction(void);
 void *memset(void *dst, int value, __SIZE_TYPE__ size);
-extern u8 gMenuCommonArchiveMemory[0xb99c], gMessageCommonArchiveMemory[0x4dd4], gSoundArchiveMemory[0x1d20];
+// The USA version has 0xb99c, 0x4dd4 and 0x1d20 bytes. The Chinese one has a whole Chinese font in the second.
+enum { MENU_ARCHIVE = 0xb99c, MESSAGE_ARCHIVE = 0x4dd4, SOUND_TABLE = 0x1d20 };
+extern u8 gMenuCommonArchiveMemory[0x20000], gMessageCommonArchiveMemory[0x100000], gSoundArchiveMemory[0x8000];
 void MIi_UncompressBackward(u8 *end);
 void *malloc(__SIZE_TYPE__ size);
 void free(void *p);
@@ -18,9 +20,9 @@ void free(void *p);
 void RunInitFunctionByIndex(void);
 
 // Three blocks of read-only data that the source refers to but does not contain. hw_boot takes them from the ROM.
-u8 gMenuCommonArchiveMemory[0xb99c];
-u8 gMessageCommonArchiveMemory[0x4dd4];
-u8 gSoundArchiveMemory[0x1d20];
+alignas(32) u8 gMenuCommonArchiveMemory[0x20000];
+alignas(32) u8 gMessageCommonArchiveMemory[0x100000];
+alignas(32) u8 gSoundArchiveMemory[0x8000];
 // The free main memory of the DS: 0x021901e0 to 0x023e0000.
 extern "C" {
 // 0x24fe20 bytes on the DS. The game gets 384 KB more in every mode: two players with all they wake up did not fit into every level,
@@ -55,6 +57,8 @@ extern "C" uint64_t hw_ticks(void) {
 static u32 rom_word(u32 offset) { return *(const u32 *) (hw_rom + offset); }
 
 extern "C" BOOL romdata_load(const u8 *main, u32 base, u32 size);  // sys_romdata.cpp
+extern "C" const u8 *rom_extra(u32 number, u32 *size);
+extern "C" BOOL rom_has_extras(void);
 static BOOL load_program_data(void) {
     u32 offset = rom_word(0x20), size = rom_word(0x2c), base = rom_word(0x28);
     if (offset + size > hw_rom_size || size < 0x4000) return FALSE;
@@ -62,19 +66,29 @@ static BOOL load_program_data(void) {
     if (image == NULL) return FALSE;
     memset(image, 0, 0x100000);
     hw_rom_read(offset, image, size);
-    u32 packedEnd = *(u32 *) (image + 0xb48 + 0x14);  // module parameters
+    u32 values = 0xb48;  // module parameters. They stand 0x1c before this mark, in every version
+    for (u32 i = 0x1c; i < 0x4000; i += 4)
+        if (*(u32 *) (image + i) == 0xdec00621 && *(u32 *) (image + i + 4) == 0x2106c0de) { values = i - 0x1c; break; }
+    u32 packedEnd = *(u32 *) (image + values + 0x14);
     if (packedEnd != 0) MIi_UncompressBackward(image + (packedEnd - base));
     // The first block of the list is the one for the fast memory at 0x01ff8000, which is also at 0.
-    u32 list = *(u32 *) (image + 0xb48), first = *(u32 *) (image + 0xb48 + 8);
+    u32 list = *(u32 *) (image + values), first = *(u32 *) (image + values + 8);
     memset(hw_low_memory, 0, sizeof hw_low_memory);
     if (list - base + 12 <= 0x100000 && first - base < 0x100000) {
         const u32 *block = (const u32 *) (image + (list - base));
         for (u32 i = 0; block[0] == 0x01ff8000 && i < block[1] && i < 0x8000; i++) hw_low_memory[i] = image[first - base + i];
     }
-    for (u32 i = 0; i < sizeof gMenuCommonArchiveMemory; i++) gMenuCommonArchiveMemory[i] = image[0x26ce0 + i];
-    for (u32 i = 0; i < sizeof gMessageCommonArchiveMemory; i++) gMessageCommonArchiveMemory[i] = image[0x3267c + i];
-    for (u32 i = 0; i < sizeof gSoundArchiveMemory; i++) gSoundArchiveMemory[i] = image[0x37450 + i];
-    const BOOL good = romdata_load(image, base, 0x100000);
+    struct { u8 *to; u32 room, place, size; } parts[] = {{gMenuCommonArchiveMemory, sizeof gMenuCommonArchiveMemory, 0x26ce0, MENU_ARCHIVE},
+        {gMessageCommonArchiveMemory, sizeof gMessageCommonArchiveMemory, 0x3267c, MESSAGE_ARCHIVE}, {gSoundArchiveMemory, sizeof gSoundArchiveMemory, 0x37450, SOUND_TABLE}};
+    BOOL good = TRUE;
+    for (u32 n = 0; n < 3; n++) {
+        const u8 *from = image + parts[n].place;
+        u32 size = parts[n].size;
+        if (rom_has_extras()) from = rom_extra(n, &size);
+        if (from == NULL || size > parts[n].room) { good = FALSE; continue; }
+        for (u32 i = 0; i < size; i++) parts[n].to[i] = from[i];
+    }
+    if (!romdata_load(image, base, 0x100000)) good = FALSE;
     free(image);
     return good;
 }

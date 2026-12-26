@@ -100,7 +100,10 @@ static int address_register(const BYTE *p, CONTEXT *c, DWORD address, bool *stri
 
 // An instruction with the address written in it: a copy with the other address runs in its place, then the program goes on.
 static bool run_copy(CONTEXT *c, DWORD address, DWORD wanted) {
-    static BYTE *room;
+    static BYTE *room;                                  // written first, then it may run: never both at once
+    enum { SLOTS = 100, SLOT = 40 };
+    static struct { DWORD from, wanted; } known[SLOTS];
+    static int used;
     const BYTE *start = (const BYTE *) (UINT_PTR) c->Eip, *p = start;
     bool half = false;
     while (*p == 0x66 || *p == 0xf2 || *p == 0xf3 || *p == 0x2e || *p == 0x3e || *p == 0xf0) half |= *p++ == 0x66;
@@ -119,14 +122,24 @@ static bool run_copy(CONTEXT *c, DWORD address, DWORD wanted) {
     }
     DWORD written = *(const DWORD *) p;
     if (address - written >= 16) return false;
-    if (!room) room = (BYTE *) VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE);
-    if (!room) return false;
+    const DWORD to = wanted + written - address;
+    for (int i = 0; i < used; i++)
+        if (known[i].from == c->Eip && known[i].wanted == to) return c->Eip = (DWORD) (UINT_PTR) (room + i * SLOT), true;
+    if (!room) room = (BYTE *) VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    DWORD before;
+    if (!room || !VirtualProtect(room, 0x1000, PAGE_READWRITE, &before)) return false;
+    if (used == SLOTS) used = 0;
+    BYTE *own = room + used * SLOT;
     int at = (int) (p - start), length = at + 4 + data;
-    memcpy(room, start, length);
-    *(DWORD *) (room + at) = wanted + written - address;
-    room[length] = 0xe9;  // jump
-    *(DWORD *) (room + length + 1) = (DWORD) (UINT_PTR) (start + length) - (DWORD) (UINT_PTR) (room + length + 5);
-    c->Eip = (DWORD) (UINT_PTR) room;
+    memcpy(own, start, length);
+    *(DWORD *) (own + at) = to;
+    own[length] = 0xe9;  // jump
+    *(DWORD *) (own + length + 1) = (DWORD) (UINT_PTR) (start + length) - (DWORD) (UINT_PTR) (own + length + 5);
+    if (!VirtualProtect(room, 0x1000, PAGE_EXECUTE_READ, &before)) return false;
+    FlushInstructionCache(GetCurrentProcess(), own, SLOT);
+    known[used].from = c->Eip, known[used].wanted = to;
+    used++;
+    c->Eip = (DWORD) (UINT_PTR) own;
     return true;
 }
 

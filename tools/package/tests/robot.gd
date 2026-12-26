@@ -290,6 +290,9 @@ func do_style(i: String) -> bool:
 	for k in 100:
 		var app := get_tree().current_scene
 		if app is UiApp and (app.top() is StyleScreen or UiStyles.chosen() >= 0): break
+		if app is UiApp and app.top() is FirstStart and app.top().state == FirstStart.READY:      # the button Play
+			app.top().set_focus(app.top().items.find(app.top().item("play")), false)
+			await tap(KEY_ENTER)
 		await get_tree().create_timer(0.25).timeout
 	await style(int(i))
 	await get_tree().create_timer(1.0).timeout
@@ -309,6 +312,9 @@ func do_pixels(_a := "") -> bool:
 		var dots: Image = (pair[0] as TextureRect).texture.get_image()
 		dots.convert(Image.FORMAT_RGB8)
 		var r: Rect2 = pair[1]
+		if not r.has_area() or not Rect2(Vector2.ZERO, window.get_size()).encloses(r):      # a finished program does not check this itself
+			note("pixels: the picture at %s is not inside the window %s, view %s" % [r, window.get_size(), view.size])
+			return false
 		var size := r.size.x / dots.get_width()
 		for y in int(r.size.y):
 			for x in int(r.size.x):

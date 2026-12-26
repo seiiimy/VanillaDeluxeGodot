@@ -127,6 +127,49 @@ func get_overlay(id: int) -> PackedByteArray:
 ## Fuente de los textos (NFTR, guardada con LZ77 dentro del ARM9). El ARM9 viene con BLZ hasta el
 ## final que marcan sus parámetros de módulo (justo antes de la firma 0x2106C0DE).
 func get_font() -> PackedByteArray:
+	var d := get_program()
+	var best := PackedByteArray()        # there are two, the other one has only a few signs for buttons
+	for i in range(0, d.size() - 13, 4):
+		if d[i] == 0x4C and d[i + 1] == 0x5A and d[i + 2] == 0x37 and d[i + 3] == 0x37 \
+				and d[i + 9] == 0x52 and d[i + 10] == 0x54 and d[i + 11] == 0x46 and d[i + 12] == 0x4E:
+			var n := lz77_length(d, i + 4)
+			var font := lz77(d.slice(i + 4, i + 4 + (n if n > 0 else 0x8000)))
+			if font.size() > best.size(): best = font
+	return best
+
+
+## Where a program part is in the memory of the DS.
+func overlay_address(id: int) -> int:
+	for i in u32(data, 0x54) / 32:
+		if u32(data, u32(data, 0x50) + i * 32) == id: return u32(data, u32(data, 0x50) + i * 32 + 4)
+	return 0
+
+
+## Length of a packed block (type 0x10) in the file, 0 = it is none.
+static func lz77_length(d: PackedByteArray, at: int) -> int:
+	if at + 4 > d.size() or d[at] != 0x10: return 0
+	var size := d.decode_u32(at) >> 8
+	if size < 32 or size > 0x100000: return 0
+	var o := 0; var i := at + 4
+	while o < size:
+		if i >= d.size(): return 0
+		var flags := d[i]
+		i += 1
+		for b in 8:
+			if o >= size: break
+			if flags & (0x80 >> b):
+				if i + 1 >= d.size(): return 0
+				if ((d[i] << 8 | d[i + 1]) & 0xFFF) + 1 > o: return 0
+				o += (d[i] >> 4) + 3
+				i += 2
+			else:
+				o += 1
+				i += 1
+	return i - at
+
+
+## El programa principal (ARM9) descomprimido.
+func get_program() -> PackedByteArray:
 	var a9 := data.slice(u32(data, 0x20), u32(data, 0x20) + u32(data, 0x2C))
 	var ram := u32(data, 0x28)
 	var k := -1
@@ -137,14 +180,10 @@ func get_font() -> PackedByteArray:
 	if k < 0:
 		return PackedByteArray()
 	var end := u32(a9, k - 0x1C + 16) - ram
+	if end == -ram: return a9           # not packed
 	if end <= 0 or end > a9.size():
 		return PackedByteArray()
-	var d := blz(a9.slice(0, end))
-	for i in range(0, d.size() - 13, 4):
-		if d[i] == 0x4C and d[i + 1] == 0x5A and d[i + 2] == 0x37 and d[i + 3] == 0x37 \
-				and d[i + 9] == 0x52 and d[i + 10] == 0x54 and d[i + 11] == 0x46 and d[i + 12] == 0x4E:
-			return lz77(d.slice(i + 4, i + 4 + 0x8000))
-	return PackedByteArray()
+	return blz(a9.slice(0, end))
 
 
 ## Descompresión "backward LZ" de los binarios de DS (overlays/ARM9).

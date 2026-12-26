@@ -1,5 +1,6 @@
 class_name RomCheck
-## Finds out what a chosen file is and says it in plain words. Also keeps a private copy of the ROM for the core.
+## Finds out what a chosen file is and says it in plain words. Also keeps a private copy of the ROM for the core. The Chinese version
+## (iQue) is put into the order of the USA version here, see rom_versions.gd.
 
 const SHA1 := "a22713711b5cd58dfbafc9688dadea66c59888ce"
 const CODE := "A2DE"
@@ -7,6 +8,7 @@ const CODE := "A2DE"
 const BigZip := preload("res://scripts/core/hd/wii/big_zip.gd")
 
 static var keep_path := "user://rom/nsmb.nds"
+static var notes_path := "user://reports/rom.txt"
 
 
 ## {ok, key, args, bytes}. key is a UiText key, "" when the file is the exact USA game.
@@ -48,6 +50,12 @@ static func check_bytes(bytes: PackedByteArray, name: String) -> Dictionary:
 	var code := bytes.slice(0x0C, 0x10).get_string_from_ascii()
 	if not code.begins_with("A2D"):
 		return _bad("rom.other", [name])
+	if RomVersions.OTHERS.has(code):
+		if bytes.size() < 0x1000000: return _bad("rom.small", [name])
+		var r := RomVersions.to_usa(bytes)
+		keep_notes(r.notes)
+		if not r.ok: return _bad("rom.version", [name])
+		return {"ok": true, "key": "", "args": [name], "bytes": r.bytes, "from": code}
 	if code != CODE:
 		var where := "region." + code.right(1)
 		return _bad("rom.region", [name, UiText.t(where if UiText.has(where) else "region.other")])
@@ -59,6 +67,13 @@ static func check_bytes(bytes: PackedByteArray, name: String) -> Dictionary:
 	if h.finish().hex_encode() != SHA1:
 		return {"ok": false, "key": "rom.changed", "args": [name], "bytes": bytes}
 	return {"ok": true, "key": "", "args": [name], "bytes": bytes}
+
+
+## What was found in another version of the game: only names, numbers and sizes. It goes with a bug report.
+static func keep_notes(notes: PackedStringArray) -> void:
+	DirAccess.make_dir_recursive_absolute(notes_path.get_base_dir())
+	var f := FileAccess.open(notes_path, FileAccess.WRITE)
+	if f: f.store_string("\n".join(notes) + "\n")
 
 
 static func message(r: Dictionary) -> String:
