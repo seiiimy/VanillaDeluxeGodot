@@ -364,7 +364,7 @@ const SAME_BONES := {
 ## length ("clips" and "more" of the entry), or stand still if they have none. Value: size compared with what the DS
 ## draws, 0 = as tall as the DS model.
 const BY_CLIPS := {
-	"koopa": 0.89, "koopa_jr": 1.36, "met_body": 1.0, "met_shell": 0.0, "wanwan": 1.0, "dossun": 0.0, "killer": 1.0, "bilikyu": 0.68, "hammer_bros": 0.82,
+	"koopa": 0.89, "koopa_jr": 1.36, "met_body": 1.0, "met_shell": 1.0, "wanwan": 1.0, "dossun": 0.0, "killer": 1.0, "bilikyu": 0.68, "hammer_bros": 0.82,
 	"jugem_body": 1.0, "jugem_cloud": 1.0, "keronpa": 1.0, "bakubaku": 0.0, "sanbo_head": 0.0, "sanbo_body": 0.0,
 	"toge_met_body": 1.0, "wait_model": 0.0, "basabasa": 0.0, "mega_bros": 0.74, "m_hammer": 0.6, "I_hanmmer": 0.75, "boomerang": 0.0,
 	"big_pukupuku": 0.0, "head": 0.0, "body01": 0.0, "body02": 0.0, "body03": 0.0, "body04": 0.0,

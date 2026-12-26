@@ -47,7 +47,9 @@ static struct Extra {
 void deluxe_reset(int on) {
     s = Extra();
     deluxe_on = on;
+    deluxe_pictures_reset(on);
 }
+int deluxe_steps(void) { return (int) s.steps; }
 
 // The real sound goes to the display. 1 = the DS one stays away.
 static int sound(s32 what, int slot, s32 power) {
@@ -267,7 +269,7 @@ static void watch_move(SlotPlayer *p, int slot) {
 
 void deluxe_step(int slot) {
     if (!deluxe_on) return;
-    if (slot == 0) s.steps++;
+    if (slot == 0) s.steps++, deluxe_pictures_step();
     if (SlotPlayer *p = GetObjectBySlot(slot)) {
         auto &e = s.player[slot];
         const BOOL wears = p->mPower == SLOT_PLAYER_STATE_POWER_PROJECTILE || p->mRequestedPower == SLOT_PLAYER_STATE_POWER_PROJECTILE;
@@ -302,16 +304,6 @@ void deluxe_drop(int slot, int power) {
 
 void deluxe_hurt(int slot) {
     if (SlotPlayer *p = GetObjectBySlot(slot)) p->TryRequestPower(1);
-}
-
-static u32 half_way(u32 a, u32 b) {  // of two RGB colours with 5 bits each: the face must stay a face
-    return ((a & 0x7bde) >> 1) + ((b & 0x7bde) >> 1);
-}
-
-uint32_t deluxe_tint(int slot, int worn, int shade, uint32_t colour) {
-    static const u16 kColours[2][EXTRA_KINDS] = {{0, 0x7f2c, 0x121f, 0x1e15}, {0, 0x45a7, 0x090f, 0x0d0b}};  // blue ice, orange, brown: in the light, in the shade
-    const int power = deluxe_power(slot);
-    return power == EXTRA_NONE || worn != SLOT_PLAYER_STATE_POWER_PROJECTILE ? colour : half_way(colour, kColours[shade][power]);
 }
 
 int deluxe_list(int32_t *out, int max) {

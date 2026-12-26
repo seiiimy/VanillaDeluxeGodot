@@ -20,6 +20,12 @@ void gfx2d_frame_end(void);
 // The DS numbers are not documented, see the GUESS in gfx2d.cpp.
 extern int gfx2d_obj_time_limit;
 
+// Pictures that are not in the sprite memory, for each engine (main, sub). NULL = none, then nothing is different. While they are
+// set, a sprite with the mosaic bit takes its tiles from gfx2d_own_tiles (place as in the sprite memory, 256 colours with colours of
+// its own: gfx2d_own_colours). The game never sets that bit and keeps the mosaic size at 0. See core/deluxe/deluxe_pictures.cpp.
+extern const uint8_t *gfx2d_own_tiles[2];
+extern const uint16_t *gfx2d_own_colours[2];
+
 // gfx2d_line with out = NULL draws nothing and only notes the registers of the line, for gfx2d_layers. Much faster.
 
 // Save and restore between two frames, for core/platform/state.h. slot: 0..31. What a frame leaves for the next one is

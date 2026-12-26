@@ -91,7 +91,10 @@ static func _make() -> void:
 	s["im_kinoko_02"] = _mushroom(["#ff7a62", "#ef2b20", "#bd0f16"], "#fff", 1.0)
 	s["im_mameKinoko_02"] = _mushroom(["#8fd8ff", "#2f8df0", "#1a55bf"], "#fff", 0.78)
 	s["im_mega_DS"] = _mushroom(["#ffe98a", "#ffb31c", "#ea7a00"], "#e8261d", 1.0)
-	s["im_fireFlower_02"] = _flower()
+	s["im_fireFlower_02"] = _flower(["#ff8a4a", "#e6251a"], ["#ffe978", "#ffb400"])
+	s["im_iceFlower_02"] = _flower(["#5cc4ff", "#1760d8"], ["#d8fbff", "#7fdcff"])      # the three of the Deluxe mode
+	s["im_propeller_02"] = _propeller()
+	s["im_acorn_02"] = _acorn()
 	s["im_shell_DS"] = _shell()
 	s["im_timer_00"] = _clock()
 	s["flag"] = [70, 100, _defs([_ramp("a", [[0, "#ff7468"], [1, "#d4121f"]]), _ramp("b", [[0, "#ffffff"], [1, "#b9c4da"]], "0 0 1 0")]) +
@@ -174,12 +177,30 @@ static func _mushroom(col: Array, dot: String, size: float) -> Array:
 		"<path d='M21 25 C27 17 34 12.5 43 10.5' stroke='#fff' stroke-opacity='0.8' stroke-width='5' stroke-linecap='round' fill='none'/>" + _eyes(50, 80, 9.5, 8.5) + "</g>"]
 
 
-static func _flower() -> Array:
-	return [100, 100, _defs([_ramp("a", [[0, "#ff8a4a"], [1, "#e6251a"]]), _ramp("b", [[0, "#ffe978"], [1, "#ffb400"]]), _ramp("c", [[0, "#8ff06a"], [1, "#1f9a34"]])]) +
+static func _flower(ring: Array, inside: Array) -> Array:
+	return [100, 100, _defs([_ramp("a", [[0, ring[0]], [1, ring[1]]]), _ramp("b", [[0, inside[0]], [1, inside[1]]]), _ramp("c", [[0, "#8ff06a"], [1, "#1f9a34"]])]) +
 		"<path d='M50 58 L50 94' stroke='%s' stroke-width='17' stroke-linecap='round'/><path d='M50 90 C30 92 18 82 15 68 C32 66 46 74 50 90 C54 74 68 66 85 68 C82 82 70 92 50 90 Z' fill='%s' stroke='%s' stroke-width='9' stroke-linejoin='round'/>" % [EDGE, EDGE, EDGE] +
 		"<path d='M50 58 L50 92' stroke='#2bab3c' stroke-width='8' stroke-linecap='round'/><path d='M50 90 C30 92 18 82 15 68 C32 66 46 74 50 90 C54 74 68 66 85 68 C82 82 70 92 50 90 Z' fill='url(#c)'/>" +
 		"<ellipse cx='50' cy='34' rx='45' ry='32' fill='%s'/><ellipse cx='50' cy='34' rx='40.5' ry='27.5' fill='url(#a)'/><ellipse cx='50' cy='34' rx='31' ry='20' fill='url(#b)'/><ellipse cx='50' cy='34' rx='21.5' ry='13' fill='#fffdf0'/>" % EDGE +
 		_eyes(50, 34, 8, 7.5) + "<path d='M17 23 C24 14 34 10 44 9.5' stroke='#fff' stroke-opacity='0.65' stroke-width='4' stroke-linecap='round' fill='none'/>"]
+
+
+static func _propeller() -> Array:
+	var body: String = _mushroom(["#ffb04a", "#ff7a12", "#cf4a00"], "#fff0a8", 0.8)[2]
+	var blade := "M50 14 C38 4 14 4 5 11 C3 15 6 19 12 20 C26 23 42 21 50 14 Z"
+	var other := "M50 14 C62 4 86 4 95 11 C97 15 94 19 88 20 C74 23 58 21 50 14 Z"
+	return [100, 100, body.replace("url(#c)", "#ffeb9a") + "<path d='M50 14 L50 25' stroke='%s' stroke-width='17' stroke-linecap='round'/><path d='%s' fill='%s' stroke='%s' stroke-width='8' stroke-linejoin='round'/><path d='%s' fill='%s' stroke='%s' stroke-width='8' stroke-linejoin='round'/>" % [EDGE, blade, EDGE, EDGE, other, EDGE, EDGE] +
+		"<path d='M50 14 L50 25' stroke='#8a3a08' stroke-width='9' stroke-linecap='round'/><path d='%s' fill='#ffc21c'/><path d='%s' fill='#ffc21c'/><path d='M12 12 C22 8 34 8 43 12 M57 12 C66 8 78 8 88 12' stroke='#fff3a8' stroke-width='3.5' stroke-linecap='round' fill='none'/><circle cx='50' cy='13' r='7.5' fill='#ffdc4a' stroke='%s' stroke-width='2.5'/>" % [blade, other, EDGE]]
+
+
+static func _acorn() -> Array:
+	var nut := "M22 52 C22 82 36 95 50 97 C64 95 78 82 78 52 Z"
+	var cap := "M4 54 C2 30 26 14 50 14 C74 14 98 30 96 54 C95 66 74 63 50 63 C26 63 5 66 4 54 Z"
+	return [100, 100, _defs([_ramp("a", [[0, "#d9762e"], [1, "#8a3410"]]), _ramp("b", [[0, "#ffb23a"], [1, "#f07a0c"]]), "<clipPath id='q'><path d='%s'/></clipPath>" % cap]) +
+		"<path d='%s' fill='%s' stroke='%s' stroke-width='10' stroke-linejoin='round'/><path d='%s' fill='%s' stroke='%s' stroke-width='10' stroke-linejoin='round'/><path d='M50 6 L50 18' stroke='%s' stroke-width='20' stroke-linecap='round'/>" % [nut, EDGE, EDGE, cap, EDGE, EDGE, EDGE] +
+		"<path d='%s' fill='url(#a)'/><path d='M50 6 L50 18' stroke='#f58a1a' stroke-width='11' stroke-linecap='round'/><path d='%s' fill='#ffeaa6'/>" % [nut, cap] +
+		"<g clip-path='url(#q)'><path d='M0 10 L100 10 L100 28 C74 18 26 18 0 28 Z' fill='url(#b)'/><path d='M0 40 C26 31 74 31 100 40 L100 53 C74 45 26 45 0 53 Z' fill='#ee2a1a'/></g>" +
+		"<path d='M16 34 C22 25 31 20 41 18' stroke='#fff' stroke-opacity='0.7' stroke-width='5' stroke-linecap='round' fill='none'/>" + _eyes(50, 74, 9.5, 8.5)]
 
 
 static func _shell() -> Array:

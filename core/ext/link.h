@@ -13,7 +13,7 @@
 
 enum : uint32_t {
     LINK_MAGIC = 0x314b4e4c,  // "LNK1"
-    LINK_VERSION = 8,         // change it with every change of this file
+    LINK_VERSION = 9,         // change it with every change of this file
     LINK_SLOTS = 5,           // finished steps kept: one the display reads, the newest two, one the core writes, one spare
     LINK_BLOB = 8u << 20,     // lists of one step
     LINK_AUDIO = 16384,       // sound frames, half a second
@@ -48,6 +48,7 @@ enum : uint32_t {
     LINK_ASK_TILES,          // arg 1..4: first column, first row, columns, rows (wide_tiles)
     LINK_ASK_LAYER_PIXELS,   // arg 1..5: layer, x, y, w, h (wide_layer_pixels)
     LINK_ASK_SPRITE_PIXELS,  // arg 1: sprite of the last step
+    LINK_ASK_ITEM_PIXELS,    // the Ice Flower, the Propeller Mushroom and the Super Acorn of the lower screen, 64 x 64 each, one below the other
 };
 enum : uint32_t {            // want
     LINK_PICTURES = 1,       // the two Classic pictures

@@ -54,11 +54,20 @@ int deluxe_freeze(void *thing);                 // a ball hit it. 1 = it is froz
 int deluxe_frozen(void *thing);                 // 1 = it does not move in this step
 int deluxe_ball_colour(int slot);               // palettes further
 int deluxe_item_kind(uint32_t id);              // the same as deluxe_item, by the number of the object
-uint32_t deluxe_tint(int slot, int worn, int shade, uint32_t colour);  // colour of the suit, RGB 5 bits each
 
 void deluxe_wear(int slot, int power);           // for tests: puts the suit on
 void deluxe_drop(int slot, int power);           // for tests: a flower on the player's place, -1 = the one out of his box
 void deluxe_hurt(int slot);                      // for tests
+
+// The pictures of the new items, deluxe_pictures.cpp. Made in the level's first step, in place of the Fire Flower's
+struct OamSourceEntry;
+int deluxe_steps(void);                          // steps since the game began
+void deluxe_pictures_reset(int on);
+void deluxe_pictures_step(void);
+struct OamSourceEntry *deluxe_item_entries(const void *item, struct OamSourceEntry *ds);  // in the level
+struct OamSourceEntry *deluxe_box_entries(int slot, struct OamSourceEntry *ds);           // on the lower screen
+int deluxe_box_pixels(uint32_t *out);  // the three of the lower screen for the display, 64 x 64 each, 0xAABBGGRR. 0 = not made yet
+struct OamSourceEntry *deluxe_map_entries(int slot, struct OamSourceEntry *ds);           // on the world map
 
 // For the picture: rows of 3 numbers: what (0 player, 1 item, 2 frozen thing), its object id, ExtraPower or steps left.
 // 3: a player's move: object id, ExtraMove | slot << 4 | steps since it began << 8. 4: a sound: ExtraSound | ExtraPower << 8 | slot << 16, steps ago.

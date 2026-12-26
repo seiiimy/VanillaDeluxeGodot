@@ -30,6 +30,8 @@ static inline int imin(int a, int b) { return a < b ? a : b; }
 static inline int imax(int a, int b) { return a > b ? a : b; }
 
 int gfx2d_obj_time_limit = 0;
+const uint8_t *gfx2d_own_tiles[2];
+const uint16_t *gfx2d_own_colours[2];
 
 // ---------------------------------------------------------------- video memory
 // The game's data is flat in hw_vram. The bank registers only decide which 16 KB pages the engines can see: a page
@@ -421,6 +423,8 @@ struct ObjSetup {
     const u16 *pal;         // standard
     const u16 *ext;         // or NULL
     const Lut *lut;
+    const u8 *own;          // or NULL, see gfx2d_own_tiles
+    const u8 *tiles(u32 a) const { return own ? own + a : obj_ptr(e, a); }
 };
 
 // Byte offset of the sprite's first pixel row, and of the next row (tiles: next tile row).
@@ -445,14 +449,14 @@ static u32 sprite_address(int e, u32 dispcnt, const Sprite &s, u32 *stride) {
 // One pixel of the picture: colour, or -1 where transparent.
 template <int DEPTH> static inline int sprite_pixel(const ObjSetup &o, const u16 *pal, u32 base, u32 stride, int x, int y) {
     if (DEPTH == 16) {
-        int c = rd16(obj_ptr(o.e, base + y * stride + x * 2));
+        int c = rd16(o.tiles(base + y * stride + x * 2));
         return c >> 15 ? c & 0x7fff : -1;
     }
     if (DEPTH == 8) {
-        u32 c = *obj_ptr(o.e, base + (y >> 3) * stride + (x >> 3) * 64 + (y & 7) * 8 + (x & 7));
+        u32 c = *o.tiles(base + (y >> 3) * stride + (x >> 3) * 64 + (y & 7) * 8 + (x & 7));
         return c ? pal[c] : -1;
     }
-    u32 c = *obj_ptr(o.e, base + (y >> 3) * stride + (x >> 3) * 32 + (y & 7) * 4 + (x >> 1 & 3));
+    u32 c = *o.tiles(base + (y >> 3) * stride + (x >> 3) * 32 + (y & 7) * 4 + (x >> 1 & 3));
     c = x & 1 ? c >> 4 : c & 15;
     return c ? pal[c] : -1;
 }
@@ -524,7 +528,7 @@ static int draw_sprites(int e, int y, u32 dispcnt, int mosaic_w, const Lut *lut)
     int count = g.count[y], found = 0;
     if (!count) return 0;
     ObjSetup o = {e, dispcnt, (const u16 *) (hw_pal + e * 0x400 + 0x200),
-                  dispcnt >> 31 ? (const u16 *) mem.obj_ext[e] : NULL, lut};
+                  dispcnt >> 31 ? (const u16 *) mem.obj_ext[e] : NULL, lut, NULL};
     memset(obj_attr + MARGIN, 0, 256);
     memset(obj_window + MARGIN, 0, 256);
 
@@ -562,6 +566,10 @@ static int draw_sprites(int e, int y, u32 dispcnt, int mosaic_w, const Lut *lut)
             if (!s.pal || (dispcnt & 0x60) == 0x60) continue;  // alpha 0 and the reserved mapping show nothing
             attr |= OBJ_SEMI | s.pal << 2, found |= 16;
             draw_sprite_slow<16>(o, s, NULL, base, stride, ly, attr, mosaic);
+        } else if (s.eight && s.mosaic && gfx2d_own_tiles[e]) {
+            ObjSetup own = o;
+            own.own = gfx2d_own_tiles[e];
+            draw_sprite_slow<8>(own, s, gfx2d_own_colours[e], base, stride, ly, attr, mosaic);
         } else if (s.eight) {
             const u16 *pal = o.ext ? o.ext + s.pal * 256 : o.pal;
             if (s.affine || mosaic || s.mode == GFX2D_OBJ_WINDOW) draw_sprite_slow<8>(o, s, pal, base, stride, ly, attr, mosaic);
@@ -1254,9 +1262,9 @@ static void sprite_source(const Gfx2dLayers *f, int index, SpriteSource *r) {
     update_banks();
     memcpy(oam, q.attr, 6);
     decode_sprite(oam, 0, &r->s);
-    r->o = {e, f->dispcnt, (const u16 *) (hw_pal + e * 0x400 + 0x200), NULL, NULL};
+    r->o = {e, f->dispcnt, (const u16 *) (hw_pal + e * 0x400 + 0x200), NULL, NULL, q.depth == 8 && q.mosaic ? gfx2d_own_tiles[e] : NULL};
     r->base = sprite_address(e, f->dispcnt, r->s, &r->stride);
-    r->pal = q.depth == 4 ? r->o.pal + q.palette * 16 : q.ext_palette ? (const u16 *) mem.obj_ext[e] + q.palette * 256 : r->o.pal;
+    r->pal = r->o.own ? gfx2d_own_colours[e] : q.depth == 4 ? r->o.pal + q.palette * 16 : q.ext_palette ? (const u16 *) mem.obj_ext[e] + q.palette * 256 : r->o.pal;
 }
 
 extern "C" void gfx2d_obj_pixels(const Gfx2dLayers *f, int index, uint32_t *out, int pitch) {
@@ -1293,7 +1301,7 @@ extern "C" uint64_t gfx2d_obj_key(const Gfx2dLayers *f, int index) {
     }
     int tile = q.depth == 8 ? 64 : 32;
     for (int y = 0; y < q.h / 8; y++)
-        for (int x = 0; x < q.w / 8; x++) h = mix(h, obj_ptr(f->engine, r.base + y * r.stride + x * tile), tile);
+        for (int x = 0; x < q.w / 8; x++) h = mix(h, r.o.tiles(r.base + y * r.stride + x * tile), tile);
     return mix(h, (const u8 *) r.pal, q.depth == 8 ? 512 : 32);
 }
 

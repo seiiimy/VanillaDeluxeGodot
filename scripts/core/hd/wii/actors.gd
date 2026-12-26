@@ -20,7 +20,7 @@ const SmallThings := preload("small_things.gd")
 ## Items: number of the DS picture -> [model, height in pixels]. Number 3 (lightning) and 4 (shell of the versus game) keep it.
 const ITEMS := {0: ["x:mushroom", 16.0], 1: ["x:star", 16.0], 2: ["x:flower", 16.0], 20: ["x:mushroom_mini", 9.0]}
 ## Deluxe mode: what a flower really is, by ExtraPower (core/deluxe/deluxe.h).
-const EXTRAS := {1: ["x:flower_ice", 16.0], 2: ["x:propeller", 17.0], 3: ["x:acorn", 16.0]}
+const EXTRAS := {1: ["x:flower_ice", 16.0], 2: ["x:propeller", 21.0], 3: ["x:acorn", 16.0]}
 const GOOMBA_WINGS := Vector3(0, 3, -1)
 const WING_PLACE := Vector3(0, 9.0, -2.5)
 const OWN_WINGS := {"koopa": Vector3(0, 11.0, -5.5), "goomba": Vector3(0, 10.0, -3.0)}   # of feather_wings.gd on the DS models
@@ -334,7 +334,7 @@ func _pose(r: Dictionary) -> bool:
 			if e.is_empty(): return false
 			figure = e[0]; tall = e[1]
 			if figure == "x:mushroom" and r.shade == "green": figure = "x:mushroom_1up"
-			r.faces = false; r.up = -tall * 0.5
+			r.faces = false; r.up = -minf(tall, 16.0) * 0.5          # the propeller comes on top
 		_: return false
 	if not library.is_ready(figure):
 		library.prepare(figure)

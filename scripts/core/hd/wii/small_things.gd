@@ -144,6 +144,7 @@ func show_moment(feed: HdFeed, t: float) -> void:
 		(r[0] as Node3D).transform = Transform3D(b, p)
 	for m: ShaderMaterial in _flames.values(): m.set_shader_parameter("clock", lerpf(feed.last_time, feed.time, t))
 	if _bubble: _bubble.set_shader_parameter("clock", lerpf(feed.last_time, feed.time, t))
+	for m: Node3D in _pool.get("propeller", []): (m.get_child(0) as Node3D).rotation.y = fposmod(lerpf(feed.last_time, feed.time, t) * 14.0, TAU)
 
 
 ## Items that stand on the ground, for the soft shadows: [now, last]
@@ -173,7 +174,7 @@ func _what(s: PackedInt32Array, o: int, q: Dictionary, w: Array, extra: int, fee
 		var hot := "blue" if w[4].b > w[4].r else "red"
 		return ["fire " + hot, Vector3.ONE * (box.size.x + box.size.y) * 0.25]
 	if name == "item":
-		var shape: String = {0: "mushroom_green" if w[7] == "green" else "mushroom", 1: "star", 2: "flower_ice" if extra == 1 else "flower" if extra == 0 else "", 20: "mushroom_mini"}.get(w[1], "")
+		var shape: String = {0: "mushroom_green" if w[7] == "green" else "mushroom", 1: "star", 2: ["flower", "flower_ice", "propeller", "acorn"][extra], 20: "mushroom_mini"}.get(w[1], "")
 		if shape != "": return [shape, Vector3.ONE]      # the head of the vine is on the same sheet, see below
 	elif name != "": return []
 	if JUMPS.has(kind) and box.size.x >= 14 and box.size.y >= 14:
@@ -239,7 +240,13 @@ func _take(shape: String) -> MeshInstance3D:
 		m.mesh = _made[shape]
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if shape.begins_with("tile "): m.layers = HdLight.SCENERY
-		if shape.begins_with("mushroom") or shape.begins_with("flower") or shape == "star": m.set_meta("item", true)
+		if shape.get_slice("_", 0) in ["mushroom", "flower", "star", "propeller", "acorn"]: m.set_meta("item", true)
+		if shape == "propeller":
+			var blades := MeshInstance3D.new()
+			blades.mesh = _blades()
+			blades.position = BLADES
+			blades.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			m.add_child(blades)
 		(scenery if shape.begins_with("tile ") else self as Node3D).add_child(m)
 		list.append(m)
 	_used[shape] = n + 1
@@ -598,6 +605,61 @@ func _mushroom(m: HdMesh, how: String) -> void:
 		m.xf = Transform3D(Basis.from_scale(Vector3.ONE * k) * b, (Vector3(d.x * 7.7, d.y * 8.0 - 0.6, d.z * 7.7)) * k)
 		m.add_blob(Vector3(q[2], q[2], 0.7), 18)
 	_eyes(m, 1.7 * k, -4.6 * k, 4.6 * k, 1.7 * k)
+
+
+# The Propeller Mushroom: a mushroom in orange, the blades turn on top of it. The middle of its picture is 2 dots above that of a mushroom.
+const BLADES := Vector3(0, 8.0, 0)
+
+func _propeller(m: HdMesh, _how: String) -> void:
+	m.tint = Color("#fbe6c0")
+	m.xf.origin = Vector3(0, -2, 0)
+	m.add_lathe(PackedVector2Array([Vector2(0, 1), Vector2(4.4, 0.6), Vector2(4.9, -3.6), Vector2(4.7, -6.6), Vector2(3.8, -7.8), Vector2(0, -8)]), 28)
+	m.tint = Color("#ff6a0a")
+	var p := PackedVector2Array()
+	for i in 10: p.append(Vector2(sin(PI / 2 * i / 9.0) * 8.0, -0.6 + cos(PI / 2 * i / 9.0) * 8.4))
+	p.append_array([Vector2(7.7, -1.9), Vector2(6.4, -2.4), Vector2(0, -1.8)])
+	m.add_lathe(p, 36)
+	m.tint = Color("#ffe88a")
+	for a: float in [0.0, 1.25, -1.25, PI]:
+		var d := Vector3(sin(a) * cos(0.4), sin(0.4), cos(a) * cos(0.4))
+		m.xf = Transform3D(Basis.looking_at(-d, Vector3.UP), Vector3(d.x * 7.7, d.y * 8.0 - 2.6, d.z * 7.7))
+		m.add_blob(Vector3(2.9, 2.9, 0.7), 18)
+	m.tint = Color("#7a2a06")
+	m.xf = Transform3D(Basis.IDENTITY, Vector3(0, 6.0, 0))
+	m.add_lathe(PackedVector2Array([Vector2(0, 1.6), Vector2(1.5, 1.6), Vector2(1.7, 0), Vector2(1.7, -1.2), Vector2(0, -1.2)]), 16)
+	m.xf.origin = Vector3.ZERO
+	_eyes(m, 1.7, -6.6, 4.6, 1.7)
+
+
+func _blades() -> Mesh:
+	var m := HdMesh.new()
+	m.tint = Color("#ffb81a")
+	for s: float in [-1.0, 1.0]:
+		m.xf = Transform3D(Basis(Vector3.RIGHT, s * 0.32), Vector3(s * 5.2, 0.4, 0))
+		m.add_blob(Vector3(4.6, 0.6, 1.9), 18)
+	m.xf = Transform3D(Basis.IDENTITY, Vector3(0, 0.5, 0))
+	m.tint = Color("#ffd24a")
+	m.add_blob(Vector3(1.7, 1.6, 1.7), 16)
+	return m.build(null, _paint())
+
+
+# The Super Acorn: a brown nut with eyes under a cap with an orange, a red and light bands.
+func _acorn(m: HdMesh, _how: String) -> void:
+	m.tint = Color("#a8481e")
+	m.xf.origin = Vector3(0, -3.2, 0)
+	m.add_blob(Vector3(5.4, 4.8, 5.4), 28)
+	var bands := [[0, 3, Color("#ff8a10")], [3, 5, Color("#ffe59a")], [5, 8, Color("#ee2a14")], [8, 10, Color("#ffe59a")]]
+	for b: Array in bands:
+		var p := PackedVector2Array()
+		for i in range(b[0], b[1] + 1): p.append(Vector2(sin(PI * 0.62 * i / 10.0) * 8.0, cos(PI * 0.62 * i / 10.0) * 5.6))
+		if b[1] == 10: p.append(Vector2(5.0, -2.3))
+		m.tint = b[2]
+		m.xf.origin = Vector3(0, 1.2, 0)
+		m.add_lathe(p, 36)
+	m.tint = Color("#f07a10")
+	m.xf.origin = Vector3(0, 6.6, 0)
+	m.add_lathe(PackedVector2Array([Vector2(0, 1.4), Vector2(1.9, 1.4), Vector2(1.7, 0.8), Vector2(1.0, 0), Vector2(1.2, -0.8)]), 16)
+	_eyes(m, 1.8, -3.4, 5.1, 1.5)
 
 
 func _star(m: HdMesh, _how: String) -> void:

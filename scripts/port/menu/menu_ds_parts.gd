@@ -36,7 +36,8 @@ const SIZES := [[Vector2i(8, 8), Vector2i(16, 16), Vector2i(32, 32), Vector2i(64
 	[Vector2i(8, 16), Vector2i(8, 32), Vector2i(16, 32), Vector2i(32, 64)]]
 ## Names of menu_icons.gd that the DS game has a picture for.
 const ICONS := {"im_marioIcon_01": "head0", "im_luijiIcon_01": "head1", "im_coin_01": "coin", "im_timer_00": "clock", "im_collectionCoin_01": "star",
-	"im_kinoko_02": "item1", "im_fireFlower_02": "item2", "im_shell_DS": "item3", "im_mameKinoko_02": "item4", "im_mega_DS": "item5", "flag": "flag", "castle": "castle"}
+	"im_kinoko_02": "item1", "im_fireFlower_02": "item2", "im_shell_DS": "item3", "im_mameKinoko_02": "item4", "im_mega_DS": "item5",
+	"im_iceFlower_02": "item2x1", "im_propeller_02": "item2x2", "im_acorn_02": "item2x3", "flag": "flag", "castle": "castle"}
 
 static var _sheet := {}       # file -> bytes
 static var _parts := {}       # name -> [Image, middle point in it]
@@ -52,6 +53,19 @@ static func refresh() -> void:
 
 
 static func usable() -> bool: return RomStore.is_ready()
+
+
+static func knows_extras() -> bool: return not _extras.is_empty()
+static var _extras := []      # Deluxe mode: the pictures of the Ice Flower, the Propeller Mushroom and the Super Acorn, 64 x 64
+
+## The core makes them for its lower screen (core/deluxe/deluxe_pictures.cpp). d: its answer, one below the other.
+static func learn(d: PackedByteArray) -> void:
+	if d.size() != 3 * 64 * 64 * 4: return
+	_extras.clear()
+	for i in 3: _extras.append(Image.create_from_data(64, 64, false, Image.FORMAT_RGBA8, d.slice(i * 16384, (i + 1) * 16384)))
+	for all: Dictionary in [_parts, _tex, _icon]:
+		for n: String in all.keys():
+			if n.begins_with("item2x") or n in ["im_iceFlower_02", "im_propeller_02", "im_acorn_02"]: all.erase(n)
 
 
 static func _file(path: String) -> PackedByteArray:
@@ -96,6 +110,9 @@ static func _list(list: Array, sheet := LOW) -> Array:
 
 
 static func _make(name: String) -> Array:
+	if name.begins_with("item2x"):
+		var kind := name.trim_prefix("item2x").to_int() - 1
+		return [_extras[kind], Vector2i(32, 32)] if kind < _extras.size() else _list(SPRITES["item2"])
 	if name.begins_with("node") or name.begins_with("place"):        # placeN: the number of the world
 		var kind := name.trim_prefix("node").trim_prefix("place").to_int()
 		var a2: int = NODES.get(kind, 0)

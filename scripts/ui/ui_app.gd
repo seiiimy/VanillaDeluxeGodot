@@ -21,6 +21,7 @@ var quit_call := Callable()         # replaces quitting in tests
 var skip_start := false
 var _toast := ""
 var _toast_t := 0.0
+var _toast_for := TOAST
 var _toast_view := Control.new()
 var egg := UiEgg.new()              # a secret of the main menu
 var _wait_release := false          # buttons that closed a menu must be let go before the game sees any
@@ -219,9 +220,10 @@ func _show_stack() -> void:
 	view.hud.visible = stack.is_empty()
 
 
-func toast(text: String) -> void:
+func toast(text: String, seconds := TOAST) -> void:
 	_toast = text
-	_toast_t = TOAST
+	_toast_t = seconds
+	_toast_for = seconds
 	_toast_view.queue_redraw()
 
 
@@ -303,6 +305,10 @@ func play_mode(mode: String) -> void:
 	_drop_all()
 	_back_to_game()
 	_show_stack()
+	if mode == "deluxe" and UiSettings.num("deluxe_told") == 0:      # once: a Fire Flower can be something else here
+		UiSettings.put("deluxe_told", 1)
+		UiSettings.save_file()
+		toast(UiText.t("mode.deluxe.first"), 8.0)
 
 
 ## Everybody in the room was told to begin. The game source gets the provider before it starts.
@@ -684,6 +690,6 @@ func _draw_toast() -> void:
 	var d := MenuDraw.on(_toast_view, UiScreen.scale_for(size))
 	var v := size / d.k
 	var w := minf(MenuDraw.text_size(_toast, 0.4).x + 60.0, v.x - 80.0)
-	var t := UiScreen.ease_out(minf(TOAST - _toast_t, _toast_t) / 0.2)
+	var t := UiScreen.ease_out(minf(_toast_for - _toast_t, _toast_t) / 0.2)
 	d.alpha = t
 	d.info(_toast, Rect2((v.x - w) / 2.0, lerpf(-60.0, 6.0, t), w, 42), 0.4, MenuDraw.GOLD)
