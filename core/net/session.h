@@ -36,6 +36,7 @@ struct Config {
     uint32_t build = 0;                 // number of the core program, must be equal
     uint8_t rom[20] = {};               // SHA-1 of the game file, must be equal
     std::string name;
+    std::string names[MAX_PLAYERS];     // of the others, as far as the room knows them: two friends without a way to each other never tell them
     Setup setup;                        // only the host's counts
     int countdown = 1000;               // milliseconds between "all are ready" and the first step
     int lost_after = 15000;             // milliseconds without a sign of a player until the others may go on alone
@@ -140,6 +141,7 @@ private:
         // time
         uint32_t last_stamp = 0; Micros last_stamp_at = 0;
         Micros heard = 0, sent = 0;
+        Micros sign = 0;                 // last time that another player passed something new of him on
         double rtt = 0, rtt_all[16] = {}; int rtt_count = 0;
         // Arrival by the own time minus sending by the peer's time. It holds the difference of the two PC clocks and the
         // way; the peer measures the same in the other direction, so both parts can be told apart.

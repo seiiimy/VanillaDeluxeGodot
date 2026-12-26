@@ -16,6 +16,7 @@ enum : uint8_t {                       // messages that must arrive
     MSG_START,
     MSG_BYE,                           // reason
     MSG_LEFT,                          // u8 player, step
+    MSG_GONE,                          // u8 player: he said goodbye to this PC, and the game ends for all
 };
 enum : uint8_t { PART_SETUP = 1, PART_REPORT = 2 };
 enum { PART_SIZE = 700, MAX_BLOB = 1 << 20, WINDOW = 32, MOST_SUMS = 12, LAG = 10 };
@@ -80,6 +81,7 @@ Session::Session(Game &game, Transport &transport, const Config &config) : game_
     for (int &n : config_.seats) n = limits(n, 1, (int) MAX_PLAYERS);
     lines_.outside = config_.outside;
     lines_.begin(config_.players, config_.local);
+    for (int q = 0; q < MAX_PLAYERS; q++) peer_[q].name = config_.names[q].empty() ? "Player " + std::to_string(q + 1) : config_.names[q];
 }
 
 void Session::log(const char *format, ...) {
@@ -350,6 +352,7 @@ void Session::take_play(int q, Reader &r, Micros at, bool newest) {
             for (int n = 0; n < run; n++, k++) {
                 if (first + k > lines_.known(who) + 1) break;
                 if (first + k > committed_ + 4 * RING) break;
+                if (first + k > lines_.known(who) && !peer_[who].said_bye) peer_[who].sign = at;
                 if (!lines_.put(who, first + k, in)) return end("The two games received different inputs. This should never happen.");
             }
         }
@@ -452,7 +455,21 @@ void Session::take_message(int q, const Message &m, Micros now) {
             p.said_bye = true;
             for (int i = 0; i < 3; i++) send(q, now);      // confirms it: this game may end now and send nothing more
             p.heard = now - (Micros) config_.lost_after * 1000 - 1;  // gone now, not after the wait
+            p.sign = 0;
             if (state_ != State::Playing) end(p.name + " left. " + why);
+            else if (!config_.go_on_alone) {                 // the others may have no way to him
+                const uint8_t who = (uint8_t) q;
+                tell_all(MSG_GONE, &who, 1);
+                send_all(now);
+            }
+            break;
+        }
+        case MSG_GONE: {
+            const int who = (int) r.u8();
+            if (r.bad || who >= config_.players || who == config_.local || peer_[who].said_bye) return;
+            peer_[who].said_bye = true;
+            peer_[who].heard = now - (Micros) config_.lost_after * 1000 - 1;
+            peer_[who].sign = 0;
             break;
         }
         case MSG_LEFT: {
@@ -550,19 +567,22 @@ void Session::watch(Micros now) {
         rate_ = 1;
         running_ = true;
     }
-    if (state_ == State::Countdown && running_ && clock_ >= 0) state_ = State::Playing;
+    if (state_ == State::Countdown && running_ && clock_ >= 0) {
+        state_ = State::Playing;
+        for (auto &p : peer_) p.sign = p.said_bye ? 0 : now;      // from now on something new comes of everybody, directly or through others
+    }
     if (state_ != State::Playing) return;
 
     // Somebody does not answer any more
     for (int q = 0; q < config_.players; q++) {
         Peer &p = peer_[q];
-        if (q == config_.local || p.gone || now - p.heard < (Micros) config_.lost_after * 1000) continue;
+        if (q == config_.local || p.gone || now - std::max(p.heard, p.sign) < (Micros) config_.lost_after * 1000) continue;
         if (!config_.go_on_alone)
             return end(p.said_bye ? p.name + " left the game." : "The connection to " + p.name + " is lost. Nothing came for " + std::to_string(config_.lost_after / 1000) + " seconds.");
         if (!host()) {
             // The first of the others decides. If it was the host itself that got lost, all others see that, too.
             bool other = false;
-            for (int k = 0; k < config_.local; k++) other |= k != q && !peer_[k].gone && now - peer_[k].heard < (Micros) config_.lost_after * 1000;
+            for (int k = 0; k < config_.local; k++) other |= k != q && !peer_[k].gone && now - std::max(peer_[k].heard, peer_[k].sign) < (Micros) config_.lost_after * 1000;
             if (other) continue;
         }
         Step most = lines_.known(q);
