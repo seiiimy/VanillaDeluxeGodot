@@ -51,10 +51,10 @@ func _ready() -> void:
 		print("Set VD_ROM to run these tests")
 		get_tree().quit(2)
 		return
-	for t in [_texts, _settings, _rom_files, _rom_versions, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen]:
+	for t in [_texts, _settings, _rom_files, _rom_versions, _chinese, _fixed_pictures, _wide_both, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen]:
 		part = t.get_method()
 		t.call()
-	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _four_players, _hud_together, _consoles, _versus_here, _microphone, _styles_flow]:
+	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _four_players, _hud_together, _consoles, _versus_here, _microphone, _styles_flow, _own_cameras, _stop_menu]:
 		part = t.get_method()
 		if OS.get_environment("VD_ONLY") == "" or part in OS.get_environment("VD_ONLY").split(",") or OS.get_environment("VD_ONLY").begins_with("-") and not part in OS.get_environment("VD_ONLY").trim_prefix("-").split(","):
 			await t.call()
@@ -223,6 +223,7 @@ func _texts() -> void:
 	for k: String in used:
 		ok(UiText.has(k), "text for %s (%s)" % [k, used[k]])
 	for k: String in UiText.TABLES.en:
+		if k == "opt.lang.zh": continue      # the name of the language in its own letters
 		if k.begins_with("opt.") and UiText.TABLES.en.has(k + ".help"):
 			ok(UiText.t(k) != "", k)
 		for i in UiText.t(k).length():
@@ -380,6 +381,119 @@ func _rom_versions() -> void:
 	eq(r.bytes.decode_u32(places), 45, "three archives and 42 pictures of the program are found")
 	other.resize(0x1000000)
 	ok(not RomCheck.check_bytes(other, "cut.nds").ok, "a cut off one is not taken")
+	# Texts and fonts in a folder with any name, and a font that is called otherwise
+	var want := RomVersions.number("message/common/USA/font_a.NFTR")
+	for folder in ["CHN", "china", "zh_cn", "IQUE"]: ok(want in RomVersions._elsewhere("message/common/%s/font_a.NFTR" % folder), "found in the folder " + folder)
+	var order := PackedInt32Array([0, 1, -1, -1, -1, 5])
+	RomVersions._same_kind(order, PackedStringArray(["a.bin", "b.bin", "x/words.bmg", "x/font_2.NFTR", "x/font_1.NFTR", "c.bin"]), RomVersions.KINDS.message, PackedStringArray(), "message")
+	eq(order, PackedInt32Array([0, 1, 2, 4, 3, 5]), "texts and fonts are known by their kind")
+	var folder := UiSettings.path.get_base_dir()
+	FileAccess.open(folder + "/whole.nds", FileAccess.WRITE).store_buffer(r.bytes)
+	ok(RomVersions.is_whole(folder + "/whole.nds"), "a complete one is complete")
+	var broken: PackedByteArray = r.bytes.duplicate()
+	for i in broken.decode_u32(places):
+		if broken.decode_u32(places + 4 + i * 12) == 1:
+			var pack := broken.decode_u32(places + 8 + i * 12)
+			var row: int = pack + RomVersions._archive_names(broken.slice(pack, pack + broken.decode_u32(places + 12 + i * 12)))[1] + 3 * 8
+			broken.encode_u32(row, 0); broken.encode_u32(row + 4, 0)
+	FileAccess.open(folder + "/broken.nds", FileAccess.WRITE).store_buffer(broken)
+	ok(not RomVersions.is_whole(folder + "/broken.nds"), "one without its font is not")
+
+
+## Every word is there in Chinese, too, with the same places for numbers and names, and long lines are broken between the signs.
+func _chinese() -> void:
+	var rx := RegEx.create_from_string("%[sd%]")
+	for k: String in UiText.TABLES.en:
+		ok(UiTextZh.TABLE.has(k), "Chinese for " + k)
+		var a := rx.search_all(UiText.TABLES.en[k]).map(func(m: RegExMatch) -> String: return m.get_string())
+		eq(rx.search_all(UiTextZh.TABLE.get(k, "")).map(func(m: RegExMatch) -> String: return m.get_string()), a, "the same places in " + k)
+	for k: String in UiTextZh.TABLE: ok(UiText.TABLES.en.has(k), "no Chinese word is left over: " + k)
+	UiText.choose(2)
+	MenuDraw.other_language()
+	eq([UiText.t("yes"), UiText.language], ["是", "zh"], "Chinese can be chosen")
+	for k in ["start.wiiu.body", "opt.mic.help", "online.clip.host", "start.control"]:
+		for line in MenuDraw.lines_of(UiText.t(k), 0.42, 700.0):
+			ok(MenuDraw.text_w(line, 0.42) <= 730.0, "a line fits (%s)" % k)
+			ok(line == "" or not line[0] in "，。！？、：；）”", "no line begins with a comma (%s)" % k)
+		eq("".join(MenuDraw.lines_of(UiText.t(k), 0.42, 700.0)).replace(" ", ""), UiText.t(k).replace("\n", "").replace(" ", ""), "nothing is lost (%s)" % k)
+	UiText.choose(1)
+	MenuDraw.other_language()
+	eq(UiText.t("yes"), "Yes", "and English again")
+
+
+## What the DS keeps at a fixed place of its screen, in the 3D styles.
+func _fixed_pictures() -> void:
+	const C := HdSprites.Col
+	var s := PackedInt32Array(); s.resize(C.SIZE * 3)
+	for i in 3:
+		var o := i * C.SIZE
+		s[o + C.KIND] = [3, 18, 40][i]; s[o + C.FLAGS] = [1, 1, 0][i]; s[o + C.W] = 8; s[o + C.H] = 8; s[o + C.BOX_W] = 8; s[o + C.BOX_H] = 8
+		s[o + C.X] = 100 * 4096; s[o + C.Y] = 40 * 4096; s[o + C.PIXELS] = 0
+	var dots := PackedByteArray(); dots.resize(256); dots.fill(255)
+	var over := HudOver.new()
+	over.size = Vector2(1920, 1080)
+	over.on = true
+	over.take({"w_sprite": s, "w_sprite_key": PackedInt64Array([1, 2, 3]), "w_sprite_pixels": dots})
+	ok(over.busy(), "the goal text is shown")
+	var used: Rect2i = over._canvas.get_used_rect()
+	eq(used, Rect2i(Vector2i(100, 40) + HudOver.AT, Vector2i(8, 8)), "only that one, in its place: no coins and time, nothing of the level")
+	over.take({"w_sprite": s.slice(0, C.SIZE), "w_sprite_key": PackedInt64Array([1])})
+	ok(not over.busy(), "and it goes away again")
+	over.take({"w_sprite": s, "w_sprite_key": PackedInt64Array([1, 2, 3]), "w_sprite_pixels": dots})
+	over.on = false
+	over.take({})
+	ok(not over.busy(), "nothing in the DS styles")
+	over.free()
+
+
+## Original in widescreen with both screens: nothing overlaps, nothing sticks out, whole dots where they fit.
+func _wide_both() -> void:
+	for v in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(1920, 1200), Vector2(2560, 1440), Vector2(3840, 2160), Vector2(1024, 768), Vector2(800, 600), Vector2(3440, 1440)]:
+		for scaling in 3:
+			var p := PlayView.plan_strip(v, Vector2(342, 192), 342.0, scaling)
+			var all := Rect2(Vector2.ZERO, v)
+			ok(all.encloses(p.main) and all.grow(1.0).encloses(p.strip), "both are on the screen, %s" % v)
+			ok(p.strip.position.y >= p.main.end.y - 1.0, "the lower one is below the upper one, %s" % v)
+			ok(p.main.size.y >= v.y * 0.6, "the level is large, %s: %s" % [v, p.main])
+			ok(absf(p.main.size.x / p.main.size.y - 342.0 / 192.0) < 0.02, "and not stretched")
+
+
+func _own_cameras() -> void:
+	_fake_input()
+	fake.names = ["Xbox Controller"]
+	await _make(Vector2i(1920, 1080), "level")
+	app.leave_game()
+	UiSettings.put("who", 2)
+	app.show_only(MainMenu.at_state(MainMenu.S.PLAYER))
+	await frames(2)
+	_menu().sel = 2; _menu().own_cameras = false; _menu()._build()
+	key(KEY_DOWN)
+	ok(_menu().own_cameras and _menu().sel == 2, "down: a camera for each of two")
+	key(KEY_ENTER)
+	await _hold_frames()
+	eq([game.opened, UiSettings.num("who")], [[UiSettings.num("file"), CorePlayer.OWN_CAMERAS], CorePlayer.OWN_CAMERAS], "the file starts with two cameras")
+	app.leave_game()
+	app.show_only(MainMenu.at_state(MainMenu.S.PLAYER))
+	await frames(2)
+	eq([_menu().sel, _menu().own_cameras], [2, true], "and the page remembers it")
+	key(KEY_DOWN)
+	ok(not _menu().own_cameras, "once more: one picture for both")
+	UiSettings.put("who", 0)
+
+
+## The game's own pause menu in the 3D styles.
+func _stop_menu() -> void:
+	await _make(Vector2i(1920, 1080), "level")
+	var hud: HudView = app.view.hud
+	var said := func(page: Array) -> Array:
+		hud.st.page = page
+		var d := MenuDraw.recorder(1.0)
+		hud._pause(d, Vector2(1280, 720))
+		return d.texts.map(func(t: Dictionary) -> String: return t.text)
+	eq(said.call([0, 0, 1, 0]), ["Continue", "Return to Map", "Options", "Quit"], "the list")
+	eq(said.call([1, 1, 1, 1]), ["Return to the map?", "Yes", "No"], "the question for the map")
+	eq(said.call([3, 3, 1, 1]), ["Quit the game?", "Yes", "No"], "and the one for leaving")
+	eq(said.call([2, 2, 1, 1]), [], "the options are on the lower screen")
 
 
 func _saves() -> void:
@@ -750,11 +864,11 @@ func _styles_flow() -> void:
 	pad(JOY_BUTTON_A)
 	eq(UiStyles.now(), UiStyles.ORIGINAL, "one press takes it")
 	ok(app.game_running() and app.stack.is_empty() and game.opened.is_empty(), "the DS game starts at its own title")
-	eq([UiSettings.num("layout"), UiSettings.num("picture"), UiSettings.num("graphics"), UiSettings.num("classic"), UiSettings.num("wall")], [3, 1, 0, 0, 1], "both screens, the exact picture, nothing around it")
+	eq([UiSettings.num("layout"), UiSettings.num("picture"), UiSettings.num("graphics"), UiSettings.num("classic"), UiSettings.num("wall")], [4, 0, 0, 0, 0], "both screens, the upper one wide, with whole dots")
 	game.auto = false
 	await frames(2)
-	ok(app.view.top.visible and app.view.bottom.visible and app.view.place.hud == "none", "both pictures and no HUD of ours")
-	ok(app.view.place.main.size.x >= app.view.place.sub.size.x, "the upper one is never the smaller one")
+	ok(app.view.top.visible and app.view.bottom.visible and app.view.place.hud == "top", "the level and the strip under it")
+	eq(app.view.place.strip.end.y <= 720.0 and app.view.place.main.position.y == 0.0, true, "from the upper edge to the lower one")
 	# The menu over it
 	game.show_scene("title")
 	await frames(2)
@@ -1376,7 +1490,7 @@ func _menu_flow() -> void:
 	ok(app.top() is PauseScreen and app.top().item("look").label.ends_with("Deluxe"), "and the button says so")
 	ok(app.game_running(), "the game goes on")
 	key(KEY_F8)
-	eq([UiStyles.now(), UiSettings.num("graphics"), UiSettings.num("layout")], [UiStyles.ORIGINAL, 0, 3], "F8 goes to the next one at any time")
+	eq([UiStyles.now(), UiSettings.num("graphics"), UiSettings.num("layout")], [UiStyles.ORIGINAL, 0, PlayView.BOTH_WIDE], "F8 goes to the next one at any time")
 	app.choose_style(STYLE)
 	for page in [["options", MainMenu.S.OPTIONS], ["controls", MainMenu.S.REMAP]]:
 		app.top().focus_id(page[0])

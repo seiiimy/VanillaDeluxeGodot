@@ -447,7 +447,7 @@ static func font() -> FontFile:
 		_font.hinting = TextServer.HINTING_NONE
 		_font.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_ONE_QUARTER
 		_font.fallbacks = [ThemeDB.fallback_font]        # for letters of file and device names it does not have
-		if UiText.language == "zh":
+		if UiText.language == "zh":                      # in English one word needs them, and the engine finds that one by itself
 			var signs := SystemFont.new()                # nothing is shipped: Windows has them
 			signs.font_names = PackedStringArray(["Microsoft YaHei UI", "Microsoft YaHei", "SimHei", "Noto Sans CJK SC", "Noto Sans SC", "Source Han Sans SC", "WenQuanYi Micro Hei"])
 			signs.font_weight = 700
@@ -466,7 +466,7 @@ static func other_language() -> void:
 
 
 ## Chinese is drawn with the letters of Windows in every style: the games do not have these signs.
-static func _signs(s: String) -> bool: return UiText.language == "zh" and UiTextZh.is_in(s)
+static func _signs(s: String) -> bool: return UiText.language == "zh" and UiTextZh.is_in(s) or s == UiText.TABLES.en["opt.lang.zh"]
 
 
 ## One line, ready for the graphics card: {w: width in pixels, parts: [[texture, points, uvs, indices], ...]}

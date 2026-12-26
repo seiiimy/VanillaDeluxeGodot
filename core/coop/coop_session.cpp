@@ -156,7 +156,8 @@ u64 coop_hash_part(int part) {
             mix(p->mActionFuncStep);
             mix(p->mAnimationIndex);
             mix(p->mMotionFlags);
-            mix(p->mActionFlags);
+            // Whose star music plays is a matter of the view, when each has its own.
+            mix(coop_campaign() && !coop_own_cameras() ? p->mActionFlags : p->mActionFlags & ~PLAYER_FLAG_SOUND_REQUESTED);
             mix(p->mStatusFlags);
             mix(p->mExtraFlags);
             mix(p->mContactFlags);
