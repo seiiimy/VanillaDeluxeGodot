@@ -22,7 +22,7 @@ The code is on branch `core-source-port`. Website: https://vanilla-deluxe-look.p
 | Deluxe graphics | Done: own scenery for every world, 13 styles. Can be slow on small computers |
 | Characters and enemies | From your own Wii U files, or the DS ones |
 | Vanilla and Deluxe mode | Deluxe adds the Ice Flower, the Propeller Mushroom and the Super Acorn. Own save files |
-| Co-op | Campaign for two, on one PC or online. 80 of 80 levels, all towers and castles and the ending won by two simulated players |
+| Co-op | Campaign for 2 to 4, on one PC, online, or both mixed. With two: 80 of 80 levels, all towers and castles and the ending won by two simulated players |
 | Mario vs. Luigi | On one PC or online |
 | Online | PC to PC, no server. 23 of 23 kinds of router pairs connected in the finished program. Not possible: two difficult routers when one of them uses random ports. Two real homes: not tried yet |
 | Menus, HUD, import of the game files | Done |

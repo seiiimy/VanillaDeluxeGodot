@@ -626,6 +626,9 @@ struct Site {
             c.local = room.seat();
             for (int s = 0; s < c.players; s++) c.seats[s] = room.seats(room.place_of(s));
             c.name = room.name;
+            for (int s = 0; s < c.players; s++) c.names[s] = room.member(room.place_of(s)).name;
+            c.go_on_alone = false;                 // as in the program: when somebody leaves, the game ends for all
+            c.lost_after = 30000;
             c.countdown = 200;
             toy.players = c.players;
             session = std::make_unique<Session>(toy, seats, c);
@@ -794,6 +797,13 @@ static void test_seats() {
     bool pressed = false;                      // the second player of the host reaches the others
     for (const Input &i : d.session->log(d.room.players() - 3)) pressed |= i.of(1).pad != 0;
     CHECK(pressed);
+    // Two friends without a way to each other play on, know each other's names, and hear who left
+    CHECK(!b.hub.up(3) && b.session->status().peer[2].name == "Dan" && d.session->status().peer[1].name == "Ben");
+    until({&a, &b, &d}, 1.0, [](All &) { return false; });
+    for (auto *x : s) CHECK(x->session->status().state == State::Playing);
+    b.session->leave("The player left the game.", now_us());
+    CHECK(until({&a, &b, &d}, 3, [](All &s) { return s[0]->session->status().state == State::Ended && s[2]->session->status().state == State::Ended; }));
+    CHECK(a.session->status().message == "Ben left the game." && d.session->status().message == "Ben left the game.");
     Site e, f;                                 // leaving gives all seats of a PC back
     CHECK(e.hub.open(0) && f.hub.open(0));
     e.room.host_direct();

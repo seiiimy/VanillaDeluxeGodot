@@ -76,6 +76,7 @@ void begin(int players) {
     for (int s = 0; s < MAX_PLAYERS; s++) sConfig.seats[s] = sOwnRoom && s < players ? std::max(sRoom.seats(sRoom.place_of(s)), 1) : 1;
     for (int s = 0; s < sConfig.local; s++) own += sConfig.seats[s];
     sConfig.players = players;
+    for (int s = 0; s < MAX_PLAYERS; s++) sConfig.names[s] = sOwnRoom && s < players ? sRoom.member(sRoom.place_of(s)).name : "";
     sFirst = own;
     sConfig.outside = true;
     sConfig.go_on_alone = false;         // everybody is needed: when somebody leaves the game ends for all. In co-op the host's file has what was saved
