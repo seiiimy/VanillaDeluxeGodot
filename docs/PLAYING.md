@@ -56,6 +56,8 @@ Without an RTX card, take the first one. Everything else works the same.
 ## Vanilla and Deluxe
 **Vanilla** is the original game. **Deluxe** is the same game with three more power-ups: the Ice Flower (freezes enemies), the Propeller Mushroom (press jump again in the air) and the Super Acorn (hold jump to glide, press run in the air for one push up). Each has its own files.
 
+In Deluxe, some blocks that hold a Fire Flower in Vanilla hold one of the three others. You can see which one it is: a blue flower, an orange mushroom with a propeller, or an acorn.
+
 ## Two, three and four players
 - **The adventure on one PC:** choose a file, then **2 Players**, **3 Players** or **4 Players** on the page Choose a Player. Everybody needs a controller, and the keyboard counts as one. The page shows who has which one. You can plug in more at any time, also in a level.
 

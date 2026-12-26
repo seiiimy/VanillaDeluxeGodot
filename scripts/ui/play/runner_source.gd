@@ -90,7 +90,6 @@ class Gate extends RefCounted:
 	func control_stats() -> PackedInt32Array: return core.control_stats()
 	func moment(offset: int) -> PackedFloat64Array: return core.moment(offset)
 	func get_lists() -> Dictionary: return core.get_lists()
-	func query(what: int, args: PackedInt32Array) -> Dictionary: return core.query(what, args)
 	func classic_since(turn: int) -> Dictionary: return core.classic_since(turn)
 	func query(what: int, values: PackedInt32Array) -> Dictionary: return core.query(what, values)
 	func get_info() -> Dictionary: return core.get_info()

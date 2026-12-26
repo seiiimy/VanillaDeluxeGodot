@@ -896,7 +896,15 @@ func _first_start_flow() -> void:
 	pad(JOY_BUTTON_A)
 	ok(app.game_running(), "a Deluxe file starts")
 	eq(game.started_with.mode, "deluxe", "in the Deluxe mode")
+	eq([app._toast, UiSettings.num("deluxe_told")], [UiText.t("mode.deluxe.first"), 1], "the first time a note says that some Fire Flowers are something else")
 	app.leave_game()
+	app.toast("")
+	app.start_file("deluxe", 0, 0)
+	eq(app._toast, "", "and never again")
+	app.leave_game()
+	eq([0, 1, 2, 3].map(func(k: int) -> String: return HudView.item_pic(2, k)), ["im_fireFlower_02", "im_iceFlower_02", "im_propeller_02", "im_acorn_02"], "each flower of the Deluxe mode has a picture of its own")
+	eq(HudView.item_pic(1, 3), "im_kinoko_02", "all other items stay what they are")
+	for n: String in ["im_iceFlower_02", "im_propeller_02", "im_acorn_02"]: ok(MenuIcons.image(n, 64) != null, n + " can be drawn without files of the player")
 
 
 func _until(done: Callable, ms := 60000) -> void:
