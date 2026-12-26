@@ -56,14 +56,25 @@ Without an RTX card, take the first one. Everything else works the same.
 ## Vanilla and Deluxe
 **Vanilla** is the original game. **Deluxe** is the same game with three more power-ups: the Ice Flower (freezes enemies), the Propeller Mushroom (press jump again in the air) and the Super Acorn (hold jump to glide, press run in the air for one push up). Each has its own files.
 
-## Two players
-- **On one PC:** choose a file, then **Mario & Luigi**. The first controller is Mario, the second one Luigi. With only one controller, the keyboard is Luigi. A keyboard alone is not enough for two.
+## Two, three and four players
+- **The adventure on one PC:** choose a file, then **2 Players**, **3 Players** or **4 Players** on the page Choose a Player. Everybody needs a controller, and the keyboard counts as one. The page shows who has which one. You can plug in more at any time, also in a level.
+
+  | Player | Figure |
+  |---|---|
+  | 1 | Mario |
+  | 2 | Luigi |
+  | 3 | Mario in yellow |
+  | 4 | Luigi in light blue |
+
+  All play in one picture and share lives and coins, and everybody has a stored item of his own. Somebody else shall have another controller? Options, Controls, Players.
 - **Mario vs. Luigi and minigames on one PC:** Select a Game, **Play Together**, then **Mario Vs. Luigi** or **Minigames**.
-- **Online:** Select a Game, **Play Together**, **Online**. Choose the game there: co-op (and the file you want to go on with), Mario vs. Luigi or minigames for up to four players. Then:
+- **Online:** Select a Game, **Play Together**, **Online**. Choose the game there: co-op for 2 to 4 (and the file you want to go on with), Mario vs. Luigi or minigames for up to four players. Then:
   1. One of you takes **Invite a Friend**. The invitation is copied: paste it into your chat.
   2. The other one copies that text and takes **Paste an Invitation**, or presses Ctrl + V on any page of the menu.
   3. The other one's game copies an **answer**. Paste it into the chat. The first one copies it, and you are connected.
   4. Both press **Ready**, and the one who made the room starts.
+
+  For three or four: as soon as the first friend is there, press **Copy** again for the next one. Everybody needs an invitation of his own. Several can also sit at one PC: left and right in the room change **Players on This PC**, up to three. When somebody leaves, the game ends for all, with what was saved last.
 
   Both need the same version of the program. Windows may ask about the firewall: allow Vanilla Deluxe. If you cannot connect, the game says what helps. In co-op the progress is kept on the PC of the one who made the room.
 - **Pick up and throw your friend:** stand beside each other, press and hold run. Let go to throw. Hold Down while letting go to put your friend down gently. The one who is held gets free with jump.

@@ -5,7 +5,7 @@ By **Seimy** and **Hero88go**.
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 A native PC version of **New Super Mario Bros. DS**, with an **unlocked frame rate**, **rollback online play** and an
-optional **3D look in 13 styles**. All 8 worlds, alone or with a friend.
+optional **3D look in 13 styles**. All 8 worlds, alone or with up to three friends.
 
 ![World 4 in Deluxe graphics](docs/screenshots/hero.jpg)
 
@@ -68,7 +68,7 @@ Or plug in a controller. Everything else is in the **[full guide](docs/PLAYING.m
   89 ms instead of 101 ms, with about half as many visible corrections.
 - **PC to PC:** no server and no account. You send your friend a short text and you are connected.
 - Both games compare themselves at every step, and repair a difference instead of ending the match.
-- Co-op through all worlds for two, Mario vs. Luigi, and minigames for up to four, online or on one PC.
+- Co-op through all worlds for 2 to 4 players, Mario vs. Luigi, and minigames for up to four, online or on one PC. Two PCs with two players each work, too.
 
 How it works, with all numbers: [docs/ONLINE.md](docs/ONLINE.md).
 
