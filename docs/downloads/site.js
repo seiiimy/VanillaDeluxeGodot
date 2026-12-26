@@ -33,7 +33,7 @@ document.querySelector('figure').onkeydown = e => {
 };
 
 const platforms = {
-  windows: ['Windows', 'Windows 10 and 11', '64-bit · Stable 1.0.4', 'Extract the ZIP, launch Vanilla Deluxe and drag your .nds file onto the window. The standard build works without DLSS.', 'Download ZIP'],
+  windows: ['Windows', 'Windows 10 and 11', 'x86-64 · Crossplay preview', 'For rooms with Mac, Android, Linux and iOS, use the matching Windows Crossplay ZIP. Keep vd.dll beside VanillaDeluxe.exe. The stable release uses separate online rooms.', 'Get Crossplay ZIP', 'Windows.zip'],
   android: ['Android', 'Android preview', 'ARM64 and x86-64 · Debug signed', 'Install the APK, then select your own game file. Touch controls work in portrait and landscape. Tested in the Android emulator.', 'Download APK', 'Android.apk'],
   mac: ['Mac', 'macOS 11 or later', 'Apple silicon and Intel · Ad hoc signed', 'Extract the ZIP and open Vanilla Deluxe. The app passed a headless launch on Apple silicon. This preview has not been notarized, so macOS may block it.', 'Download ZIP', 'Mac.zip'],
   ios: ['iOS', 'iPhone and iPad', 'iOS 15 or later · Xcode project', 'This is a developer project for a Mac with Xcode. It requires signing before installation. There is no public TestFlight invite yet.', 'Get Xcode project', 'iOS-Xcode.zip'],
@@ -55,13 +55,16 @@ function show(id) {
   for (const button of el('platforms').children) button.setAttribute('aria-pressed', button.dataset.id === id);
   const isWindows = id === 'windows';
   const asset = 'Vanilla-Deluxe-1.0.4-' + file;
-  const available = isWindows || published.has(asset);
-  const url = isWindows ? windows + '.zip' : available ? releases + '/download/' + preview + '/' + asset : releases;
-  const sub = isWindows ? [windows + '-DLSS5.zip', 'Optional DLSS 5 build ↗']
+  const available = published.has(asset);
+  const url = available ? releases + '/download/' + preview + '/' + asset : releases;
+  const sub = isWindows ? [windows + '.zip', 'Windows stable 1.0.4 ↗']
     : available && published.has('SHA256SUMS.txt') ? [releases + '/download/' + preview + '/SHA256SUMS.txt', 'Verify SHA-256 ↗']
     : [guide, 'Portable guide ↗'];
+  const captures = id === 'ios' ? ['iPhone', 'iPad'] : id === 'android' ? ['Android'] : [];
+  const links = captures.map(kind => '<a href="assets/' + kind + '.png">' + kind + ' menu ↗</a>').join('');
   el('details').innerHTML = '<div><h3>' + title + '</h3><span class="label">' + label +
-    '</span><p>' + copy + '</p></div><div class="actions">' +
+    '</span><p>' + copy + '</p>' + (links ? '<div class="captures">' + links + '</div>' : '') +
+    '</div><div class="actions">' +
     (available ? '' : '<span class="label">Preview download pending</span>') +
     '<a class="btn" href="' + url + '">' + (available ? icon('get') + action : 'Check releases ↗') +
     '</a><a class="sub" href="' + sub[0] + '">' + sub[1] + '</a></div>';
@@ -92,7 +95,7 @@ async function loadBuilds() {
     const data = await response.json();
     if (data.tag_name !== preview || data.draft !== false || !Array.isArray(data.assets)) return;
     for (const a of data.assets) if (a.state === 'uploaded' && a.size > 0) published.add(a.name);
-    if (selected !== 'windows' && !el('details').contains(document.activeElement)) show(selected);
+    if (!el('details').contains(document.activeElement)) show(selected);
   } catch { /* Keep the link to GitHub when offline or rate limited. */ }
 }
 loadBuilds();
