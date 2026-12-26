@@ -139,11 +139,13 @@ func _wii_reserve() -> void:
 
 ## Arriba con recursos del Wii: "W1-x" con la fuente del Wii, huecos de Moneda Estrella y moneda
 ## estrella grande del Wii; mismo sitio que en el DS.
-var _wii_text := Node2D.new()
-var _wii_count := Node2D.new()
+var _wii_text: Node2D
+var _wii_count: Node2D
 
 
 func _wii_top() -> void:
+	_wii_text = Node2D.new()
+	_wii_count = Node2D.new()
 	top.add_child(_wii_text)
 	top.add_child(_wii_count)
 	var big := PortWiiAssets.texture(GS, "im_collectionCoin_01.tpl")
