@@ -15,7 +15,8 @@ The code is on branch `core-source-port`. Website: https://vanilla-deluxe-look.p
 | Areas | 185 of 185 run without a crash. 208 of 224 kinds of objects seen |
 | Minigames | All 18 for one player equal to the DS. 26 for 2 to 4 players, on one PC, online, or mixed |
 | Sound | Same sounds at the same moment as the DS |
-| Styles | Four: Original (the first choice), Original + New UI, Wii U, Deluxe |
+| Styles | Five: Original (the first choice), Original Widescreen, Original + New UI, Wii U, Deluxe |
+| Wii U style | Display and backgrounds measured against the Wii U game itself, side by side. World maps: marks 2 dots off on average. The paths and the camera of the maps are those of the DS game. World 8 was not compared |
 | Original | The DS game with its own menus and both screens. Pictures of our core next to the original: menus 92 of 93 equal, map and level 33 of 35, Mario vs. Luigi 57 of 59, minigames 65 of 66. The others are in the middle of a fade. In the running program every dot of both screens is the DS picture (0 of 1,228,800 differ) |
 | Classic graphics | The exact DS picture, on two screens or wide on one. Two smoother looks to choose from |
 | Chinese version (iQue) | Taken since 1.0.4. Tried only with a file made to be like it, not with a real one |
