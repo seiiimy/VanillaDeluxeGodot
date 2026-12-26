@@ -111,11 +111,11 @@ static int run(const LinkCommand *c) {
         case LINK_START: {
             group_end();
             host_ahead_stop();  // its saves belong to the game that ends here. The display sends LINK_RUN again
-            const bool both = c->arg[1] == 2;  // Mario and Luigi play the campaign together on this PC
-            int result = core_start(c->arg[0], both ? 0 : c->arg[1], c->arg[2]);
+            const int many = c->arg[1] >= 2 && c->arg[1] <= COOP_MAX_PLAYERS ? c->arg[1] : 1;  // 2 to 4 play the campaign together on this PC, Mario first
+            int result = core_start(c->arg[0], many > 1 ? 0 : c->arg[1], c->arg[2]);
             if (result == 0) deluxe_reset(c->arg[3]);
-            if (result == 0 && both) {
-                CoopSession together = {COOP_CAMPAIGN, 2, 0, COOP_START_MAP, 1, 0, {}, {}};
+            if (result == 0 && many > 1) {
+                CoopSession together = {COOP_CAMPAIGN, many, 0, COOP_START_MAP, 1, 0, {}, {}};
                 together.rules.deluxe = c->arg[3];
                 result = coop_start(&together);
             }

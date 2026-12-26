@@ -13,7 +13,7 @@
 
 enum : uint32_t {
     LINK_MAGIC = 0x314b4e4c,  // "LNK1"
-    LINK_VERSION = 7,         // change it with every change of this file
+    LINK_VERSION = 8,         // change it with every change of this file
     LINK_SLOTS = 5,           // finished steps kept: one the display reads, the newest two, one the core writes, one spare
     LINK_BLOB = 8u << 20,     // lists of one step
     LINK_AUDIO = 16384,       // sound frames, half a second
@@ -42,7 +42,7 @@ enum : uint32_t {
     LINK_NET,       // online play: the text in net_line, see core/net/net_api.h
     LINK_MINIGAMES, // arg: number of players 1..4, a number for the luck, 1 = Mario vs. Luigi instead of the minigames. With 2 or more players
                     // everybody has a console of his own on this PC
-    LINK_START,     // arg: save file 0..2, character 0..1 or 2 = both players together, 0 = continue 1 = new: starts on the world map (core_start)
+    LINK_START,     // arg: save file 0..2, character 0..1 or 2..4 = so many players together, 0 = continue 1 = new, 1 = Deluxe mode: starts on the world map (core_start)
 };
 enum : uint32_t {
     LINK_ASK_TILES,          // arg 1..4: first column, first row, columns, rows (wide_tiles)
@@ -92,8 +92,9 @@ typedef struct LinkFrame {
     uint32_t blob_used;
     uint32_t blob_full;             // 1: something did not fit and is missing
     uint32_t final_step;            // LINK_RUN: steps after this one are previews and may still change
-    uint32_t own_player;            // online: 1 + the player whose buttons come from this PC. 0 = a game for one
-    uint32_t own_id;                // online: Process id of that player's character, 0 = not there
+    uint32_t own_player;            // online: 1 + the first player whose buttons come from this PC. 0 = a game for one
+    uint32_t own_players;           // online: one bit for each player at this PC
+    uint32_t own_id;                // online: Process id of the first one's character, 0 = not there
     uint32_t past_number;           // online: entries of `past` up to this number belong to this picture. Newer ones may be one
                                     // half of a correction that is still running
     uint32_t confirmed[4];          // online: newest step for which this player's real buttons are known (final_step = all)
@@ -107,10 +108,10 @@ typedef struct LinkFrame {
 enum : uint32_t { LINK_PAST = 48, LINK_PAST_ARRAYS = 8, LINK_PAST_BLOB = 48u << 10 };
 typedef struct LinkPast {
     volatile uint32_t number;       // of this run, goes up over all steps. 0 while it is being written
-    uint32_t partner;               // object number of the partner's character, 0 = not there
+    uint32_t partner;               // object number of the first partner's character, 0 = nobody is there
     ActorStep actors;
     uint32_t arrays, used;
-    LinkArray array[LINK_PAST_ARRAYS];  // d3_model, d3_model_f, d3_anim, d3_anim_f, d3_bone_f, d3_names: the partner's models only.
+    LinkArray array[LINK_PAST_ARRAYS];  // d3_model, d3_model_f, d3_anim, d3_anim_f, d3_bone_f, d3_names: the partners' models only.
                                         // They show the state after step - 1, as every picture does
     alignas(16) uint8_t blob[LINK_PAST_BLOB];
 } LinkPast;

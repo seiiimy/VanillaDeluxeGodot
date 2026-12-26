@@ -14,7 +14,7 @@ extern "C" {
 void sound_levels(int music, int effects);  // 0..10 each, for both drivers. 10 = as the game has it
 void sound_show_start(void);             // takes over what sounds now. Call when the game stands at a certain step
 void sound_show_stop(void);
-void sound_show_own(int player);         // 0, 1: who is at this PC
+void sound_show_own(uint32_t players);   // one bit for each player at this PC, bit 0 = player 1
 void sound_log_begin(uint32_t step);     // around every hw_step, also when it runs again
 void sound_log_end(void);
 // The next step that is heard. final: newest step that cannot change any more. Returns sound frames.

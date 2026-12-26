@@ -304,7 +304,7 @@ func _material(n: String, o: int) -> Dictionary:
 		for i in _u16(o + 0x12):
 			var e := ps + 12 * i
 			var pn := _name(e + 8)
-			if pn.begins_with("tev_color") or pn.begins_with("konst") or pn.begins_with("mat_color"):
+			if pn.begins_with("tev_color") or pn.begins_with("konst") or pn.begins_with("mat_color") or pn.begins_with("gsys_bake") or pn == "shadow_color":
 				var at := pd + _u16(e + 2)
 				out.get_or_add("params", {})[pn] = [_f(at), _f(at + 4), _f(at + 8), _f(at + 12)]
 			if b[e] != 0x1f: continue

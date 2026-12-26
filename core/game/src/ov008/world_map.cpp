@@ -1169,7 +1169,7 @@ s32 WorldMap::DrawObject() {
         mCharacterModels[mCharacterIndex].DrawWithMatrixAndScale(&drawMatrix, &mCharacterScale);
         if (coop_campaign()) {  // PORT: coop, the partner stands behind his shoulder. Only a picture: the map knows one player
             static const s32 kSide[COOP_MAX_PLAYERS] = {0, 0x9000, -0x9000, 0}, kBehind[COOP_MAX_PLAYERS] = {0, 0xb000, 0xb000, 0x14000};
-            const VecFx32 leader = drawMatrix.mRows[3];
+            const auto leader = drawMatrix.mRows[3];
             for (s32 i = 1; i < coop_players; i++) {
                 drawMatrix.mRows[3].x = leader.x + MUL_FIXED12_ROUNDED(kSide[i], drawMatrix.mRows[0].x) - MUL_FIXED12_ROUNDED(kBehind[i], drawMatrix.mRows[2].x);
                 drawMatrix.mRows[3].z = leader.z + MUL_FIXED12_ROUNDED(kSide[i], drawMatrix.mRows[0].z) - MUL_FIXED12_ROUNDED(kBehind[i], drawMatrix.mRows[2].z);

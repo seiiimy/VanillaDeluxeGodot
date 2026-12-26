@@ -24,6 +24,9 @@
 #include <unistd.h>
 #endif
 
+extern "C" int hw_paint;
+int hw_paint;
+
 typedef int8_t s8;
 typedef uint8_t u8;
 typedef int16_t s16;
@@ -224,7 +227,7 @@ struct Geo {
     u8 color[3];
     s16 raw_st[2], st[2];
     s32 normal[3];
-    u32 attr_next, attr, teximage, pltt;
+    u32 attr_next, attr, teximage, pltt;  // pltt: PLTT_BASE, and hw_paint from bit 16 on. Every polygon keeps it with its texture
     u8 vp[4];
     Light light[4];
     u8 dif[3], amb[3], spe[3], emi[3];
@@ -860,7 +863,7 @@ void exec_exact(u32 cmd, const u32 *p) {
             break;
         case 0x29: g.attr_next = p[0]; break;  // used from the next BEGIN_VTXS on
         case 0x2a: set_attr32(g.teximage, p[0]); break;
-        case 0x2b: set_attr32(g.pltt, p[0] & 0x1fff); break;
+        case 0x2b: set_attr32(g.pltt, (p[0] & 0x1fff) | (u32) hw_paint << 16); break;
 
         case 0x30:
             unpack_rgb(p[0], g.dif);
@@ -882,6 +885,7 @@ void exec_exact(u32 cmd, const u32 *p) {
             g.strip_len = 0;
             g.strip_shared = 0;
             set_attr32(g.attr, g.attr_next);
+            set_attr32(g.pltt, (g.pltt & 0x1fff) | (u32) hw_paint << 16);
             break;
         case 0x41: break;  // END_VTXS does nothing on the DS
         case 0x50: swap_buffers(p[0]); break;

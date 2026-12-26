@@ -228,7 +228,7 @@ static s32 write_mushrooms(char *out, u32 size) {
 }
 
 extern "C" const char *hw_state_json(void) {
-    static char text[3072];
+    static char text[4000];  // LinkFrame.state has room for 4096
     const s32 own = own_slot();
     s32 n = snprintf(text, sizeof text,
                      "{\"scene\":\"%s\",\"kind\":%d,\"frame\":%u,\"turn\":%d,\"world\":%u,\"level\":%u,\"lives\":%d,"
@@ -242,14 +242,21 @@ extern "C" const char *hw_state_json(void) {
     if (gLinkSessionKind != 0 && gCurrentKind == 3)  // Mario vs. Luigi: own Big Stars, those of the other one, how many win
         n += snprintf(text + n, sizeof text - n, "\"battle\":[%d,%d,%d],", (s32) GetCollectedCoinCount(own), (s32) GetCollectedCoinCount(1 - own), GetGoalCount());
     if (gCurrentKind == 3) n += write_mushrooms(text + n, sizeof text - n);
+    // Everybody who is in the level. look: colours, 0 = the figure's own, 1 = player 3, 2 = player 4 (as hw_paint)
+    const u32 many = coop_players > 2 ? coop_players : 2;
+    if (coop_campaign()) n += snprintf(text + n, sizeof text - n, "\"together\":%d,", coop_players);
     n += snprintf(text + n, sizeof text - n, "\"players\":[");
-    for (u32 k = 0; k < 2; k++) {  // the own one first
-        const u32 i = k ^ own;
+    for (u32 k = 0; k < many; k++) {
+        const u32 i = gLinkSessionKind != 0 ? k ^ own : k;  // Mario vs. Luigi: the own one first
         SlotPlayer *p = player_of(i);
         if (p == NULL) continue;
-        n += snprintf(text + n, sizeof text - n, "%s{\"slot\":%u,\"x\":%d,\"y\":%d,\"power\":%d,\"reserve\":%u,\"character\":%u,\"box_kind\":%d,\"ready\":%s}",
+        n += snprintf(text + n, sizeof text - n, "%s{\"slot\":%u,\"x\":%d,\"y\":%d,\"power\":%d,\"reserve\":%u,\"character\":%u,\"box_kind\":%d,\"ready\":%s",
                       text[n - 1] == '[' ? "" : ",", i, p->mPos.x, p->mPos.y, p->mPower,
-                      GetSlotStoredPower(i), gLinkSessionKind != 0 ? gParticipantCharacterIndices[i] : gCharacterIndex ^ i, deluxe_box(i), box_ready(i) ? "true" : "false");
+                      GetSlotStoredPower(i), gLinkSessionKind != 0 ? gParticipantCharacterIndices[i] : gCharacterIndex ^ (i & 1), deluxe_box(i), box_ready(i) ? "true" : "false");
+        if (coop_campaign())
+            n += snprintf(text + n, sizeof text - n, ",\"look\":%u,\"facing\":%d,\"animation\":%d,\"plays\":%s,\"returns\":%s", i < 2 ? 0 : i - 1, p->mFacing, p->mAnimationIndex,
+                          coop_player_plays(p) ? "true" : "false", coop_player_returns(p) ? "true" : "false");
+        n += snprintf(text + n, sizeof text - n, "}");
     }
     snprintf(text + n, sizeof text - n, "]}");
     return text;

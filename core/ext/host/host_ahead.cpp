@@ -87,10 +87,11 @@ static void after(uint32_t step, int shown) {
 
 // Online: whose buttons come from here, which object they move, and how far everybody's real buttons are known.
 static void online(LinkFrame *f) {
-    f->own_player = f->own_id = 0;
+    f->own_player = f->own_players = f->own_id = 0;
     if (!net_playing()) return;
     const int own = net_own_place();
-    sound_show_own(own);
+    f->own_players = ((1u << net_own_seats()) - 1) << own;
+    sound_show_own(f->own_players);
     f->own_player = (uint32_t) own + 1;
     for (int p = 0; p < 4; p++) f->confirmed[p] = net_confirmed(p);
     unsigned size;
@@ -117,7 +118,7 @@ static void finish(void) {
     host_link->newest = host_link->writing;
 }
 
-// Several players on this PC: the campaign for two, or one console each for the minigames.
+// Several players on this PC: the campaign together, or one console each for the minigames.
 static bool several(void) { return coop_campaign() || group_running(); }
 
 // One step with the buttons of everybody on this PC.

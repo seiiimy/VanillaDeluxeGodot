@@ -3,7 +3,7 @@
 // The game guesses the partner's buttons until they arrive, so steps newer than the last confirmed one can still change.
 // Drawing the newest guess shows every correction. This view draws each thing at its own moment instead:
 //
-//   far from the own character   a little in the past, where every step is confirmed: nothing is ever corrected there
+//   far from the own character   (of several at this PC: from all of them) a little in the past, where every step is confirmed: nothing is ever corrected there
 //   close enough to touch        the present, like the own character: what you see is what you hit
 //   in between                   the delay changes slowly with the distance, so the motion only gets a bit faster or slower
 //
@@ -22,7 +22,7 @@
 extern "C" {
 #endif
 
-enum { ACTOR_MAX = 96, ACTOR_STEPS = 64 };
+enum { ACTOR_MAX = 96, ACTOR_STEPS = 64, ACTOR_PLAYERS = 4 };
 
 typedef struct ActorRecord {   // one object of the level after one step
     uint32_t id;               // Process id
@@ -44,7 +44,7 @@ typedef struct ActorStep {
     uint32_t step;
     int32_t count;
     ActorRecord actor[ACTOR_MAX];
-    ActorResult result[2];
+    ActorResult result[ACTOR_PLAYERS];
 } ActorStep;
 
 // Fills everything but `step` from the running game (sys_actors.cpp, core side). Returns count.
@@ -86,10 +86,10 @@ void partner_set_rules(PartnerView *v, const PartnerRules *rules);
 // Every run of every step, also the ones that replace an older version.
 void partner_put(PartnerView *v, const ActorStep *step);
 // Once per drawn frame. present: the moment that the own character shows. confirmed: newest step that cannot change any
-// more. own: number of the own player. ms: time since the last drawn frame. Returns how many are in out (ACTOR_MAX + 32).
-int partner_draw(PartnerView *v, double present, uint32_t confirmed, int own, double ms, ViewActor *out);
+// more. own: one bit for each player at this PC. ms: time since the last drawn frame. Returns how many are in out (ACTOR_MAX + 32).
+int partner_draw(PartnerView *v, double present, uint32_t confirmed, uint32_t own, double ms, ViewActor *out);
 // Counters and own damage as they may be shown now (results that are held back look as before).
-void partner_results(const PartnerView *v, ActorResult out[2]);
+void partner_results(const PartnerView *v, ActorResult out[ACTOR_PLAYERS]);
 double partner_delay(const PartnerView *v, uint32_t id);  // steps behind the present, for tests
 
 #ifdef __cplusplus

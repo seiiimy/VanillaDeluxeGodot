@@ -881,6 +881,50 @@ static void test_textures() {
     check(px(0, 0) == BLUE, "palette change without a new frame");
 }
 
+// hw_paint: the same texture for players 1, 3 and 4 in one picture. Only red and green cloth may change, and only where it was set.
+static void test_paint() {
+    static const uint16_t COLOURS[8] = {0x001f, 0x0014, 0x03e0, 0x1a86, 0x42bf, 0x0c0a, 0x5502, 0x7fff};  // red twice, green twice, skin, hair, blue, white
+    static const char *const NAMES[8] = {"red", "dark red", "green", "dark green", "skin", "hair", "blue", "white"};
+    uint8_t *tex = hw_vram + 0x800000;
+    uint16_t *pal = (uint16_t *) (hw_vram + 0x880000);
+    auto draw = [&](bool list) {
+        gfx3d_list_enable(list);
+        begin_scene();
+        for (int i = 0; i < 64; i++) tex[i] = (uint8_t) (i % 8);
+        memcpy(pal, COLOURS, sizeof COLOURS);
+        cmd(0x2a, 4u << 26);  // 256 colours, sent once for all three
+        for (int who = 0; who < 3; who++) hw_paint = who, rect(who * 8, 0, who * 8 + 8, 8, 0, 8, 8);
+        hw_paint = 0;
+        rect(24, 0, 32, 8, 0, 8, 8);
+    };
+    draw(false);
+    gfx3d_state_save(5);       // the paint belongs to the polygons: it comes back with a saved state
+    end_scene();
+    const Words first = g_pic;
+    auto rgb = [&](int x, int c) { return (int) (px(x, 0) >> (c * 8) & 63); };
+    for (int i = 0; i < 8; i++) {
+        const uint32_t c = COLOURS[i], as_it_is = 0x1f000000 | ((c & 31) * 2 + ((c & 31) != 0)) | ((c >> 5 & 31) * 2 + ((c >> 5 & 31) != 0)) << 8 | ((c >> 10 & 31) * 2 + ((c >> 10 & 31) != 0)) << 16;
+        const bool cloth = i < 4;
+        check(px(i, 0) == as_it_is && px(24 + i, 0) == as_it_is, NAMES[i]);
+        check((px(8 + i, 0) != as_it_is) == cloth && (px(16 + i, 0) != as_it_is) == cloth, NAMES[i]);
+        if (!cloth) continue;
+        check(rgb(8 + i, 0) > rgb(8 + i, 1) && rgb(8 + i, 1) > rgb(8 + i, 2) * 2, "player 3 is yellow");
+        check(rgb(16 + i, 2) > rgb(16 + i, 1) && rgb(16 + i, 1) > rgb(16 + i, 0), "player 4 is light blue");
+    }
+    end_scene();
+    gfx3d_state_load(5);
+    end_scene();
+    check(first == g_pic, "the same after going back");
+    gfx3d_state_drop(5);
+    draw(true);
+    end_scene();
+    const gfx3d_list *l = gfx3d_draw_list();
+    check(l && l->texture_count == 3, "three pictures in the draw list");
+    for (int i = 0; l && i < l->texture_count; i++)
+        for (int k = 0; k < i; k++) check(l->texture[i].key != l->texture[k].key, "each with a key of its own");
+    gfx3d_list_enable(false);
+}
+
 static void test_limits() {
     begin_scene();
     cmd(0x40, 1);
@@ -1082,6 +1126,7 @@ static void own_tests() {
     test_depth_and_cull();
     test_blend();
     test_textures();
+    test_paint();
     test_limits();
     test_views();
     test_states();

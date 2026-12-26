@@ -78,7 +78,7 @@ void begin(int players) {
     sConfig.players = players;
     sFirst = own;
     sConfig.outside = true;
-    sConfig.go_on_alone = false;         // a match needs both. The campaign for two will let the other one go on
+    sConfig.go_on_alone = false;         // everybody is needed: when somebody leaves the game ends for all. In co-op the host's file has what was saved
     sConfig.lost_after = 30000;          // a pulled cable or a router that starts again: the match goes on when it is back
     sConfig.setup.game.assign(sSettings.begin(), sSettings.end());
     sAhead.reset();
@@ -165,8 +165,10 @@ void stop_game() {
     sSession.reset();
 }
 
-// The campaign and Mario vs. Luigi are for two. In the minigames everybody has a console of his own.
-int most_players(const std::string &settings) { return settings.find("\"mode\":\"minigames\"") != std::string::npos ? (int) MAX_PLAYERS : 2; }
+// Mario vs. Luigi is for two. The campaign and the minigames are for up to four, on any number of PCs.
+int most_players(const std::string &settings) {
+    return settings.find("\"mode\":\"minigames\"") != std::string::npos || settings.find("\"mode\":\"coop\"") != std::string::npos ? (int) MAX_PLAYERS : 2;
+}
 int fail(const char *why) { sError = why; return 1; }
 DWORD WINAPI lookup(void *p) {           // "stun HOST:PORT"
     const std::string *line = (const std::string *) p, text = line->substr(5);

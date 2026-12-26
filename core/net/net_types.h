@@ -23,7 +23,7 @@ struct Hand {
     bool operator==(const Hand &o) const { return pad == o.pad && touch == o.touch && x == o.x && y == o.y; }
     bool operator!=(const Hand &o) const { return !(*this == o); }
 };
-// What one PC gives for one step. Usually it has one player. In the minigames up to three more can sit there: more[0] is
+// What one PC gives for one step. Usually it has one player. In the minigames and in co-op more can sit there: more[0] is
 // its second player. The session knows only PCs, net_ahead.cpp gives every player of the game his own buttons.
 struct Input : Hand {
     Hand more[MAX_PLAYERS - 1];

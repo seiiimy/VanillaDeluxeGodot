@@ -482,6 +482,7 @@ void finish_texture(Texture &t) {
     } else {
         for (u32 i = 0; i < PAL_ENTRIES[fmt]; i++) pal = hash_step(pal, pal16(pal_base(t) + i * 2));
     }
+    if (t.pal >> 16) pal = hash_step(pal, t.pal >> 16);  // hw_paint
     t.shape = shape;
     t.palette = PAL_ENTRIES[fmt] || fmt == 5 ? pal : 0;
     if (t.alpha) spread_colors(t.rgba, t.w, t.h, (u8 *) (t.rgba + n));

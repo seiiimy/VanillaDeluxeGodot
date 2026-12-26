@@ -136,7 +136,7 @@ void core_step(void *, const void *const *args, Var &) {
 }
 
 // ---------------------------------------------------------------- save files, for menus
-// Straight to the world map. file 0..2, character 0 Mario 1 Luigi 2 both, + 16 for the Deluxe mode. After load_rom.
+// Straight to the world map. file 0..2, character 0 Mario 1 Luigi, 2 to 4 = so many players together, + 16 for the Deluxe mode. After load_rom.
 void core_start_file(void *, const void *const *args, Var &ret) {
     const int32_t arg[4] = {(int32_t) gd::to_int(args[0]), (int32_t) gd::to_int(args[1]) & 15, gd::to_bool(args[2]), (int32_t) gd::to_int(args[1]) >> 4};
     bool ok = link_command(LINK_START, arg, 4, &game.wish);
@@ -255,9 +255,9 @@ void core_partner_lists(void *, const void *const *args, Var &ret) {
 // Counters that may be shown now: 6 numbers per player: lives, coins, score, stars, power, 1 = hurt.
 void core_partner_results(void *, const void *const *, Var &ret) {
     gd::Packed out(GDEXTENSION_VARIANT_TYPE_PACKED_INT32_ARRAY);
-    ActorResult r[2];
+    ActorResult r[ACTOR_PLAYERS];
     link_partner_results(r);
-    out.resize(12);
+    out.resize(6 * ACTOR_PLAYERS);
     memcpy(out.data(), r, sizeof r);
     ret = out.var();
 }

@@ -28,7 +28,7 @@ public:
     std::string settings;                    // text of the host, up to 900 bytes. For the others: what the host has
     uint32_t build = 0, rom = 0;
 
-    int most = 2;                            // host: players in the room, all PCs together. More than 2 only in the minigames
+    int most = 2;                            // host: players in the room, all PCs together. 4 in the minigames and in co-op
     int wish = 1;                            // players on this PC, 1..3. The host gives them seats as long as there are some
 
     bool open_router = false;                // the own router lets everybody in (UPnP, PCP)
