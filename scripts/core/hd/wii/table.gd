@@ -354,7 +354,7 @@ const EXTRA := {
 ## running game like the players. "size": model units per DS unit, left out = from the length of the bones. "names": bones that
 ## are called differently in the DS game. "by_param": colours, [mask, {number in the level data: {material: picture}}].
 const SAME_BONES := {
-	"karon_body": {}, "karon_head": {"size": 1.0}, "togezo": {},
+	"karon_body": {}, "karon_head": {"size": 2.026}, "togezo": {},      # the loose head as large as on the body
 	"pukupuku": {"size": 1.0, "names": {"armR": "arm_R", "mouth": "skl_root"}, "by_param": [15, {1: {"mat_pukupuku": "pukupuku.1"}, 7: {"mat_pukupuku": "pukupuku.1"}}]}, "gesso": {}, "paipo": {}, "jump_step": {"size": 1.0},
 	"pakkun": {}, "v_pakkun": {},
 	"bombhei": {"names": {"spring": "", "ef_bombhei": "ef_fire", "root_parachute": ""}},
