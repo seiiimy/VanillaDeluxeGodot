@@ -13,9 +13,6 @@ const LEAST := 2.0
 
 ## Like hd_sprite.gdshader: the outline of a small picture is a clean curve at any size, its colours stay as they are.
 const SMOOTH := "shader_type canvas_item;
-vec4 texel(sampler2D t, ivec2 p, ivec2 size) {
-	return p.x < 0 || p.y < 0 || p.x >= size.x || p.y >= size.y ? vec4(0.0) : texelFetch(t, p, 0);
-}
 void fragment() {
 	ivec2 size = textureSize(TEXTURE, 0);
 	vec2 at = UV * vec2(size) - 0.5;
@@ -23,7 +20,8 @@ void fragment() {
 	float cover = 0.0, all = 0.0, have = 0.0, deep = 0.0;
 	vec3 sum = vec3(0.0);
 	for (int y = -2; y <= 2; y++) for (int x = -2; x <= 2; x++) {
-		vec4 s = texel(TEXTURE, c + ivec2(x, y), size);
+		ivec2 p = c + ivec2(x, y);
+		vec4 s = p.x < 0 || p.y < 0 || p.x >= size.x || p.y >= size.y ? vec4(0.0) : texelFetch(TEXTURE, p, 0);
 		vec2 d = vec2(c + ivec2(x, y)) - at;
 		float r = dot(d, d), wide = exp(-r / 0.9), w = exp(-r * 2.6) * s.a;
 		cover += wide * step(0.25, s.a); all += wide; deep += w * s.a;
