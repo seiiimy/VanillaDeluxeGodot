@@ -7,6 +7,7 @@
 //   --keys FILE        buttons until the level starts, lines "from to BUTTONS" in turns (as core_test)
 //   --versus           Mario vs. Luigi for two: everybody has a character. --keys once per player, lines as in coop_test
 //   --coop             the campaign together, on a new file. --seats A,B,.. players at each PC (default 1 each), --deluxe, --own-camera
+//   --before STEPS     this program has already played another co-op game of so many steps when the common one starts: nothing of it may be left
 //   --grab SEED        co-op: everybody picks the others up and throws them all the time
 //   --same-view        everybody shows player 1's view: then the complete states can be compared
 //   --driver P         whose buttons move the only player there is (default 0), -1 = both together
@@ -197,6 +198,7 @@ static bool prepare(void *, const Setup &) {
         static uint8_t blank[0x2000];
         memset(blank, 0xff, sizeof blank);
         hw_shutdown();
+        hw_save_writes = 0;                  // only a count for the display: the one thing that an earlier game may leave
         if (hw_save_set(blank, sizeof blank) || hw_boot(sRom.data(), (uint32_t) sRom.size()) || core_start(0, 0, CORE_START_NEW)) return false;
         CoopSession session = {COOP_CAMPAIGN, sPlayers, sOwnCamera ? sFirst : 0, COOP_START_MAP, 1, 0, {}, {}};
         session.rules.deluxe = sDeluxe;
@@ -316,6 +318,7 @@ int main(int argc, char **argv) {
     GameHooks hooks;
     BadNetSettings bad;
     std::vector<int> peers;
+    int before_steps = 0;
     double seconds = 60, hitch_at = -1, leave_at = 0;
     int port = 0, hitch_ms = 0;
     bool wild = false, early_back = true;
@@ -350,6 +353,7 @@ int main(int argc, char **argv) {
         else if (a == "--coop") sCoop = true;
         else if (a == "--deluxe") sDeluxe = true;
         else if (a == "--own-camera") sOwnCamera = true;
+        else if (a == "--before") before_steps = atoi(next());
         else if (a == "--grab") sGrab = (unsigned) atoi(next());
         else if (a == "--seats") sscanf(next(), "%d,%d,%d,%d", sSeats, sSeats + 1, sSeats + 2, sSeats + 3);
         else if (a == "--minigames") sMinigames = true, sGame = atoi(next());
@@ -377,6 +381,19 @@ int main(int argc, char **argv) {
         return 0;
     }
 
+    if (before_steps) {                  // two players with a file of their own, somewhere in a level, in the middle of something
+        const int players = sPlayers;
+        sPlayers = 2;
+        const bool ok = prepare(nullptr, c.setup);
+        Person one(77, false), two(78, false);
+        for (int i = 0; i < before_steps; i++) {
+            CoopPad pads[COOP_MAX_PLAYERS] = {{one.at((Micros) i * 16667), -1, -1}, {two.at((Micros) i * 16667), -1, -1}, {0, -1, -1}, {0, -1, -1}};
+            if (sGrab && state_scene() == 3) for (int p = 0; p < 2; p++) pads[p].buttons = (uint16_t) coop_bot_grab(p, sGrab);
+            coop_step(pads);
+        }
+        printf("[P%d] played %d steps before: %s, scene %d\n", c.local + 1, before_steps, ok ? "ok" : "FAILED", state_scene());
+        sPlayers = players;
+    }
     Shared s;
     bad.seed = 100 + (uint64_t) c.local;
     if (!s.hub.open((uint16_t) port)) return printf("no socket\n"), 1;

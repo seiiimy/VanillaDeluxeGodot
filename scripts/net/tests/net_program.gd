@@ -12,6 +12,7 @@ extends Node
 ##           stalls                  the guest's display stands still again and again for 100 to 500 ms
 ##           coop                    the campaign in file 2 of the host (VD_SAVE = a .sav for his folder): into a level, then both
 ##                                   pick each other up and throw for VD_SECONDS (60)
+##   VD_ROUNDS=2 the host opens a second room after the first game. VD_ROUND=2 this guest comes only then
 ##   VD_PCS=2 to 4 co-op with so many programs     VD_SEATS=1 to 3 players at this one     VD_ALL=2 to 4 players at all of them
 ##   VD_MASH=1 wild buttons in the match
 ##   VD_MATCHES=2 how many matches in a row     VD_LOOK=classic|deluxe     VD_FPS=60 picture rate of this copy
@@ -36,6 +37,7 @@ var pc := maxi(0, ["host", "guest", "guest2", "guest3"].find(role))
 var pcs := maxi(2, int(OS.get_environment("VD_PCS")))
 var seats := maxi(1, int(OS.get_environment("VD_SEATS")))
 var all := maxi(pcs, int(OS.get_environment("VD_ALL")))
+var round_now := maxi(1, int(OS.get_environment("VD_ROUND")))
 var out := OS.get_environment("VD_OUT")
 var meet := OS.get_environment("VD_MEET")
 var app: UiApp
@@ -131,6 +133,11 @@ func _ready() -> void:
 	if OS.get_environment("VD_FPS") != "":
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	await _play()
+	for i in int(OS.get_environment("VD_ROUNDS")) - 1:
+		round_now += 1
+		say("room number %d" % round_now)
+		await get_tree().create_timer(1.0).timeout
+		await _play()
 	say("finished, %d failed" % failed)
 	get_tree().quit(1 if failed else 0)
 
@@ -144,7 +151,7 @@ func _play() -> void:
 	if not check(o.p.why_not() == "", "direct play can be chosen " + o.p.why_not()):
 		return
 	if role == "host" and what == "coop":
-		if OS.get_environment("VD_SAVE") != "":
+		if OS.get_environment("VD_SAVE") != "" and round_now == 1:
 			DirAccess.make_dir_recursive_absolute(SaveVault.path(files).get_base_dir())
 			DirAccess.copy_absolute(OS.get_environment("VD_SAVE"), SaveVault.path(files))
 			check(SaveVault.copy_file(files, 0, 1) and SaveVault.file_text(files, 1) != "", "file 2 of the host holds a game")
@@ -262,7 +269,7 @@ const NAMES := ["Anna", "Ben", "Cora", "Dan"]
 
 
 ## Every guest gets a file with his own invitation.
-func _meet(k: int) -> String: return meet if k == 1 else "%s%d" % [meet, k]
+func _meet(k: int) -> String: return meet + (str(k) if k > 1 else "") + (".%d" % round_now if round_now > 1 else "")
 
 
 ## Co-op goes on in the host's file. The others keep none.
