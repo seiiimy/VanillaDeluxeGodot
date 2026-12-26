@@ -29,6 +29,8 @@ var carry := CarryPose.new()
 var face_keys := Callable()       # (file, number) -> [[frame, face number], ...]
 var clip_id := Callable()         # (file, number) -> [path, clip name], empty = unknown
 var from_ds := OS.get_environment("HD_SWAP_TEST") != ""
+var flat := true                  # a level: depth is pressed together. The world map is a real place
+var map_power := 0                # on the world map the state list says nothing about the power, see wiiu_map.gd
 var swapped := 0                  # models swapped in the last step, for tests
 var left := {}                    # why something was not swapped -> how often, for tests
 var _palettes := {}               # DS body and palette -> true = fire colours
@@ -67,8 +69,8 @@ func step(feed) -> void:
 			if best == null or b.now.origin.distance_to(r.now.origin) < best.now.origin.distance_to(r.now.origin): best = b
 		if best: best.group.append(r)
 	var state: PackedInt32Array = l.get("state", PackedInt32Array())
-	var power := state[POWER] if state.size() > POWER else 0
-	var skins := _skins_of(l, bodies, power)
+	var power := map_power if not flat else state[POWER] if state.size() > POWER else 0
+	var skins := _skins_of(l, bodies, power) if flat else {}      # on the map the palettes of the forms share one number
 	var suits: Dictionary = Frozen.rows(l, Frozen.PLAYER)       # Deluxe game mode: what the fire form really is
 	if l.has("deluxe") and l.deluxe.size():      # read the suits before the first one is picked up
 		for b in bodies:
@@ -94,7 +96,7 @@ func step(feed) -> void:
 		# inside the blue shell the DS shows nothing of the player
 		for a in b.anims:
 			if a.kind == "J.AC" and power == SHELL and b.name.ends_with("_model"): gone = gone or "shell_in" in clip_id.call(a.file, a.index)
-		var now := _shift(feed, b.now.origin.z, false); var last := _shift(feed, b.last.origin.z, true)
+		var now := _shift(feed, b.now.origin.z, false) if flat else Vector3.ZERO; var last := _shift(feed, b.last.origin.z, true) if flat else Vector3.ZERO
 		if feed.inside.has(m[b.row * MODEL + 2]): now += Feed.INTO; last += Feed.INTO
 		for r in b.group:
 			used[r.key] = used.get(r.key, 0) + 1

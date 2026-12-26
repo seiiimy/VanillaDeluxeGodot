@@ -19,6 +19,7 @@ extends Node3D
 ##   Characters: render_mode ambient_light_disabled plus render/shaders/hd_character_light.gdshaderinc, cast_shadow off (HdStage gives them one soft shadow), any light layer but the third.
 
 static var builds_ahead := false # the other rooms of a level get ready while one plays. Off until its cost per picture is measured on a quiet PC
+const WIIU_STYLE := "N_wiiu"
 const ACTORS := "res://scripts/core/hd/wii/actors.gd"
 
 static var early: HdScene       # warms up behind the menu, see begin_early
@@ -64,6 +65,7 @@ func _init() -> void:
 	light.air_changed.connect(func() -> void: light.give_air(camera))
 	light.give_air(camera)
 	map.visible = false
+	map.other_air.connect(_other_map_air)
 	map.sun.visible = false
 	map.pieces._pictures = pieces._pictures     # one store: the core sends every picture only once
 	stage.add_child(pieces)
@@ -89,6 +91,8 @@ func open(rom: PackedByteArray) -> void:
 		stage.add_child(actors)
 		actors.open(rom)
 		if "small" in actors: add_child(actors.small.scenery)      # blocks and coins on their way stand beside the scenery
+		map.figures = actors
+	map.choose_wiiu(style_name.begins_with(WIIU_STYLE))
 
 
 func start() -> void:
@@ -114,6 +118,7 @@ func set_style(value: String) -> void:
 	if value == style_name:
 		return
 	style_name = value
+	if _rom: map.choose_wiiu(value.begins_with(WIIU_STYLE))
 	for area: String in _worlds.keys():
 		if area != _area:
 			if _worlds[area]:
@@ -308,13 +313,23 @@ func _far_is_there() -> bool:
 func camera_now() -> Camera3D: return map.camera if _on_map else camera
 
 
+## The map has changed to that of another style while it is shown.
+func _other_map_air() -> void:
+	if not _on_map: return
+	var own := map.air_now() == map.environment
+	map.sun.visible = own
+	light.lay_over(map.air if own else null)
+	light._place.environment = map.air_now()
+	_settle()
+
+
 ## Level or world map: each has its camera, light and air.
 func _choose_place(on_map: bool) -> void:
 	if on_map == _on_map:
 		return
 	_on_map = on_map
 	map.visible = on_map
-	map.sun.visible = on_map
+	map.sun.visible = on_map and map.air_now() == map.environment
 	panel.visible = on_map and panel.shown
 	stage.visible = not on_map
 	mushrooms.visible = not on_map
@@ -323,9 +338,9 @@ func _choose_place(on_map: bool) -> void:
 	light.show_finish(is_visible_in_tree())
 	light._finish.visible = not on_map and light._finish.material != null and light.air == null and quality >= HdLight.Quality.MEDIUM
 	if on_map: map.choose_air(light)
-	light.lay_over(map.air if on_map else light.air)
+	light.lay_over((map.air if map.air_now() == map.environment else null) if on_map else light.air)
 	wipe.visible = not on_map and is_visible_in_tree()
-	light._place.environment = map.environment if on_map else light.environment
+	light._place.environment = map.air_now() if on_map else light.environment
 	light._place.camera_attributes = null if on_map or not light._blur.dof_blur_far_enabled else light._blur
 	if on_map: _settle()
 	if _warm_camera == null: (map.camera if on_map else camera).make_current()
