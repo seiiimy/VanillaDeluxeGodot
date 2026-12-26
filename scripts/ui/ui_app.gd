@@ -289,7 +289,7 @@ func play_mode(mode: String) -> void:
 	if problem != "":
 		if stack.is_empty():
 			show_only(MainMenu.new())
-		push(AskScreen.tell(UiText.t("hud.nostart") + "\n" + problem))
+		push(AskScreen.nostart(problem))
 		return
 	g.on_crash = _crashed.call_deferred
 	g.on_note = toast

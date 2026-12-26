@@ -28,11 +28,16 @@ func command(line: String) -> bool:
 	return core != null and core.has_method(&"net_command") and core.net_command(line) == 0
 
 
+static var no_core := ""       # why the game program did not start, in its or Windows' words
+
+
 ## A running game program for online play: the player's ROM, no save file. Null when it is not possible.
 static func start_core(rom_path: String) -> RefCounted:
 	var rom := FileAccess.get_file_as_bytes(rom_path)
 	var made := CoreNative.new_core() if not rom.is_empty() else null
+	no_core = ""
 	if made == null or not made.has_method(&"net_command") or not made.load_rom(rom):
+		no_core = made.get_info().get("error", "") if made else CoreNative.why()
 		return null
 	var h := HashingContext.new()
 	h.start(HashingContext.HASH_SHA1)
@@ -61,7 +66,7 @@ func status() -> Dictionary:
 
 
 func error() -> String:
-	return status().get("error", "") if core else "The game program of this version cannot play online yet."
+	return status().get("error", "") if core else no_core if no_core != "" else "The game program of this version cannot play online yet."
 
 
 func build_id() -> String:

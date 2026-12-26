@@ -96,7 +96,7 @@ func _make(size: Vector2i, scene := "", wide := false) -> void:
 
 ## Every state of the main menu, and the screens around it.
 const SCREENS := ["title", "game", "files", "player", "online", "options0", "options1", "options2", "options3", "options4", "remap", "sound", "look",
-	"first_start", "wrong_file", "changed_file", "ask", "tell", "crash", "pause", "style"]
+	"first_start", "wrong_file", "changed_file", "ask", "tell", "blocked", "scanner", "crash", "pause", "style"]
 
 
 func _open(name: String) -> UiScreen:
@@ -116,6 +116,12 @@ func _open(name: String) -> UiScreen:
 		"tell":
 			app.show_only(MainMenu.at_state(MainMenu.S.GAME))
 			app.push(AskScreen.tell(UiText.t("opt.wii.bad")))
+		"blocked":
+			app.show_only(MainMenu.at_state(MainMenu.S.GAME))
+			app.push(AskScreen.nostart("The game program could not be started (Windows error 4551)."))
+		"scanner":
+			app.show_only(MainMenu.at_state(MainMenu.S.GAME))
+			app.push(AskScreen.nostart("nsmb_core.exe is missing."))
 		"crash":
 			app.show_only(AskScreen.choose("The game ended by itself (0xc0000005).\n" + UiText.t("crash.saved"), [[UiText.t("crash.again"), Color.GREEN, Callable()], [UiText.t("crash.menu"), Color.BLUE, Callable()]], 0, UiText.t("crash.head")))
 		"pause":
@@ -500,7 +506,7 @@ func _plans() -> void:
 func _walk() -> void:
 	await _make(Vector2i(1280, 720))
 	SaveVault.store("vanilla", UiTestSaves.sample())
-	for name: String in ["first_start", "wrong_file", "changed_file", "ask", "tell", "crash", "pause"]:
+	for name: String in ["first_start", "wrong_file", "changed_file", "ask", "tell", "blocked", "scanner", "crash", "pause"]:
 		for with_pad in [true, false]:
 			var s := _open(name)
 			await frames(1)
@@ -1239,6 +1245,15 @@ func _play_flow() -> void:
 	pad(JOY_BUTTON_DPAD_RIGHT)
 	pad(JOY_BUTTON_A)
 	ok(not app.game_running() and app.top() is MainMenu, "Back to Menu leaves it")
+	# Windows or a virus scanner did not let the game program start
+	for one: Array in [["The game program could not be started (Windows error 4551).", 2, "Smart App Control"], ["The game program could not be started (Windows error 225).", 1, "virus scanner"],
+			["nsmb_core.exe is missing.", 1, "virus scanner"], ["The game could not start (result 7).", 1, "result 7"]]:
+		var s := AskScreen.nostart(one[0])
+		app.push(s)
+		await frames(2)
+		ok(s.choices.size() == one[1] and s.text.contains(one[2]), "a blocked start is explained: " + one[0])
+		ok(not s.choices[s.safe][2].is_valid(), "and OK is chosen, not the way to Windows")
+		app.pop()
 
 
 func _map_flow() -> void:
