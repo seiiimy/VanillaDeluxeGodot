@@ -378,6 +378,12 @@ func test_options() -> void:
 	check(GfxStart._override_path(true, "", true, "C:/Vanilla Deluxe/Vanilla Deluxe.exe") == "C:/Vanilla Deluxe/override.cfg", "portable renderer setting is visible before startup")
 	check(GfxStart._override_path(true, "C:/Launcher/data", false, "C:/Vanilla Deluxe/Vanilla Deluxe.exe") == "C:/Vanilla Deluxe/override.cfg", "launcher renderer setting is visible before startup")
 	check(GfxStart._override_path(true, "", false, "C:/Vanilla Deluxe/Vanilla Deluxe.exe") == GfxStart.FILE, "ordinary installs keep the normal renderer setting")
+	var override := CoreOptions.settings_file.get_base_dir().path_join("override.cfg")
+	var custom := "[application]\nconfig/name=\"Custom\"\n"
+	FileAccess.open(override, FileAccess.WRITE).store_string(custom)
+	check(not GfxStart._remove_generated(override) and FileAccess.get_file_as_string(override) == custom, "keep custom overrides")
+	FileAccess.open(override, FileAccess.WRITE).store_string(GfxStart.AUTO_MOBILE)
+	check(GfxStart._remove_generated(override) and not FileAccess.file_exists(override), "remove only our generated override")
 	var fit := GfxFit.new()
 	CoreOptions.reset()
 	check(fit._easier(20.0) == "Deluxe Quality is now Medium, for a smooth picture." and CoreOptions.deluxe_quality() == 1, "a little too slow: one quality less")
@@ -502,7 +508,8 @@ func test_input() -> void:
 	var adapter := FakeAdapter.new()
 	var input := CoreInput.new()
 	var changes := []
-	input.devices_changed.connect(func() -> void: changes.append(input.devices.size()))
+	var on_change := func() -> void: changes.append(input.devices.size())
+	input.devices_changed.connect(on_change)
 	input.start(engine, adapter)
 	check(input.devices.size() == 1 and input.devices[0].kind == CoreNames.KEYBOARD, "keyboard is always there")
 	engine.keys = {KEY_RIGHT: true, KEY_SPACE: true}
@@ -556,6 +563,7 @@ func test_input() -> void:
 	input.poll()
 	input.poll()
 	check(input.devices.size() == 1 and changes == [1], "one signal when devices go away")
+	input.devices_changed.disconnect(on_change)
 
 	# A key pressed and released between two steps is seen exactly once.
 	var e := InputEventKey.new()
