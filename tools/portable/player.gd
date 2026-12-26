@@ -76,10 +76,10 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	get_tree().quit_on_go_back = false
 	mobile = OS.has_feature("mobile") or DisplayServer.is_touchscreen_available()
-	var center := CenterContainer.new()
-	add_child(center)
-	center.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-	center.add_child(menu)
+	# A Container resets the transform of each child during its sorting pass.
+	# Center the menu directly so later relayouts preserve phone touch sizes.
+	add_child(menu)
+	menu.texture_filter=CanvasItem.TEXTURE_FILTER_LINEAR
 	menu.custom_minimum_size.x = 510
 	menu.add_theme_constant_override("separation",12)
 	var title := Label.new()
@@ -168,7 +168,7 @@ func _ready() -> void:
 	audio.stream = stream
 	add_child(audio)
 	resized.connect(_layout)
-	menu.resized.connect(_layout)
+	menu.minimum_size_changed.connect(_fit_menu, CONNECT_DEFERRED)
 	# The verifier needs an explicit launch request and isolated private files.
 	# It never uses or replaces normal cartridge data or saves.
 	var args := OS.get_cmdline_user_args()
@@ -400,15 +400,25 @@ func _exit_tree() -> void:
 	_save()
 	if game: game.stop()
 
+func _fit_menu() -> void:
+	if not is_instance_valid(menu) or size.x<1 or size.y<1: return
+	menu.reset_size()
+	menu.position=(size-menu.size)/2
+	menu.pivot_offset=menu.size/2
+	var fit:=minf(size.x/(menu.size.x+44.0),size.y/(menu.size.y+36.0))
+	var factor:=minf(fit,2.0 if mobile else 1.0)
+	menu.scale=Vector2.ONE*factor
+	for select:OptionButton in [slot,character,mini]:
+		var popup:=select.get_popup()
+		popup.add_theme_font_size_override("font_size",roundi(20*factor))
+		popup.add_theme_constant_override("v_separation",roundi((24 if mobile else 9)*factor))
+
 func _layout() -> void:
 	var w := size.x
 	var h := size.y
 	if w<1 or h<1: return
 	var tall := h>w
-	if is_instance_valid(menu):
-		menu.pivot_offset=menu.size/2
-		var fit:=minf(w/(menu.size.x+36.0),h/(menu.size.y+32.0))
-		menu.scale=Vector2.ONE*minf(fit,1.6 if mobile else 1.0)
+	_fit_menu()
 	var side := minf(w,h)
 	var margin := side*0.04
 	if mobile:

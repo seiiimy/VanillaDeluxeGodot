@@ -6,7 +6,8 @@ import time
 
 HERE = Path(__file__).resolve().parent
 EXPECTED = [
-    "native extension", "cartridge check", "local import", "fresh campaign",
+    "native extension", "cartridge check", "local import", "menu size 2048",
+    "menu size 648", "fresh campaign",
     "simultaneous direction run jump", "release all fingers", "stylus swapped false",
     "stylus swapped true", "no steps on pause", "both screens and texture",
     "audio samples and peak", "movement and jump", "background pause and save",

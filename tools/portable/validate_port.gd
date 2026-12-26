@@ -74,6 +74,19 @@ func player_check(scene,rom:String) -> bool:
 	if not check(scene.active_file==scene.cartridge_path and not scene.play.disabled,"local import"): return false
 	source.clear()
 	scene.mobile=true
+	await get_tree().process_frame
+	var screen:Vector2=scene.size
+	for orientation in [Vector2(1152,2048),Vector2(1152,648)]:
+		scene.size=orientation
+		scene._fit_menu()
+		await get_tree().process_frame
+		var bounds:Rect2=scene.menu.get_global_rect()
+		var targets:bool=scene.play.get_global_rect().size.y>=60
+		var fits:bool=Rect2(Vector2.ZERO,orientation).encloses(bounds)
+		var centered:bool=bounds.get_center().distance_to(orientation/2)<=2
+		check(targets and fits and centered,"menu size "+str(int(orientation.y)))
+	scene.size=screen
+	scene._layout()
 	scene._start(1)
 	if not check(scene.running,"fresh campaign"): return false
 	scene._layout()
