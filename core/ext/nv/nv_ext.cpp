@@ -102,8 +102,42 @@ const gd::ClassDef classes[] = {
     {"NsmbVkHook", make_nothing, free_nothing, hook_methods, COUNT(hook_methods)},
 };
 
+// If portable.txt is beside the program, keep Godot's user:// data under data/ beside it.
+// A launcher-provided data folder takes precedence. Existing AppData files are never moved or removed.
+void use_portable_folder() {
+    static wchar_t data[32768], path[32768], old[32768];
+    const DWORD cap = 32768;
+    DWORD n = GetEnvironmentVariableW(L"RECOMPLAUNCHER_DATA", data, cap);
+    if (n >= cap) return;
+    if (!n) {
+        n = GetModuleFileNameW(nullptr, data, cap);
+        if (!n || n >= cap) return;
+        wchar_t *slash = wcsrchr(data, L'\\');
+        if (!slash) return;
+        *slash = 0;
+        if (swprintf(path, cap, L"%ls\\portable.txt", data) < 0) return;
+        const DWORD attr = GetFileAttributesW(path);
+        if (attr == INVALID_FILE_ATTRIBUTES || (attr & FILE_ATTRIBUTE_DIRECTORY)) return;
+        if (cap - (slash - data) < 6) return;
+        wcscpy(slash, L"\\data");
+    }
+    if (swprintf(path, cap, L"%ls\\VanillaDeluxe", data) < 0) return;
+    const wchar_t *dirs[] = {data, path};
+    for (const wchar_t *dir : dirs) {
+        if (!CreateDirectoryW(dir, nullptr) && GetLastError() != ERROR_ALREADY_EXISTS) return;
+        const DWORD attr = GetFileAttributesW(dir);
+        if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY)) return;
+    }
+    n = GetEnvironmentVariableW(L"APPDATA", old, cap - 20);
+    SetEnvironmentVariableW(L"APPDATA", data);
+    SetEnvironmentVariableW(L"VD_DATA", data);           // for vk_hook.cpp: nothing goes to the temporary folder of Windows either
+    // The engine has just made its folder in the usual place. It goes away again, but only when it is empty.
+    if (n && n < cap - 20 && _wcsicmp(data, old)) wcscat(old, L"\\VanillaDeluxe"), RemoveDirectoryW(old);
+}
+
 void initialize(void *, GDExtensionInitializationLevel level) {
     if (level == GDEXTENSION_INITIALIZATION_CORE) {  // the engine has no Vulkan instance yet: the only time for the layer
+        use_portable_folder();
         wchar_t folder[1024];
         HMODULE self = nullptr;
         GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR) &initialize, &self);

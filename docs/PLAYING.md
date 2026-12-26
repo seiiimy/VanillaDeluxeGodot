@@ -13,6 +13,10 @@ Windows may say "Windows protected your PC", because this program is not signed.
 
 Keep `nsmb_core.exe` and `nsmb_core.windows.x86_64.dll` in the same folder. The game does not start without them.
 
+## Portable data
+
+To keep settings, saves, ROM copies and caches beside the program, create an empty file named `portable.txt` in the same folder as `Vanilla Deluxe.exe` and `nsmb_core.windows.x86_64.dll`. The game then uses `data/VanillaDeluxe` in that folder. Existing files in AppData are left where they are. When launched by RecompLauncher, the launcher's own data folder takes precedence.
+
 ## Better models from your own Wii U game (optional)
 With your own dump of New Super Mario Bros. U, Deluxe graphics use its characters and objects. Without it, Deluxe uses the DS ones.
 
