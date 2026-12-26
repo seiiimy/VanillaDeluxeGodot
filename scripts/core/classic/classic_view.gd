@@ -55,6 +55,13 @@ static func has_counters(block: PackedByteArray) -> bool:
 	return block.size() >= 256 and block.decode_u32(12) & LEVEL == LEVEL
 
 
+## The marks of a step can be read in one drawn picture only, a few later: so it is looked for them in every one.
+func _process(_delta: float) -> void:
+	if _draw == null or _look != ClassicDraw.Look.REDRAWN or not CoreOptions.classic_fits(): return
+	var ms := _fit.read(_draw.rd)
+	if ms >= 0.0 and _fit.note(ms, GfxFit.strong_card()): too_slow = true
+
+
 ## to: size in pixels. ds_picture: the finished DS picture, for the Original Pixels look. hide: without the game's counters.
 func show_parts(core: Object, block: PackedByteArray, look: int, to: Vector2i, ds_picture := PackedByteArray(), hide := false) -> bool:
 	if _draw == null:
@@ -73,8 +80,6 @@ func show_parts(core: Object, block: PackedByteArray, look: int, to: Vector2i, d
 		_draw.use_exact(ds_picture)
 	var watched := look == ClassicDraw.Look.REDRAWN and CoreOptions.classic_fits()
 	if watched:
-		var ms := _fit.read(_draw.rd)
-		if ms >= 0.0 and _fit.note(ms, GfxFit.strong_card()): too_slow = true
 		_draw.net_blocks = _fit.blocks
 		_draw.rd.capture_timestamp("vd_net_begin")
 	var took := _draw.take(block, core)
