@@ -457,7 +457,7 @@ func deluxe_ready() -> bool:
 	await steps(200)
 	var g := game()
 	for i in 5000:                           # shaders of a first start take minutes on a full PC. The scenery is built beside the game, which runs faster than real time here
-		if DisplayServer.get_name() == "headless" or g.deluxe and g.deluxe.visible and not g._warming:
+		if DisplayServer.get_name() == "headless" or g.shows_deluxe():
 			return true
 		if g._warming: g._warm_up()          # the player does it in its own frames, which stand still while the robot steps
 		else: await steps(1)
