@@ -25,11 +25,11 @@ elif [[ ! -s "$candidate" ]]; then
         git clone --depth 1 -b 4.8-stable https://github.com/godotengine/godot.git "$cache/godot"
     fi
     [[ "$(git -C "$cache/godot" rev-parse HEAD)" == "$commit" ]]
-    if ! command -v scons >/dev/null; then
-        python3 -m venv "$cache/venv"
-        "$cache/venv/bin/python3" -m pip install "scons>=4.8,<5"
-        export PATH="$cache/venv/bin:$PATH"
-    fi
+    # Godot 4.8 uses zstandard when generating the GDExtension API header.
+    # Run SCons with the same Python interpreter that owns the dependency.
+    python3 -m venv "$cache/venv"
+    "$cache/venv/bin/python3" -m pip install "scons>=4.8,<5" "zstandard>=0.23,<1"
+    export PATH="$cache/venv/bin:$PATH"
     (
         cd "$cache/godot"
         nice -n 15 scons -j2 platform=ios target=template_debug arch=arm64 \
