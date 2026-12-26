@@ -18,12 +18,14 @@ const ACTORS := "content/Common/actor"
 const LEVELS := "content/Common/course_res_pack"
 const SOUND_FILE := "content/CAFE/sound/cafe_redpro_sound.bfsar"
 const SOUNDS := "res://scripts/core/hd/wii/suit_sounds.gd"
+const STYLE := "res://scripts/core/hd/world/style_N_wiiu.gd"      # the style that is made of these files
+const MENU := "res://scripts/core/hd/wii/wiiu_menu_pack.gd"
 const LIBRARY := "res://scripts/core/hd/wii/library.gd"
 const ZIP := "res://scripts/core/hd/wii/big_zip.gd"
 const LOCKED := ["app", "h3", "tmd", "tik", "wud", "wux", "wua", "wuhb", "nsp", "xci"]
 const SEARCH := 4000                      # folders to look into at most
 
-static var spare := 30 << 20              # bytes that must stay free on the disk
+static var spare := 60 << 20              # bytes that must stay free on the disk
 static var _task := -1
 static var _stop := false
 static var _share := 0.0
@@ -74,6 +76,9 @@ static func _import(path: String) -> Dictionary:
 		if n.get_extension().to_lower() == "szs" and need.has(n.get_basename().to_lower()):
 			jobs.append([f, "%s/%s" % [LEVELS if f.to_lower().contains("/course_res_pack/") else ACTORS, n]])
 	if jobs.is_empty(): return _answer("none")
+	for rel in style_files():                # ground and distance for the Wii U style. Without them only that style is missing
+		var at := _where(from, rel)
+		if at != "" and not jobs.any(func(j: Array) -> bool: return j[1] == "content/" + rel): jobs.append([at, "content/" + rel])
 	var mark := PART + "/source.txt"      # what is already there from a try that was stopped is used again
 	if not FileAccess.file_exists(mark) or FileAccess.get_file_as_string(mark) != path:
 		_clear(PART)
@@ -114,6 +119,7 @@ static func _import(path: String) -> Dictionary:
 	var fault := _try(PART)
 	if fault != "": return _answer(fault)
 	_make_sounds(from, zip)
+	_make_menu(from, zip)
 	_clear(COPY)
 	DirAccess.remove_absolute(mark)
 	if DirAccess.rename_absolute(PART, COPY) != OK or not _note(COPY): return _answer("space")
@@ -128,9 +134,44 @@ static func _make_sounds(from: Dictionary, zip: RefCounted) -> void:
 	if d.size(): s.make(d, PART.path_join(s.PACK))
 
 
+# Pictures and letters for the menus of the Wii U style.
+static func _make_menu(from: Dictionary, zip: RefCounted) -> void:
+	if not ResourceLoader.exists(MENU): return
+	(load(MENU) as GDScript).call("make", func(rel: String) -> PackedByteArray:
+		var at := _where(from, rel)
+		if at == "" or _stop: return PackedByteArray()
+		return zip.read(at) if zip else FileAccess.get_file_as_bytes(at), PART.path_join("menu"))
+
+
+## Levels and distant views the Wii U style takes its scenery from, below content/.
+static func style_files() -> Array[String]:
+	var out: Array[String] = []
+	if not ResourceLoader.exists(STYLE): return out
+	var c: Dictionary = (load(STYLE) as GDScript).get_script_constant_map()
+	for at: Array in c.GROUND.values():
+		var n: String = "Common/course_res_pack/%s.szs" % at[0]
+		if not n in out: out.append(n)
+	for v: String in c.DISTANCE.values():
+		var n: String = "Common/distant_view/dv_%s.szs" % v
+		if not n in out: out.append(n)
+	return out
+
+
+## The full name of a file below content/, "" when this copy of the game does not have it.
+static func _where(from: Dictionary, rel: String) -> String:
+	if from.zip != "": return from.names.get(rel.to_lower(), "")
+	var at: String = from.root.path_join("content").path_join(rel)
+	return at if FileAccess.file_exists(at) else ""
+
+
+## Can the Wii U style be used? Files that were read before 1.0.4 have to be chosen once more.
+static func has_style() -> bool:
+	return root() != "" and FileAccess.file_exists(root().path_join("menu/menu.json")) and FileAccess.file_exists(root().path_join("content/Common/distant_view/dv_Nohara.szs"))
+
+
 # Where the game is: {key, zip (path or ""), files (full names), root}. Changes nothing.
 static func _source(path: String) -> Dictionary:
-	var out := {"key": "none", "zip": "", "files": [], "root": "", "sounds": ""}
+	var out := {"key": "none", "zip": "", "files": [], "root": "", "sounds": "", "names": {}}
 	if FileAccess.file_exists(path):
 		if path.get_extension().to_lower() == "zip": return _in_zip(path)
 		if path.get_extension().to_lower() in LOCKED:
@@ -156,7 +197,7 @@ static func _source(path: String) -> Dictionary:
 
 
 static func _in_zip(path: String) -> Dictionary:
-	var out := {"key": "none", "zip": path, "files": [], "root": path, "sounds": ""}
+	var out := {"key": "none", "zip": path, "files": [], "root": path, "sounds": "", "names": {}}
 	var z = load(ZIP).new()
 	if not z.open(path):
 		out.key = "broken"
@@ -166,6 +207,8 @@ static func _in_zip(path: String) -> Dictionary:
 	for f: String in z.files():
 		var low := "/" + f.to_lower()
 		if f.ends_with("/"): continue
+		var below := low.find("/content/")
+		if below >= 0: out.names[low.substr(below + 9)] = f
 		if low.contains(here): out.files.append(f); found = true
 		elif low.contains(levels): out.files.append(f)
 		elif low.ends_with("/" + SOUND_FILE.to_lower()): out.sounds = f
@@ -235,7 +278,7 @@ static func words(r: Dictionary) -> String:
 		"locked": return "This is an encrypted copy of the game (.wux, .wud or .app files). It needs an extracted dump: a folder or zip with \"content\", \"code\" and \"meta\" in it."
 		"switch": return "These files are from the Switch version. Only the Wii U version can be used."
 		"broken": return "The files could not be read. The zip or the folder may be damaged or incomplete."
-		"space": return "The files could not be saved. Please check that there is about 100 MB of free disk space."
+		"space": return "The files could not be saved. Please check that there is about 400 MB of free disk space."
 		"cancelled": return "Stopped. Choose the same files again to go on."
 	return ""
 

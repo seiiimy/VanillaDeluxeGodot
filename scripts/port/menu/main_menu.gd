@@ -28,6 +28,7 @@ const LOGO := 3.7                        # units per DS pixel of the title logo
 
 var state := S.TITLE
 var from_game := false      # opened from the menu over the game: Back returns there
+var root := -1              # the page it was opened with, where Back leaves
 var sel := 0                # chosen button, file or player
 var game := 0               # 0 Vanilla, 1 Deluxe (tab of the file screen)
 var cat := 0
@@ -68,6 +69,23 @@ static func at_state(s: int) -> MainMenu:
 static func options() -> MainMenu:
 	var m := at_state(S.OPTIONS)
 	m.from_game = true
+	return m
+
+
+## Over the running game: ways to play together. game: 0 Mario vs. Luigi, 1 co-op, 2 minigames.
+static func together(which: int) -> MainMenu:
+	var m := at_state(S.WITH)
+	m.from_game = true
+	m.root = S.WITH
+	m.online.game = which
+	return m
+
+
+## Over the DS title: everything the DS game did not have.
+static func modes() -> MainMenu:
+	var m := at_state(S.GAME)
+	m.from_game = true
+	m.root = S.GAME
 	return m
 
 
@@ -377,7 +395,7 @@ func _build_title() -> void:
 		d.zoom = 1.0 + 0.035 * sin(maxf(t, 0.0) * 3.2)
 		d.text(UiText.t("title.press"), Vector2(260, 32), 0.6, MenuDraw.WHITE2, 1, 1, 520)
 		d.zoom = 1.0).live = true
-	if RomStore.is_ready():
+	if RomStore.is_ready() and MenuDraw.skin != "wiiu":
 		_p(Rect2((V.x + MenuLogo.AREA.size.x * LOGO) / 2.0 + 8.0, 62 + 98 * LOGO, 40, 24), 0, "", func(d: MenuDraw):
 			d.snap = false
 			d.text("TM", Vector2(0, 12 - _drop()), 0.3, MenuDraw.WHITE2, 0, 1)).live = true
@@ -394,6 +412,17 @@ func _place_logo() -> void:
 		var c := _logo[i]
 		c.visible = on
 		if not on:
+			continue
+		if MenuDraw.skin == "wiiu":            # the logo of that game, falling the same way
+			c.visible = i == 1
+			c.material = null
+			c.modulate.a = 1.0
+			c.texture = MenuSkinWiiu.pic("logo")
+			c.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+			if c.texture:
+				var high := 760.0 * c.texture.get_height() / c.texture.get_width()
+				c.size = Vector2(760, high) * k
+				c.position = Vector2((V.x - 760.0) / 2.0, y0() + 60.0 - _drop()) * k
 			continue
 		c.texture = MenuLogo.texture(LOGO * k) if i == 1 else MenuLogo.shadow(LOGO * k)
 		var s := MenuLogo.SIZE * LOGO
@@ -560,7 +589,7 @@ func _draw_preview(d: MenuDraw, i: int) -> void:
 				d.icon(["im_coin_01", "im_kinoko_02", "im_star_02", "im_fireFlower_02", "im_mameKinoko_02"][n], Vector2(110 + n * 115, 202 - h / 2.0 - up), h)
 		3:
 			d.fill(r, 16, [[0.0, Color8(142, 124, 240)], [1.0, Color8(76, 62, 176)]])
-			var tiles := [["video", _word("graphics") + ", " + _word("layout")], ["audio", UiText.t("opt.master") + " " + _word("master")],
+			var tiles := [["video", _word("look") + ", " + _word("layout")], ["audio", UiText.t("opt.master") + " " + _word("master")],
 				["controls", _device_word()], ["game", UiText.t("opt.lang") + ": " + _word("lang")]]
 			for n in 4:
 				var q := Rect2(28 + (n % 2) * 298, 28 + (n / 2) * 114, 286, 106)
@@ -844,12 +873,13 @@ func _rows_of(c: int) -> Array[Dictionary]:
 	var tens := range(11).map(func(n): return "%d / 10" % n)
 	match CATS[c][0]:
 		"video":
-			add_row.call("graphics", t.call(["opt.graphics.classic", "opt.graphics.deluxe"]))
+			add_row.call("look", [UiStyles.title(UiStyles.now())], true, func(): app.push(StyleScreen.make()))
 			var deluxe := UiSettings.num("graphics") == 1
-			add_row.call("style", MenuLook.styles().map(MenuLook.title), deluxe)
+			var own_scenery := deluxe and UiStyles.now() == UiStyles.DELUXE        # the Wii U style has its own
+			add_row.call("style", MenuLook.styles().map(MenuLook.title), own_scenery)
 			if out[-1].value < out[-1].words.size() and CoreOptions.deluxe_style().contains("="):
 				out[-1].words[out[-1].value] = MenuLook.word(CoreOptions.deluxe_style())
-			add_row.call("mix", [UiText.t("opt.open")], deluxe, func(): _go(S.LOOK, 0))
+			add_row.call("mix", [UiText.t("opt.open")], own_scenery, func(): _go(S.LOOK, 0))
 			add_row.call("quality", t.call(["opt.quality.0", "opt.quality.1", "opt.quality.2", "opt.quality.3"]), UiSettings.num("graphics") == 1)
 			# DLSS chooses the size itself
 			add_row.call("render", UiSettings.SHARES.map(func(s: int): return UiText.t("opt.render.0") if s == 0 else "%d %%" % s), deluxe and CoreOptions.upscale() == 0)
@@ -868,7 +898,7 @@ func _rows_of(c: int) -> Array[Dictionary]:
 			if UiSettings.classic_looks():
 				add_row.call("classic", t.call(["opt.classic.0", "opt.classic.1", "opt.classic.2"]))
 				add_row.call("picture", t.call(["opt.picture.0", "opt.picture.1"]), UiSettings.num("layout") == 0)
-			add_row.call("layout", t.call(["opt.layout.one", "opt.layout.stack", "opt.layout.side"]))
+			add_row.call("layout", t.call(["opt.layout.one", "opt.layout.stack", "opt.layout.side", "opt.layout.big"]))
 			add_row.call("scale", t.call(["opt.scale.pixel", "opt.scale.fill", "opt.scale.smooth"]))
 			add_row.call("window", t.call(["opt.window.full", "opt.window.border", "opt.window.window"]))
 			add_row.call("size", UiSettings.SIZES.map(func(s: Vector2i): return "%d x %d" % [s.x, s.y]), UiSettings.num("window") == 2)
@@ -1073,8 +1103,6 @@ func _use_row(r: Dictionary, dir: int) -> void:
 	if r.id == "which":
 		game = v
 		_load_files()
-	elif r.id == "graphics":
-		app.switch_graphics()
 	else:
 		UiSettings.put(r.id, v)
 	_moved()
@@ -1364,6 +1392,9 @@ func nav(a: StringName, _repeat := false) -> void:
 func back() -> void:
 	if state != S.TITLE:
 		UiSound.play("back")
+	if state == root:
+		app.pop()
+		return
 	match state:
 		S.TITLE: app.push(AskScreen.ask(UiText.t("menu.quit.sure"), app.quit))
 		S.GAME: _go(S.TITLE)
@@ -1380,14 +1411,14 @@ func back() -> void:
 		S.OPTIONS:
 			if not UiSettings.save_file():
 				app.toast(UiText.t("save.write"))
-			if from_game:
+			if from_game and root < 0:
 				app.pop()
 			else:
 				_go(S.GAME, 3)
 		S.REMAP:
 			if controls_page.back():
 				return
-			if from_game and cat != 2:
+			if from_game and root < 0 and cat != 2:
 				app.pop()
 			else:
 				cat = 2

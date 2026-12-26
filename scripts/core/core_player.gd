@@ -22,6 +22,7 @@ signal crashed(reason: String)     # the game's own process ended. message shows
 signal left_game                  # the game has left for its title: the menu takes over. start_file() begins the next one
 signal eased(what: String)         # the graphics were made easier for this PC, tell the player
 signal menu_requested             # the "menu" action was pressed
+signal style_requested            # the "graphics" action was pressed
 signal item_requested             # the "use stored item" action was pressed
 
 ## A test core (VD_CORE_EXE) must never write into the player's save.
@@ -341,7 +342,8 @@ func step() -> bool:
 
 func _engine_actions(input: CoreInput) -> void:
 	if input.is_front_pressed("graphics"):
-		CoreOptions.set_graphics(1 - CoreOptions.graphics())
+		if style_requested.get_connections().is_empty(): CoreOptions.set_graphics(1 - CoreOptions.graphics())
+		else: style_requested.emit()
 	if input.is_front_pressed("swap_screens"):
 		view.other_screen = not view.other_screen
 	if input.is_front_pressed("use_item"):

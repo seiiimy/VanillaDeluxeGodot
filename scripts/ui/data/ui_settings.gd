@@ -22,16 +22,18 @@ const DEFAULTS := {
 	"mic": 0,           # 1: the microphone is used in minigames that are played by blowing
 	"micgain": 5, "micname": "",       # how loud, and which one: "" is the one Windows uses
 	"mode": "",         # last game played: vanilla or deluxe
+	"look": -1,         # style of picture and menus, see UiStyles. -1: not asked yet
+	"kept": {},         # what the player changed in each style
 }
 const TOP := {"window": 2, "size": 4, "monitor": 15, "smooth": 1, "music": 10, "effects": 10, "mute": 1, "confirm": 2, "pics": 4,
-	"pointer": 10, "wall": 2, "touch": 2, "boot": 1, "file": 2, "who": 2, "mic": 1, "micgain": 10, "split": 1}
+	"pointer": 10, "wall": 2, "touch": 2, "boot": 1, "file": 2, "who": 2, "mic": 1, "micgain": 10, "split": 1, "look": 3}
 
 static var values := {}
 static var listeners: Array[Callable] = []
 
 
 static func load_file() -> void:
-	values = DEFAULTS.duplicate()
+	values = DEFAULTS.duplicate(true)
 	if FileAccess.file_exists(path):
 		var json := JSON.new()
 		var v = json.data if json.parse(FileAccess.get_file_as_string(path)) == OK else null
@@ -39,11 +41,23 @@ static func load_file() -> void:
 			for k in DEFAULTS:
 				# A damaged or older file must never stop the game from starting.
 				if TOP.has(k) and (v.get(k) is float or v.get(k) is int):
-					values[k] = clampi(int(v[k]), 0, TOP[k])
+					values[k] = clampi(int(v[k]), -1 if k == "look" else 0, TOP[k])
 			if v.get("mode") in ["vanilla", "deluxe"]:
 				values.mode = v.mode
+			if v.get("kept") is Dictionary:
+				for id: String in UiStyles.IDS:
+					var one = v.kept.get(id)
+					if one is Dictionary: values.kept[id] = _kept(one)
 			if v.get("micname") is String:
 				values.micname = v.micname
+
+
+static func _kept(d: Dictionary) -> Dictionary:
+	var out := {}
+	for k: String in ["layout", "picture", "classic", "wall"]:
+		if d.get(k) is float or d.get(k) is int: out[k] = clampi(int(d[k]), 0, 3)
+	if d.get("scenery") is String: out.scenery = d.scenery
+	return out
 
 
 static func save_file() -> bool:
@@ -58,8 +72,10 @@ static func save_file() -> bool:
 
 ## Everything back to the first values, also in CoreOptions.
 static func set_defaults() -> void:
-	values = DEFAULTS.duplicate()
+	var look: int = values.get("look", -1)
+	values = DEFAULTS.duplicate(true)
 	CoreOptions.reset()
+	if look >= 0: UiStyles.use(look)        # the style stays, with what it starts with
 
 
 static func num(key: String) -> int:
@@ -75,7 +91,7 @@ static func num(key: String) -> int:
 					return i
 			return FPS.size() - 1
 		"vsync": return 0 if CoreOptions.vsync() else 1
-		"layout": return clampi(CoreOptions.layout(), 0, 2)      # same order as CoreOptions.Layout
+		"layout": return clampi(CoreOptions.layout(), 0, 3)      # 0 to 2 as CoreOptions.Layout, 3 one large and one small
 		"scale": return 0 if CoreOptions.sharp() else 1 + int(values.smooth)
 		"micdev": return maxi(0, CoreMic.shared().names().find(values.micname))
 		"master": return roundi(CoreOptions.volume() * 10.0)

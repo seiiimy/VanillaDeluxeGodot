@@ -1,4 +1,5 @@
 #include "coop.h"  // PORT: coop
+#include "autoload_2/approach_target_values.h"  // PORT: gElapsedFrames
 #include "main/wireless_connection_stages.h"
 #include "main/connection_callback_queue.h"
 #include "main/halt_screen_and_irq_wait.h"
@@ -339,6 +340,7 @@ BOOL TryEnableWirelessOutsideConnection(void) {
     }
     if (!isStateNotZeroOrShutDown) {
         if (IsWirelessEnabled() == 0) {
+            coop_search_wanted = 1;  // PORT
             return TryInitAndEnableWireless();
         }
     }
@@ -346,6 +348,7 @@ BOOL TryEnableWirelessOutsideConnection(void) {
 }
 
 BOOL TryDisableWirelessOutsideConnection(void) {
+    coop_search_wanted = 0;  // PORT
     BOOL isStateNotZeroOrShutDown = FALSE;
     u8 connectionState = gConnectionState;
     if (connectionState != 0 && connectionState != CONNECTION_STATE_SHUT_DOWN) {
@@ -396,6 +399,7 @@ void WriteParticipantInfo(ParticipantInfo *participantInfo) {
 void ShutDownConnection(void) {
     u8 connectionState;
 
+    coop_search_wanted = 0;  // PORT
     connectionState = gConnectionState;
     if (connectionState == 0) {
         return;
@@ -766,9 +770,12 @@ void UploadObjTilePair(void *vramBase, const void *firstTile, const void *second
     MIi_CpuCopyFast(secondTile, destination + 0x40, 0x40);
 }
 
+// PORT: a PC has no wireless part, its start fails at once. The DS shows the antenna without a signal while it looks for others
+static BOOL port_searches(void) { return !coop_mode && coop_search_wanted && (gCurrentKind == 6 || gCurrentKind == 385) && gConnectionInitBits == 6; }
+
 void UploadObjPltt(u32 unusedTileIndex, u32 paletteIndex, u32 isSubDisplay) {
     BOOL isConnectionActiveNotNopHandler = IsOwnConnectionActiveNotNopHandler();
-    if (!isConnectionActiveNotNopHandler && !IsWirelessEnabled()) {
+    if (!isConnectionActiveNotNopHandler && !IsWirelessEnabled() && !port_searches()) {
         return;
     }
     if (isSubDisplay != 0) {
@@ -785,9 +792,10 @@ void DrawLinkLevelTiles(u32 tileIndex, u32 paletteIndex, u8 isSubDisplay) {
         return;
     }
     BOOL isConnectionActiveNotNopHandler = IsOwnConnectionActiveNotNopHandler();
-    if (!isConnectionActiveNotNopHandler && !IsWirelessEnabled()) {
+    if (!isConnectionActiveNotNopHandler && !IsWirelessEnabled() && !port_searches()) {
         return;
     }
+    if (port_searches() && gCurrentKind == 385) coop_search_turn = gElapsedFrames;
     linkLevel = GetLinkLevel();
     if (linkLevel > 3) return;  // PORT: coop, no antenna picture
     UploadObjTilePair(isSubDisplay ? SUB_OBJ_VRAM_PTR : OBJ_VRAM_PTR,  // PORT: same type on both sides

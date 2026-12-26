@@ -7,7 +7,8 @@ extends Control
 const FOOT := 84.0            # units for the help bar below both pictures
 const TAP := 0.06            # seconds one tap lasts, enough for the game to see it at any frame rate
 const SHARP := "shader_type canvas_item;
-// Whole-looking pixels at any size: each source pixel keeps a flat centre, only its edge is blended.
+// Whole-looking pixels at any size: each source pixel keeps a flat centre, only the last screen pixel at its edge is blended.
+// With a whole number for the zoom nothing is blended and every dot is exact.
 uniform float zoom = 1.0;
 varying vec4 tint;
 void vertex() { tint = COLOR; }
@@ -15,7 +16,9 @@ void fragment() {
 	vec2 size = 1.0 / TEXTURE_PIXEL_SIZE;
 	vec2 at = UV * size;
 	vec2 cell = floor(at) + 0.5;
-	vec2 edge = clamp((at - cell) * zoom, -0.5, 0.5);
+	vec2 far = at - cell;
+	float flat_part = 0.5 - 0.5 / zoom;
+	vec2 edge = (far - clamp(far, -flat_part, flat_part)) * zoom;
 	COLOR = texture(TEXTURE, (cell + edge) / size) * tint;
 }"
 
@@ -168,6 +171,13 @@ static func _fit(view: Vector2, size: Vector2, scaling: int) -> float:
 	return maxf(1.0, floorf(k)) if scaling == 0 else k
 
 
+## Everything new: the style of the menus changed.
+func refresh_all() -> void:
+	_key = ""
+	if game: refresh()
+	for c: CanvasItem in [self, hud, help, over, told, paper]: c.queue_redraw()
+
+
 func arrange() -> void:
 	var b := game.sub_picture() if game else null
 	var sa := game.main_size() if game else Vector2(256, 192)
@@ -178,7 +188,7 @@ func arrange() -> void:
 	own = game != null and game.draws_itself() and layout == 0 and not wants_sub()
 	if game:
 		game.need_pictures(not own)
-		var swapped := layout != 0 and not game.main_on_top()
+		var swapped := layout in [1, 2] and not game.main_on_top()
 		game.fit(size if layout == 0 and not wants_sub() else Vector2.ZERO, place.sub.size if swapped else place.main.size)
 	if own:
 		place.merge({"main": Rect2(Vector2.ZERO, size), "hud": "over", "area": Rect2(Vector2.ZERO, size), "gap": 0.0}, true)
@@ -279,8 +289,8 @@ func refresh() -> void:
 	if ev.has("scene"):
 		peek = false
 		hud.picking = -1
-	# One Screen follows the action. The two DS layouts keep the screens where they are on a DS.
-	var follow := UiSettings.num("layout") == 0 or game.main_on_top()
+	# One Screen and the large picture follow the action. The other two keep the screens where they are on a DS.
+	var follow := UiSettings.num("layout") in [0, 3] or game.main_on_top()
 	top.texture = game.main_picture() if follow else game.sub_picture()
 	bottom.texture = game.sub_picture() if follow else game.main_picture()
 	var key := "%s|%s|%s|%s|%s|%s|%s|%s|%s" % [game.draws_itself(), st.sub, st.mic, peek, size, game.main_size(), st.hud_in_picture, game.main_on_top(), side_paper()]
@@ -290,7 +300,7 @@ func refresh() -> void:
 	if wants_sub() or UiSettings.num("layout") != 0:
 		over.queue_redraw()
 	if UiEgg.walters or walters.visible:
-		walters.visible = UiEgg.walters and not own and (UiSettings.num("layout") == 0 or game.main_on_top())
+		walters.visible = UiEgg.walters and not own and (UiSettings.num("layout") in [0, 3] or game.main_on_top())
 		walters.queue_redraw()
 
 
@@ -317,7 +327,7 @@ func tap(p: Vector2i, who := 0) -> void:
 ## x, y and whose touch it is.
 func _touch(delta: float) -> Vector3i:
 	const NONE := Vector3i(-1, -1, 0)
-	if UiSettings.num("layout") == 0 and game and not game.main_on_top():
+	if UiSettings.num("layout") in [0, 3] and game and not game.main_on_top():
 		_taps.clear()
 		return NONE    # the action is on the lower screen, where the original has nothing to touch
 	if not _taps.is_empty():
@@ -484,7 +494,7 @@ func _draw() -> void:
 		if r.has_area():
 			var u := Rect2(r.position / d.k, r.size / d.k)
 			d.soft(u, 0, 40, Color(0, 0.02, 0.08, 0.7))
-			d.rrect(u.grow(3), 3, Color8(12, 16, 34))
+			if MenuDraw.skin != "ds": d.rrect(u.grow(3), 3, Color8(12, 16, 34))
 
 
 func foot() -> Array:

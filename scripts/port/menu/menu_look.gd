@@ -36,7 +36,7 @@ func _init(menu: Variant) -> void:
 ## All styles, in the order of NAMES, new ones at the end.
 static func styles() -> Array[String]:
 	if _list.is_empty():
-		var there := Array(HdTheme.styles())
+		var there := Array(HdTheme.styles()).filter(func(s: String) -> bool: return s != "N_wiiu")       # belongs to the Wii U style, see UiStyles
 		for key: String in NAMES:
 			for s: String in there:
 				if (s == key or (key.length() == 1 and s.begins_with(key + "_"))) and not s in _list:

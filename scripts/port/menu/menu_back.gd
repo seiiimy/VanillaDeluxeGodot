@@ -203,6 +203,9 @@ static func _scene(d: MenuDraw, r: Rect2, now: float, dark: float, what := "") -
 ## A small window into one of the 8 worlds, in focus.
 static func view(d: MenuDraw, r: Rect2, world: int, now := 0.0) -> void:
 	world = clampi(world, 0, 7)
+	if MenuDraw.skin == "ds":
+		MenuSkinDs.view(d, r, world)
+		return
 	if d.ci == null:
 		d.jobs["v|%d|%d" % [world, r.size.y]] = [world, r.size.y]
 		return
@@ -254,6 +257,9 @@ static func _lines(d: MenuDraw, r: Rect2) -> void:
 
 ## Beside the running game.
 static func draw_side(d: MenuDraw, v: Vector2, now := 0.0) -> void:
+	if MenuDraw.skin == "ds":
+		d.rect(Rect2(Vector2.ZERO, v), Color.BLACK)
+		return
 	if d.ci:
 		_scene(d, Rect2(Vector2.ZERO, v), now, 0.5)
 
@@ -268,6 +274,12 @@ static func _bar(d: MenuDraw, y: float, w: float) -> void:
 ## The background of the menu in three layers. Only "live" has to be drawn again every frame.
 static func draw(d: MenuDraw, v: Vector2, now: float, what: String) -> void:
 	if d.ci == null:
+		return
+	if MenuDraw.skin == "ds":
+		MenuSkinDs.back(d, v, what)
+		return
+	if MenuDraw.skin == "wiiu":
+		MenuSkinWiiu.back(d, v, now, what, false)
 		return
 	var y0 := (v.y - MenuDraw.H) / 2.0
 	var mid := Rect2(0, y0 + MenuDraw.MID0, v.x, MenuDraw.MID1 - MenuDraw.MID0)
@@ -295,6 +307,9 @@ static func ground(d: MenuDraw, y: float, v: Vector2) -> void:
 ## The title: the same hills in focus, in the same three layers.
 static func draw_title(d: MenuDraw, v: Vector2, now: float, what: String) -> void:
 	if d.ci == null:
+		return
+	if MenuDraw.skin == "wiiu":
+		MenuSkinWiiu.back(d, v, now, what, true)
 		return
 	var y0 := (v.y - MenuDraw.H) / 2.0
 	var base := y0 + 612.0

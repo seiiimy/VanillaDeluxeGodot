@@ -98,17 +98,30 @@ func first_screen() -> void:
 				(top() as FirstStart).take_path(beside.path_join(found[0]))
 		return
 	UiSound.start(self)
+	front(true)
+
+
+## Where the game begins, and where it comes back to when a game is left: the title of the DS game itself, or the main menu.
+## The first time the player chooses a style.
+func front(first := false, state := MainMenu.S.TITLE) -> void:
+	UiStyles.dress()
+	if UiStyles.chosen() < 0:
+		show_only(StyleScreen.make(true))
+		return
 	var last := UiSettings.mode()
-	if UiSettings.num("boot") == 1 and last != "" and (last != "deluxe" or MainMenu.DELUXE_READY):
+	if first and UiSettings.num("boot") == 1 and last != "" and (last != "deluxe" or MainMenu.DELUXE_READY):
 		start_file(last, UiSettings.num("file"), UiSettings.num("who"))
+	elif UiStyles.now() == UiStyles.ORIGINAL:
+		play_mode("vanilla")
+		if first and view.game: toast(UiText.t("style.menu"))
 	else:
-		show_only(MainMenu.new())
+		show_only(MainMenu.at_state(state))
 
 
 func rom_ready() -> void:
 	if view.game:
 		_close_game()      # it was running with the old file
-	show_only(MainMenu.new())
+	front(true)
 
 
 # --- Screens ------------------------------------------------------------------------------------
@@ -256,6 +269,9 @@ func play_mode(mode: String) -> void:
 	var g: GameSource = make_source.call() if make_source.is_valid() else RunnerSource.new()
 	g.online = online_with
 	g.online_file = online_file if online_with else -1
+	if view.game:                    # started from a menu over the DS title
+		view.game.stop()
+		view.game = null
 	var problem := g.start(mode, RomCheck.keep_path, self)
 	if problem != "":
 		if stack.is_empty():
@@ -264,6 +280,7 @@ func play_mode(mode: String) -> void:
 		return
 	g.on_crash = _crashed.call_deferred
 	g.on_note = toast
+	g.on_style = switch_graphics
 	mode_now = mode
 	UiSettings.put("mode", mode)
 	UiSettings.save_file()
@@ -282,12 +299,33 @@ func start_online(provider: NetProvider, game: String, file := -1) -> void:
 	play_mode("deluxe" if game == "coop" and provider.settings.get("deluxe", false) else "vanilla")
 
 
-## Classic or Deluxe graphics, from the options, the menu over the game or the key.
+## The next style, with the key. In a running level only the picture changes, nothing stops.
 func switch_graphics() -> void:
-	UiSettings.put("graphics", 1 - UiSettings.num("graphics"))
-	UiSettings.save_file()
+	if UiStyles.chosen() < 0 or top() is StyleScreen or top() is FirstStart: return
+	choose_style(UiStyles.next(UiStyles.now()))
 	UiSound.play("cursor")
-	toast(UiText.t("opt.graphics") + ": " + UiText.t(["opt.graphics.classic", "opt.graphics.deluxe"][UiSettings.num("graphics")]))
+	toast(UiText.t("style") + ": " + UiStyles.title(UiStyles.now()))
+
+
+## Picture and menus of a style. At a title the game goes over to the title of that style.
+func choose_style(i: int) -> void:
+	var was := UiStyles.now()
+	UiStyles.use(i)
+	if online_with == null and view.game and was == UiStyles.ORIGINAL and i != UiStyles.ORIGINAL and at_title():
+		_close_game()
+		show_only(MainMenu.new())
+	elif view.game == null and i == UiStyles.ORIGINAL:
+		front()
+	else:
+		var open := top()
+		if open is MainMenu and view.game == null: show_only(MainMenu.at_state((open as MainMenu).state))
+		elif open: open.fit()
+	view.refresh_all()
+
+
+## The title, the file list and the options of the DS game: no progress is lost when it ends here.
+func at_title() -> bool:
+	return int(view.st.keys.get("kind", 0)) in [0, 4, 6] or view.st.scene in ["title", "none"]
 
 
 func open_menu() -> void:
@@ -320,7 +358,7 @@ func where_now() -> String:
 			str(view.st.keys.get("area", "?")), ["Mario", "Luigi"][clampi(view.st.character, 0, 1)], view.st.time, str(view.st.keys.get("step", "?"))]
 	out += " | %d pictures a second, quality %s, size %d %%, scale %d %%, %s" % [Engine.get_frames_per_second(), CoreOptions.QUALITY_NAMES[CoreOptions.deluxe_quality()], CoreOptions.deluxe_share(),
 		roundi(get_viewport().scaling_3d_scale * 100.0), RenderingServer.get_current_rendering_method()]
-	return "%s | graphics %s, style %s, window %s, online %s, controllers: %s" % [out, ["Classic", "Deluxe"][clampi(UiSettings.num("graphics"), 0, 1)],
+	return "%s | graphics %s, style %s, window %s, online %s, controllers: %s" % [out, UiStyles.IDS[UiStyles.now()],
 		str(CoreOptions.deluxe_style()), str(get_window().size), online_game if online_with else "no",
 		", ".join(CoreInput.shared().devices.map(func(c: CoreDevice) -> String: return c.name))]
 
@@ -340,7 +378,7 @@ func _back_to_game() -> void:
 
 func leave_game() -> void:
 	_close_game()
-	show_only(MainMenu.at_state(MainMenu.S.GAME))
+	front(false, MainMenu.S.GAME)
 
 
 ## The save on disk was just replaced: start again with it.
@@ -382,6 +420,7 @@ func _process(delta: float) -> void:
 			UiEgg.walters = not UiEgg.walters
 			toast("Walter!" if UiEgg.walters else "Mushrooms are back")
 	_steps(nav.tick(delta), true)
+	_look_for_friends(delta)
 	if view.game:
 		if _wait_release and not nav.anything_held():
 			_wait_release = false
@@ -400,6 +439,20 @@ func _process(delta: float) -> void:
 	if _toast_t > 0.0:
 		_toast_t -= delta
 		_toast_view.queue_redraw()
+
+
+## The DS menus look for another DS nearby. There is none, so the ways of this port are offered: online, or two on this PC.
+var _search := 0.0
+func _look_for_friends(delta: float) -> void:
+	if view.game == null or online_with or not view.game.state().get("search", false):
+		_search = 0.0
+		return
+	if not stack.is_empty() or _search < 0.0: return
+	_search += delta
+	if _search < 1.2: return
+	_search = -1.0                     # once for each search
+	view.game.set_paused(true)
+	push(MainMenu.together(2 if int(view.st.keys.get("kind", 0)) == 385 else 0))
 
 
 # --- Input --------------------------------------------------------------------------------------

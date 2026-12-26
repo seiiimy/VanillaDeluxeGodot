@@ -1,4 +1,5 @@
 // Reads the game's own variables for the host (docs/CORE_INTERFACE.md) and for the test program's trace.
+#include "coop.h"
 #include "deluxe.h"
 #include "ov010/slot_player.h"
 #include "platform.h"
@@ -235,6 +236,7 @@ extern "C" const char *hw_state_json(void) {
                      scene_name(), gCurrentKind, hw_frame, gElapsedFrames, gSaveCache.mWorldIndex,
                      gSaveCache.mCourseIndex, GetSlotLivesRemaining(own), GetCoinCount(own), GetScore(own), gTimeRemaining, core_left(), gCharacterIndex);
     n += snprintf(text + n, sizeof text - n, "\"ds_sound\":%u,\"ds_buttons\":%u,", gSaveCache.mSlotIndexBlock.mCaptureOutputLevel, gSaveCache.mSlotIndexBlock.mButtonLayout);
+    if (gElapsedFrames - coop_search_turn >= 0 && gElapsedFrames - coop_search_turn < 3) n += snprintf(text + n, sizeof text - n, "\"search\":true,");
     if (gCurrentKind == 385 && gMicState.mIsSampling != 0) n += snprintf(text + n, sizeof text - n, "\"blow\":true,");  // a minigame listens to the microphone
     n += write_panel(text + n, sizeof text - n);
     if (gLinkSessionKind != 0 && gCurrentKind == 3)  // Mario vs. Luigi: own Big Stars, those of the other one, how many win

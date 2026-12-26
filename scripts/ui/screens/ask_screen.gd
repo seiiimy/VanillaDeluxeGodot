@@ -62,9 +62,7 @@ func paint(d: MenuDraw) -> void:
 	var e := ease_out(now / 0.16)
 	d.rect(Rect2(Vector2.ZERO, V), Color(0, 0.02, 0.08, 0.55 * e))
 	var b := _box()
-	d.card(b.grow(8), 36)
-	d.fill(b, 28, [[0.0, Color8(40, 66, 138)], [1.0, Color8(22, 34, 82)]])
-	d.line(b, 28, 1.5, Color8(12, 18, 50), Color8(12, 18, 50))
+	d.window(b)
 	var y := b.position.y + 34.0
 	if head != "":
 		d.text(head, Vector2(V.x / 2.0, y + 22.0), 0.62, MenuDraw.ORANGE, 1, 1, W - 80.0)

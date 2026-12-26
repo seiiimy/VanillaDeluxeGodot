@@ -90,6 +90,12 @@ func _left(g: int) -> int:
 	return 0
 
 
+## Is there ink at this dot of a letter?
+func dot(g: int, px: int, py: int) -> bool:
+	var n := (py * _cw + px) * _bpp
+	return (_d[_cglp + g * _gsize + n / 8] >> (8 - _bpp - (n % 8))) & ((1 << _bpp) - 1) != 0
+
+
 func width(text: String) -> int:
 	var w := 0
 	for i in text.length():

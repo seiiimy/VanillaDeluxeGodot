@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "main/parent_session_connection.h"
 #include "main/connection_callback_queue.h"
 #include "main/wireless_connection_stages.h"
@@ -151,6 +152,7 @@ BOOL TryCreateMessageThread(void) {
         CreateMessageThread();
         return TRUE;
     }
+    if (!coop_mode) return coop_search_wanted = 1, FALSE;  // PORT: a group of one, as on a DS nobody answers
     gParticipantInfos->mIsFilled = 0;
     return FALSE;
 }
@@ -165,6 +167,7 @@ BOOL TryStartParentSessionWithInfo(ParentSessionInfo *parentInfo) {
     TryDisableWirelessOutsideConnection();
     parentInfo->mLanguage = gLanguage;
     if (TryStartMultiBootParentSession(gSessionGgid, (u32) parentInfo) == 0) {
+        if (!coop_mode) ResetConnectionAndParticipants(1), coop_search_wanted = 1;  // PORT: a group of one, as on a DS nobody answers
         return FALSE;
     }
     ResetConnectionAndParticipants(1);
@@ -184,6 +187,7 @@ BOOL TryStartFakeScanConnection(void) {
     }
     TryDisableWirelessOutsideConnection();
     if (TryStartFakeScan(gSessionGgid) == 0) {
+        coop_search_wanted = 1;  // PORT
         return FALSE;
     }
     ResetConnectionAndParticipants(0);

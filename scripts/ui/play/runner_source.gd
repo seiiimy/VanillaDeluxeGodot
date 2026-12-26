@@ -136,6 +136,7 @@ func start(mode: String, rom_path: String, host: Node) -> String:
 	player.visible = false
 	host.add_child(player)
 	player.crashed.connect(_crashed)
+	player.style_requested.connect(func() -> void: if on_style.is_valid(): on_style.call())
 	player.eased.connect(func(what: String) -> void: if on_note.is_valid(): on_note.call(what))
 	if online and online.link and online.link.core:         # the room already runs in a core: the game goes on in that one
 		if player.has_method("start_online") and player.call("start_online", online.link.core, FileAccess.get_file_as_bytes(rom_path), online.own_seats()):

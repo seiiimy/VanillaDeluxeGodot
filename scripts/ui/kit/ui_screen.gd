@@ -226,6 +226,10 @@ func animate() -> void:
 
 
 func move_back() -> void:
+	if wall and MenuDraw.skin == "wiiu":
+		MenuSkinWiiu.glide(self, now)
+		back_parts[0].queue_redraw()
+		return
 	if wall:
 		back_parts[1].queue_redraw()
 

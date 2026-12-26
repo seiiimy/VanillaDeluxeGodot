@@ -488,13 +488,17 @@ void OpponentSearchScreen::AdvanceThirdPage() {
         if (isLinkStateNotZeroEightOrNine) {
             return;
         }
-        if (TryStartSearch() != 0) {
+        if (TryStartSearch() != 0 || !coop_mode) {  // PORT: a PC has no wireless part: it searches like a DS nobody answers
             UploadObjPltt(mLinkLevelTileIndex, mObjPaletteIndex, 0);
             mStep = OPPONENT_SEARCH_THIRD_STEP_SEARCHING;
             mTextPanel.StartCycle();
             return;
         }
         RequestPageAndStartTimer(&gStartFailedPage, 1, 1);
+        return;
+    }
+    if (!coop_mode) {  // PORT: the menu of this port offers its own ways to find somebody meanwhile
+        coop_search_turn = gElapsedFrames;
         return;
     }
     if (mFoundIdTimer >= 9 * FRAMES_PER_SECOND) {

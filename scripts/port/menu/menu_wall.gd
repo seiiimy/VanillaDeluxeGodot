@@ -55,10 +55,15 @@ static func strip(which: int) -> Texture2D:
 
 
 static func _read(which: int) -> Image:
-	var g := NdsRom.lz77(RomStore.get_file(TILES))
-	var p := NdsRom.lz77(RomStore.get_file(COLOURS))
-	var m := NdsRom.lz77(RomStore.get_file("/uiStudio/d_2d_UI_O_1P_game_in_%s_d_nsc.bin" % MAPS[which]))
-	if g.is_empty() or p.size() < 288 or m.size() < 32 * 24 * 2:
+	return compose(TILES, COLOURS, "/uiStudio/d_2d_UI_O_1P_game_in_%s_d_nsc.bin" % MAPS[which])
+
+
+## A picture of 256 x 192 dots out of tiles, their colours and the map of the tiles.
+static func compose(tiles: String, colours: String, map: String) -> Image:
+	var g := NdsRom.lz77(RomStore.get_file(tiles))
+	var p := NdsRom.lz77(RomStore.get_file(colours))
+	var m := NdsRom.lz77(RomStore.get_file(map))
+	if g.is_empty() or p.size() < 32 or m.size() < 32 * 24 * 2:
 		return null
 	var cols := PackedByteArray()
 	for i in p.size() / 2:

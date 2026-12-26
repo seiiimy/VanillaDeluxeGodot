@@ -7,6 +7,7 @@ const NO_TOUCH := Vector2i(-1, -1)
 
 var online: NetProvider           # set before start() when this is an online game
 var online_file := -1             # co-op as the host: the own file 0 to 2 that keeps the progress
+var on_style := Callable()          # the key for the next style was pressed
 var on_note := Callable()          # (text): something the player should be told in one line
 var on_crash := Callable()        # called with the reason when the game ended by itself. What it had saved is on disk
 

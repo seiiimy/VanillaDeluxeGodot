@@ -57,24 +57,35 @@ static var _line_cache := {}     # finished lines of text with all their layers
 static var _runs := {}          # shaped lines
 static var _font: FontFile
 static var _source := ""
+static var skin := ""           # "" the design of this project, "ds" the DS game (menu_skin_ds.gd), "wiiu" the Wii U game (menu_skin_wiiu.gd)
+static var _k := 1.0            # scale of the last drawing: letters made of whole dots need it to know their width
 
 
 static func on(item: CanvasItem, scale: float) -> MenuDraw:
 	var d := MenuDraw.new()
 	d.ci = item
 	d.k = scale
+	_k = scale
 	return d
 
 
 static func recorder(scale: float) -> MenuDraw:
 	var d := MenuDraw.new()
 	d.k = scale
+	_k = scale
 	d.record = true
 	return d
 
 
+## Changes the drawing of the menus. One that is not possible (no ROM yet) leaves the design of this project.
+static func wear(name: String) -> void:
+	skin = name if name == "" or name == "ds" and MenuSkinDs.usable() or name == "wiiu" and MenuSkinWiiu.usable() else ""
+	if skin != "wiiu": MenuSkinWiiu.rest()
+
+
 ## Call after the ROM or the Wii files changed.
 static func refresh() -> void:
+	MenuSkinDs.refresh()
 	_tex.clear()
 	_runs.clear()
 	_line_cache.clear()
@@ -237,6 +248,9 @@ func _stops(stops: Array) -> Array:
 
 ## Rounded box with a colour ramp from top to bottom. `low`: another radius for the lower corners.
 func fill(r: Rect2, radius: float, stops: Array, low := -1.0) -> void:
+	if skin == "ds" and radius < minf(r.size.x, r.size.y) * 0.499:      # flat and with corners
+		if ci: ci.draw_rect(px(r), c(_ramp(stops, 0.5)))
+		return
 	if ci:
 		_mesh_at(r.position, _mesh(r.size * k, radius * k, (radius if low < 0.0 else low) * k, [[-0.5, 0.0], [0.5, 1.0]], true, _stops(stops)))
 
@@ -247,6 +261,9 @@ func rrect(r: Rect2, radius: float, col: Color) -> void:
 
 ## Line along the inside of a rounded box, with a colour ramp.
 func line(r: Rect2, radius: float, width: float, top: Color, bottom: Color, inset := 0.0) -> void:
+	if skin == "ds" and radius < minf(r.size.x, r.size.y) * 0.499:
+		if ci: ci.draw_rect(px(r.grow(-inset - width / 2.0)), c(top.lerp(bottom, 0.5)), false, maxf(1.0, roundf(width * k)))
+		return
 	if ci:
 		var a := inset * k
 		var b := a + maxf(1.0, width * k)
@@ -255,7 +272,7 @@ func line(r: Rect2, radius: float, width: float, top: Color, bottom: Color, inse
 
 ## Rounded box without a hard edge: shadows and glows. `blur`: width of the soft edge.
 func soft(r: Rect2, radius: float, blur: float, col: Color) -> void:
-	if ci == null:
+	if ci == null or skin == "ds":
 		return
 	var rings := []
 	for i in 9:
@@ -346,6 +363,9 @@ static func _round(p: Array, r: float) -> Array:
 
 ## A picture by its Wii name: from the Wii files, or drawn at `px_h` pixels height by menu_icons.gd.
 static func pic(name: String, px_h: int) -> Texture2D:
+	if skin == "wiiu":
+		var own := MenuSkinWiiu.pic(name)
+		if own: return own
 	if source() == "wii":
 		if not _tex.has(name):
 			_tex[name] = null
@@ -371,6 +391,9 @@ static func pic(name: String, px_h: int) -> Texture2D:
 
 ## Width of a picture for a height.
 static func icon_w(name: String, h: float) -> float:
+	if skin == "wiiu":
+		var own := MenuSkinWiiu.pic(name)
+		if own: return h * own.get_width() / own.get_height()
 	if source() == "wii":
 		var t := pic(name, 64)
 		if t:
@@ -389,7 +412,7 @@ func icon(name: String, at: Vector2, h: float, mod := Color.WHITE, squeeze := 1.
 	var s := Vector2(icon_w(name, h) * squeeze, h)
 	var r := px(Rect2(at - s / 2.0, s))
 	if snap and squeeze == 1.0 and zoom == 1.0:
-		r = Rect2(r.position.round(), Vector2(t.get_size()) if source() == "own" else r.size)
+		r = Rect2(r.position.round(), Vector2(t.get_size()) if source() == "own" and not (skin == "wiiu" and MenuSkinWiiu.pic(name)) else r.size)
 	ci.draw_texture_rect(t, r, false, c(mod))
 
 
@@ -459,6 +482,8 @@ static func _font_run(s: String, size: int, edge: int) -> Dictionary:
 
 ## Width of a line in units.
 static func text_w(s: String, scale: float) -> float:
+	if skin == "ds": return MenuSkinDs.width(MenuSkinDs.plain(s), scale, _k)
+	if skin == "wiiu": return MenuSkinWiiu.width(MenuSkinWiiu.plain(s), scale)
 	return _run(s, roundi(EM), 0).w * scale
 
 
@@ -473,6 +498,8 @@ func text(s: String, at: Vector2, scale: float, cols: Array = ORANGE, align := 0
 		drop = halo
 	if s == "":
 		return Vector2.ZERO
+	if skin == "ds": return _dots(s, at, scale, cols, align, valign, max_w, edge)
+	if skin == "wiiu": return _painted(s, at, scale, cols, align, valign, max_w)
 	var w := text_w(s, scale)
 	if max_w > 0.0 and w > max_w:
 		scale *= max_w / w
@@ -512,6 +539,39 @@ func text(s: String, at: Vector2, scale: float, cols: Array = ORANGE, align := 0
 		RenderingServer.canvas_item_add_set_transform(item, Transform2D(0.0, Vector2(zoom, zoom), 0.0, base + part[0]))
 		RenderingServer.canvas_item_add_triangle_array(item, part[1], part[2], part[3], part[4], PackedInt32Array(), PackedFloat32Array(), part[5])
 	RenderingServer.canvas_item_add_set_transform(item, Transform2D.IDENTITY)
+	return size
+
+
+## Letters of the Wii U game. Their black edge is part of the picture.
+func _painted(s: String, at: Vector2, scale: float, cols: Array, align: int, valign: int, max_w: float) -> Vector2:
+	s = MenuSkinWiiu.plain(s)
+	var asked := scale
+	var w := MenuSkinWiiu.width(s, scale)
+	if max_w > 0.0 and w > max_w:
+		scale *= max_w / w
+		w = max_w
+	var size := Vector2(w, CAP * EM * scale)
+	var p := at - Vector2(size.x * align / 2.0, size.y / 2.0 if valign == 1 else 0.0)
+	if record: texts.append({"text": s, "px": px(Rect2(p, size)), "scale": scale})
+	if ci: MenuSkinWiiu.write(self, s, p + Vector2(0, size.y), scale, [Color.WHITE] if cols == ORANGE else [MenuSkinWiiu.YELLOW] if cols == GOLD else cols, asked)
+	return size
+
+
+## Letters of the DS game: whole dots, one colour and a black edge.
+func _dots(s: String, at: Vector2, scale: float, cols: Array, align: int, valign: int, max_w: float, edge: Color) -> Vector2:
+	s = MenuSkinDs.plain(s)
+	var m := MenuSkinDs.grain(scale, k)
+	var thick := MenuSkinDs.is_thick(cols)
+	var w := MenuSkinDs.run(s, thick) * m / k
+	while max_w > 0.0 and w > max_w and (m > 1 or thick or s.length() > 3):
+		if m > 1: m -= 1
+		elif thick: thick = false
+		else: s = s.left(-3).strip_edges() + ".."       # no smaller letters are left
+		w = MenuSkinDs.run(s, thick) * m / k
+	var size := Vector2(w, MenuSkinDs._cap * m / k)
+	var p := at - Vector2(size.x * align / 2.0, size.y / 2.0 if valign == 1 else 0.0)
+	if record: texts.append({"text": s, "px": px(Rect2(p, size)), "scale": scale})
+	if ci: MenuSkinDs.write(self, s, at_px(p + Vector2(0, size.y)).round(), m, MenuSkinDs.YELLOW if cols in [GOLD, ORANGE] else (cols[-1] as Color), MenuSkinDs.BLACK if edge.a > 0.0 else Color(0, 0, 0, 0), thick)
 	return size
 
 
@@ -678,6 +738,9 @@ static func shade(col: Color, by: float) -> Color:
 
 ## The glossy bar: dark rim, colour ramp, light on the upper half and along the lower edge.
 func bar(r: Rect2, col: Color, a := 1.0, radius := -1.0) -> void:
+	if skin == "ds":
+		MenuSkinDs.plate(self, r, Color(MenuSkinDs.face(col, false), a), false)
+		return
 	group(["bar", col, a, radius], r, func(g: MenuDraw, q: Rect2): g._bar(q, col, a, radius))
 
 
@@ -694,6 +757,12 @@ func _bar(r: Rect2, col: Color, a: float, radius: float) -> void:
 
 ## Dark see-through bar for words and rows.
 func plate(r: Rect2, col := DARK, a := 0.82, radius := -1.0) -> void:
+	if skin == "wiiu":
+		MenuSkinWiiu.guide(self, r, a)
+		return
+	if skin == "ds":
+		if ci: ci.draw_rect(px(r), c(Color(0, 0, 0, 0.86)))
+		return
 	group(["plate", col, a, radius], r, func(g: MenuDraw, q: Rect2):
 		var rad := q.size.y * 0.42 if radius < 0.0 else radius
 		g.fill(q, rad, [[0.0, Color(shade(col, 0.06), a)], [1.0, Color(shade(col, -0.12), a)]])
@@ -702,6 +771,12 @@ func plate(r: Rect2, col := DARK, a := 0.82, radius := -1.0) -> void:
 
 ## Yellow frame around what is chosen, with a glow.
 func chosen(r: Rect2, radius: float, glow := 1.0) -> void:
+	if skin == "wiiu":
+		MenuSkinWiiu.cursor(self, r)
+		return
+	if skin == "ds":
+		if ci: ci.draw_rect(px(r), c(MenuSkinDs.YELLOW))
+		return
 	group(["chosen", radius, glow], r, func(g: MenuDraw, q: Rect2):
 		g.soft(q.grow(3), radius + 3, 20, Color(1.0, 0.88, 0.25, 0.55 * glow))
 		g.fill(q, radius, [[0.0, Color8(255, 252, 170)], [0.35, Color8(255, 224, 40)], [1.0, Color8(255, 170, 0)]])
@@ -710,6 +785,12 @@ func chosen(r: Rect2, radius: float, glow := 1.0) -> void:
 
 ## Button with a yellow frame when chosen. `r` is the button without the frame.
 func button(label: String, col: Color, r: Rect2, on_it: bool, sc := 0.58, picture := "", enabled := true) -> void:
+	if skin == "wiiu":
+		MenuSkinWiiu.button(self, label, r, on_it, sc, picture, enabled)
+		return
+	if skin == "ds":
+		MenuSkinDs.button(self, label, col, r, on_it, sc, enabled)
+		return
 	var rad := r.size.y * 0.42
 	soft(Rect2(r.position + Vector2(0, 5), r.size).grow(4 if on_it else 0), rad, 14, Color(0, 0, 0, 0.42))
 	if on_it:
@@ -734,6 +815,12 @@ func info(s: String, r: Rect2, sc := 0.42, cols: Array = WHITE2) -> void:
 
 
 func pill(label: String, col: Color, r: Rect2, sc := 0.55, on_it := false) -> void:
+	if skin == "wiiu":
+		MenuSkinWiiu.button(self, label, r, on_it, sc, "", true)
+		return
+	if skin == "ds":
+		MenuSkinDs.button(self, label, col, r, on_it, sc, true)
+		return
 	soft(Rect2(r.position + Vector2(0, 4), r.size), r.size.y * 0.42, 12, Color(0, 0, 0, 0.35))
 	if on_it:
 		chosen(r.grow(5), r.size.y * 0.42 + 5, 0.6)
@@ -799,7 +886,40 @@ func hint(parts: Array, at: Vector2) -> Rect2:
 
 
 ## White card with a soft shadow.
+## The frame of a question or of the menu over the game.
+func window(b: Rect2) -> void:
+	if skin == "wiiu":
+		MenuSkinWiiu.window(self, b)
+		return
+	if skin == "ds":
+		MenuSkinDs.box(self, b)
+		return
+	card(b.grow(8), 40)
+	fill(b, 32, [[0.0, Color8(40, 66, 138)], [1.0, Color8(22, 34, 82)]])
+	line(b, 32, 1.5, Color8(12, 18, 50), Color8(12, 18, 50))
+
+
+## A small picture of a style for the page that offers them.
+func sample(r: Rect2, which: int) -> void:
+	if ci == null: return
+	if skin == "ds":
+		MenuSkinDs._bricks(self, r, MenuSkinDs.LIGHT_ROWS)
+	else:
+		MenuBack.view(self, r, [0, 0, 2, 4][which])
+	var w := r.size.x * 0.72
+	for i in 3:
+		button(UiText.t(["menu.story", "menu.mini", "menu.options"][i]), [Color8(70, 180, 40), Color8(40, 150, 160), Color8(110, 90, 210)][i],
+			Rect2(r.position.x + (r.size.x - w) / 2.0, r.position.y + 22 + i * 52, w, 40), i == 0, 0.36)
+
+
 func card(r: Rect2, radius: float, on_it := false) -> void:
+	if skin == "wiiu":
+		MenuSkinWiiu.card(self, r, on_it)
+		return
+	if skin == "ds":
+		if on_it: chosen(r.grow(4), radius)
+		MenuSkinDs.box(self, r)
+		return
 	soft(Rect2(r.position + Vector2(0, 7), r.size), radius, 22, Color(0, 0, 0, 0.45))
 	if on_it:
 		chosen(r, radius)

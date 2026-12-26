@@ -36,7 +36,7 @@ func _want(name: String) -> bool:
 func _fresh(size: Vector2i, scene := "", wide := false) -> void:
 	if port:
 		port.queue_free()
-	UiSettings.values = UiSettings.DEFAULTS.duplicate()
+	UiSettings.values = UiSettings.DEFAULTS.duplicate(true)
 	CoreOptions.settings_file = out + "/user/core_options.cfg"
 	port = SubViewport.new()
 	port.size = size
@@ -46,6 +46,8 @@ func _fresh(size: Vector2i, scene := "", wide := false) -> void:
 	app.skip_start = true
 	port.add_child(app)
 	UiNav.device = "xbox"
+	if OS.get_environment("VD_STYLE") != "":
+		UiStyles.use(int(OS.get_environment("VD_STYLE")))
 	if scene != "":
 		var g := FakeGame.new(scene, wide)
 		g.auto = false
@@ -146,6 +148,10 @@ func _all(size: Vector2i) -> void:
 		_fresh(size, "map", true)
 		app.view.pick(true)
 		await _shot("pick")
+	if _want("style"):
+		_fresh(size)
+		app.show_only(StyleScreen.make())
+		await _shot("style")
 	if _want("pause"):
 		_fresh(size, "level", true)
 		app.open_menu()

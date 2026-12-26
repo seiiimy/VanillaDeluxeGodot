@@ -70,6 +70,7 @@ int coop_start(const CoopSession *s) {
 int coop_view(void) { return coop_mode ? sSession.view : 0; }
 void coop_link_quality(int bars) { sBars = bars; }
 int coop_link_bars(void) { return sBars; }
+int32_t coop_search_wanted, coop_search_turn = -100;
 u32 coop_seed(void) { return coop_mode ? sSession.seed : 0; }
 
 u32 coop_first_kind(void) {

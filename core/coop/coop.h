@@ -79,6 +79,8 @@ uint32_t coop_link_start(void);
 uint32_t coop_link_share(const void *own_record);
 uint32_t coop_link_stop(void);
 int coop_link_bars(void);
+extern int32_t coop_search_wanted; // PC, original menus: a page looks for another DS now
+extern int32_t coop_search_turn;     // gElapsedFrames when the original last searched for another DS
 int coop_link_is_child(void);     // connected and not the first player: the screens of the second console
 uint32_t coop_seed(void);
 void coop_link_opponent(void);    // the name on the result screen

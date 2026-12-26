@@ -1,0 +1,153 @@
+extends RefCounted
+## Materials of the distant views of the Wii U game. They still work like those of the Wii: up to eight steps that mix pictures,
+## fixed colours and painted corner colours. Which step does what is written as plain text in the shader archive (.sharc)
+## beside the model. This turns the steps into a shader of the engine.
+##
+## The light maps of the game are made while it runs and are not in the files: LIGHT stands in for them.
+
+const HEAD := "shader_type spatial;\nrender_mode unshaded, shadows_disabled, fog_disabled, %s, %s;\n#include \"res://scripts/core/hd/wii/shaders/hd_char.gdshaderinc\"\n"
+const LIGHT := "vec4(vec3(mix(0.62, 1.0, smoothstep(-0.6, 0.7, world_up))), 1.0)"
+const DARK := "vec4(0.0, 0.0, 0.0, 1.0)"
+const KEYS := ["chan_", "tex_", "tev_", "stage", "swap_table"]
+
+
+## Archive -> {program: {name: value}}. The names and values are strings, one after the other.
+static func programs(d: PackedByteArray, wanted: Array) -> Dictionary:
+	var out := {}
+	var end := d.size()
+	var words: Array[String] = []
+	var from := -1
+	var i := 32
+	while i < end:                          # the text of the shaders themselves begins with a line of strokes
+		var c := d[i]
+		if c >= 32 and c < 127:
+			if from < 0: from = i
+		else:
+			if from >= 0 and c == 0:
+				var w := d.slice(from, i).get_string_from_ascii()
+				if w.begins_with("//--"): break
+				words.append(w)
+			elif from >= 0 and i - from > 200: break
+			from = -1
+		i += 1
+	var now := {}
+	for k in words.size() - 1:
+		var w := words[k]
+		if w in wanted:
+			now = {}
+			out[w] = now
+		elif KEYS.any(func(p: String) -> bool: return w.begins_with(p)) and not (now.has(w) and w.begins_with("tex_map") and not words[k + 1].begins_with("_a")):
+			if not now.has(w) or w.begins_with("tex_map"): now[w] = words[k + 1]
+	return out
+
+
+static func _vec(v: Array) -> String: return "vec4(%f, %f, %f, %f)" % v
+
+
+## One argument of a step: tex.rgb, reg0.aaa, konst_color.rgb, zero.rgb ..
+static func _arg(s: String, colour: bool) -> String:
+	s = s.replace("half_rgb", "vec3(0.5)")
+	if s.begins_with("zero"): return "vec3(0.0)" if colour else "0.0"
+	if s.begins_with("one"): return "vec3(1.0)" if colour else "1.0"
+	if s.begins_with("konst_color"): return "kc"
+	if s.begins_with("konst_alpha"): return "ka"
+	return s
+
+
+static func _konst(s: String, p: Dictionary, colour: bool) -> String:
+	if s.begins_with("konst_"):             # an eighth: konst_4_8.rgb
+		var part := float(s.get_slice("_", 1)) / 8.0
+		return "vec3(%f)" % part if colour else "%f" % part
+	return "%s.%s" % [_vec(p.get(s.get_slice(".", 0), [1.0, 1.0, 1.0, 1.0])), s.get_slice(".", 1)]
+
+
+static func _step(kind: String, n: int, o: Dictionary) -> String:
+	var colour := kind == "color"
+	var g := func(what: String) -> String: return o.get("stage_%s%d_%s" % [kind, n, what], "")
+	var a := {}
+	for k in ["a", "b", "c", "d"]: a[k] = _arg(g.call(k), colour)
+	var one := "vec3(1.0)" if colour else "1.0"
+	var mixed := "((%s - %s) * %s + %s * %s)" % [one, a.c, a.a, a.c, a.b]
+	var sum := "(%s %s %s)" % [a.d, "-" if g.call("op") == "op_sub" else "+", mixed]
+	var bias: String = g.call("bias")
+	if "add_half" in bias: sum = "(%s + 0.5)" % sum
+	elif "sub_half" in bias: sum = "(%s - 0.5)" % sum
+	sum = "%s * %s" % [sum, {"scale_2": "2.0", "scale_4": "4.0", "divide_2": "0.5"}.get(g.call("scale"), "1.0")]
+	return "clamp(%s, 0.0, 1.0)" % sum
+
+
+## o: names and values of the program. m: the material of bfres.gd with "params". Returns {shader, samplers: name -> texture number}
+static func build(o: Dictionary, m: Dictionary) -> Dictionary:
+	var p: Dictionary = m.get("params", {})
+	var code := HEAD % ["blend_mix", ["cull_disabled", "cull_front", "cull_back", "cull_disabled"][m.cull]]
+	var samplers := {}
+	var body := ""
+	var count := int(o.get("tev_stage_num", "0"))
+	if count < 1: return {}
+	body += "\tvec4 prev = vec4(0.0), reg0 = %s, reg1 = %s, reg2 = %s;\n" % [_vec(p.get("tev_color0", [0.0, 0.0, 0.0, 0.0])), _vec(p.get("tev_color1", [0.0, 0.0, 0.0, 0.0])), _vec(p.get("tev_color2", [0.0, 0.0, 0.0, 0.0]))]
+	body += "\tvec4 tex, ras; vec3 kc; float ka;\n"
+	var corner := []
+	for ch in 2:
+		var own: String = _vec(p.get("mat_color%d" % ch, [1.0, 1.0, 1.0, 1.0]))
+		var rgb: String = "in_col.rgb" if String(o.get("chan_ctrl%d_color" % ch, "")).begins_with("vtx") else own + ".rgb"
+		var alpha: String = "in_col.a" if String(o.get("chan_ctrl%d_alpha" % ch, "")).begins_with("vtx") else own + ".a"
+		corner.append("vec4(%s, %s)" % [rgb, alpha])
+	for n in count:
+		var ras: String = o.get("stage%d_ras_order" % n, "")
+		body += "\tras = %s;\n" % (corner[0] if ras.begins_with("color0") else corner[1] if ras.begins_with("color1") else "vec4(1.0)")
+		var map := int(String(o.get("stage%d_tex_map_order" % n, "tex_map0")).trim_prefix("tex_map"))
+		var at := int(String(o.get("stage%d_tex_coord_order" % n, "tex_coord0")).trim_prefix("tex_coord"))
+		var slot := int(String(o.get("tex_map%d" % map, "_a%d" % map)).trim_prefix("_a"))
+		var name: String = m.textures[slot].name if slot < m.textures.size() else ""
+		if name.begins_with("lm_"): body += "\ttex = %s;\n" % (LIGHT if name.begins_with("lm_01") else DARK)
+		elif name == "": body += "\ttex = vec4(1.0);\n"
+		else:
+			samplers["t%d" % slot] = slot
+			var wrap: Array = m.textures[slot].wrap
+			body += "\ttex = hd_tex(t%d, %s, ivec2(%d, %d));\n" % [slot, _place(o, p, at), wrap[0], wrap[1]]
+		var swap: String = o.get("swap_table" + str(o.get("stage%d_tex_map_swap" % n, "0")), "rgba")
+		if swap != "rgba" and swap.length() == 4: body += "\ttex = tex.%s;\n" % swap
+		body += "\tkc = %s; ka = %s;\n" % [_konst(o.get("stage_color%d_konst" % n, "konst_8_8.rgb"), p, true), _konst(o.get("stage_alpha%d_konst" % n, "konst_8_8.a"), p, false)]
+		var to_c: String = o.get("stage_color%d_out_reg" % n, "prev"); var to_a: String = o.get("stage_alpha%d_out_reg" % n, "prev")
+		body += "\t{ vec3 c = %s; float a = %s; %s.rgb = c; %s.a = a; }\n" % [_step("color", n, o), _step("alpha", n, o), to_c, to_a]
+	for s: String in samplers: code += "uniform sampler2D %s : filter_linear_mipmap_anisotropic, repeat_enable;\n" % s
+	code += "uniform int hd_hidden = -1;\nuniform float hd_off = 0.0;\nvarying vec4 in_col;\nvarying vec2 uv0;\nvarying vec2 uv1;\nvarying float world_up;\n"
+	code += "void vertex() {\n\tin_col = COLOR;\n\tuv0 = HD_UV0;\n\tuv1 = HD_UV1;\n\thd_skin(CUSTOM0, CUSTOM1, hd_hidden, VERTEX, NORMAL);\n\tworld_up = NORMAL.y;\n\tif (hd_off > 0.5) VERTEX = vec3(0.0);\n}\n"
+	code += "void fragment() {\n" + body
+	if m.cutout: code += "\tif (prev.a < %f) discard;\n" % m.alpha_ref
+	code += "\tALBEDO = hd_linear(prev.rgb);\n"
+	if m.soft: code += "\tALPHA = prev.a;\n"
+	return {"shader": code + "}\n", "samplers": samplers}
+
+
+static func _place(o: Dictionary, p: Dictionary, n: int) -> String:
+	var uv := "uv1" if o.get("tex_coord%d_src_param" % n, "src_tex0") == "src_tex1" else "uv0"
+	var name: String = o.get("tex_coord%d_mtx" % n, "")
+	if not p.has(name): return uv
+	var r := preload("tev.gd").layer_matrix(p[name].scale, p[name].turn, p[name].move, p[name].mode)
+	if r[0].is_equal_approx(Vector3(1, 0, 0)) and r[1].is_equal_approx(Vector3(0, 1, 0)): return uv
+	return "vec2(dot(vec3(%s, 1.0), vec3(%f, %f, %f)), dot(vec3(%s, 1.0), vec3(%f, %f, %f)))" % [uv, r[0].x, r[0].y, r[0].z, uv, r[1].x, r[1].y, r[1].z]
+
+
+## Gives a finished model the materials of its archive.
+static func dress(model: RefCounted, archive: PackedByteArray) -> void:
+	var wanted := []
+	for m: Dictionary in model.data.materials: wanted.append(m.get("program", m.name))
+	var all := programs(archive, wanted)
+	for i in model.data.surfaces.size():
+		var s: Dictionary = model.data.surfaces[i]
+		var m: Dictionary = model.data.materials[s.material]
+		var made := build(all.get(m.get("program", m.name), {}), m)
+		var mat: ShaderMaterial = model.materials[i]
+		if made.is_empty():                 # as painted, without light
+			mat.set_shader_parameter("hd_glow", 1.0)
+			continue
+		var code: String = made.shader
+		for k in 2:
+			var at: int = s.uv_set.find(k)
+			code = code.replace("HD_UV%d" % k, ["vec2(0.0)", "UV", "UV2", "CUSTOM2.xy", "CUSTOM2.zw"][mini(at + 1, 4)])
+		var sh := Shader.new()
+		sh.code = code
+		mat.shader = sh
+		for t: String in made.samplers:
+			mat.set_shader_parameter(t, model.texture(m.textures[made.samplers[t]].name))

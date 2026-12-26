@@ -296,13 +296,21 @@ func _material(n: String, o: int) -> Dictionary:
 		# clamp x in bits 0..2, y in 3..5: 0 repeat, 1 mirror, 2 stop at the edge
 		texs.append({"name": tn, "palette": "", "role": _role(sn, tn), "wrap": [[1, 2, 0][mini(reg & 7, 2)], [1, 2, 0][mini(reg >> 3 & 7, 2)]]})
 	var out := {"name": n, "kind": "gx2", "textures": texs, "soft": false, "cutout": false, "cull": 2, "alpha_ref": 0.5}
+	var sa := _to(o + 0x24)                 # the program that draws it, for wiiu_stages.gd
+	if sa: out.program = _name(sa + 4)
 	# movement of the colour picture: "texmtx0" = way of counting, scale x y, turn, place x y
 	var ps := _to(o + 0x34); var pd := _to(o + 0x3c)
 	if version < 0x03040000 and ps and pd:
 		for i in _u16(o + 0x12):
 			var e := ps + 12 * i
-			if b[e] != 0x1f or _name(e + 8) != "texmtx0": continue
+			var pn := _name(e + 8)
+			if pn.begins_with("tev_color") or pn.begins_with("konst") or pn.begins_with("mat_color"):
+				var at := pd + _u16(e + 2)
+				out.get_or_add("params", {})[pn] = [_f(at), _f(at + 4), _f(at + 8), _f(at + 12)]
+			if b[e] != 0x1f: continue
 			var x := pd + _u16(e + 2)
+			if pn.begins_with("texmtx"): out.get_or_add("params", {})[pn] = {"mode": _u32(x), "scale": Vector2(_f(x + 4), _f(x + 8)), "turn": rad_to_deg(_f(x + 12)), "move": Vector2(_f(x + 16), _f(x + 20))}
+			if pn != "texmtx0": continue
 			out.move = [Vector2(_f(x + 4), _f(x + 8)), rad_to_deg(_f(x + 12)), Vector2(_f(x + 16), _f(x + 20)), _u32(x)]
 	var rs := _to(o + 0x20)
 	if rs:
