@@ -74,7 +74,7 @@ How it works, with all numbers: [docs/ONLINE.md](docs/ONLINE.md).
 
 ### Two ways to play, two ways to look
 - **Vanilla** is the original game. **Deluxe** adds the Ice Flower, the Propeller Mushroom and the Super Acorn.
-- **Classic graphics** show the exact DS picture, on two screens like on the DS or wide on one. **Deluxe graphics** draw the same game in 3D.
+- **Classic graphics** show the exact DS picture, on two screens like on the DS or wide on one. Wide only adds what lies to the left and right. **Deluxe graphics** draw the same game in 3D.
 - One screen instead of two, with everything of the second DS screen in reach.
 - With your own Wii U files of New Super Mario Bros. U, Deluxe graphics use its character models.
 - In co-op you can pick each other up and throw.
@@ -82,13 +82,15 @@ How it works, with all numbers: [docs/ONLINE.md](docs/ONLINE.md).
 ### Controllers
 Xbox, PlayStation, Switch Pro and GameCube adapters. Every button can be changed, for every player.
 
-## Four styles
+## Five styles
 The game asks once how it should look. F8 changes it at any time.
 
 | | |
 |---|---|
-| ![Original](docs/screenshots/style-original.jpg) | ![Original with new menus](docs/screenshots/style-newui.jpg) |
-| **Original:** the DS game as it was, with its own menus, both screens and the exact pixels. The first choice | **Original + New UI:** the DS picture, wide and on one screen, with new menus |
+| ![Original](docs/screenshots/style-original.jpg) | ![Original Widescreen](docs/screenshots/style-wide.jpg) |
+| **Original:** the DS game as it was, with its own menus, both screens and the exact pixels. The first choice | **Original Widescreen:** the same game on one wide screen, with its own menus, coins, time and items |
+| ![A level in Original Widescreen](docs/screenshots/style-wide-level.jpg) | ![Original with new menus](docs/screenshots/style-newui.jpg) |
+| A level in Original Widescreen. Everything on it is drawn with the pictures of the DS game | **Original + New UI:** the DS picture, wide and on one screen, with new menus |
 
 **Deluxe** draws the same game in 3D. **Wii U** takes scenery, characters and menus out of your own files of New Super Mario Bros. U.
 

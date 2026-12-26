@@ -69,7 +69,7 @@ Hero has the big test set and an RTX 5070. Ask him before a public release: he r
 - Credit is always "Seimy and Hero88go".
 
 ## What the last versions brought
-- **1.0.5:** RecompLauncher can install, set up and start the game (pull request 14). `recomplauncher.json` tells it how: keep its settings in step with the options.
+- **1.0.5:** the style Original Widescreen (scripts/ui/play/hud_ds.gd, scripts/port/menu/menu_ds_parts.gd), a page of styles with real pictures (style_preview.gd, style_picture.gd), menu pictures made of the graphics of each style, and a world map of its own for the Wii U style. RecompLauncher can install, set up and start the game (pull request 14). `recomplauncher.json` tells it how: keep its settings in step with the options.
 - **1.0.4:** four styles (Original as the first choice, Original + New UI, Wii U, Deluxe), the Chinese version (iQue), a crash with ray tracing fixed, knocked Goombas, shorter options, easier invitations, portable data, and pull requests 15 and 17 to 22.
 - **1.0.3:** against false virus alarms. All of our DLLs show name, author and version, and `nsmb_vk_layer.dll` went from 120 KB to 11 KB (pull requests 11 and 12).
 - **1.0.2:** the Super Acorn moves like in the Wii U game, original sounds for the three extra power-ups, castle roof closed. Players choose their Wii U files once more to get the sounds.

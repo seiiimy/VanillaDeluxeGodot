@@ -13,17 +13,18 @@ Windows may say "Windows protected your PC", because this program is not signed.
 
 Keep `nsmb_core.exe` and `nsmb_core.windows.x86_64.dll` in the same folder. The game does not start without them.
 
-## Four styles
+## Five styles
 The game asks once how it should look. **F8** goes to the next style at any time, and Options, Video, **Style** shows them all.
 
 | Style | What it is |
 |---|---|
 | Original | The DS game as it was: its own menus, both screens, the exact pixels. The first choice |
+| Original Widescreen | The same game on one wide screen, with its own menus, coins, time and items. On the map, the Touch button opens the list of the worlds |
 | Original + New UI | The DS picture, wide and on one screen, with the menus of the PC version |
 | Wii U | Scenery, characters and menus out of your own New Super Mario Bros. U |
 | Deluxe | The game in 3D, with 13 looks to choose from and to mix, and the menus of the PC version |
 
-In Original, Esc (or Select on a controller) opens the menu of the PC version. Each style remembers what you change in it.
+In Original and Original Widescreen, Esc (or Select on a controller) opens the menu of the PC version. Each style remembers what you change in it.
 
 The option pages show what most players look for. **More Options** at the end shows the rest: DLSS, ray tracing, screen settings and so on.
 
