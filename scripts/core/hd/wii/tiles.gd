@@ -16,6 +16,8 @@ const NAMES := {
 	"used": ["Pa0_jyotyu", 18, 1],
 }
 
+const PIECES := ["piece.0", "piece.1", "piece.2"]      # of a broken brick
+
 var path := ""
 var _sheets := {}
 var _files := {}

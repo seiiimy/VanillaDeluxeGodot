@@ -328,6 +328,10 @@ func _read(key) -> void:
 		m.data = data
 		for r in clips: m.add_clips(r)
 		m.build()
+		# The pictures it is shown with as well. The one of a broken brick is in a level file that takes seconds to unpack: the game stood still at the first one
+		if data.source == "wiiu":
+			var e := entry(key)
+			for n: String in e.get("picture", {}).values() + (Tiles.PIECES if e.has("tiles") else []): m.texture(n)
 		if data.source != "ds" and key is String: _ds_model(key.get_slice("@", 0))      # its bones and its size are asked for with the first picture
 	_lock.lock()
 	_ready[key] = [m]
