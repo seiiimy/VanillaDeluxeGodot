@@ -7,10 +7,16 @@ const HEAD := "mat_block_tsuta_head"
 const NECK := -8.5             # here the vine ends and its flower begins
 const PERIOD := 16.0           # the vine looks the same again after so much
 const LONGEST := 416.0
+const SNOW := "toride_snow_model"      # a second skin over the castle
+const DOOR := 3.2              # right of this the castle hides who has gone in, see HdThings.FORT_FRONT
+## The flags at the end of a level -> [picture on it, below it]. 0 to 3: who put it up (Mario, Luigi, the yellow and the blue Toad)
+const FLAGS := {"flag": ["goal_flag.0", "141416"], "flag_red": ["goal_flag.1", "c41212"], "0": ["goal_flag_player.1", "d81c1c"], "1": ["goal_flag_player.2", "2aa52e"],
+	"2": ["goal_flag_player.3", "f7b21e"], "3": ["goal_flag_player.4", "3f7cf0"]}
 const WOOD := ["lift_han_wood_L", "lift_han_wood_M", "lift_han_wood_R"]
 
 static var _parts := {}        # archive -> {model: [[material, picture, places, normals, picture places, corners, its edges], ..]}
 static var _made := {}
+static var _flags := {}        # name -> Image
 static var _paints := {}
 static var _lock := Mutex.new()
 
@@ -18,7 +24,7 @@ static var _lock := Mutex.new()
 ## The files are small, but reading them takes longer than a picture. So it is done when a level begins, on a thread of the engine.
 static func prepare() -> void:
 	WorkerThreadPool.add_task(func() -> void:
-		for archive: String in ["block_tsuta", "lift_han_wood"]: _read(archive), false, "Wii U shapes")
+		for archive: String in ["block_tsuta", "lift_han_wood", "goal_set"]: _read(archive), false, "Wii U shapes")
 
 
 static func _read(archive: String) -> Dictionary:
@@ -50,7 +56,9 @@ static func _read(archive: String) -> Dictionary:
 					if img != null:
 						img = img.duplicate()
 						if not img.is_compressed() and not img.has_mipmaps(): img.generate_mipmaps()
-					list.append([m.name, img, s.pos, s.nrm, s.uv[0] if s.uv.size() else PackedVector2Array(), s.idx, wrap])
+					list.append([m.name, img, s.pos, s.nrm, s.uv[-1] if s.uv.size() else PackedVector2Array(), s.idx, wrap, d.bone_name[s.bone] if s.bone < d.bone_name.size() else "", m.get("cutout", false) or m.get("soft", false)])
+				if archive == "goal_set" and d.texture_source and _flags.is_empty():
+					for k: String in FLAGS: _flags[k] = d.texture_source.image(FLAGS[k][0], "")
 				_parts[archive][name] = list
 	var out: Dictionary = _parts[archive]
 	_lock.unlock()
@@ -92,6 +100,48 @@ static func castle() -> ArrayMesh:
 	return _made["castle"]
 
 
+## The end of a level: "fort", "fort_front" (its wall right of the door), "pole_foot", and one tile of the pole ("pole", "pole_ball")
+static func goal(part: String) -> ArrayMesh:
+	if not _made.has(part):
+		var all := _read("goal_set"); var by := {}
+		match part:
+			"fort", "fort_front":
+				for p: Array in all.get("toride_std", []):
+					if p[7] != SNOW: _take(by, p, Transform3D.IDENTITY, Vector2(DOOR, INF) if part == "fort_front" else Vector2(-INF, INF), 0)
+			"pole_foot":
+				for p: Array in all.get("baseA", []): _take(by, p, Transform3D.IDENTITY)
+			"pole": _pole(by, all, 0.0, 16.0, 1.0)
+			"pole_ball": _pole(by, all, 56.0, 80.0, 1.0)
+		_made[part] = _mesh(by)
+	return _made[part]
+
+
+static func _pole(by: Dictionary, all: Dictionary, from: float, to: float, size: float) -> void:
+	for p: Array in all.get("goal_flag", []):
+		if p[0] == "mat_goal_pole": _take(by, p, Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(0, -from * size, 0)), Vector2(0.0, (to - from) * size))
+
+
+## The cloth of the goal pole ("flag", "flag_red"), as the DS model of it lies. Or the flag that goes up on the castle, who = see FLAGS
+static func flag(name: String, who := 0) -> ArrayMesh:
+	var key := name if name != "flag_win" else str(who)
+	if not _made.has("cloth " + key):
+		var all := _read("goal_set"); var by := {}; var win := name == "flag_win"
+		if win: _pole(by, all, 22.0, 80.0, 0.85)
+		var turn := Basis(Vector3(0, 0, 0.85), Vector3(0, 0.85, 0), Vector3(-0.85, 0, 0)) if win else Basis.from_scale(Vector3(1.0, 1.25, 1.28))
+		for p: Array in all.get("goal_flag_player" if win else "goal_flag", []):
+			if p[0] == "mat_goal_pole": continue
+			var q := p.duplicate()
+			q[0] = "cloth " + key
+			q[1] = _flags.get(key)
+			q[6] = [0, 0]
+			_take(by, q, Transform3D(turn, Vector3(0, -22.0 * 0.85, 0) if win else Vector3(0, 1.5 - 49.75 * 1.25, 0)))
+		_made["cloth " + key] = _mesh(by)
+		if _paints.has("cloth " + key):
+			_paints["cloth " + key].set_shader_parameter("cloth", Color(Color.html(FLAGS[key][1]), 1.0))
+			if win: _paints["cloth " + key].set_shader_parameter("wave", 2.2)
+	return _made["cloth " + key]
+
+
 ## A board so many tiles long, its middle is 0.
 static func board(tiles: int) -> ArrayMesh:
 	var key := "board %d" % tiles
@@ -105,9 +155,9 @@ static func board(tiles: int) -> ArrayMesh:
 	return _made[key]
 
 
-# One part of a model into the mesh. between: only what lies there (lowest, highest), the rest is cut off.
-static func _take(by: Dictionary, p: Array, at: Transform3D, between := Vector2(-INF, INF)) -> void:
-	var into: Array = by.get_or_add(p[0], [p[1], PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), p[6]])
+# One part of a model into the mesh. between: only what lies there (lowest, highest; along: 0 x, 1 y), the rest is cut off.
+static func _take(by: Dictionary, p: Array, at: Transform3D, between := Vector2(-INF, INF), along := 1) -> void:
+	var into: Array = by.get_or_add(p[0], [p[1], PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), p[6], p[8]])
 	var turn := at.basis.inverse().transposed()
 	var pos: PackedVector3Array = p[2]; var nrm: PackedVector3Array = p[3]; var uv: PackedVector2Array = p[4]; var idx: PackedInt32Array = p[5]
 	for k in range(0, idx.size(), 3):
@@ -115,20 +165,20 @@ static func _take(by: Dictionary, p: Array, at: Transform3D, between := Vector2(
 		for i in 3:
 			var n: int = idx[k + i]
 			corners.append([at * pos[n], (turn * nrm[n]).normalized() if n < nrm.size() else Vector3.BACK, uv[n] if n < uv.size() else Vector2.ZERO])
-		var lo := minf(corners[0][0].y, minf(corners[1][0].y, corners[2][0].y)); var hi := maxf(corners[0][0].y, maxf(corners[1][0].y, corners[2][0].y))
+		var lo := minf(corners[0][0][along], minf(corners[1][0][along], corners[2][0][along])); var hi := maxf(corners[0][0][along], maxf(corners[1][0][along], corners[2][0][along]))
 		if hi < between.x or lo > between.y: continue
-		if lo < between.x: corners = _cut(corners, between.x, 1.0)
-		if hi > between.y: corners = _cut(corners, between.y, -1.0)
+		if lo < between.x: corners = _cut(corners, between.x, 1.0, along)
+		if hi > between.y: corners = _cut(corners, between.y, -1.0, along)
 		for i in range(2, corners.size()):
 			for c: Array in [corners[0], corners[i - 1], corners[i]]:
 				into[1].append(c[0]); into[2].append(c[1]); into[3].append(c[2])
 
 
-static func _cut(corners: Array, y: float, side: float) -> Array:
+static func _cut(corners: Array, y: float, side: float, along: int) -> Array:
 	var out := []
 	for i in corners.size():
 		var a: Array = corners[i]; var b: Array = corners[(i + 1) % corners.size()]
-		var da: float = (a[0].y - y) * side; var db: float = (b[0].y - y) * side
+		var da: float = (a[0][along] - y) * side; var db: float = (b[0][along] - y) * side
 		if da >= 0.0: out.append(a)
 		if (da >= 0.0) != (db >= 0.0):
 			var t := da / (da - db)
@@ -145,15 +195,16 @@ static func _mesh(by: Dictionary) -> ArrayMesh:
 		a.resize(Mesh.ARRAY_MAX)
 		a[Mesh.ARRAY_VERTEX] = p[1]; a[Mesh.ARRAY_NORMAL] = p[2]; a[Mesh.ARRAY_TEX_UV] = p[3]
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		m.surface_set_material(m.get_surface_count() - 1, _paint(name, p[0], p[4]))
+		m.surface_set_material(m.get_surface_count() - 1, _paint(name, p[0], p[4], p[5]))
 	return m if m.get_surface_count() else null
 
 
-static func _paint(name: String, img: Image, wrap: Array) -> ShaderMaterial:
+static func _paint(name: String, img: Image, wrap: Array, cut: bool) -> ShaderMaterial:
 	if not _paints.has(name):
 		var m := ShaderMaterial.new()
 		m.shader = preload("shaders/wiiu_shape.gdshader")
 		if img: m.set_shader_parameter("picture", ImageTexture.create_from_image(img))
+		m.set_shader_parameter("cut", cut)
 		m.set_shader_parameter("wrap", Vector2i(wrap[0], wrap[1]))
 		_paints[name] = m
 	return _paints[name]

@@ -170,10 +170,32 @@ func _thing(thing: Dictionary, at: Vector3, seed: int) -> Node3D:
 		if thing.has("look"): node.material_override = look.material(thing.look)
 		if thing.shape == "fort":
 			var front := _one("fort_front")
-			front.position.z = FORT_FRONT
+			front.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for i in front.mesh.get_surface_count(): front.set_surface_override_material(i, nearer(front.mesh.surface_get_material(i), FORT_FRONT))
 			node.add_child(front)
 	node.position = at
 	return node
+
+
+static var _near := {}            # shader -> the same one, but nearer
+
+## The same material, drawn where it is and yet before everything that lies up to so many dots in front of it. Moved there it was larger, and a seam
+## went down through the castle (2-6, report of 29 Dec).
+static func nearer(m: Material, by: float) -> Material:
+	if not m is ShaderMaterial or not "void vertex() {" in m.shader.code: return m
+	if not _near.has(m.shader):
+		var code: String = m.shader.code
+		if not "#include \"res://" in code: code = code.replace("#include \"", "#include \"" + HdTheme.SHADERS)
+		var at := code.find("void vertex() {") + 15; var deep := 1
+		while deep > 0 and at < code.length():
+			deep += int(code[at] == "{") - int(code[at] == "}")
+			at += 1
+		var s := Shader.new()
+		s.code = code.insert(at - 1, "	POSITION = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0));\n	vec4 at_front = PROJECTION_MATRIX * (MODELVIEW_MATRIX * vec4(VERTEX, 1.0) + vec4(0.0, 0.0, %.2f, 0.0));\n	POSITION.z = at_front.z / at_front.w * POSITION.w;\n" % by)
+		_near[m.shader] = s
+	var out := m.duplicate() as ShaderMaterial
+	out.shader = _near[m.shader]
+	return out
 
 
 func _one(shape: String) -> MeshInstance3D:

@@ -245,7 +245,7 @@ func light_for_tests(parent: Node) -> void:
 	sun.light_angular_distance = look.num("light.softness", 1.5)
 	sun.directional_shadow_max_distance = 1000
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	if background.far_shadows:
+	if background and background.far_shadows:
 		sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
 		sun.directional_shadow_max_distance = 9000
 		sun.directional_shadow_split_1 = 0.105

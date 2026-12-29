@@ -95,6 +95,7 @@ func own_shape(name: String, size := 0.0) -> Mesh:
 		"vine": return Fixed.vine(size)
 		"vine_head": return Fixed.vine_head()
 		"wood": return Fixed.board(roundi(size))
+		"flag", "flag_red", "flag_win": return Fixed.flag(name, roundi(size))
 	return null
 
 
@@ -529,7 +530,10 @@ class Shapes extends HdShapes:
 		if sand and name == "stone": return [["9a9ba4", "d2bf86"], WHITE]
 		return BY_PLACE.get(place, {}).get(name, BLUE if cave and name == "brick" else [])
 
+	const GOAL := ["fort", "fort_front", "pole_foot", "pole_ball", "pole"]
+
 	func mesh(name: String) -> ArrayMesh:
+		if name in GOAL and Fixed.goal(name): return Fixed.goal(name)
 		if BLOCKS.has(name) and tiles and tiles.texture(0):
 			if not _made.has(name): _made[name] = _box(BLOCKS[name], paint_of(name), LOW if name == "ledge" else WHOLE)
 			return _made[name]
