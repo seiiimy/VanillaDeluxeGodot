@@ -11,13 +11,20 @@ var _index := PackedInt32Array()
 var _picture: Texture2D
 var _repeat := RenderingServer.CANVAS_ITEM_TEXTURE_REPEAT_DISABLED
 var _closed := false          # all black: then the game draws no mask
+var _shut := false            # all black, and so it was a step ago. The falling waves become rising ones there, and between the two the place one comes to flashed up
 var _light := Vector2.ZERO    # how dark (-1) or white (1) the game makes its whole picture: now, one step ago
+
+
+## Through a pipe that goes down or up a curtain of waves falls or rises. It is only as wide as the DS screen, and hung in the middle of the
+## wide picture, behind the nearest clouds (report of 29 Dec).
+const WAVES := [8, 9]
+static var waves := false
 
 
 ## Among all pieces of the game only this one belongs to no object and is many screens wide.
 static func is_wipe(b: PackedInt32Array, o: int, boxes: PackedFloat32Array) -> bool:
 	var i := o / HdFeed.Batch.SIZE * 8
-	return b[o + HdFeed.Batch.OBJECT_KIND] == 0 and b[o + HdFeed.Batch.OBJECT] == 0 and b[o + HdFeed.Batch.KIND] == HdPieces.Kind.SOFT and boxes[i + 3] - boxes[i + 1] > 1500.0
+	return b[o + HdFeed.Batch.OBJECT_KIND] == 0 and b[o + HdFeed.Batch.OBJECT] == 0 and b[o + HdFeed.Batch.KIND] == HdPieces.Kind.SOFT and boxes[i + 3] - boxes[i + 1] > (200.0 if waves else 1500.0)
 
 
 func _init() -> void:
@@ -33,6 +40,7 @@ func _follow() -> void:
 func clear() -> void:
 	_points.clear()
 	_closed = false
+	_shut = false
 
 
 ## Once per step, before the pieces: w_wipe = active, closing, mode, shape, character, level (4096: closed) ..
@@ -40,6 +48,8 @@ func begin(feed: HdFeed) -> void:
 	clear()
 	var w: PackedInt32Array = feed.lists.get("w_wipe", PackedInt32Array())
 	_closed = w.size() > 5 and w[0] != 0 and w[5] >= 4096
+	_shut = _closed and w.size() > 6 and w[6] >= 4096
+	waves = w.size() > 5 and w[0] != 0 and w[2] == 2 and w[3] in WAVES
 
 
 ## Once per step, in levels and on the map: the game goes dark by itself when the player chooses another world or leaves.
@@ -73,6 +83,20 @@ func take(feed: HdFeed, b: PackedInt32Array, o: int, picture: Texture2D) -> void
 	_picture = picture
 	_repeat = [RenderingServer.CANVAS_ITEM_TEXTURE_REPEAT_DISABLED, RenderingServer.CANVAS_ITEM_TEXTURE_REPEAT_ENABLED, RenderingServer.CANVAS_ITEM_TEXTURE_REPEAT_MIRROR][clampi(b[o + HdFeed.Batch.WRAP_S], 0, 2)]
 	_points = [now, last]
+	if waves: _go_on_sideways()
+
+
+## The same waves once more on both sides, the other way round, so that they go on where they end.
+func _go_on_sideways() -> void:
+	var n := _colours.size(); var corners := _index.duplicate(); var colours := _colours.duplicate(); var uvs := _uvs.duplicate()
+	for side in 2:
+		for list: PackedVector2Array in _points:
+			var end: float = list[0].x
+			for i in n: end = maxf(end, list[i].x) if side else minf(end, list[i].x)
+			for i in n: list.append(Vector2(end * 2.0 - list[i].x, list[i].y))
+		_colours.append_array(colours)
+		_uvs.append_array(uvs)
+		for i in corners: _index.append(i + n * (side + 1))
 
 
 func show_moment(feed: HdFeed, t: float, window: Vector2) -> void:
@@ -87,7 +111,7 @@ func _draw_mask(feed: HdFeed, t: float, window: Vector2) -> void:
 		RenderingServer.canvas_item_set_parent(_item, get_canvas())
 		_follow()
 	RenderingServer.canvas_item_clear(_item)
-	if _points.is_empty() or _index.is_empty():
+	if _points.is_empty() or _index.is_empty() or _shut:
 		if _closed: RenderingServer.canvas_item_add_rect(_item, Rect2(Vector2.ZERO, window), Color.BLACK)
 		return
 	var width := minf(HdCamera.DS.y * window.x / maxf(window.y, 1.0), HdCamera.MAX_WIDTH)
