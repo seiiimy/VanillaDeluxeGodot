@@ -16,6 +16,7 @@ var spin := Vector2.ZERO           # turn of the parts that hang on a head (prop
 var grip := false                 # he hangs by his hands: those have to be where the DS has them, not his hips
 var _gripped := false             # the same one step ago
 var grip_at := []                 # how high the hands have to be, now and one step ago, when another movement lies over that of the DS. Empty: where the bones have them
+var _hands := [[], []]            # last and now: [where the DS has a wrist, how far this figure has it from there]
 var neck_shift := [Vector3.ZERO, Vector3.ZERO]  # accumulated body offsets, last and now
 var on_feet := false              # set before setup(): his soles are where those of the DS are. The legs of a small Toad bend at other places, and he floated two dots over the ground (report of 29 Dec)
 var _feet := []                   # [bone, ankle over the sole here, the same on the DS], in DS units
@@ -106,6 +107,7 @@ func _row(row: int, b: PackedFloat32Array, at: int, shift: Vector3, holds := fal
 	var moved := PackedVector3Array()
 	var neck := model.data.bone("face_1") if not _single else -1
 	var place: Array[Transform3D] = []
+	_hands[row - LAST] = []
 	for i in _partner.size():
 		var p := model.data.bone_parent[i]
 		var k := _partner[i]
@@ -123,6 +125,7 @@ func _row(row: int, b: PackedFloat32Array, at: int, shift: Vector3, holds := fal
 			if _more[i] != Vector3.ZERO: add += place[p].basis * _more[i]
 		place.append(t); moved.append(add)
 		if i == neck: neck_shift[row - LAST] = add
+		if not _single and model.data.bone_name[i] in WRISTS and k >= 0: _hands[row - LAST].append([t.origin, add])
 		var m := t.basis * inv[i].basis
 		var at3 := t.origin + add + shift
 		if own_root and p < 0: at3 += t.basis * model.data.bind[i].origin / size
@@ -139,6 +142,7 @@ func _row(row: int, b: PackedFloat32Array, at: int, shift: Vector3, holds := fal
 		var step := clampf(there - here, -MOST_UP, MOST_UP)
 		for i in _partner.size(): _data[(row * _w + i * 3) * 4 + 7] += step
 		neck_shift[row - LAST].y += step
+		for h: Array in _hands[row - LAST]: h[1].y += step
 	if not holds or _single: return
 	# Luigi's legs are longer, and the size of the figure is that of his hips: so his arms are shorter than on the DS and ended below the rope
 	var hand := -1
@@ -151,6 +155,21 @@ func _row(row: int, b: PackedFloat32Array, at: int, shift: Vector3, holds := fal
 	elif up > 1.0: up += 1.5              # the hand itself is smaller, too
 	for i in _partner.size(): _data[(row * _w + i * 3) * 4 + 7] += up
 	neck_shift[row - LAST].y += up
+
+
+const WRISTS := ["wrist_l1", "wrist_r1"]
+const GRIP := 3.0                  # so far the cap goes into the hand: that is smaller, too
+
+## Whoever holds something in his hand at the end of a level, his cap: how far this figure has that hand from where the DS has it. His arms are shorter,
+## and the cap hung in the air beside him (report of 29 Dec). at: where the DS has the cap. last: one step ago
+func hand_shift(last: bool, at: Vector3) -> Vector3:
+	var best: Vector3 = neck_shift[0 if last else 1]
+	var near := INF
+	for h: Array in _hands[0 if last else 1]:
+		if at.distance_squared_to(h[0]) < near:
+			near = at.distance_squared_to(h[0])
+			best = h[1] + ((h[0] as Vector3) - at).limit_length(GRIP)
+	return best
 
 
 func moment(t: float) -> void: set_instance_shader_parameter("hd_a", Vector4(LAST, NOW, t, 0.0))

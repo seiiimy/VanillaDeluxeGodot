@@ -181,8 +181,13 @@ func step(feed) -> void:
 				var part_now := now; var part_last := last
 				if r.row != b.row and b.has("id") and _parts.has(b.id) and _parts[b.id].get("live", false):
 					var body_pose: LivePose = _parts[b.id].character
-					part_last += body_pose.neck_shift[0]
-					part_now += body_pose.neck_shift[1]
+					if r.name in ["mario_cap", "luigi_cap"]:
+						var bone := m[r.row * MODEL + 6] * 24
+						part_last += body_pose.hand_shift(true, Vector3(l.d3_bone_f[bone + 21], l.d3_bone_f[bone + 22], l.d3_bone_f[bone + 23]))
+						part_now += body_pose.hand_shift(false, Vector3(l.d3_bone_f[bone + 9], l.d3_bone_f[bone + 10], l.d3_bone_f[bone + 11]))
+					else:
+						part_last += body_pose.neck_shift[0]
+						part_now += body_pose.neck_shift[1]
 				_live(id, r, l, m, part_now, part_last, FIRE if skins.get(b.row, b.power == FIRE) else 0)
 				_parts[id].character.set_instance_shader_parameter("hd_flash", flash if hit.has(r.row) else Color(0, 0, 0, 0))
 				_shine(_parts[id].character, star if shining.has(r.row) else PackedColorArray())

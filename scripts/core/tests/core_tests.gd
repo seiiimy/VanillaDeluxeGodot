@@ -81,6 +81,7 @@ func _ready() -> void:
 	test_map_trees()
 	test_exact_places_and_nets()
 	test_no_jump_when_the_picture_changes()
+	test_cap_in_the_hand()
 	test_in_the_door()
 	test_goal_and_shapes()
 	test_open_sides_of_narrow_rooms()
@@ -1365,6 +1366,16 @@ func test_no_jump_when_the_picture_changes() -> void:
 	var Actors := preload("res://scripts/core/hd/wii/actors.gd")
 	check(Actors.came_from(Vector2(100, -50), Vector2(101, -50), Vector2(94, -34)) == Vector2(100, -50), "from where it stood")
 	check(Actors.came_from(Vector2(400, -50), Vector2(101, -50), Vector2(100, -50)) == Vector2(100, -50), "but not across the level")
+
+
+func test_cap_in_the_hand() -> void:
+	var pose = load("res://scripts/core/hd/wii/live_pose.gd").new()
+	pose.neck_shift = [Vector3(1, 0, 0), Vector3(2, 0, 0)]
+	check(pose.hand_shift(false, Vector3.ZERO) == Vector3(2, 0, 0), "without hands it goes with the head")
+	pose._hands = [[], [[Vector3(10, 0, 0), Vector3(-4, 1, 0)], [Vector3(-10, 0, 0), Vector3(4, 1, 0)]]]
+	check(pose.hand_shift(false, Vector3(18, 0, 0)).is_equal_approx(Vector3(-7, 1, 0)), "held by the nearer hand, and a little into it")
+	check(pose.hand_shift(false, Vector3(-11, 0, 0)).is_equal_approx(Vector3(5, 1, 0)), "never through it")
+	pose.free()
 
 
 func test_in_the_door() -> void:
