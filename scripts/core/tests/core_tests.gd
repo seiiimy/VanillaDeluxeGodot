@@ -73,6 +73,8 @@ func _ready() -> void:
 	test_fire_clothes()
 	test_walk()
 	test_ice_of_other_files()
+	test_mirrored_pictures()
+	test_slopes_of_the_newer_games()
 	test_slabs()
 	test_rooms_turned_over()
 	test_view()
@@ -1149,6 +1151,32 @@ func test_fire_clothes() -> void:
 
 
 ## The castles of World 8 have rooms that a ? switch turns over: the copies are found, and in no other level.
+## Half of the head of a Toad with the acorn is the other half mirrored: the file says so.
+func test_mirrored_pictures() -> void:
+	var d = load("res://scripts/core/hd/wii/dae.gd").new()
+	var node := func(name: String, inside: Array, more := {}) -> Dictionary: return {">": name, "<": inside}.merged(more)
+	var sampler: Dictionary = node.call("sampler2D", [node.call("wrap_s", [], {"text": " MIRROR "}), node.call("wrap_t", [], {"text": "WRAP"})])
+	var ids := {"mat": node.call("material", [node.call("instance_effect", [], {"url": "#e"})]), "e": node.call("effect", [node.call("newparam", [sampler])]),
+		"plain": node.call("material", [node.call("instance_effect", [], {"url": "#f"})]), "f": node.call("effect", [])}
+	check(d._wrap_of(ids, "mat") == [2, 1], "a mirrored picture: %s" % [d._wrap_of(ids, "mat")])
+	check(d._wrap_of(ids, "plain") == [1, 1], "nothing said: again from the start")
+
+
+## Slopes of the newer games: as many steps as go in, each with what hangs down below it. They were read as plain blocks before 1.0.95.
+func test_slopes_of_the_newer_games() -> void:
+	# 0x90 climbs to the right: a step of two tiles (1, 2) and below it (3, 4)
+	var data := PackedByteArray([0x90, 0, 10, 1, 0, 11, 1, 0xfe, 0x84, 4, 12, 1, 4, 13, 1, 0xfe, 0xff])
+	var o: Dictionary = HdCourse._read_objects(data, PackedByteArray([0, 0, 0, 0]))[0]
+	check(o.head == 0x90 and o.rows[0].size() == 1 and o.rows[1].size() == 1, "a slope with two parts")
+	var c := HdCourse.new()
+	c._put_slope(o, Rect2i(10, 10, 4, 3))
+	var want := {Vector2i(10, 11): 266, Vector2i(11, 11): 267, Vector2i(10, 12): 268, Vector2i(11, 12): 269, Vector2i(12, 10): 266, Vector2i(13, 10): 267, Vector2i(12, 11): 268, Vector2i(13, 11): 269}
+	check(c.cells == want, "two steps up to the right: %s" % [c.cells])
+	c = HdCourse.new(); o.head = 0x93
+	c._put_slope(o, Rect2i(0, 0, 4, 3))
+	check(c.cells.get(Vector2i(2, 1)) == 266 and c.cells.get(Vector2i(2, 0)) == 268 and c.cells.get(Vector2i(0, 2)) == 266 and c.cells.get(Vector2i(0, 1)) == 268, "a ceiling that falls to the left: %s" % [c.cells])
+
+
 ## Ice that does not come out of the Wii U files is ours: no figure may be made for it, step after step (black and missing figures in 1.0.94).
 class FakeIce extends RefCounted:
 	var made := 0

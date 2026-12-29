@@ -22,7 +22,7 @@ bool take(const uint32_t *w, uint32_t n) {
         if (t[0] > n || t[1] > n - t[0] || t[2] > n || n - t[2] < 48) return false;
         const uint32_t *p = w + t[0], *end = p + t[1];
         while (p < end) {
-            if (end - p < 2 || p[0] > 2 || p[1] % 3 || p[1] > (uint32_t) (end - p - 2) / 4) return false;
+            if (end - p < 2 || (p[0] & 255) > 2 || p[0] >> 10 || p[1] % 3 || p[1] > (uint32_t) (end - p - 2) / 4) return false;
             const uint32_t corners = p[1];
             p += 2;
             for (uint32_t k = 0; k < corners; k++, p += 4)

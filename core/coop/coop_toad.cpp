@@ -122,13 +122,13 @@ void send_own(const HostToads *toads, bool head) {
     NNS_G3dGeFlushBuffer();
     hw_paint |= HW_SOLID;
     while (p < end) {
-        const u32 slot = p[0], corners = p[1];
+        const u32 slot = p[0] & 255, turned = p[0] >> 8 & 3, corners = p[1];  // turned: 1 its picture goes on mirrored across, 2 down
         const u32 number = slot == 2 ? TOAD_EYES : (u32) (sNow.who * TOAD_OUTFITS + own_outfit()) * 2 + slot;
         const HwPicture &t = toads->picture[number];
         u32 wide = 0, high = 0;
         while (8 << wide < t.w) wide++;
         while (8 << high < t.h) high++;
-        direct(0x2a, 0x30000 | wide << 20 | high << 23);
+        direct(0x2a, 0x30000 | turned << 18 | wide << 20 | high << 23);
         direct(0x2b, HW_PICTURE + number);
         direct(0x40, 0);
         p += 2;

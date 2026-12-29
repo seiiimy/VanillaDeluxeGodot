@@ -87,7 +87,7 @@ func model(n: String) -> Data:
 			if not shown.has(name):
 				shown[name] = m.materials.size()
 				var pic := _picture_of(ids, name)
-				m.materials.append({"name": name, "kind": "gx2", "soft": false, "cutout": false, "cull": 0, "alpha_ref": 0.5, "corner_colors": true, "textures": [{"name": pic, "palette": "", "wrap": [1, 1], "role": "color"}] if pic != "" else []})
+				m.materials.append({"name": name, "kind": "gx2", "soft": false, "cutout": false, "cull": 0, "alpha_ref": 0.5, "corner_colors": true, "textures": [{"name": pic, "palette": "", "wrap": _wrap_of(ids, name), "role": "color"}] if pic != "" else []})
 			s.material = shown[name]
 			m.surfaces.append(s)
 	return m if not m.surfaces.is_empty() else null
@@ -187,6 +187,14 @@ func _surface(m: Data, ids: Dictionary, skin: Dictionary, t: Dictionary) -> Dict
 	out.idx = idx
 	out.bone = m.bone_name.find(joints[0])
 	return out
+
+
+# How that picture goes on beyond its border, across and down: 0 stops, 1 again from the start, 2 the other way round. Half of the head with the ears
+# is the other half mirrored: read as 1, Toad had a dark cheek when he looked to the left (report of 29 Dec)
+func _wrap_of(ids: Dictionary, material: String) -> Array:
+	var e: Dictionary = ids.get(str(_first(ids.get(material, {}), "instance_effect").get("url", "")).trim_prefix("#"), {})
+	var s := _first(e, "sampler2D")
+	return ["wrap_s", "wrap_t"].map(func(n: String) -> int: return {"CLAMP": 0, "BORDER": 0, "MIRROR": 2}.get(str(_first(s, n).get("text", "")).strip_edges().to_upper(), 1))
 
 
 # material -> effect -> picture. The files name them all, the first is the usual one

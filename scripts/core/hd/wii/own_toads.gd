@@ -7,14 +7,14 @@ class_name OwnToads
 ##   OwnToads.shape_file()   the same models for the DS picture (core/coop/coop_toad.cpp), made once: user://toads_shape.bin
 ##
 ## toads_shape.bin, all numbers 32 bits: "VDT1", words in all, pictures, shapes, stamp, 3 x 0. Pictures: width, height, first word. Shapes: first
-## word, words, first word of 16 joints (place on the parent joint, x y z / 4096). A shape: picture slot (0 body, 1 head, 2 eyes), corners, then
+## word, words, first word of 16 joints (place on the parent joint, x y z / 4096). A shape: picture slot (0 body, 1 head, 2 eyes) + 256 mirrored across + 512 down, corners, then
 ## four words for each corner: x y, z and joint, normal, place in the picture. All as the geometry engine of the DS takes it.
 
 const NOTE := "user://toads_zip.txt"
 const COPY := "user://toads.zip"
 const SHAPE := "user://toads_shape.bin"
 const NEEDS := ["KB_model.dae", "KH_model.dae", "SKB_model.dae", "SKH_model.dae"]
-const MADE_NOW := 2
+const MADE_NOW := 3
 const HEAD_SCALE := 4.0                  # as in coop_toad.cpp: a corner reaches 8 units at most
 const HIPS := 6.144287                   # of the brothers of the DS, both, big and small
 ## body or head, model, how much larger than on the DS (0 = by the hips)
@@ -125,7 +125,8 @@ static func make(from: String, stamp := 0) -> PackedInt32Array:
 			var slot: int = SLOTS.get(m.materials[surface.material].name, -1)
 			if slot < 0: continue
 			var pic: Vector2i = sizes[20 if slot == 2 else slot + (6 if s[0].begins_with("PL") else 8 if s[0].begins_with("M") else 0)]
-			words.append_array([slot, surface.idx.size()])
+			var on: Array = m.materials[surface.material].textures[0].wrap if m.materials[surface.material].textures.size() else [1, 1]
+			words.append_array([slot | int(on[0] == 2) << 8 | int(on[1] == 2) << 9, surface.idx.size()])
 			for i in range(0, surface.idx.size() - 2, 3):
 				for c in [0, 2, 1]:                 # the DS counts the corners the other way round
 					var v: int = surface.idx[i + c]
