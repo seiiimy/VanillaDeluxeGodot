@@ -232,6 +232,29 @@ static void zoom_for(s32 apart_x, s32 apart_y, const SlotPlayer *one) {
 
 int coop_zoom(int slot) { return coop_campaign() && coop_rules.camera == COOP_CAMERA_SHARED && slot == 0 ? sZoom.want : 0x1000; }
 
+// Where the picture of all stands while it is farther back. The game counts its middle, half its width, the look ahead and the border of a room in
+// whole dots, each for itself: for a scene of a second nobody sees it, but here the picture went to and fro by a dot in every step (report of 29 Dec).
+// The same with the fractions, never more than two dots from the game's own result.
+int coop_view_nudge[2];
+
+void coop_view_exact(int slot, int *left, int *top) {
+    coop_view_nudge[0] = coop_view_nudge[1] = 0;
+    const s32 zoom = gZoom[slot];
+    if (zoom == 0x1000 || !coop_campaign() || coop_rules.camera != COOP_CAMERA_SHARED || coop_rules.alone || gViewScrollMode != 0) return;
+    if ((gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP) != 0) return;
+    const s32 wide = (s32) (((s64) zoom * 0x100000) >> 12), high = (s32) (((s64) zoom * 0xc0000) >> 12);
+    const s32 ahead = clamp(gTileMapView->mKeyScrollOffset[slot] + gTileMapView->mHorizontalLead[slot] + gTileMapView->mZoneOffset[slot], -0x80000, 0x80000);
+    const s32 first = gLeftBoundOverrides[slot] != 0 ? gLeftBoundOverrides[slot] : gSlotLeftBounds[slot], last = gSlotRightBounds[slot] - wide;
+    const s32 floor_at = (gBottomBoundOverrides[slot] != 0 ? gBottomBoundOverrides[slot] : gTileMapView->mBottomBound[slot]) - high, roof = gSlotTopBounds[slot];
+    s32 x = gSlotViewCenterPos[slot].x + gHorizontalScrollOffset + (s32) (((s64) ahead * zoom) >> 12) - wide / 2;
+    if (last >= first) x = clamp(x, first, last);
+    s32 y = gVerticalScrolls[slot].mMainScroll + 0x60000 - high / 2;
+    if (floor_at >= roof) y = clamp(y, roof, floor_at);
+    enum { NEAR = 2 * PIXEL };
+    coop_view_nudge[0] = clamp(x, *left - NEAR, *left + NEAR) - *left, coop_view_nudge[1] = clamp(y, *top - NEAR, *top + NEAR) - *top;
+    *left += coop_view_nudge[0], *top += coop_view_nudge[1];
+}
+
 void coop_view_center(int slot) {
     if (!coop_campaign() || coop_rules.camera != COOP_CAMERA_SHARED) return;
     if (slot == 0) {

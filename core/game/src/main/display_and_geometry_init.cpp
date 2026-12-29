@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "main/display_and_geometry_init.h"
 #include "types.h"
 #include "ov000/tile_map_view_ov000.h"
@@ -800,6 +801,9 @@ void WriteBgScrollRegisters(void) {
         G2x_SetBGyAffine_(&reg_G2_BG2PA, gBgAffineMatrices[2], gBgAffineCenterX[2], gBgAffineCenterY[2],
                           (gBgScrollBaseX[2] + gBgScrollExtraX[2]) >> 12,
                           (gBgScrollBaseY[2] + gBgScrollExtraY[2]) >> 12);
+        // PORT: coop, the picture of all has fractions of a dot (coop_view_exact)
+        *(volatile s32 *) HW_IO(0x04000028) = *(volatile s32 *) HW_IO(0x04000028) + (coop_view_nudge[0] >> 4);
+        *(volatile s32 *) HW_IO(0x0400002c) = *(volatile s32 *) HW_IO(0x0400002c) + (coop_view_nudge[1] >> 4);
     }
     if ((gBgScrollModeBits & 192) == 64) {
         reg_G2_BG3OFS = (0x1ff & ((gBgScrollBaseX[3] + gBgScrollExtraX[3]) >> 12)) |

@@ -7207,12 +7207,13 @@ void TileMapView::RefreshScaledScroll(s32 slotIndex) {
     s32 shakenLeft;
     s32 k = (x - y) << 12;
     scaledLeft = MUL_FIXED12_ROUNDED(k, zoom) + (y << 12);
-    gViewLeftBeforeShake[slotIndex] = scaledLeft;
-    shakenLeft = scaledLeft + gSlotShakeOffsetsX[slotIndex];
-    gViewLeft[slotIndex] = shakenLeft;
     centerY = view[0].mCenterY;
     scaledTop =
         MUL_FIXED12_ROUNDED(zoom, ((gVerticalScrolls[slotIndex].mMainScroll >> 12) - centerY) << 12) + (centerY << 12);
+    if (slotIndex == 0) coop_view_exact(slotIndex, &scaledLeft, &scaledTop);  // PORT: coop
+    gViewLeftBeforeShake[slotIndex] = scaledLeft;
+    shakenLeft = scaledLeft + gSlotShakeOffsetsX[slotIndex];
+    gViewLeft[slotIndex] = shakenLeft;
     gViewTopBeforeShake[slotIndex] = scaledTop;
     centerY = scaledTop + gSlotShakeOffsetsY[slotIndex];
     gViewTop[slotIndex] = centerY;
