@@ -48,12 +48,12 @@ static struct {
     s32 valid;
     u32 frames;  // steps in this part of the level: fewer than before means a new part
 } sCamera;
-static struct { s32 want, hold; } sZoom = {0x1000, 0};  // how far back the shared picture wants to be
+static struct { s32 want, hold, several; } sZoom = {0x1000, 0, 0};  // how far back the shared picture wants to be. several: more than one plays
 
 void coop_player_reset(void);
 void coop_campaign_reset(void) {  // a new game
     sCamera = {};
-    sZoom = {0x1000, 0};
+    sZoom = {0x1000, 0, 0};
     coop_menu_player = 0;
     coop_player_reset();
 }
@@ -240,7 +240,8 @@ int coop_view_nudge[2];
 void coop_view_exact(int slot, int *left, int *top) {
     coop_view_nudge[0] = coop_view_nudge[1] = 0;
     const s32 zoom = gZoom[slot];
-    if (zoom == 0x1000 || !coop_campaign() || coop_rules.camera != COOP_CAMERA_SHARED || coop_rules.alone || gViewScrollMode != 0) return;
+    // Not the game's own zooms: a level opens out of half its size, and alone an open game is the original to the dot
+    if (zoom <= 0x1000 || !sZoom.several || !coop_campaign() || coop_rules.camera != COOP_CAMERA_SHARED || coop_rules.alone || gViewScrollMode != 0) return;
     if ((gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP) != 0) return;
     const s32 wide = (s32) (((s64) zoom * 0x100000) >> 12), high = (s32) (((s64) zoom * 0xc0000) >> 12);
     const s32 ahead = clamp(gTileMapView->mKeyScrollOffset[slot] + gTileMapView->mHorizontalLead[slot] + gTileMapView->mZoneOffset[slot], -0x80000, 0x80000);
@@ -267,6 +268,7 @@ void coop_view_center(int slot) {
         if (n == 0) {
             if (!sCamera.valid) return;  // the level starts
         } else {
+            sZoom.several = n > 1 || (sZoom.several && gZoom[0] > 0x1000);  // also when one drops out, until the picture is near again
             const s32 winner = (gCourseEndFlags & COURSE_END_SLOT_BITS) != 0 ? gSharedSlotIndex : -1;  // took the flag: the picture goes on with him
             if (winner >= 0 && winner < coop_players && n > 1 && plays(GetObjectBySlot(winner))) in[0] = GetObjectBySlot(winner), n = 1;
             Vector goal = gSlotViewCenterPos[in[0]->mOwnerSlot];
