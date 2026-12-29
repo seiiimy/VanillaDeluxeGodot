@@ -72,7 +72,9 @@ class Pieces extends HdPieces:
 		var key: int = l.d3_tex[t * 3] if t >= 0 else 0
 		var kind := b[o + HdFeed.Batch.KIND]
 		var order: int = rank.get(o, 0)
-		var name := [key, kind, b[o + HdFeed.Batch.WRAP_S], b[o + HdFeed.Batch.WRAP_T], b[o + HdFeed.Batch.LIT], b[o + HdFeed.Batch.DEPTH_EQUAL], order]
+		var wrap_s := 0 if _shown_once(l, b, o, 0) else b[o + HdFeed.Batch.WRAP_S]
+		var wrap_t := 0 if _shown_once(l, b, o, 1) else b[o + HdFeed.Batch.WRAP_T]
+		var name := [key, kind, wrap_s, wrap_t, b[o + HdFeed.Batch.LIT], b[o + HdFeed.Batch.DEPTH_EQUAL], order]
 		if _materials.has(name): return _materials[name]
 		var m := ShaderMaterial.new()
 		m.shader = MAP_SHADERS[kind]
@@ -85,6 +87,15 @@ class Pieces extends HdPieces:
 		m.render_priority = order
 		if key == 0 or _pictures.has(key): _materials[name] = m
 		return m
+
+	## A cut-out picture that repeats, but is shown just once on this piece, along axis 0 or 1. Smoothed, its lower edge would come out
+	## above the upper one as a thin line in the air.
+	static func _shown_once(l: Dictionary, b: PackedInt32Array, o: int, axis: int) -> bool:
+		if b[o + HdFeed.Batch.KIND] != Kind.CUTOUT or b[o + HdFeed.Batch.WRAP_S + axis] != 1: return false
+		for v in b[o + HdFeed.Batch.VERTICES]:
+			var at: float = l.d3_look.decode_float(b[o + HdFeed.Batch.LOOK] + v * 24 + 4 + axis * 4)
+			if at < -0.001 or at > 1.001: return false
+		return true
 
 	## One piece of the game's list. Nearly everything on the map is the same in every step: it is compared, not sent again.
 	class Slot extends RefCounted:

@@ -13,7 +13,8 @@ void fragment() {
 	if (dot(n, VIEW) < 0.0) n = -n;
 #endif
 	vec3 up = (INV_VIEW_MATRIX * vec4(n, 0.0)).xyz;
-	vec2 p = abs(up.y) > 0.5 ? at.xz : vec2(at.x + at.z, at.y);
+	// Not 0.5: many flat trees of the maps lean by just 30 degrees and flickered between both. No face of a map is near 0.64
+	vec2 p = abs(up.y) > 0.64 ? at.xz : vec2(at.x + at.z, at.y);
 	// what the game paints black is the bottom of a pit: dark earth instead
 	float black = (1.0 - smoothstep(0.0, 0.03, dot(c, vec3(0.34)))) * (1.0 - lit);
 	c = mix(c, vec3(0.050, 0.030, 0.020) * (0.4 + 1.6 * texture(noise, at.xz / 34.0).g), black);

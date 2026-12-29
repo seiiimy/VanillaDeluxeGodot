@@ -69,6 +69,7 @@ func _ready() -> void:
 	test_words_of_the_ds()
 	test_what_mega_mario_leaves()
 	test_dots_of_the_ds()
+	test_map_pictures_shown_once()
 	test_blocks_under_run_ahead()
 	test_corrections()
 	test_fire_clothes()
@@ -288,6 +289,24 @@ func test_dots_of_the_ds() -> void:
 	CoreOptions._values.dots = 1; check(CoreOptions.dots(), "what the player chose counts in every style")
 	CoreOptions._values.dots = 0; CoreOptions._values.deluxe_style = "clean"; check(not CoreOptions.dots(), "in both directions")
 	CoreOptions._values = was
+
+
+## A picture that is shown once must not repeat at its edge, one that goes on must.
+func test_map_pictures_shown_once() -> void:
+	var b := PackedInt32Array()
+	b.resize(HdFeed.Batch.SIZE)
+	b[HdFeed.Batch.VERTICES] = 2
+	b[HdFeed.Batch.KIND] = HdPieces.Kind.CUTOUT
+	b[HdFeed.Batch.WRAP_S] = 1
+	b[HdFeed.Batch.WRAP_T] = 1
+	var look := PackedByteArray()
+	look.resize(48)
+	look.encode_float(24 + 4, 2.0)       # second corner: twice from left to right, once from top to bottom
+	look.encode_float(24 + 8, 1.0)
+	check(not HdMap.Pieces._shown_once({"d3_look": look}, b, 0, 0), "a row of trees goes on")
+	check(HdMap.Pieces._shown_once({"d3_look": look}, b, 0, 1), "but not above itself")
+	b[HdFeed.Batch.WRAP_T] = 2
+	check(not HdMap.Pieces._shown_once({"d3_look": look}, b, 0, 1), "a mirrored picture stays mirrored")
 
 
 ## Run-ahead shows a step again with other content, or leaves steps out. The scenery must always end up with the blocks the
