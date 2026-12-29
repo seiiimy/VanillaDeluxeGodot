@@ -32,6 +32,10 @@ vec4 smooth_picture(vec2 uv) {  // a smooth curve through the texels
 		float w = ((i & 1) == 0 ? g0.x : g1.x) * (i < 2 ? g0.y : g1.y);
 		sum += w * textureGrad(picture, vec2(wrap_one(q.x, wrap.x, edge.x), wrap_one(q.y, wrap.y, edge.y)), dx, dy);
 	}
+	// The curve is soft: put back what it took from the edges, measured against the next smaller copy of the picture
+	vec4 wide = textureGrad(picture, vec2(wrap_one(uv.x, wrap.x, edge.x * 2.0), wrap_one(uv.y, wrap.y, edge.y * 2.0)), max(abs(dx), vec2(2.0 / size.x, 0.0)), max(abs(dy), vec2(0.0, 2.0 / size.y)));
+	const vec3 GREY = vec3(0.3, 0.6, 0.1);     // only light and dark: single colours would get coloured edges
+	sum.rgb *= clamp(1.0 + 1.2 * (1.0 - dot(wide.rgb, GREY) / max(dot(sum.rgb, GREY), 0.01)), 0.6, 1.4);
 	return sum;
 }
 
