@@ -167,11 +167,6 @@ Knitted Wool or Papercraft, only work as a whole.
 The code finds your friend through the public address book of file sharing programs, as an encrypted note. The game itself runs from PC to PC.
 Where a network blocks that, take **Long Invitation** in place of Room Code. More in the [full guide](docs/PLAYING.md).
 
-## How exact is it?
-All 80 levels were played from start to goal by test programs and compared with the DS, turn by turn. Classic graphics and sound were compared
-with the DS, too. Not tried yet: a match between two real homes, and real controllers of every kind. The full list, also of what is
-open: [docs/STATUS.md](docs/STATUS.md).
-
 > **No game files are included.** You need your own legally obtained copy of the game. The ROM is read when you play, and nothing extracted
 > from it is stored here, apart from the screenshots on this page. This is an unofficial fan project, not affiliated with or endorsed by Nintendo.
 
