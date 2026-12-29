@@ -35,7 +35,8 @@ const SAND_ROCK := [["d0cbb8", "d8bc68"], ["4c9a2c", "58a828"]]      # the oases
 const RED_EARTH := [["7d5526", "a8502b"], ["e6d3a3", "f4c08a"]]
 const STONE := [["8a4a1c", "a3a7c2"], ["f0d98a", "c3d0c6"]]
 const RUIN := [["9aa32a", "9a7cc8"], ["62a01e", "9274c0"], ["1f7a45", "bfa862"], ["c9d2bb", "dccd96"]]
-const PAINT := {"toride": PURPLE, "toride_boss": PURPLE, "yakata": STONE, "yakata2": STONE, "yakata_boss": [["8a4a1c", "5fa488"], ["f0d98a", "d6d49a"]], "sabaku": RED_EARTH, "sabaku2": RED_EARTH, "kaigan3": SAND_ROCK, "sabaku_boss": RUIN, "kazan": [["a8a27a", "6f5c4c"], ["4f8f80", "3f3532"]], "dokansoto": [["8a4a1c", "b08c30"], ["f0d98a", "e6cf6a"]]}
+const MEADOW := [["47c41a", "54e01c"], ["bda26a", "e89c44"], ["6b5058", "8a5236"]]      # the light grass and the orange earth of World 1
+const PAINT := {"nohara": MEADOW, "toride": PURPLE, "toride_boss": PURPLE, "yakata": STONE, "yakata2": STONE, "yakata_boss": [["8a4a1c", "5fa488"], ["f0d98a", "d6d49a"]], "sabaku": RED_EARTH, "sabaku2": RED_EARTH, "kaigan3": SAND_ROCK, "sabaku_boss": RUIN, "kazan": [["a8a27a", "6f5c4c"], ["4f8f80", "3f3532"]], "dokansoto": [["8a4a1c", "b08c30"], ["f0d98a", "e6cf6a"]]}
 const HALL := [["47423b", "2b3a86"], ["8a2a12", "26337a"], ["d8d2cc", "7d92d8"]]
 const DAY := [["1c56a8", "58b0e8"], ["6a78a4", "d4ecf8"], ["4a2a5e", "63aebd"]]      # the forest of World 5 lies in the sun
 const ROCKS := [["8d97a3", "a8967f"], ["4f9be0", "2fa597"]]
@@ -155,6 +156,7 @@ func _open_distance(files: String) -> void:
 	for word in places(course):
 		if word.begins_with("back_"): n = DISTANCE.get(word.trim_prefix("back_"), "")
 	if n == "": n = DISTANCE.get(course.tileset, "")
+	if _round_stones(): n = ""
 	if n == "": return
 	if course.back == 52: n = "Sabaku"
 	if course.back == 8: n = DISTANCE.nohara_W1_1
@@ -222,7 +224,13 @@ func _shapes() -> HdShapes:
 	return s
 
 
-## Its wall stands still behind the ledges and has the bricks of the DS, 16 x 8: it went along at half the speed and they were twice as large
+## Small caves have round blue stones on black behind them on the DS (1-1). The Wii U game has upright slabs there, so they keep the shared stones, without the lamp
+func _round_stones() -> bool:
+	var all := places(course)
+	return "back_chika3" in all or course.tileset == "chika3" and not all.any(func(n: String) -> bool: return n.begins_with("back_"))
+
+
+## The sewer of 2-3: its wall stands still behind the ledges and has the bricks of the DS, 16 x 8: it went along at half the speed and they were twice as large
 func theme(style: String) -> HdTheme:
 	var t := super.theme(style)
 	if course.tileset == "dokannaka":
@@ -230,6 +238,8 @@ func theme(style: String) -> HdTheme:
 			layer.factor = 1.0; layer.rise = 1.0
 			for item: Dictionary in layer.items:
 				if item.shape == "block_wall": item.merge({"seed": 7, "wide": [16, 16], "high": [8, 8], "depth": 1.4}, true)
+	if _round_stones():
+		for layer: Dictionary in t.list("background"): layer.items = layer.items.filter(func(i: Dictionary) -> bool: return not i.shape in ["light", "glow", "lantern", "lamp"])
 	return t
 
 
@@ -426,7 +436,7 @@ static func flat(t: Texture2D, paint := []) -> ShaderMaterial:
 	if not _flat.has(name):
 		if _shader == null:
 			_shader = Shader.new()
-			_shader.code = "shader_type spatial;\nrender_mode unshaded, cull_back, shadows_disabled, depth_draw_opaque;\nuniform sampler2D sheet : source_color, filter_linear, repeat_disable;\n" + Paint.CODE + "void fragment() {\n	vec4 c = texture(sheet, UV);\n	ALBEDO = repaint(c.rgb);\n	ALPHA = c.a;\n	ALPHA_SCISSOR_THRESHOLD = 0.5;\n	ALPHA_ANTIALIASING_EDGE = 0.4;\n	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(sheet, 0));\n}"
+			_shader.code = "shader_type spatial;\nrender_mode unshaded, cull_back, shadows_disabled, depth_draw_opaque;\nuniform sampler2D sheet : source_color, filter_linear, repeat_disable;\n" + Paint.CODE + "void fragment() {\n	vec4 c = texture(sheet, UV);\n	ALBEDO = min(repaint(c.rgb), vec3(1.0));\n	ALPHA = c.a;\n	ALPHA_SCISSOR_THRESHOLD = 0.5;\n	ALPHA_ANTIALIASING_EDGE = 0.4;\n	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(sheet, 0));\n}"
 		var m := ShaderMaterial.new()
 		m.shader = _shader
 		m.set_shader_parameter("sheet", t)
