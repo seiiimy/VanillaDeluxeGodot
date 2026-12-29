@@ -83,9 +83,9 @@ func _get_ready(kind: String) -> void:
 	if _spare.has(kind):
 		_spare[kind][1] += 1
 		return
-	if not library.is_ready(kind): return
+	if not library.is_ready(kind) or library.source_of(kind) != "wiiu": return      # ice out of other files: ours. Asked before one is made, else there were two more in every step
 	var c = library.character(kind)
-	if c == null or c.model.data.source != "wiiu": return
+	if c == null: return
 	_dress(c)
 	c.position = library.BEHIND
 	add_child(c)
@@ -125,7 +125,7 @@ func _dress(c: Node3D) -> void:
 
 # The block breaks: its pieces fly apart and fall.
 func _break(block: Node3D) -> void:
-	if not block.has_meta("wide") or not library.is_ready(SHARDS[0]): return
+	if not block.has_meta("wide") or SHARDS.any(func(n: String) -> bool: return not library.is_ready(n) or library.source_of(n) != "wiiu"): return
 	var tall: float = block.get_meta("tall"); var wide: float = block.get_meta("wide")
 	for i in PIECES:
 		var c = library.character(SHARDS[i % SHARDS.size()])

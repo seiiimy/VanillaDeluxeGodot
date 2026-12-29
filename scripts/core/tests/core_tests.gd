@@ -72,6 +72,7 @@ func _ready() -> void:
 	test_corrections()
 	test_fire_clothes()
 	test_walk()
+	test_ice_of_other_files()
 	test_slabs()
 	test_rooms_turned_over()
 	test_view()
@@ -1148,6 +1149,38 @@ func test_fire_clothes() -> void:
 
 
 ## The castles of World 8 have rooms that a ? switch turns over: the copies are found, and in no other level.
+## Ice that does not come out of the Wii U files is ours: no figure may be made for it, step after step (black and missing figures in 1.0.94).
+class FakeIce extends RefCounted:
+	var made := 0
+	func available(_source: String) -> bool: return true
+	func prepare(_key: String) -> void: pass
+	func is_ready(_key: String) -> bool: return true
+	func source_of(_key: String) -> String: return "wii"
+	func character(_key: String) -> Node3D:
+		made += 1
+		return null
+
+class FakeIceFeed extends RefCounted:
+	var lists := {"deluxe": PackedInt32Array([2, 7, 100]), "state": PackedInt32Array([1]), "w_object": PackedInt32Array()}
+
+func test_ice_of_other_files() -> void:
+	var ice = load("res://scripts/core/hd/wii/frozen.gd").new()
+	var from := FakeIce.new()
+	var feed := FakeIceFeed.new()
+	feed.lists.w_object.resize(36); feed.lists.w_object[0] = 7; feed.lists.w_object[1] = 0x53
+	ice.library = from
+	add_child(ice)
+	for i in 30:
+		feed.lists.state[0] = i
+		ice.step(feed)
+	check(from.made == 0 and ice.get_child_count() == 1, "ice: %d figures made for nothing, %d things" % [from.made, ice.get_child_count()])
+	feed.lists.deluxe = PackedInt32Array()
+	ice.step(feed)
+	check(from.made == 0, "it breaks without pieces")
+	ice.free()
+	check(int(ProjectSettings.get_setting("rendering/limits/global_shader_variables/buffer_size")) >= 262144, "room for 16384 things with values of their own")
+
+
 func test_rooms_turned_over() -> void:
 	if not RomStore.is_ready() and OS.get_environment("VD_ROM") != "": RomStore.load_rom_path(OS.get_environment("VD_ROM"))
 	if not RomStore.is_ready(): return
