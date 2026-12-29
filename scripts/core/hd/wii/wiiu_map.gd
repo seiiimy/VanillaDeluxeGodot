@@ -163,6 +163,7 @@ static func build(files: String, number: int, spots: Array) -> Dictionary:
 	_scatter(node, pack, table, ground, spots, shade)
 	Cannon.add(marks, K)
 	Sign.add(marks, K)
+	_add_arrow(marks)
 	for n: String in marks.things: thing(marks, n, pack.light)      # all that may appear later is made now, not while the game runs
 	for t: Array in ground.things: _put(node, marks, Cannon.NAME if t[0] == "cannon" else t[0], t[1] + Vector3(0, Ground.LIFT, -BEHIND.get(t[0], 0.0)), K, pack.light)
 	var states := PackedByteArray()
@@ -174,21 +175,36 @@ static func build(files: String, number: int, spots: Array) -> Dictionary:
 	for i in table.layers.size():
 		var l: Dictionary = table.layers[i]
 		if ground.tops[i][1].is_empty(): continue
-		var top := _picture(pack, l.top[0])
+		var top := _picture(pack if l.top.size() < 3 else Pack.open(files, l.top[2]), l.top[0])
+		var bright: Color = l.get("bright", table.bright)
 		_add(node, _mesh({Mesh.ARRAY_VERTEX: ground.tops[i][0], Mesh.ARRAY_INDEX: ground.tops[i][1]}), _material("ground", pack.light, {"top": top, "wide": l.top[1], "path": _picture(pack, table.path + "_alb"),
-			"line": _picture(pack, table.path + "_spm"), "map": map, "number": map, "state": state_picture, "shade": dark, "from": from, "size": size, "bright": _rgb(table.bright), "closed": table.closed,
-			"edge": _rgb(table.edge), "dark": _rgb(table.dark), "with_paths": 1.0 if l.above < 10.0 else 0.0, "mirror": 1.0 if table.has("mirror") else 0.0, "tiles": 1.0 if table.path == "RouteRainbow" else 0.0}))
+			"line": _picture(pack, table.path + "_spm"), "map": map, "number": map, "state": state_picture, "shade": dark, "from": from, "size": size, "bright": _rgb(bright), "way": _rgb(table.get("way", table.bright)), "closed": table.closed,
+			"edge": _rgb(table.edge), "dark": _rgb(table.dark), "with_paths": 1.0 if l.above < 10.0 else 0.0, "rows": l.get("rows", 1.0), "mirror": 1.0 if table.has("mirror") else 0.0, "tiles": 1.0 if table.path == "RouteRainbow" else 0.0}))
 		var c: Array = ground.cliffs[i]
-		if c[3].size(): _add(node, _mesh({Mesh.ARRAY_VERTEX: c[0], Mesh.ARRAY_NORMAL: c[1], Mesh.ARRAY_TEX_UV: c[2], Mesh.ARRAY_INDEX: c[3]}), _material("wall", pack.light, {"wall": _picture(pack, l.wall[0]),
+		if c[3].size(): _add(node, _mesh({Mesh.ARRAY_VERTEX: c[0], Mesh.ARRAY_NORMAL: c[1], Mesh.ARRAY_TEX_UV: c[2], Mesh.ARRAY_INDEX: c[3]}), _material("wall", pack.light, {"wall": _picture(pack if l.wall.size() < 4 else Pack.open(files, l.wall[3]), l.wall[0]),
 			"wide": Vector2(l.wall[1], l.wall[2]), "deep": l.y + Ground.LIFT - l.low, "mist": 1.0 if table.sea[0] == 4 and i == 0 else 0.0, "below": _rgb(table.sea[2])}))
 		var r: Array = ground.rims[i]
 		if r[3].size(): _add(node, _mesh({Mesh.ARRAY_VERTEX: r[0], Mesh.ARRAY_NORMAL: r[1], Mesh.ARRAY_COLOR: r[2], Mesh.ARRAY_INDEX: r[3]}), _material("rim", pack.light, {"top": top, "wide": l.top[1],
-			"bright": _rgb(table.bright), "deep": _rgb((table.dark as Color).lerp(Color.WHITE, 0.35))}))
+			"bright": _rgb(bright), "deep": _rgb((table.dark as Color).lerp(Color.WHITE, 0.35))}))
 	var sea := PlaneMesh.new()
 	sea.size = Vector2(5200, 1700)
 	_add(node, sea, _material("sea", pack.light, {"kind": table.sea[0], "deep": _rgb(table.sea[2]), "light": _rgb(table.sea[3]), "shore": shore, "cells": _picture(marks, "Water_alb"), "from": from,
 		"size": size})).position = Vector3(0, table.sea[1], -200)
 	return {"number": number, "node": node, "states": states, "state_picture": state_picture, "paths": ground.paths}
+
+
+## Where a world begins the DS has a dark button with an arrow on it. The Wii U game has none, so it is laid on its button here.
+static func _add_arrow(marks: Dictionary) -> void:
+	if marks.things.has("arrow_own"): return
+	var disc: Dictionary = marks.things.mark[0]
+	var up := -INF; var wide := 0.0
+	for v: Vector3 in disc.pos: up = maxf(up, v.y); wide = maxf(wide, absf(v.x))
+	var p := disc.duplicate(true)
+	for k in ["pos", "nrm", "uv", "col", "bake", "idx"]: p[k] = p[k].slice(0, 0)
+	for q: Vector2 in [Vector2(-0.60, -0.17), Vector2(0.06, -0.17), Vector2(0.06, 0.17), Vector2(-0.60, 0.17), Vector2(0.06, -0.52), Vector2(0.66, 0.0), Vector2(0.06, 0.52)]:
+		p.pos.append(Vector3(q.x * wide, up + 0.8, q.y * wide)); p.nrm.append(Vector3.UP); p.uv.append(Vector2.ZERO); p.col.append(Color.WHITE); p.bake.append(Vector2.ZERO)
+	p.idx = PackedInt32Array([0, 1, 2, 0, 2, 3, 4, 5, 6])
+	marks.things.arrow_own = [p]
 
 
 static func _rgb(c: Color) -> Vector3: return Vector3(c.r, c.g, c.b)
@@ -263,6 +279,16 @@ static func _scatter(node: Node3D, pack: Dictionary, table: Dictionary, ground: 
 	keep.append_array(ground.buildings)
 	var taken: Array[Vector3] = []        # x, z, radius
 	var places := {}                      # thing -> transforms
+	for t: Array in ground.plants:                                  # first those that the DS map has, each in its own place
+		var n: String = table.get("plants", {}).get(t[0], "")
+		if not pack.things.has(n): continue
+		var box: Vector3 = thing(pack, n, pack.light).size
+		var size: float = maxf(t[2], 12.0) / box.y
+		var p: Vector2 = t[1]; var half := box.x * 0.5 * size
+		taken.append(Vector3(p.x, p.y, half * 0.8))
+		keep.append(Rect2(p.x - half, p.y - t[2] * 0.8, half * 2.0, t[2] * 0.8))
+		places.get_or_add(n, []).append(Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(p.x, maxf(ground.height(p), table.layers[0].y), p.y)))
+		_cast(shade, p, half * 0.8, 10.0, pack.light.to)
 	for over_sea: bool in [false, true]:
 		for row: Array in table.sea_things if over_sea else table.things:
 			var names: Array = row[0].filter(func(n: String) -> bool: return pack.things.has(n))
@@ -372,8 +398,15 @@ func step(feed: HdFeed) -> void:
 		node.position = Vector3(f[i * 24 + 9], snappedf(f[i * 24 + 10], 16.0), f[i * 24 + 11])      # low land lies at -16, the DS has its marks at -17
 		var size := Vector3(f[i * 24], f[i * 24 + 1], f[i * 24 + 2]).length()
 		node.scale = Vector3.ONE * (maxf(size, 0.001) if absf(size - 1.0) > 0.01 else 1.0)
-		if n == "point" and Vector2(node.position.x, node.position.z).distance_to(_info.paths[0][1][0]) < 4.0: node.visible = false      # where a world begins the Wii U game has no mark, only the round end of the path
-		if n == "point" and looks.has(i):
+		if n == "point" and Vector2(node.position.x, node.position.z).distance_to(_info.paths[0][1][0]) < 4.0:      # where a world begins: the dark button with the arrow
+			if node.get_meta("kind", "") != "start":
+				node.set_meta("kind", "start")
+				var marks := Pack.open(_files, "marks")
+				var arrow := _add(node, thing(marks, "arrow_own", Pack.open(_files, "w%d" % shown).light).parts[0][0], (node.get_child(0) as MeshInstance3D).material_override)
+				arrow.transform = (node.get_child(0) as Node3D).transform
+				arrow.set_instance_shader_parameter("colour", Color(0.95, 0.34, 0.09))
+				(node.get_child(0) as GeometryInstance3D).set_instance_shader_parameter("colour", COLOURS.closed)
+		elif n == "point" and looks.has(i):
 			var kind := _kind_of(looks[i])
 			if kind != "" and node.get_meta("kind", "") != kind:
 				node.set_meta("kind", kind)

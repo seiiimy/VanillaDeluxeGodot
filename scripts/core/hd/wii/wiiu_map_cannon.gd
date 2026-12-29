@@ -9,7 +9,7 @@ enum { BLACK, GOLD, HOLE, PLATE, SIDE }
 const SHINE := 32                 # steps from the plain colour to the light on it
 const ROUND := 28
 const HIGH := 17.0                # middle of the barrel above the ground, in DS pixels
-const LEANS := 0.80               # up and to the right, where the later worlds are
+const LEANS := PI - 0.80          # up and to the left, as on the DS
 ## Along the barrel: [place, radius, colour], the same place twice = an edge
 const BARREL := [[-11.0, 0.0, BLACK], [-10.6, 3.2, BLACK], [-9.0, 6.6, BLACK], [-6.2, 9.2, BLACK], [-2.5, 10.6, BLACK], [1.5, 10.8, BLACK], [6.0, 10.0, BLACK], [9.5, 9.4, BLACK],
 	[9.5, 9.4, GOLD], [9.7, 11.2, GOLD], [10.6, 12.2, GOLD], [13.4, 12.4, GOLD], [14.6, 11.6, GOLD], [14.8, 9.4, GOLD], [14.6, 8.4, HOLE], [6.0, 7.8, HOLE], [5.0, 0.0, HOLE]]
@@ -55,7 +55,7 @@ static func _barrel(p: Dictionary) -> void:
 		for k in ROUND + 1:
 			var a := TAU * k / ROUND
 			var side := Vector3(0, cos(a), sin(a))
-			row.append(_point(p, turn * (Vector3(b[0], 0, 0) + side * b[1]) + Vector3(-1.0, HIGH, 0), turn * (Vector3(out.x, 0, 0) + side * out.y), b[2]))
+			row.append(_point(p, turn * (Vector3(b[0], 0, 0) + side * b[1]) + Vector3(1.0, HIGH, 0), turn * (Vector3(out.x, 0, 0) + side * out.y), b[2]))
 		rows.append(row)
 	for i in rows.size() - 1:
 		if BARREL[i][2] != BARREL[i + 1][2] and BARREL[i][0] == BARREL[i + 1][0]: continue
@@ -70,7 +70,7 @@ static func _cheek(p: Dictionary, z: float) -> void:
 	var line := PackedVector2Array([Vector2(-11, 2), Vector2(11, 2)])
 	for k in 13:
 		var a := PI * k / 12.0
-		line.append(Vector2(cos(a) * 6.0 - 1.0, HIGH + sin(a) * 6.0))
+		line.append(Vector2(cos(a) * 6.0 + 1.0, HIGH + sin(a) * 6.0))
 	for s: float in [-1.0, 1.0]:
 		var middle := _point(p, Vector3(0, 9, z + s * 1.6), Vector3(0, 0.25, s), GOLD)
 		var ring := []

@@ -13,7 +13,9 @@ uniform vec2 from;
 uniform vec2 size;
 uniform float wide = 150.0;
 uniform vec3 bright = vec3(1.0);
+uniform vec3 way = vec3(1.0);          // the same for the paths
 uniform float mirror = 0.0;
+uniform float rows = 1.0;              // so much of the picture is used, from its top on: the sand is pale there and orange below
 uniform float closed = 0.25;
 uniform vec3 edge = vec3(0.6, 1.0, 0.75);
 uniform vec3 dark = vec3(0.35, 0.55, 0.5);
@@ -26,7 +28,8 @@ void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec2 uv = (at.xz - from) / size;
 	vec2 on_top = at.xz / wide;
-	vec3 c = textureGrad(top, mirror > 0.5 ? (1.0 - abs(mod(on_top, 2.0) - 1.0)) * 0.99 + 0.005 : on_top, dFdx(on_top), dFdy(on_top)).rgb;
+	vec2 turned = (1.0 - abs(mod(on_top, 2.0) - 1.0)) * 0.99 + 0.005;
+	vec3 c = rows < 1.0 ? textureGrad(top, turned * vec2(1.0, rows), dFdx(on_top) * vec2(1.0, rows), dFdy(on_top) * vec2(1.0, rows)).rgb * bright : textureGrad(top, mirror > 0.5 ? (1.0 - abs(mod(on_top, 2.0) - 1.0)) * 0.99 + 0.005 : on_top, dFdx(on_top), dFdy(on_top)).rgb * bright;
 	vec4 m = textureLod(map, uv, 0.0);
 	float d = m.r * 16.0;
 	float dot_size = max(length(dFdx(at.xz)), length(dFdy(at.xz)));
@@ -36,20 +39,21 @@ void fragment() {
 		float lod = clamp(log2(dot_size * 2.8), 0.0, 3.0);
 		if (tiles > 0.5) {
 			float step_at = fract(p.x * 7.0);
-			vec3 colour = textureLod(path, vec2(0.5, (floor(p.x * 7.0) + 0.5) / 14.0), 0.0).rgb;
+			vec3 colour = textureLod(path, vec2(0.5, (floor(p.x * 7.0) + 0.5) / 14.0), 0.0).rgb * way;
 			float on = smoothstep(0.08, 0.13, step_at) * smoothstep(0.92, 0.87, step_at) * smoothstep(8.2, 7.6, d);
 			c = mix(c, mix(mix(colour, vec3(0.75), 0.55), colour, open), on * mix(0.6, 1.0, open));
 		} else {
 		vec4 t = textureLod(path, p, lod);
 		vec4 inside = textureLod(path, vec2(at.x / 46.0, 0.845 + 0.06 * abs(fract(at.z / 13.0) * 2.0 - 1.0)), lod);      // in the middle the place along a path is not steady
 		t = mix(t, inside, smoothstep(5.0, 2.5, d));
+		t.rgb *= way;
 		float l = textureLod(line, p, lod).r;
 		float a = t.a * (1.0 - smoothstep(11.5, 13.0, d));
 		float rim = smoothstep(0.25, 0.6, l) * step(4.5, d);
-		vec3 there = mix(t.rgb, mix(c, t.rgb, 0.5) * 0.8 + edge * 0.28, rim);
+		vec3 there = mix(t.rgb, mix(c, t.rgb, 0.5) * 0.8 + edge * way * 0.28, rim);
 		c = mix(c, there, a * mix(mix(closed, 0.85, rim), 1.0, open));
 		}
 	}
 	c *= mix(dark, vec3(1.0), textureLod(shade, uv, 0.0).r);
-	ALBEDO = to_engine(c * sunlight(vec3(0.0, 1.0, 0.0)) * bright);
+	ALBEDO = to_engine(c * sunlight(vec3(0.0, 1.0, 0.0)));
 }

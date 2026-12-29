@@ -7,27 +7,29 @@ extends RefCounted
 ## sea      what lies below: [kind, height, colour, second colour]
 ## things   [names, how many tries, room around it, size, from z, to z, sink]. They only stand where they hide no path, mark or house
 ## mirror   every second picture of the ground is turned round, dim: brightness of the things
-## bright   the ground compared with its picture, measured against the running Wii U game
+## bright   the ground compared with its picture, measured against the running Wii U game, then towards the colours of the DS map. A layer can have its own.
+##          rows: only so much of its picture from the top on
+## plants   what stands where the DS has its large mushrooms or palms ("tree") and its bushes ("bush"): a name. way: like bright, for the paths
 
 const SCALE := 0.36              # DS pixels for one unit of the Wii U map: marks and paths have the same size in both then
 
 const WORLDS := [
 	{"layers": [{"above": -8.0, "y": 0.0, "low": -46.0, "top": ["Grass_alb", 150.0], "wall": ["Gake_alb", 40.0, 46.0], "rim": "grass"},
 			{"above": 18.0, "y": 26.0, "low": 0.0, "top": ["Grass_alb", 150.0], "wall": ["Gake_alb", 40.0, 46.0], "rim": "grass"}],
-		"path": "RouteW1", "closed": 0.25, "sea": [0, -40.0, Color("#1a30d0"), Color("#5a7cf6")], "bright": Color(1.08, 1.09, 1.09), "edge": Color("#9affc0"), "dark": Color("#176048"),
-		"things": [[["big_tree"], 6, 74.0, 0.62, -250, -128, 0], [["rocks"], 14, 46.0, 0.9, -230, -92, 34], [["rocks_side"], 10, 46.0, 0.8, -230, 120, 58], [["tree"], 120, 33.0, 0.85, -262, -96, 0], [["mushroom"], 18, 40.0, 0.34, -110, 130, 0], [["tree"], 12, 32.0, 0.72, -60, 130, 0],
+		"path": "RouteW1", "closed": 0.25, "sea": [0, -40.0, Color("#1a30d0"), Color("#5a7cf6")], "bright": Color(1.75, 1.40, 0.86), "edge": Color("#d4ff9a"), "dark": Color("#3f7a2e"), "way": Color(1.08, 1.0, 0.95), "plants": {"tree": "mushroom", "bush": "bush"},
+		"things": [[["big_tree"], 6, 74.0, 0.62, -250, -128, 0], [["rocks"], 14, 46.0, 0.9, -230, -92, 34], [["rocks_side"], 10, 46.0, 0.8, -230, 120, 58], [["tree"], 120, 33.0, 0.85, -262, -96, 0], [["tree"], 12, 32.0, 0.72, -60, 130, 0],
 			[["pipe_red"], 3, 24.0, 0.8, -60, 110, 0], [["pipe_yellow"], 4, 18.0, 0.8, -60, 110, 0], [["pipe_green"], 4, 18.0, 0.8, -60, 110, 0], [["pipe_blue"], 4, 18.0, 0.8, -60, 110, 0],
 			[["bush", "bush_b"], 60, 20.0, 0.8, 40, 130, 0], [["bush", "bush_b"], 60, 20.0, 0.85, -140, -60, 0], [["kusa"], 170, 26.0, 0.8, -240, 130, 0], [["flower_a", "flower_b", "flower_c", "flower_d", "flower_e", "flower_f"], 420, 11.0, 0.92, -140, 130, 0]],
 		"sea_things": [[["mushroom"], 10, 60.0, 0.8, 60, 200, 0]]},
 	{"layers": [{"above": -8.0, "y": 0.0, "low": -44.0, "top": ["Sand_alb", 230.0], "wall": ["SandWall_alb", 44.0, 40.0], "rim": "sand"},
 			{"above": 18.0, "y": 25.0, "low": 0.0, "top": ["Sand_alb", 230.0], "wall": ["SandWall_alb", 44.0, 40.0], "rim": "sand"}],
-		"mirror": true, "path": "RouteW2", "closed": 0.45, "sea": [1, -38.0, Color("#f6c23c"), Color("#fff0a0")], "bright": Color(0.93, 0.77, 0.66), "edge": Color("#fff2b0"), "dark": Color("#c87018"),
-		"things": [[["mesa_big"], 6, 90.0, 0.8, -262, -130, 0], [["mesa"], 14, 56.0, 0.9, -262, -100, 0], [["moai"], 12, 46.0, 0.7, -230, 110, 0], [["mesa"], 40, 26.0, 0.8, -250, 130, 0], [["palm"], 110, 26.0, 0.9, -230, 130, 0], [["palm_small"], 110, 22.0, 0.9, -230, 130, 0],
+		"mirror": true, "path": "RouteW2", "closed": 0.45, "sea": [1, -38.0, Color("#f6c23c"), Color("#fff0a0")], "bright": Color(0.93, 0.77, 0.66), "edge": Color("#fff2b0"), "dark": Color("#c87018"), "plants": {"tree": "palm"},
+		"things": [[["mesa_big"], 6, 90.0, 0.8, -262, -130, 0], [["mesa"], 14, 56.0, 0.9, -262, -100, 0], [["moai"], 12, 46.0, 0.7, -230, 110, 0], [["mesa"], 40, 26.0, 0.8, -250, 130, 0], [["palm"], 40, 26.0, 0.9, -230, 130, 0], [["palm_small"], 110, 22.0, 0.9, -230, 130, 0],
 			[["kohaku"], 160, 15.0, 0.85, -200, 130, 0]],
 		"sea_things": [[["mesa"], 12, 80.0, 0.7, 60, 200, 0]]},
-	{"layers": [{"above": -16.9, "y": -16.0, "low": -44.0, "top": ["IwaYuka_alb", 120.0], "wall": ["IwaKabe_alb", 60.0, 60.0], "rim": ""},
+	{"layers": [{"above": -16.9, "y": -16.0, "low": -44.0, "top": ["Sand_alb", 230.0, "w1"], "wall": ["SandWall_alb", 44.0, 40.0, "w1"], "rim": "", "bright": Color(0.95, 0.96, 1.18), "rows": 0.34},
 			{"above": -8.0, "y": 0.0, "low": -44.0, "top": ["Grass_alb", 130.0], "wall": ["KaiganWall_alb", 60.0, 46.0], "rim": "grass"}],
-		"path": "RouteW3", "closed": 0.5, "sea": [0, -24.0, Color("#1a4af2"), Color("#5c9cff")], "bright": Color(1.0, 1.0, 1.0), "edge": Color("#fffbe0"), "dark": Color("#2a7040"),
+		"path": "RouteW3", "closed": 0.5, "sea": [0, -24.0, Color("#12788c"), Color("#5cd0c8")], "bright": Color(1.0, 1.0, 1.0), "edge": Color("#fffbe0"), "dark": Color("#2a7040"), "plants": {"tree": "palm"},
 		"things": [[["palm"], 200, 22.0, 0.85, -262, 130, 0]],
 		"sea_things": [[["arch"], 6, 120.0, 0.7, -262, -120, 36], [["rock", "rock_wide"], 40, 44.0, 0.8, -262, 210, 40], [["rock_low"], 40, 34.0, 0.9, -262, 210, 36], [["coral_red", "coral_blue"], 60, 26.0, 0.8, -250, 210, 28],
 			[["coral_orange", "coral_pink", "coral_purple"], 70, 24.0, 0.8, -250, 210, 30], [["coral_corn"], 40, 22.0, 0.8, -250, 210, 30], [["moss"], 60, 26.0, 0.7, -250, 210, 34]]},

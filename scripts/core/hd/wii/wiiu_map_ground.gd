@@ -33,6 +33,7 @@ var map: Image
 var shore: Image
 var buildings: Array[Rect2] = []             # cannon and ghost houses belong to the DS ground: the place they need, see things
 var things := []                             # [name, Vector3]
+var plants := []                             # large mushrooms, palms and bushes of the DS map: ["tree" or "bush", place, height]
 var left := 0.0; var right := 0.0            # where the DS map ends
 
 
@@ -56,6 +57,12 @@ func read(n: int) -> bool:
 			continue
 		if bone.begins_with("water") or bone == "barrel" or s.get("alpha", 1.0) < 1.0: continue
 		if not _building(s) and _flat_area(s.verts) >= 3000.0: _lay(s.verts)
+		if number == 0 and s.image != null and s.image.get_size() == Vector2i(128, 32): _find_plants([s], "bush")
+	var tree := Model.new()
+	tree.name_override = {"@alpha": 1, "@texmtx": 1}
+	var trees := RomStore.get_file("/map/w%d_tree.nsbmd" % (n + 1))
+	if not trees.is_empty() and tree.parse(trees):
+		_find_plants(tree.surfaces, "tree")
 	_go_on()
 	var a := Anim.new()
 	if not a.parse(RomStore.get_file("/map/w%d_move.nsbca" % (n + 1))): return false
@@ -69,6 +76,37 @@ func read(n: int) -> bool:
 			if line.is_empty() or line[-1].distance_to(q) > 3.0 or f == last: line.append(q)
 		if line.size() > 1: paths.append([name, line])
 	return not paths.is_empty()
+
+
+## Single plants are one or two upright pictures each, or a trunk and a crown. All of a world are one piece: what touches belongs together.
+func _find_plants(all: Array, kind: String) -> void:
+	var found: Array[AABB] = []
+	for s: Dictionary in all:
+		for t in range(0, s.verts.size() - 2, 3):
+			var u: float = (s.uvs[t].x + s.uvs[t + 1].x + s.uvs[t + 2].x) / 3.0
+			if kind == "bush" and fposmod(u, 1.0) < 0.5: continue      # the left half of this picture: fence and flowers
+			found.append(AABB(s.verts[t], Vector3.ZERO).expand(s.verts[t + 1]).expand(s.verts[t + 2]))
+	var again := true
+	while again:
+		again = false
+		var rest: Array[AABB] = []
+		for b in found:
+			var at := -1
+			for i in rest.size():
+				var a := rest[i].get_center(); var c := b.get_center()
+				if Vector2(a.x, a.z).distance_to(Vector2(c.x, c.z)) < 13.0 and rest[i].grow(1.5).intersects(b.grow(1.5)):
+					at = i
+					break
+			if at < 0: rest.append(b)
+			else:
+				rest[at] = rest[at].merge(b)
+				again = true
+		found = rest
+	for b in found:
+		if b.size.y < 14.0 or b.size.y > 90.0 or b.size.x > 70.0 or b.size.x < 6.0 or b.position.y > 34.0: continue
+		var p := Vector2(b.get_center().x, b.get_center().z + minf(b.size.z * 0.5, 6.0))
+		if plants.any(func(q: Array) -> bool: return (q[1] as Vector2).distance_to(p) < 9.0): continue
+		plants.append([kind, p, b.size.y])
 
 
 ## Cannon, ghost house and warp pipes are part of the DS ground: known by their pictures and sizes.
