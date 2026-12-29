@@ -462,7 +462,7 @@ const NEEDS := {
 	"Bowser": ["koopa_model", "koopa"],
 }
 ## Copied too when they are there, for later versions.
-const NICE := ["I_iceflower", "I_propeller", "I_musasabi", "P_rcha", "obj_dokan", "obj_block", "teresa", "paipo", "kuriboMini", "kuriboBig", "nokonokoBig", "bros_mega", "hanachan", "peach", "fire_cannon", "middle_flag", "goal_set", "KinopioMdl", "KinopioAnm", "ice", "ice_piece", "obj_chikuwa_block", "red_ring", "killer_houdai"]
+const NICE := ["I_iceflower", "I_propeller", "I_musasabi", "P_rcha", "obj_dokan", "obj_block", "teresa", "paipo", "kuriboMini", "kuriboBig", "nokonokoBig", "bros_mega", "hanachan", "peach", "fire_cannon", "middle_flag", "goal_set", "KinopioMdl", "KinopioAnm", "ice", "ice_piece", "obj_chikuwa_block", "red_ring", "killer_houdai", "block_tsuta", "lift_han_wood", "cobPeachCastle"]
 
 ## Suits of the Deluxe game mode, by ExtraPower (core/deluxe/deluxe.h): 2 propeller, 3 acorn. Same bones as the usual body.
 ## 1 (ice) is the usual body with the third set of colours. "name@2" is the model in that suit.

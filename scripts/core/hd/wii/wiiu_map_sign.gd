@@ -3,8 +3,8 @@ extends RefCounted
 ## its map: thick boards with round edges on a post, the Star Coin of that game on them, and a golden number.
 
 const NAME := "sign_own"
-const WIDE := 30.0; const HIGH := 17.5; const DEEP := 3.4      # as the one of the DS
-const LOW := 4.6                  # lower edge of the boards
+const WIDE := 30.0; const HIGH := 15.0; const DEEP := 3.4      # as the one of the DS
+const LOW := 9.0                  # lower edge of the boards
 const ROUND := 1.5
 const W := 192; const H := 128    # the picture: the front of the boards, below it plain wood for edges and post
 const FRONT := 112
@@ -20,7 +20,7 @@ static func add(pack: Dictionary, scale: float) -> void:
 	var p := {"cut": false, "soft": false, "cull": 0, "ref": 0.0, "pos": PackedVector3Array(), "nrm": PackedVector3Array(), "uv": PackedVector2Array(), "col": PackedColorArray(), "bake": PackedVector2Array(),
 		"idx": PackedInt32Array(), "picture": NAME, "wrap": Vector2i.ZERO, "ao": "", "lit": "", "shade": Vector3.ZERO, "power": Vector3.ZERO}
 	_box(p, Vector3(-WIDE / 2.0, LOW, -DEEP / 2.0), Vector3(WIDE / 2.0, LOW + HIGH, DEEP / 2.0), ROUND, true)
-	_box(p, Vector3(-2.3, -4.0, -2.9), Vector3(2.3, LOW + HIGH - 2.0, -DEEP / 2.0 + 0.2), 0.7, false)
+	_box(p, Vector3(-2.8, -4.0, -3.6), Vector3(2.8, LOW + HIGH + 1.6, -DEEP / 2.0 + 0.2), 0.9, false)
 	for i in p.pos.size(): p.pos[i] /= scale
 	var parts := [p]
 	for coin: Dictionary in pack.things.get("star_coin", []):        # it lies there: stood up, on the left half

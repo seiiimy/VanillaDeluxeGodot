@@ -10,7 +10,8 @@ const BLUE := [["8a4a34", "3f7fd6"]]      # below the ground the bricks are blue
 ## The DS has its ? blocks, bricks and ledges in other colours in some places (HdCourse.BLOCKS): blue below the ground and in towers, grey, orange
 const WHITE := ["ffffff", "ffffff"]
 const BLOCKS_BY_PLACE := {
-	"blue": {"question": [["f0c000", "3c9cf0"], WHITE], "brick": BLUE, "used": [["7a4208", "35629e"]], "ledge": [["b98a50", "46a4e0"]]},
+	"blue": {"question": [["f0c000", "3c9cf0"], WHITE], "brick": BLUE, "used": [["7a4208", "35629e"]], "ledge": [["b98a50", "46a4e0"]],
+		"stone": [["9a9ba4", "4c9cd6"], ["ffffff", "c2ecff"]], "metal": [["9a9ba4", "4c9cd6"], ["ffffff", "c2ecff"]], "pyramid": [["9a9ba4", "6f8cc4"], ["ffffff", "dfeaff"], ["2b3aa8", "6f8cc4"]]},
 	"orange": {"question": [["f0c000", "f58c2c"], WHITE], "brick": [["8a4a34", "c8640f"]]},
 	"silver": {"question": [["f0c000", "b9bcb2"], WHITE], "brick": [["8a4a34", "8c8786"]], "used": [["7a4208", "80847a"]], "ledge": [["b98a50", "aaa6a8"]]}}
 

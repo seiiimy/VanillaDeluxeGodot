@@ -10,7 +10,8 @@ const B := HdFeed.Batch
 const EDGES := 0xa8                 # DamagingEdgeMover: its first word has the size with the spikes and which sides have them
 const LIFTS := {0xa5: 7, 0xa6: 15, 0xa7: 15}     # VerticalMover, HorizontalMover: which bits are the width
 ## The platforms -> [which bits of the first word are the length, what is added, times so many tiles]; 0 bits = always so many
-const BOARDS := {0xa1: [7, 1, 1], 0xa2: [15, 1, 1], 0xa3: [15, 1, 1], 0xad: [3, 1, 2], 0xae: [15, 1, 1], 0xb2: [0, 4, 1], 0xb6: [0, 4, 1]}
+const BOARDS := {0xa1: [7, 1, 1], 0xa2: [15, 1, 1], 0xa3: [15, 1, 1], 0xad: [3, 1, 2], 0xae: [15, 1, 1], 0xb0: [15, 0, 1], 0xb2: [0, 4, 1], 0xb6: [0, 4, 1]}
+const ON_ROPES := 0xb0              # these hang on ropes and pulleys (3-2)
 const SIDES := [[], ["up"], ["down"], ["up", "down"], ["right"], ["left"], ["right", "left"], []]
 const T := 16.0
 const STONE := Color("#a0bca8")     # olive on the DS; the lamps of the towers are warm
@@ -52,7 +53,7 @@ func step(feed: HdFeed, world: HdWorld) -> Array:
 				var kind := feed.object(row, HdFeed.Obj.KIND)
 				var word := feed.object(row, HdFeed.Obj.PARAM)
 				_rest = beyond_dots(feed.objects[row * 36 + 5], feed.objects[row * 36 + 6])
-				if _board(feed, id, BOARDS[kind], word, parts[id]) if BOARDS.has(kind) else _show(feed, id, kind, word, parts[id]): out.append(id)
+				if _board(feed, id, BOARDS[kind], word, parts[id], kind == ON_ROPES) if BOARDS.has(kind) else _show(feed, id, kind, word, parts[id]): out.append(id)
 	for id: int in _nodes.keys():
 		var n: Array = _nodes[id]
 		n[0].visible = n[4]
@@ -102,10 +103,10 @@ func _middle(feed: HdFeed) -> Vector2: return Vector2(feed.camera.x + 128.0, -fe
 
 
 # A platform can be turned, and it swells up when it appears.
-func _board(feed: HdFeed, id: int, how: Array, word: int, parts: Array) -> bool:
+func _board(feed: HdFeed, id: int, how: Array, word: int, parts: Array, hangs := false) -> bool:
 	var at := board(maxi(2, ((word & int(how[0])) + int(how[1])) * int(how[2])) * T, parts, _middle(feed))
 	if at[0] == Vector2.INF: return false
-	_place(feed, id, [Vector2(at[3], T), ["board"]], Transform3D(Basis(Vector3.BACK, at[1]).scaled(Vector3.ONE * maxf(float(at[2]), 0.01)), Vector3(at[0].x, at[0].y, 4.0)))
+	_place(feed, id, [Vector2(at[3], T), ["wood" if hangs else "board"]], Transform3D(Basis(Vector3.BACK, at[1]).scaled(Vector3.ONE * maxf(float(at[2]), 0.01)), Vector3(at[0].x, at[0].y, 4.0)))
 	return true
 
 
@@ -135,7 +136,7 @@ func _place(feed: HdFeed, id: int, shape: Array, at: Transform3D) -> void:
 	var n: Array = _nodes[id]
 	if n[5] != shape:
 		n[5] = shape
-		if not _made.has(shape): _made[shape] = _boards(shape[0].x) if shape[1] == ["board"] else _mesh(shape[0], shape[1])
+		if not _made.has(shape): _made[shape] = _boards(shape[0].x) if shape[1] == ["board"] else _wood(shape[0].x) if shape[1] == ["wood"] else _mesh(shape[0], shape[1])
 		n[0].mesh = _made[shape]
 		n[0].layers = HdLight.SCENERY
 	var move := feed.piece_offset(false)
@@ -202,6 +203,11 @@ func _mesh(size: Vector2, sides: Array) -> ArrayMesh:
 				s.tint = Color("#5c6a78")
 				s.add_lathe(PackedVector2Array([Vector2(3.8, 1.2), Vector2(4.2, 0.9), Vector2(4.2, 0)]), 12)
 	return s.build(out, _of.look.material("pole"))
+
+
+func _wood(long: float) -> Mesh:
+	var own := _of.own_shape("wood", long / T)
+	return own if own else _boards(long)
 
 
 # A light board, and under it round stones, a narrow and a wide one in turn.

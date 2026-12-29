@@ -7,6 +7,7 @@ const Ground := preload("res://scripts/core/hd/wii/wiiu_ground.gd")
 const Distance := preload("res://scripts/core/hd/wii/wiiu_distance.gd")
 const Library := preload("res://scripts/core/hd/wii/library.gd")
 const Paint := preload("res://scripts/core/hd/wii/wiiu_paint.gd")
+const Fixed := preload("res://scripts/core/hd/wii/wiiu_shapes.gd")
 const CHUNK := 24
 const FRONT := 10.0            # the ground is drawn in front of what comes out of it, as in all styles
 const PLAIN := "clean"
@@ -21,7 +22,7 @@ const GROUND := {"nohara": ["1-1", 1], "sabaku": ["2-1", 1], "sabaku2": ["2-1", 
 const OLDER := {"7-3": ["7-1", 1]}
 ## DS background -> distant view
 ## The levels of World 1 of the Wii U game name Isiyama_3 and Isiyama_2, those of the other worlds what stands here for them.
-const DISTANCE := {"nohara": "Isiyama_3", "nohara_W1_1": "Isiyama_3", "nohara2": "Isiyama_2", "nohara_VS": "Isiyama_3", "dokansoto": "Toride", "dokan_W1": "Isiyama_3",
+const DISTANCE := {"nohara": "Isiyama_3", "nohara_W1_1": "Nohara", "nohara2": "Isiyama_2", "nohara_VS": "Isiyama_3", "dokansoto": "Toride", "dokan_W1": "Isiyama_3",
 	"sabaku": "Sabaku", "sabaku2": "Sabaku_2", "sabaku3": "Sabaku", "sabaku4": "Sabaku", "sabaku5": "Sabaku", "sabaku_boss": "Toride", "dokan_W2": "Sabaku",
 	"kaigan": "Kaigan", "kaigan2": "Kaigan_2", "dokan_W3": "Kaigan", "setsugen": "Setugen", "setsugen2": "Setugen_2", "setsugen3": "Setugen", "dokan_W5": "Setugen",
 	"jungle": "Mori_2", "jungle2": "Mori", "dokan_W4": "Isiyama_3", "kazan": "Iwaba", "kazangake": "Iwaba", "kazangake2": "Iwaba_2",
@@ -54,7 +55,11 @@ const PAINT_FAR := {"sabaku": NOON, "sabaku3": NOON, "sabaku4": NOON, "sabaku5":
 const VIEWS := {"": {"eye": Vector3(-3870, -43, 0), "lens": 20.0, "rate": Vector2(1.0, 1.0), "shift": 0.112},
 	"Toride": {"top": 6000.0, "wall": [-423.0, 428.0, -709.0], "quiet": Color(0.60, 0.64, 0.78, 0.45)}, "Obake": {"top": 320.0, "wall": [-3291.0, 2992.0, -709.0]}, "Obake_Soto": {"top": 900.0},
 	"Siro": {"top": 1150.0, "without": ["mado_hikari", "mado_light"]}, "Siro_2": {"top": 900.0}, "Tika": {"top": 200.0}, "Tika_2": {"top": 1200.0}, "Tika_3": {"top": 200.0}, "Suityu": {"top": 780.0},
-	"Mori": {"top": 850.0}, "Mori_2": {"top": 900.0}, "Kaigan_2": {"top": 1560.0}, "Isiyama_3": {"top": 2400.0}}
+	"Mori": {"top": 850.0}, "Mori_2": {"top": 900.0}, "Kaigan_2": {"top": 1560.0}, "Isiyama_3": {"top": 2400.0}, "Nohara": {"eye": Vector3(-3870, 118, 0), "shift": 0.36, "meadow": Color("7f9a40")}}
+
+## 1-1 of the DS begins before Peach's castle, with round hills behind it. The hills are in a view of the Wii U game, too, the castle is on its world map:
+## [where it stands in that view, how large]
+const CASTLE := [Vector3(-3600, 170, -2700), 1.45]
 
 var _example: RefCounted
 var _far: Distance
@@ -84,8 +89,17 @@ static func make(read: Callable, folder: String) -> bool:
 	return fine.all(func(x: Variant) -> bool: return x == true)
 
 
+func own_shape(name: String, size := 0.0) -> Mesh:
+	match name:
+		"vine": return Fixed.vine(size)
+		"vine_head": return Fixed.vine_head()
+		"wood": return Fixed.board(roundi(size))
+	return null
+
+
 func open(from: HdCourse, style := "N_wiiu") -> void:
 	var files := root()
+	if files != "": Fixed.prepare()
 	var place := from.tileset.get_slice("_M_", 1) if "_M_" in from.tileset else from.tileset
 	var at: Array = GROUND.get(place, [])
 	_example = Ground.of(files, at[0], at[1]) if files != "" and not at.is_empty() else null
@@ -106,7 +120,7 @@ func open(from: HdCourse, style := "N_wiiu") -> void:
 	shapes.cave = place.begins_with("chika")
 	shapes.place = course.blocks
 	shapes.sand = place.begins_with("sabaku") and place != "sabaku_boss"
-	shapes.tones = _tones(["stone", "pyramid"])
+	shapes.tones = _tones(["stone", "metal", "pyramid"])
 	_paint = PAINT.get(place, [])
 	_others = HdProps.not_ground(course.behaviour, course.tileset, look)
 	_values = _soil()
@@ -143,12 +157,14 @@ func _open_distance(files: String) -> void:
 	if n == "": n = DISTANCE.get(course.tileset, "")
 	if n == "": return
 	if course.back == 52: n = "Sabaku"
+	if course.back == 8: n = DISTANCE.nohara_W1_1
 	var d := Distance.new()
 	var place := (VIEWS[""] as Dictionary).merged(VIEWS.get(n, {}), true)
 	var own := course.tileset.get_slice("_M_", 1) if "_M_" in course.tileset else course.tileset
 	for word in places(course):
 		if word.begins_with("back_"): own = word.trim_prefix("back_")
 	if PAINT_FAR.has(own): place = place.merged({"paint": PAINT_FAR[own], "power": POWER.get(own, 1.0), "quiet": Color(1, 1, 1, 0)}, true)
+	if course.back == 8: place["castle"] = CASTLE
 	if n == "Sabaku": place["pyramids"] = "small" if course.back == 53 else "large"
 	if course.back == 52: place = place.merged({"sky_now": [Color(0.17, 0.62, 0.60), Color(0.93, 0.95, 0.80)], "paint": []}, true)      # 2-1, 2-2 and 2-7: turquoise
 	if not d.open(files, n, place) and not (n.begins_with("Isiyama") and d.open(files, "Nohara", place)):      # files that were read before 1.0.5
@@ -202,8 +218,19 @@ func _shapes() -> HdShapes:
 	var files := root()
 	if files != "": s.tiles = Ground.of(files, GROUND.nohara[0], GROUND.nohara[1])
 	s.place = course.blocks
-	s.tones = _tones(["stone", "pyramid"])
+	s.tones = _tones(["stone", "metal", "pyramid"])
 	return s
+
+
+## Its wall stands still behind the ledges and has the bricks of the DS, 16 x 8: it went along at half the speed and they were twice as large
+func theme(style: String) -> HdTheme:
+	var t := super.theme(style)
+	if course.tileset == "dokannaka":
+		for layer: Dictionary in t.list("background"):
+			layer.factor = 1.0; layer.rise = 1.0
+			for item: Dictionary in layer.items:
+				if item.shape == "block_wall": item.merge({"seed": 7, "wide": [16, 16], "high": [8, 8], "depth": 1.4}, true)
+	return t
 
 
 # The sewer of 2-3: the DS lays patches of bricks over a wall of the same bricks. The wall of the Wii U game has larger ones, and the patches
@@ -465,7 +492,7 @@ func look_at_view(camera: Vector3, time: float) -> void:
 
 ## Blocks as boxes with the pictures of the Wii U game on them. The same shapes are used when a block is hit.
 class Shapes extends HdShapes:
-	const BLOCKS := {"question": 49, "brick": 48, "used": 50, "stone": 52, "ledge": 51, "red_block": 208, "pyramid": 54}
+	const BLOCKS := {"question": 49, "brick": 48, "used": 50, "stone": 52, "metal": 52, "ledge": 51, "red_block": 208, "pyramid": 54}
 	const Me := preload("res://scripts/core/hd/world/style_N_wiiu.gd")
 	const BLUE := Paint.BLUE
 	const WHITE := Paint.WHITE

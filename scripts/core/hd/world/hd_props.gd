@@ -130,6 +130,7 @@ func open(cells: Dictionary, theme: HdTheme, tileset: String, from: HdPictures, 
 
 
 func knows(id: int) -> bool: return _kind.has(id)
+var own_shape := Callable()      # see HdWorld
 var without := []        # kinds that this style does not show: what lies behind has the same already
 
 
@@ -473,8 +474,16 @@ func _bulb(group: Dictionary, box: Rect2i) -> void:
 
 
 func _vine(group: Dictionary, box: Rect2i) -> void:
-	_with("leafy")
 	var h := box.size.y * 16.0
+	var own: Mesh = own_shape.call("vine", h) if own_shape.is_valid() else null
+	if own:
+		var node := MeshInstance3D.new()
+		node.mesh = own
+		node.position = Vector3(8, 0, 0)
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_node.add_child(node)
+		return
+	_with("leafy")
 	for k in 2:
 		var line := PackedVector2Array()
 		for i in int(h / 2.0) + 1: line.append(Vector2(8.0 + sin(i * 2.0 / 16.0 * TAU + k * PI) * 1.9, -i * 2.0))

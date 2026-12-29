@@ -9,6 +9,7 @@ const Character := preload("character.gd")
 const Stages := preload("wiiu_stages.gd")
 const Paint := preload("wiiu_paint.gd")
 const Pyramids := preload("wiiu_pyramids.gd")
+const Fixed := preload("wiiu_shapes.gd")
 
 const FOLDER := "distant_view/dv_%s.szs"         # beside the folder "actor"
 const NEAR := 10.0
@@ -161,6 +162,23 @@ func _ready() -> void:
 	_figure.view.custom_aabb = AABB(Vector3.ONE * -60000.0, Vector3.ONE * 120000.0)      # clouds drift far
 	if place.has("without"): Pyramids.leave_out(_figure.view, _data[_path][0], place.without)
 	if place.has("pyramids"): Pyramids.dress(_port, _figure.view, _data[_path][0], place.pyramids == "large", place.get("sky_now", []))
+	if place.has("meadow"):              # its camera stands higher than that of the Wii U game and would look between two pieces of the ground
+		var ground := MeshInstance3D.new()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(80000, 1000)
+		quad.material = StandardMaterial3D.new()
+		(quad.material as StandardMaterial3D).shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		(quad.material as StandardMaterial3D).albedo_color = place.meadow
+		ground.mesh = quad
+		ground.position = Vector3(0, -360, -2600)      # behind the far piece, so it only shows in the gap
+		_port.add_child(ground)
+	if place.has("castle") and Fixed.castle():
+		var castle := MeshInstance3D.new()
+		castle.mesh = Fixed.castle()
+		castle.position = place.castle[0]
+		castle.scale = Vector3.ONE * float(place.castle[1])
+		castle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_port.add_child(castle)
 	_screen = MeshInstance3D.new()
 	_screen.mesh = QuadMesh.new()
 	(_screen.mesh as QuadMesh).size = Vector2.ONE

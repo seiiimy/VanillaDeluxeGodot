@@ -85,11 +85,16 @@ func solid_cells() -> Dictionary: return ground.solid if ground else {}
 ## What nobody has built yet, from the original pictures. in_ground: cell -> is it part of the ground?
 func _props_without() -> Array: return []
 
+
+## A thing that this style has a shape of its own for: "vine" and "vine_head" (size = length in dots), "wood" (tiles). null = the shared one
+func own_shape(_name: String, _size := 0.0) -> Mesh: return null
+
 func _build_rest(in_ground: Callable) -> void:
 	if course.pictures == null: return
 	props = HdProps.new()
 	add_child(props)
 	props.without = _props_without()
+	props.own_shape = own_shape
 	props.open(course.cells, look, course.tileset, course.pictures, course.behaviour)
 	var rest := {}
 	var boards := {}
