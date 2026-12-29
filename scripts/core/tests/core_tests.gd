@@ -78,6 +78,7 @@ func _ready() -> void:
 	test_mirrored_pictures()
 	test_slopes_of_the_newer_games()
 	test_slabs()
+	test_map_trees()
 	test_rooms_turned_over()
 	test_view()
 	test_options()
@@ -1304,6 +1305,29 @@ func test_slabs() -> void:
 	check(Clouds.extent(16.0, 0, Vector2(300, 500), 0.0) == Vector2(300, 500), "somewhere else: as it is seen")
 	var high := Clouds.heights(PackedVector2Array([Vector2(30, 0), Vector2(60, 0), Vector2(72, -8), Vector2(84, 0), Vector2(100, 0)]), Vector2(0, 120))
 	check(high.size() == 21 and high[0] == 0.0 and high[20] == 0.0 and high[12] == -8.0 and high[11] == -4.0, "heights: level outside, deepest under him")
+
+
+## Trees of the map are told apart, and one keeps its box when others come into the game's list before it.
+func test_map_trees() -> void:
+	var list := func(at: Array) -> Array:
+		var b := PackedInt32Array()
+		b.resize(HdFeed.Batch.SIZE)
+		b[HdFeed.Batch.VERTICES] = at.size() * 3
+		b[HdFeed.Batch.INDICES] = at.size() * 3
+		var place := PackedByteArray()
+		var index := PackedByteArray()
+		place.resize(at.size() * 36)
+		index.resize(at.size() * 6)
+		for i in at.size() * 3:
+			place.encode_float(i * 12, at[i / 3] + [0.0, 8.0, 4.0][i % 3])
+			place.encode_float(i * 12 + 4, [0.0, 0.0, 9.0][i % 3])
+			index.encode_u16(i * 2, i)
+		return HdMap._trees({"d3_place": place, "d3_index": index}, b, 0)
+	var one: Array = list.call([50.0])
+	var two: Array = list.call([10.0, 50.0])
+	check(one.size() == 1 and two.size() == 2, "every tree by itself")
+	check(one[0][0] == two[1][0] and one[0][0] == AABB(Vector3(50, 0, 0), Vector3(8, 9, 0)), "the same tree has the same box")
+	check(two[1][1].size() == 6 and two[1][1].decode_u16(0) == 3, "with its own faces")
 
 
 func test_walk() -> void:

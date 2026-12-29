@@ -156,7 +156,8 @@ class Pieces extends HdPieces:
 			var place := _place_all.slice(b[o], b[o] + v * 16)
 			var look := _look_all.slice(b[o + HdFeed.Batch.LOOK], b[o + HdFeed.Batch.LOOK] + v * 24)
 			var from := b[o + HdFeed.Batch.INDEX]
-			var index: PackedByteArray = l.d3_index.slice(from, from + b[o + HdFeed.Batch.INDICES] * 2)
+			var index: PackedByteArray = part_of(o)           # of trees only what is no real bush
+			if index.is_empty(): index = l.d3_index.slice(from, from + b[o + HdFeed.Batch.INDICES] * 2)
 			var corners := index == s.index and place.size() == s.place.size()
 			if corners and place == s.place and look == s.look:
 				s.still += 1
@@ -534,21 +535,30 @@ func _grow(feed: HdFeed) -> void:
 			pieces.trees[key] = _is_leafy(pieces._pictures.get(key))
 			if pieces.trees[key]: _leaf_pictures[key] = (pieces._pictures[key] as ImageTexture).get_image()
 		if not pieces.trees[key]: continue
-		var at := b[o]
-		var n := b[o + HdFeed.Batch.VERTICES]
-		var name := "%d_%d_%s" % [key, n, str((l.d3_place as PackedByteArray).slice(at, at + 12).hex_encode())]
-		seen[name] = true
-		if _plants.has(name):
-			_plants[name].visible = wiiu == null or not wiiu.visible
-			pieces.skip[o] = _plants[name].get_meta("rest", PackedByteArray())
-		elif not _growing.has(name): _growing[name] = [l, b, o, _leaf_pictures.get(key)]
+		var flat := PackedByteArray()      # faces that stay as they are: no trees, or not grown yet
+		for tree: Array in _trees(l, b, o):
+			var box: AABB = tree[0]
+			var name := "%d_%s_%s" % [key, box.position.round(), box.size.round()]
+			if not _green.has(name): _green[name] = _is_green(l, b, o, tree[1], _leaf_pictures[key])
+			if not _green[name]:
+				flat.append_array(tree[1])
+				continue
+			if maxf(box.size.x, box.size.z) < 4.0: continue
+			seen[name] = true
+			if _plants.has(name): _plants[name].visible = wiiu == null or not wiiu.visible
+			else:
+				flat.append_array(tree[1])
+				_growing[name] = box
+		pieces.skip[o] = flat
 	if _grower < 0: _grow_one()
 	for name in _plants.keys():
 		if not seen.has(name): _plants[name].visible = false      # it will come back
 
 
-## One group of bushes after the other on a thread. Until then the flat picture is shown. The first ones are waited for, see step().
-var _growing := {}     # name -> [lists, pieces, place in the list, picture]
+## Bushes are made on a thread, all that are missing at once. Until then the flat picture is shown. The first ones are waited for, see step().
+## Each by itself: the game's list only has what is in the picture, so a whole group was another one with every tree that came into view.
+var _growing := {}     # name -> its box
+var _green := {}       # name -> it is a tree, no fence and no flower
 var _leaf_pictures := {}      # number of a picture with leaves -> its dots
 var _grower := -1
 var _grown_once := false
@@ -557,19 +567,22 @@ func _grow_one() -> void:
 	if _growing.is_empty():
 		_grown_once = true
 		return
-	var name: String = _growing.keys()[0]
-	var x: Array = _growing[name]
+	var boxes := _growing.duplicate()
 	var number := _number
 	_grower = WorkerThreadPool.add_task(func() -> void:
-		var node := _bushes(x[0], x[1], x[2], x[3])
-		_grown.call_deferred(name, node, number), true)      # true: before the shaders the engine makes. Its slow queue can be full of them for 15 s, and the picture waits for this.
+		var nodes := {}
+		for name in boxes: nodes[name] = _bush(boxes[name])
+		_grown.call_deferred(nodes, number), true)      # true: before the shaders the engine makes. Its slow queue can be full of them for 15 s, and the picture waits for this.
 
 
-func _grown(name: String, node: Node3D, number: int) -> void:
+func _grown(nodes: Dictionary, number: int) -> void:
 	WorkerThreadPool.wait_for_task_completion(_grower)
 	_grower = -1
-	if number != _number or not _growing.has(name): node.free()
-	else:
+	for name in nodes:
+		var node: Node3D = nodes[name]
+		if number != _number or not _growing.has(name):
+			node.free()
+			continue
 		_growing.erase(name)
 		_plants[name] = node
 		node.visible = wiiu == null or not wiiu.visible
@@ -597,72 +610,67 @@ static func _is_leafy(picture: ImageTexture) -> bool:
 	return all > 24 and green > all * 0.66
 
 
-# One real bush for every separate tree on the picture's faces, as wide and as high as the flat one. Fences and flowers are on the same picture:
+# The separate trees on the picture's faces: [[box, their faces as numbers of corners], ..]. Fences and flowers are on the same picture:
 # they stay what they are (28 Dec: there stood bushes in their place).
-func _bushes(l: Dictionary, b: PackedInt32Array, o: int, picture: Image) -> Node3D:
-	var out := Node3D.new()
-	var pos := PackedVector3Array()
+static func _trees(l: Dictionary, b: PackedInt32Array, o: int) -> Array:
 	var place: PackedByteArray = l.d3_place
-	for i in b[o + HdFeed.Batch.VERTICES]:
-		var at := b[o] + i * 12
-		pos.append(Vector3(place.decode_float(at), place.decode_float(at + 4), place.decode_float(at + 8)))
+	var index: PackedByteArray = l.d3_index
+	var first := b[o + HdFeed.Batch.INDEX]
 	var group := PackedInt32Array()
-	for i in pos.size(): group.append(i)
+	for i in b[o + HdFeed.Batch.VERTICES]: group.append(i)
 	var find := func(x: int) -> int:
 		while group[x] != x: x = group[x]
 		return x
-	var index: PackedByteArray = l.d3_index
-	var first := b[o + HdFeed.Batch.INDEX]
 	for i in b[o + HdFeed.Batch.INDICES] / 3:
 		var a: int = find.call(index.decode_u16(first + i * 6))
 		for k in [1, 2]: group[find.call(index.decode_u16(first + i * 6 + k * 2))] = a
-	var rest := PackedByteArray(); var flat := {}      # groups that are no trees
-	if picture != null:
-		var green := {}              # group -> dots with colour, green ones
-		var look: PackedByteArray = l.d3_look
-		var wrap := Vector2i(b[o + HdFeed.Batch.WRAP_S], b[o + HdFeed.Batch.WRAP_T])
-		for i in b[o + HdFeed.Batch.INDICES] / 3:
-			var uv: Array[Vector2] = []
-			for k in 3:
-				var at := b[o + HdFeed.Batch.LOOK] + index.decode_u16(first + i * 6 + k * 2) * 24 + 4
-				uv.append(Vector2(look.decode_float(at), look.decode_float(at + 4)))
-			var g: int = find.call(index.decode_u16(first + i * 6))
-			if not green.has(g): green[g] = Vector2i.ZERO
-			for p in 10:
-				for q in 10 - p:
-					var c := _dot(picture, uv[0] + (uv[1] - uv[0]) * ((p + 0.33) / 10.0) + (uv[2] - uv[0]) * ((q + 0.33) / 10.0), wrap)
-					if c.a >= 0.5: green[g] += Vector2i(1, int(c.g > c.r * 1.08 and c.g > c.b * 1.08))
-		if OS.get_environment("VD_LEAD") != "" and OS.get_environment("VD_GREEN") != "": print("GREEN ", o, " ", picture.get_size(), " ", green)
-		for i in b[o + HdFeed.Batch.INDICES] / 3:
-			var g: int = find.call(index.decode_u16(first + i * 6))
-			if green[g].y * 2 >= green[g].x: continue
-			flat[g] = true
-			rest.append_array(index.slice(first + i * 6, first + i * 6 + 6))
-		out.set_meta("rest", rest)
-	var boxes := {}
-	for i in pos.size():
+	var out := {}
+	for i in group.size():
+		var at := b[o] + i * 12
+		var p := Vector3(place.decode_float(at), place.decode_float(at + 4), place.decode_float(at + 8))
 		var g: int = find.call(i)
-		if flat.has(g): continue
-		boxes[g] = (boxes[g] as AABB).expand(pos[i]) if boxes.has(g) else AABB(pos[i], Vector3.ZERO)
-	for g in boxes:
-		var box: AABB = boxes[g]
-		var w := maxf(box.size.x, box.size.z)
-		var h := maxf(box.size.y, w * 0.5)
-		if w < 4.0: continue
-		var foot := Vector3(box.get_center().x, box.position.y, box.get_center().z)
-		var balls := []
-		var r := minf(w * 0.30, h * 0.36)
-		var seed := absf(foot.x * 3.7 + foot.z * 1.3)
-		var n := clampi(int(w / r * 1.6), 4, 9)
-		for i in n:
-			var f := (i + 0.5) / n * 2.0 - 1.0
-			balls.append([Vector3(f * (w * 0.5 - r * 0.8), r * 0.75 + (h - r * 1.7) * sqrt(maxf(0.0, 1.0 - f * f)) * (0.55 + 0.45 * fposmod(seed * (i + 1) * 0.37, 1.0)), (fposmod(seed + i * 0.61, 1.0) - 0.5) * r), r * (0.8 + 0.35 * fposmod(seed * 0.7 + i * 0.41, 1.0))])
-		var low := _low and not HdMapKeep.possible()
-		var node := _shapes.bush(balls, int(seed), "leaf", 1.0, 5.0 if low else 3.6, 0.12 if low else 0.22)
-		node.position = foot
-		out.add_child(node)
-	return out
+		if out.has(g): out[g][0] = (out[g][0] as AABB).expand(p)
+		else: out[g] = [AABB(p, Vector3.ZERO), PackedByteArray()]
+	for i in b[o + HdFeed.Batch.INDICES] / 3:
+		out[find.call(index.decode_u16(first + i * 6))][1] += index.slice(first + i * 6, first + i * 6 + 6)
+	return out.values()
 
+
+# At least half of the dots with colour on these faces are green.
+static func _is_green(l: Dictionary, b: PackedInt32Array, o: int, faces: PackedByteArray, picture: Image) -> bool:
+	var look: PackedByteArray = l.d3_look
+	var wrap := Vector2i(b[o + HdFeed.Batch.WRAP_S], b[o + HdFeed.Batch.WRAP_T])
+	var all := 0; var green := 0
+	for i in faces.size() / 6:
+		var uv: Array[Vector2] = []
+		for k in 3:
+			var at := b[o + HdFeed.Batch.LOOK] + faces.decode_u16(i * 6 + k * 2) * 24 + 4
+			uv.append(Vector2(look.decode_float(at), look.decode_float(at + 4)))
+		for p in 10:
+			for q in 10 - p:
+				var c := _dot(picture, uv[0] + (uv[1] - uv[0]) * ((p + 0.33) / 10.0) + (uv[2] - uv[0]) * ((q + 0.33) / 10.0), wrap)
+				if c.a < 0.5: continue
+				all += 1
+				green += int(c.g > c.r * 1.08 and c.g > c.b * 1.08)
+	return green * 2 >= all
+
+
+# A real bush, as wide and as high as the flat tree in this box.
+func _bush(box: AABB) -> Node3D:
+	var w := maxf(box.size.x, box.size.z)
+	var h := maxf(box.size.y, w * 0.5)
+	var foot := Vector3(box.get_center().x, box.position.y, box.get_center().z)
+	var balls := []
+	var r := minf(w * 0.30, h * 0.36)
+	var seed := absf(foot.x * 3.7 + foot.z * 1.3)
+	var n := clampi(int(w / r * 1.6), 4, 9)
+	for i in n:
+		var f := (i + 0.5) / n * 2.0 - 1.0
+		balls.append([Vector3(f * (w * 0.5 - r * 0.8), r * 0.75 + (h - r * 1.7) * sqrt(maxf(0.0, 1.0 - f * f)) * (0.55 + 0.45 * fposmod(seed * (i + 1) * 0.37, 1.0)), (fposmod(seed + i * 0.61, 1.0) - 0.5) * r), r * (0.8 + 0.35 * fposmod(seed * 0.7 + i * 0.41, 1.0))])
+	var low := _low and not HdMapKeep.possible()
+	var node := _shapes.bush(balls, int(seed), "leaf", 1.0, 5.0 if low else 3.6, 0.12 if low else 0.22)
+	node.position = foot
+	return node
 
 static func _dot(img: Image, uv: Vector2, wrap: Vector2i) -> Color:
 	var out := Vector2i()
