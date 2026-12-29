@@ -1,9 +1,11 @@
 extends Node3D
 ## The flags at the end of a level: the one that slides down the pole and the one that goes up on the castle. A style can have shapes of its own for
 ## them (HdWorld.own_shape). In all styles the second one is not shown before it rises: it waits 48 dots lower and looked out between the battlements
-## (2-6, report of 29 Dec). Called by hd_scene.gd like hd_slabs.gd.
+## (2-6, report of 29 Dec). The balls of fire of the Flame Chomp are done here, too: a flat model with a DS picture on it.
+## Called by hd_scene.gd like hd_slabs.gd.
 
-const NAMES := {"s_flag": "flag_win", "obj_goal_flag": "flag", "obj_goal_flagR": "flag_red"}
+const NAMES := {"s_flag": "flag_win", "obj_goal_flag": "flag", "obj_goal_flagR": "flag_red", "keronpa_body": "fire"}
+const SIZE := {"keronpa_body": 8.0}      # these are balls with the radius 1
 const MODEL := 12              # numbers per row of d3_model, see players.gd
 const PAINT := 11
 const WAITS := 48.0            # SFlag::mDrawOffsetY at the beginning
@@ -35,7 +37,9 @@ func step(feed: HdFeed, world: HdWorld) -> Array:
 			var mesh := world.own_shape(NAMES[name], _who(names, m) if name == "s_flag" else 0)
 			if mesh == null: continue
 			out.append(id)
-			_show(id, mesh, now, _place(f, i * 24 + 12))
+			var by := Basis.from_scale(Vector3.ONE * float(SIZE.get(name, 1.0)))
+			while _nodes.has(id) and _nodes[id][3]: id += 0x1000000      # one object with several of them
+			_show(id, mesh, now * Transform3D(by, Vector3.ZERO), _place(f, i * 24 + 12) * Transform3D(by, Vector3.ZERO))
 	for id: int in _nodes.keys():
 		_nodes[id][0].visible = _nodes[id][3]
 	return out

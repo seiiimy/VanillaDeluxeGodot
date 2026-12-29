@@ -297,6 +297,7 @@ func _mesh(shape: String) -> Mesh:
 		return m.build(null, _bubble)
 	if shape.begins_with("fire "):
 		var how := shape.trim_prefix("fire ")
+		if how == "red" and world and world.own_shape("fire"): return world.own_shape("fire")
 		if not _flames.has(how):
 			var f := ShaderMaterial.new(); f.shader = FLAME
 			if how == "blue":

@@ -24,7 +24,30 @@ static var _lock := Mutex.new()
 ## The files are small, but reading them takes longer than a picture. So it is done when a level begins, on a thread of the engine.
 static func prepare() -> void:
 	WorkerThreadPool.add_task(func() -> void:
-		for archive: String in ["block_tsuta", "lift_han_wood", "goal_set"]: _read(archive), false, "Wii U shapes")
+		for archive: String in ["block_tsuta", "lift_han_wood", "goal_set"]: _read(archive)
+		_lock.lock()
+		if _fire == null:
+			var root := Library._find_root("wiiu")
+			_fire = WiiUFiles.fireball_image(root) if root != "" else null
+		_lock.unlock(), false, "Wii U shapes")
+
+
+static var _fire: Image
+
+## The fire ball, as large as a ball with the radius 1
+static func fire() -> Mesh:
+	if not _made.has("fire"):
+		if _fire == null: return null
+		var img := _fire.duplicate() as Image
+		img.generate_mipmaps()
+		var quad := QuadMesh.new()
+		quad.size = Vector2(2.56, 2.56)
+		var m := ShaderMaterial.new()
+		m.shader = preload("shaders/wiiu_fire.gdshader")
+		m.set_shader_parameter("picture", ImageTexture.create_from_image(img))
+		quad.material = m
+		_made["fire"] = quad
+	return _made["fire"]
 
 
 static func _read(archive: String) -> Dictionary:
