@@ -290,6 +290,20 @@ func set_corrections(steer: Dictionary, partner: Dictionary) -> void:
 		if p.move.length_squared() > 0.0001:
 			moves[id] = Vector3(p.move.x, p.move.y, 0.0)
 			_spots.append([Vector2(p.place.x - p.move.x, p.place.y - p.move.y), moves[id]])
+	for id: int in behind_nets(objects): moves[id] = moves.get(id, Vector3.ZERO) + Vector3(0.0, 0.0, BEHIND_NET)
+
+
+## Who climbs on the far side of a net: Koopas, sparks and the player. depth() leaves too little between them and those on this side, and the net stood
+## behind both (3-Tower, reports of 29 Dec).
+const BEHIND_NET := -13.0
+const NET_THINGS := [0x60, 0x6e]      # core/game/include/autoload_2/process_kinds.h
+const NET_CLIPS := [0x71, 0x72, 0x73, 0x74]      # of the player, slot_player_value_tables.h
+
+static func behind_nets(all: PackedInt32Array) -> Array:
+	var out := []
+	for i in range(0, all.size() - 35, 36):
+		if all[i + 7] < 0 and (all[i + 1] in NET_THINGS or all[i + 1] == 0x15 and all[i + 31] in NET_CLIPS): out.append(all[i])
+	return out
 
 
 ## object: number in the list, 0 = not known. Then the nearest object with a move whose place lies in or at `box` (y up).

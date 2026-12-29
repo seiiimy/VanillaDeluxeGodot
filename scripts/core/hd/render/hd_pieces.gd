@@ -181,8 +181,8 @@ func show_moment(feed: HdFeed, t: float) -> void:
 		if not thing.seen:   # held: its last picture stands still at the place the view gives
 			move = feed.held.get(id, thing.place) - thing.place
 			moment = 1.0
-		thing.node.set_instance_shader_parameter("now_place", Vector4(a.x + move.x, a.y + move.y, a.z, moment))
-		thing.node.set_instance_shader_parameter("last_place", Vector4(b.x + move.x, b.y + move.y, b.z, 0.0))
+		thing.node.set_instance_shader_parameter("now_place", Vector4(a.x + move.x, a.y + move.y, a.z + move.z, moment))
+		thing.node.set_instance_shader_parameter("last_place", Vector4(b.x + move.x, b.y + move.y, b.z + move.z, 0.0))
 
 
 ## A square of one tile that lies on the tile grid: the level map draws ? blocks, bricks and coins like this. Lifts, moving pipes and

@@ -79,6 +79,7 @@ func _ready() -> void:
 	test_slopes_of_the_newer_games()
 	test_slabs()
 	test_map_trees()
+	test_exact_places_and_nets()
 	test_rooms_turned_over()
 	test_view()
 	test_options()
@@ -1341,6 +1342,19 @@ func test_map_trees() -> void:
 	check(one.size() == 1 and two.size() == 2, "every tree by itself")
 	check(one[0][0] == two[1][0] and one[0][0] == AABB(Vector3(50, 0, 0), Vector3(8, 9, 0)), "the same tree has the same box")
 	check(two[1][1].size() == 6 and two[1][1].decode_u16(0) == 3, "with its own faces")
+
+
+## A platform is drawn on whole dots and gets the rest of its place back. Who climbs behind a net is drawn behind it.
+func test_exact_places_and_nets() -> void:
+	var Slabs := preload("res://scripts/core/hd/world/hd_slabs.gd")
+	check(Slabs.beyond_dots(100 * 4096 + 1024, 50 * 4096 + 1024) == Vector2(0.25, 0.75), "what the game cuts off, y up")
+	check(Slabs.on_dots(Vector3(100.0, -51.5, 4)) and not Slabs.on_dots(Vector3(100.3, -51.5, 4)), "whole and half dots")
+	var all := PackedInt32Array()
+	for row: Array in [[1, 0x60, -4096, 0], [2, 0x60, 4096, 0], [3, 0x15, -4096, 0x71], [4, 0x15, -4096, 0x02], [5, 0x24, -4096, 0]]:
+		var o := PackedInt32Array(); o.resize(36)
+		o[0] = row[0]; o[1] = row[1]; o[7] = row[2]; o[31] = row[3]
+		all.append_array(o)
+	check(HdFeed.behind_nets(all) == [1, 3], "Koopas and the player on the far side, nobody else")
 
 
 func test_walk() -> void:

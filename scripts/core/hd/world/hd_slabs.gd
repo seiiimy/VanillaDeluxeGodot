@@ -51,6 +51,7 @@ func step(feed: HdFeed, world: HdWorld) -> Array:
 				if not parts.has(id): continue
 				var kind := feed.object(row, HdFeed.Obj.KIND)
 				var word := feed.object(row, HdFeed.Obj.PARAM)
+				_rest = beyond_dots(feed.objects[row * 36 + 5], feed.objects[row * 36 + 6])
 				if _board(feed, id, BOARDS[kind], word, parts[id]) if BOARDS.has(kind) else _show(feed, id, kind, word, parts[id]): out.append(id)
 	for id: int in _nodes.keys():
 		var n: Array = _nodes[id]
@@ -139,11 +140,21 @@ func _place(feed: HdFeed, id: int, shape: Array, at: Transform3D) -> void:
 		n[0].layers = HdLight.SCENERY
 	var move := feed.piece_offset(false)
 	at.origin += Vector3(move.x, move.y, 0)
+	if on_dots(at.origin): at.origin += Vector3(_rest.x, _rest.y, 0)
 	if feed.step != n[3]:
 		n[2] = n[1] if feed.step - n[3] < 4 and (n[1] as Transform3D).origin.distance_to(at.origin) < 24.0 else at
 		n[3] = feed.step
 	n[1] = at
 	n[4] = true
+
+
+## The game draws most of these on whole dots. A platform that moves by less than one in a step trembled under the feet of whoever stood on it, who is
+## drawn at his exact place (2-6, report of 29 Dec). So what was cut off is added again.
+var _rest := Vector2.ZERO
+
+## What is cut off of a place in 1/4096 dots, y down as in the game's list. The result is y up.
+static func beyond_dots(x: int, y: int) -> Vector2: return Vector2(x & 0xfff, -y & 0xfff) / 4096.0
+static func on_dots(p: Vector3) -> bool: return absf(p.x * 2.0 - roundf(p.x * 2.0)) < 0.01 and absf(p.y * 2.0 - roundf(p.y * 2.0)) < 0.01
 
 
 func show_moment(feed: HdFeed, t: float) -> void:
