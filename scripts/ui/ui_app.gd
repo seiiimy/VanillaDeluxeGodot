@@ -617,7 +617,7 @@ func _quick_state(load_it: bool) -> void:
 
 ## The bug report screen, over whatever is shown now. The game stands still meanwhile.
 func report_bug() -> void:
-	if top() is ReportScreen:
+	if top() is ReportScreen or top() is MarkScreen:
 		return
 	var here := where_now()
 	var shot := _before_menu if _before_menu and stack.any(func(s: UiScreen) -> bool: return s is PauseScreen) else BugReport.picture(get_viewport())

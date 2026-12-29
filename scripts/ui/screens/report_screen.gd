@@ -27,6 +27,7 @@ func build() -> void:
 		_small = ImageTexture.create_from_image(shot)
 	add(UiItem.make("send", UiText.t("bug.send"), Color8(70, 180, 40), _send))
 	add(UiItem.make("cancel", UiText.t("bug.cancel"), Color8(90, 90, 100), back))
+	if shot: add(UiItem.make("mark", UiText.t("bug.mark"), Color8(200, 50, 60), mark))
 	prompts = [["sides", "select"], ["accept", "ok"], ["back", "bug.cancel"]]
 
 
@@ -38,6 +39,7 @@ func place() -> void:
 	var b := _box()
 	items[0].rect = Rect2(V.x / 2.0 - 330, b.end.y - 90, 310, 60)
 	items[1].rect = Rect2(V.x / 2.0 + 20, b.end.y - 90, 310, 60)
+	if items.size() > 2: items[2].rect = Rect2(b.end.x - 350, b.position.y + 284, 310, 50)
 
 
 func paint(d: MenuDraw) -> void:
@@ -57,9 +59,27 @@ func paint(d: MenuDraw) -> void:
 	else:
 		d.text_box("\n".join(lines.slice(maxi(0, lines.size() - 5))), f.position + Vector2(18, 16), SC, wide - 36.0, ROW, MenuDraw.WHITE2)
 	if _small:
-		var h := 310.0 * _small.get_height() / _small.get_width()
-		d.image(_small, Rect2(b.end.x - 350, f.position.y + (238.0 - h) / 2.0, 310, h))
+		d.image(_small, _pic_box())
 	d.text_box(UiText.t("bug.what"), Vector2(V.x / 2.0, b.position.y + 350), 0.32, W - 90.0, 30, MenuDraw.WHITE2, 1)
+
+
+## Where the picture stands: as large as its shape allows, over the button
+func _pic_box() -> Rect2:
+	var room := Rect2(_box().end.x - 350, _box().position.y + 96, 310, 180)
+	var s := Vector2(_small.get_size()) * minf(room.size.x / _small.get_width(), room.size.y / _small.get_height())
+	return Rect2(room.get_center() - s / 2.0, s)
+
+
+func mark() -> void:
+	app.push(MarkScreen.make(shot, func(now_: Image) -> void:
+		shot = now_
+		_small = ImageTexture.create_from_image(shot)
+		face_part.queue_redraw()))
+
+
+func mouse_down(px: Vector2) -> void:
+	if _small and _pic_box().has_point(px / k): mark()
+	else: super(px)
 
 
 ## What is typed goes into the text. Enter sends, Esc closes, the arrow keys and controllers move between the buttons.

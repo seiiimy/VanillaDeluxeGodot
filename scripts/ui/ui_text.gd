@@ -351,6 +351,8 @@ const TABLES := {"en": {
 	"bug.hint": "What went wrong? Just type it here. You can also send it without a text.",
 	"bug.what": "This goes straight to Hero, with this picture, the place in the game and the game's log. No names and no folders.",
 	"bug.thanks": "Thank you! Your report is on its way.",
+	"bug.mark": "Draw or Cut", "mark.draw": "Draw", "mark.cut": "Cut Out", "mark.undo": "Undo", "mark.done": "Done", "mark.pen": "Pen down / up",
+	"mark.how.draw": "Drag over the picture to draw on it.", "mark.how.cut": "Drag a frame around the part that matters.",
 	"opt.menuvol": "Menu Sounds", "opt.menuvol.help": "Loudness of the sounds in these menus. The game stays as it is.",
 	"new.button": "%s is out", "new.toast": "Version %s is out. F2 puts it in.",
 	"update.ask": "Version %s is out, you have %s. The game can load it by itself (%d MB), check it and start again. Your saves, your files and your options stay.",

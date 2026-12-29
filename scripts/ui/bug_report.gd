@@ -14,7 +14,11 @@ var _file := ""                     # the one that is on its way
 var _wait := 5.0
 
 
-## The picture on the screen now, small. null when there is none.
+const LARGE := 2560                  # width of the picture while it is on the page: a part can be cut out of it
+const SENT := 1280                   # and when it goes out
+
+
+## The picture on the screen now. null when there is none.
 static func picture(from: Viewport) -> Image:
 	if DisplayServer.get_name() == "headless":
 		return null
@@ -22,8 +26,12 @@ static func picture(from: Viewport) -> Image:
 	if i == null or i.is_empty():
 		return null
 	i.convert(Image.FORMAT_RGB8)
-	var w := mini(1280, i.get_width())
-	i.resize(w, maxi(1, i.get_height() * w / i.get_width()), Image.INTERPOLATE_BILINEAR)
+	return _at_most(i, LARGE)
+
+
+static func _at_most(i: Image, wide: int) -> Image:
+	var w := mini(wide, i.get_width())
+	if w < i.get_width(): i.resize(w, maxi(1, i.get_height() * w / i.get_width()), Image.INTERPOLATE_BILINEAR)
 	return i
 
 
@@ -33,7 +41,7 @@ func send(text: String, shot: Image, place: String) -> void:
 	if kept:
 		log = kept.for_report()
 	var r := {"id": "%08x%08x" % [randi(), randi()], "version": str(ProjectSettings.get_setting("application/config/version", "")), "text": text,
-		"place": place, "log": log, "pic": Marshalls.raw_to_base64(shot.save_jpg_to_buffer(0.75)) if shot else ""}
+		"place": place, "log": log, "pic": Marshalls.raw_to_base64(_at_most(shot, SENT).save_jpg_to_buffer(0.75)) if shot else ""}
 	DirAccess.make_dir_recursive_absolute(FOLDER)
 	var f := FileAccess.open("%sunsent-%d-%s.json" % [FOLDER, int(Time.get_unix_time_from_system()), r.id], FileAccess.WRITE)
 	if f:

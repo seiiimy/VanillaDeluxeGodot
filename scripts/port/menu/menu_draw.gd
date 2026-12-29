@@ -96,10 +96,11 @@ static func refresh() -> void:
 	_source = ""
 
 
-## "wii": letters and pictures of the player's Wii files. "own": the open font and the pictures of this project.
+## Always the open font and the pictures of this project. With the files of a Wii game in reach the letters came from there, a quarter smaller than all
+## places are made for, and the display of Deluxe looked broken (report 1229_1128). The Wii U style has the look of the newer games.
 static func source() -> String:
 	if _source == "":
-		_source = "wii" if PortWiiAssets.available() and PortWiiAssets.glyph("A") != null else "own"
+		_source = "own"
 	return _source
 
 

@@ -146,6 +146,7 @@ func _learn() -> bool:
 	cut.merge(_loose())
 	cut.merge(_strays())
 	cut.merge(_straight())
+	cut.merge(_covered(cut))
 	for c: Vector2i in cells:
 		if cut.has(c): continue
 		if cells.has(c + Vector2i.RIGHT) and not cut.has(c + Vector2i.RIGHT): _beside[_kind(c) << 16 | _kind(c + Vector2i.RIGHT)] = true
@@ -200,6 +201,43 @@ func _straight() -> Dictionary:
 		if by[name][0].is_empty(): continue
 		for c: Vector2i in by[name][1]: out[c] = true
 	return out
+
+
+## Pieces that nearly always have ground at a side that is open here: where a block goes on behind another one, the example shows them as an end.
+## Small floating blocks got them for their upper or lower edge, which was cut off straight then (3-1 and 3-4, reports of 29 Dec).
+var _ends := {}                 # tile -> for each side [how often open, how often covered]
+func _covered(cut: Dictionary) -> Dictionary:
+	for c: Vector2i in cells:
+		if cut.has(c): continue
+		var id := _kind(c)
+		if not _ends.has(id): _ends[id] = [[0, 0], [0, 0], [0, 0], [0, 0]]
+		for i in 4: _ends[id][i][int(cells.has(c + SIDES[i]))] += 1
+	var by := {}                      # signature -> [proper ones, so so, wrong ones]
+	for c: Vector2i in cells:
+		if cut.has(c) or slope.has(c) or slope.has(c + Vector2i.UP): continue
+		var bad := 0
+		for i in 4:
+			var here := int(cells.has(c + SIDES[i])); var n: Array = _ends[_kind(c)][i]
+			if n[1 - here] > n[here]: bad = maxi(bad, 2 if here == 0 and n[1] > n[0] * 2 else 1)
+		var k := _key(cells, slope, c)
+		if not by.has(k): by[k] = [[], [], []]
+		by[k][bad].append(c)
+	var out := {}
+	for k: int in by:
+		for c: Vector2i in by[k][2]: out[c] = true          # also without a proper one: the most similar surroundings are better then, see _nearest
+		if not by[k][0].is_empty():
+			for c: Vector2i in by[k][1]: out[c] = true
+	return out
+
+
+## How much this tile belongs to a place with these open sides: 1 always, 0 never
+func _belongs(id: int, solid: Dictionary, c: Vector2i) -> float:
+	if not _ends.has(id): return 1.0
+	var least := 1.0
+	for i in 4:
+		var n: Array = _ends[id][i]
+		least = minf(least, float(n[int(solid.has(c + SIDES[i]))]) / maxi(1, n[0] + n[1]))
+	return least
 
 
 var _full_sides := {}           # tile << 1 | side -> nothing of its outer border can be looked through
@@ -310,6 +348,7 @@ func pick(solid: Dictionary, slopes: Dictionary, only := {}) -> Dictionary:
 	_smooth(out, lists)
 	_whole(out, solid, slopes)
 	_close_up(out, solid, slopes)
+	_mend(out, solid, slopes)
 	for c: Vector2i in out:
 		if random.has(out[c]): out[c] += absi(hash(c)) % int(random[out[c]][0])        # the kinds lie side by side in the picture
 	return out
@@ -511,6 +550,67 @@ func _close_up(out: Dictionary, solid: Dictionary, slopes: Dictionary) -> void:
 				least = n
 				best = id
 		out[c] = best
+
+
+var _drops := {}                # upper tile << 16 | the one below it -> how badly the picture goes on, like _gap
+
+func _drop(a: int, b: int) -> int:
+	var name := a << 16 | b
+	if _drops.has(name): return _drops[name]
+	for id: int in [a, b]: if not _brims.has(id): _brims[id] = [_brim(id, EDGE), _brim(id, CELL - EDGE - 1)]
+	var one: PackedVector4Array = _brims[a][1]; var two: PackedVector4Array = _brims[b][0]
+	var sum := 0.0
+	for i in mini(one.size(), two.size()): sum += (one[i] - two[i]).length()
+	_drops[name] = int(sum * 4000.0 / maxi(one.size(), 1))
+	return _drops[name]
+
+
+var _brims := {}                # tile -> colours along its upper and its lower side
+func _brim(id: int, y: float) -> PackedVector4Array:
+	var out := PackedVector4Array()
+	var img := _image(_names[id >> 8]); var t := id & 255
+	if img == null or img.is_compressed(): return out
+	for x in range(int(EDGE) + 1, CELL - int(EDGE), 4):
+		var c := img.get_pixel(t % 32 * CELL + x, t / 32 * CELL + int(y))
+		out.append(Vector4(c.r * c.a, c.g * c.a, c.b * c.a, c.a))
+	return out
+
+
+## At the end: where the picture still breaks off between two tiles, another tile for the same surroundings that goes on better. Cracks and stones ended
+## in the middle of a wall, because each row is chosen from the left to the right.
+const BREAKS := 700
+func _mend(out: Dictionary, solid: Dictionary, slopes: Dictionary) -> void:
+	var kinds := {}
+	var look: Array = out.keys()
+	for turn in 2:
+		var again := {}
+		for c: Vector2i in look:
+			if not out.has(c) or leaning.has(c) or slopes.has(c) or slopes.has(c + Vector2i.UP) or _things.has(out[c]): continue
+			var l: int = out.get(c + Vector2i.LEFT, -1); var r: int = out.get(c + Vector2i.RIGHT, -1); var u: int = out.get(c + Vector2i.UP, -1); var d: int = out.get(c + Vector2i.DOWN, -1)
+			var now := _breaks(out[c], l, r, u, d)
+			if now.x < BREAKS: continue
+			var key := _key(solid, slopes, c)
+			if not kinds.has(key):
+				var all := {}
+				for e: Vector2i in (_inside() if key == FULL else _close.get(key, _nearest(solid, slopes, c))): if not _things.has(_kind(e)): all[_kind(e)] = true
+				kinds[key] = all.keys()
+			var best: int = out[c]; var least := now.y * 3 / 4; var own := _belongs(out[c], solid, c) - 0.1
+			for id: int in kinds[key]:
+				var n := _breaks(id, l, r, u, d).y
+				if n < least and _belongs(id, solid, c) >= own: least = n; best = id
+			if best == out[c]: continue
+			out[c] = best
+			for n: Vector2i in SIDES: again[c + n] = true
+		look = again.keys()
+		if look.is_empty(): return
+
+
+## The worst break around this tile, and all of them together: one bad place counts more than several small ones
+func _breaks(id: int, l: int, r: int, u: int, d: int) -> Vector2i:
+	var all := [_gap(l, id) if l >= 0 else 0, _gap(id, r) if r >= 0 else 0, _drop(u, id) if u >= 0 else 0, _drop(id, d) if d >= 0 else 0]
+	var sum := 0
+	for v: int in all: sum += v + v * v / 500
+	return Vector2i(all.max(), sum)
 
 
 var _holes := {}                # tile -> one can look through some of it

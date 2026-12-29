@@ -485,6 +485,40 @@ func _rom_icon() -> void:
 	RomCheck.keep_path = was
 
 
+## Drawing on the picture of a report and cutting a part out, with the mouse and with keys.
+func _mark_a_picture() -> void:
+	var img := Image.create_empty(800, 400, false, Image.FORMAT_RGB8)
+	app.push(ReportScreen.make(img, "here"))
+	_check_screen(app.top(), "report with a picture")
+	app.top().focus_id("mark")
+	key(KEY_ENTER)
+	var m := app.top() as MarkScreen
+	if not ok(m != null, "Draw or Cut opens the picture"): return
+	_check_screen(m, "marking a picture")
+	var r := Rect2(m.items[0].rect.position * m.k, m.items[0].rect.size * m.k)
+	m.mouse_down(r.position + r.size * 0.25); m.mouse_move(r.position + r.size * 0.5); m.mouse_up()
+	ok(m.picture.get_pixel(300, 150).is_equal_approx(MarkScreen.RED) and m.picture.get_pixel(700, 50) == Color.BLACK, "the mouse draws a red line")
+	ok(img.get_pixel(300, 150) == Color.BLACK, "not into the picture of the page yet")
+	m.accept(m.item("cut"))
+	m.mouse_down(r.position + r.size * 0.25); m.mouse_move(r.position + r.size * 0.75); m.mouse_up()
+	eq(m.picture.get_size(), Vector2i(400, 200), "a frame cuts out this part")
+	m.mouse_down(r.get_center()); m.mouse_up()
+	eq(m.picture.get_size(), Vector2i(400, 200), "a click cuts nothing")
+	m.accept(m.item("undo"))
+	eq(m.picture.get_size(), Vector2i(800, 400), "Undo brings the whole picture back")
+	m.accept(m.item("draw"))
+	m.focus_id("paper")
+	key(KEY_ENTER); key(KEY_ENTER)
+	for i in 6: key(KEY_RIGHT)
+	key(KEY_ENTER)
+	ok(m.picture.get_pixel(430, 200).is_equal_approx(MarkScreen.RED), "with keys, too")
+	key(KEY_ESCAPE)
+	ok(app.top() == m, "Esc puts the cross away first")
+	m.accept(m.item("done"))
+	ok(app.top() is ReportScreen and (app.top() as ReportScreen).shot.get_pixel(430, 200).is_equal_approx(MarkScreen.RED), "the report has the marked picture")
+	key(KEY_ESCAPE)
+
+
 ## The bits of the cheats go to the running game at once, and to none that is played with a friend.
 func _cheats() -> void:
 	var was := UiSettings.values.duplicate(true)
@@ -2729,6 +2763,7 @@ func _menu_flow() -> void:
 	key(KEY_F1)
 	key(KEY_ESCAPE)
 	ok(app.top() is PauseScreen and got.size() == 2, "Esc closes it, nothing is sent")
+	_mark_a_picture()
 	app.top().focus_id("menu")
 	key(KEY_ENTER)
 	ok(app.top() is AskScreen, "leaving asks first")
@@ -3271,7 +3306,7 @@ func _options_few() -> void:
 		UiStyles.use(look); UiSettings.put("more", 0)
 		var page := _open("options") as MainMenu
 		ok(page._rows_of(0).size() <= MainMenu.ROWS + 1, "%s: the video page is short: %d" % [UiStyles.IDS[look], page._rows_of(0).size()])
-		ok(page._rows_of(0).any(func(r: Dictionary) -> bool: return r.id == "render") == (UiSettings.num("graphics") == 1), "the resolution is on it in the 3D styles")
+		ok(page._rows_of(0).any(func(r: Dictionary) -> bool: return r.id == "render") == (UiSettings.num("graphics") == 1 or look == UiStyles.HYBRID), "the resolution is on it in the 3D styles")
 	GfxHdr.test_screen = -1
 	UiStyles.use(style_before)
 	UiSettings.put("more", 0)
