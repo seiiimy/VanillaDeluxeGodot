@@ -1,6 +1,6 @@
 # Seimy: start here
 
-The handoff for Vanilla Deluxe. State: version 1.0.94, 28 December 2026. This page replaces every older handoff. You can work on every part of the project.
+The handoff for Vanilla Deluxe. State: version 1.0.95, 28 December 2026. This page replaces every older handoff. You can work on every part of the project.
 
 ## Where things are
 | What | Where |
@@ -73,6 +73,7 @@ Hero has the big test set and an RTX 5070. Ask him before a public release: he r
 - Credit is always "Seimy and Hero88go".
 
 ## What the last versions brought
+- **1.0.95:** see the [release notes](https://github.com/seiiimy/VanillaDeluxeGodot/releases/tag/v1.0.95).
 - **1.0.94:** see the [release notes](https://github.com/seiiimy/VanillaDeluxeGodot/releases/tag/v1.0.94).
 - **1.0.93:** see the [release notes](https://github.com/seiiimy/VanillaDeluxeGodot/releases/tag/v1.0.93).
 - **1.0.92:** see the [release notes](https://github.com/seiiimy/VanillaDeluxeGodot/releases/tag/v1.0.92).
