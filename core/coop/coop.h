@@ -143,6 +143,7 @@ void coop_views_shared(void);
 int coop_player_plays(void *player);    // alive and in control of the level's rules, not floating back
 void coop_show_floating(void *object);
 int coop_player_returns(void *player);  // floating back
+int coop_in_room(int slot);             // does he keep the things of the room he is in? Not an empty place of an open game
 int coop_player_numbers(int slot, int32_t *out);  // tests: the 33 numbers that coop_hash_part looks at, with his view
 int coop_player_carried(void *player);  // held up by another player
 // Scenes with a boss are written for one player, often for the first one. The player who is in the scene: this one, or the

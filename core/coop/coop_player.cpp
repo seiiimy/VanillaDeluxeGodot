@@ -692,6 +692,21 @@ void coop_watch(int slot) {
     gSlotViewCenterPos[slot].x = w.x, gSlotViewCenterPos[slot].y = w.y;
 }
 
+// Whoever goes to another room takes the things of the old one away when nobody is left there. The empty places of an open game and a friend without
+// a life come along one step later (trip_begins), and until then the old water was still there: the new room got none, because there is only ever
+// one. In 8-2 everybody fell to the bottom (reports of 29 Dec).
+int coop_in_room(int slot) {
+    if (visit_nobody(slot)) return 0;
+    if (!coop_campaign() || coop_rules.camera != COOP_CAMERA_SHARED) return 1;
+    const auto there = [](s32 i) {
+        void *p = GetObjectBySlot(i);
+        return p != NULL && (coop_player_plays(p) || coop_player_returns(p) || ((SlotPlayer *) p)->mActionFunc == &SlotPlayer::AdvancePlaceAtEntrance);
+    };
+    if (there(slot)) return 1;
+    for (s32 i = 0; i < coop_players; i++) if (i != slot && !visit_nobody(i) && there(i)) return 0;
+    return 1;
+}
+
 // One picture: everyone goes through the pipe or door that one player took.
 void coop_travel(void *player) {
     SlotPlayer *p = (SlotPlayer *) player;

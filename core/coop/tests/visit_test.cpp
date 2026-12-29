@@ -28,6 +28,7 @@
 //   --put X Y FROM TO SPEED X Y FROM TO SPEED   holds the host at two places of the level, one after the other. 0 0 0 0 0 = no second one
 //   --put-who N          ... this player instead of the host
 //   --entrance N         with --level: comes in here
+//   --host-holds B A E   the host presses these buttons (DS bits) from step A of the level to step E and does nothing else
 //   --verbose
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -106,6 +107,9 @@ static uint32_t fighter(int n) {
     return b;
 }
 
+static int sHold[3];
+extern "C++" { extern int gCourseFrames __asm__("_gCourseFrames"); }
+
 static Pads buttons(int n, int open) {         // by the turns of the game: a restart takes a step without a turn
     Pads p = {};
     n = state_turn();
@@ -117,6 +121,7 @@ static Pads buttons(int n, int open) {         // by the turns of the game: a re
     } else if (state_scene() == 3) {
         for (int i = 0; i < 4; i++) {
             if (!i && sFight[0]) { p.pad[0] = fighter(n); continue; }
+            if (!i && sHold[2] > 0) { p.pad[0] = gCourseFrames >= sHold[1] && gCourseFrames < sHold[2] ? sHold[0] : 0; continue; }
             if (!(i ? sMash : sHostMash)) { p.pad[i] = coop_bot(i); continue; }
             if ((uint32_t) n >= until[i])
                 until[i] = (uint32_t) n + 4 + rnd(40), held[i] = (rnd(4) ? PADB_RIGHT : PADB_LEFT) | (rnd(2) ? PADB_B : 0) | (rnd(2) ? PADB_Y : 0) | (rnd(6) ? 0 : PADB_DOWN) | (rnd(9) ? 0 : PADB_UP) | (i && !rnd(20) ? PADB_START : 0);
@@ -355,6 +360,7 @@ int main(int argc, char **argv) {
         else if (a == "--keep") visit_keeps = 1;
         else if (a == "--verbose") verbose = true;
         else if (a == "--things") things = true;
+        else if (a == "--host-holds") for (int k = 0; k < 3; k++) sHold[k] = strtol(next(), nullptr, 0);
         else if (a == "--luck") sRandom = strtoul(next(), nullptr, 0);   // other random buttons
         else if (a == "--entrance") hw_level_override[4] = atoi(next());
         else if (a == "--power") hw_level_override[3] = atoi(next());

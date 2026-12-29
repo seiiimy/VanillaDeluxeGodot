@@ -57,7 +57,7 @@ static inline void CopyRotation(Rotation *destination, Rotation *source) {
 BOOL ReactiveObject::IsAnySlotObjectInSameRect() {
     for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) {
         SlotPlayer *objectInSlot = GetObjectBySlot(slot);
-        if (objectInSlot != NULL && objectInSlot->mContainingRectId == mContainingRectId) {
+        if (objectInSlot != NULL && objectInSlot->mContainingRectId == mContainingRectId && coop_in_room(slot)) {  // PORT: coop
             return TRUE;
         }
     }
