@@ -29,6 +29,9 @@ const PLAYERS := ["small_model", "small_head_cap", "mario_model", "mario_head_ca
 ## The Koopa beside its DS pictures, measured by laying one over the other: the part of its walk that belongs to picture 0, and how many
 ## dots the DS draws it behind its place.
 const KOOPA := {"ds": [0.5, 5.0], "wiiu": [0.58, 4.0], "wii": [0.58, 4.0]}
+## Pictures of it standing on both feet, turned to the front in part or whole. Number 22 is 20 mirrored: the reader calls both 20.
+const STANDS := [20, 21, 41]
+const STAND_STEPS := 5.0         # from the walk to that and back
 ## It comes out of its shell: DS picture -> part of the movement, for the newer game's "revival" and, backwards, for the "dive_st" of the DS model
 const DANCE := 16                 # steps, about as long as on the DS
 const GET_UP := {24: [0.5, 1.0], 25: [0.58, 0.75], 26: [0.7, 0.5], 27: [0.77, 0.35], 28: [0.9, 0.1]}
@@ -217,6 +220,11 @@ func _pictures(feed, done: Dictionary) -> void:
 		r.last_roll = r.get("roll", roll); r.roll = roll
 		last = middle + foot.rotated(r.last_roll)          # it turns about the middle of its picture, not about its feet
 		var z := -18.0 if s[k + 13] >= 2 else 1.0          # behind the ground on the DS: inside the block it comes out of
+		r.exact = false
+		if w[0] in ["koopa", "goomba"] and grow == 1.0 and roll == 0.0 and r.last_roll == 0.0:
+			var own := _own_places(feed.objects, s[k + 1])
+			if own.size() and own[0].distance_to(now) < 10.0 and own[1].distance_to(last) < 10.0:
+				now = own[0]; last = own[1]; r.exact = true
 		r.last_place = Vector3(last.x, last.y, z); r.place = Vector3(now.x, now.y, z)
 		r.walter = UiEgg.walters and w[0] == "item" and w[1] == 0 and w[7] != "green"      # the secret: no mushroom
 		if r.walter:
@@ -250,6 +258,15 @@ var _boo_here := -1
 func _has_boo() -> bool:
 	if _boo_here < 0: _boo_here = 0 if library.find("balloon_teresa").is_empty() else 1
 	return _boo_here == 1
+
+
+# Where the game has an object now and one step ago, y up; [] = not in the list. Its picture on the DS only lies on whole dots: a figure
+# that walks half a dot per step stood still every other step.
+static func _own_places(objects: PackedInt32Array, id: int) -> Array[Vector2]:
+	if id == 0: return []
+	for o in range(0, objects.size(), Frozen.ROW):
+		if objects[o] == id: return [Vector2(objects[o + 5], -objects[o + 6]) / 4096.0, Vector2(objects[o + 8], -objects[o + 9]) / 4096.0]
+	return []
 
 
 # The same thing as in the step before: by the game's own number, or the nearest one of its kind.
@@ -336,7 +353,7 @@ func _pose(r: Dictionary) -> bool:
 				r.phase = _walk(r, n, 16) if n < 16 else r.get("flap", 0.0) if r.wings else 0.0
 				var from: String = library.source_of(figure)
 				if not r.wings: r.phase = fposmod(r.phase + KOOPA[from][0], 1.0)
-				r.back = KOOPA[from][1]
+				r.back = KOOPA[from][1] - (6.0 if r.exact else 0.0)      # its pictures lie 3 dots beside its place, and were moved to the wrong side
 				if GET_UP.has(n):
 					r.clip = "dive_st" if from == "ds" else "revival"
 					var want: float = GET_UP[n][1 if from == "ds" else 0]
@@ -344,6 +361,9 @@ func _pose(r: Dictionary) -> bool:
 					r.phase = move_toward(was, want, 0.06 * _gone)
 					if from == "ds": r.up = 5.0 * sin(clampf((0.75 - r.phase) / 0.6, 0.0, 1.0) * PI)       # and hops, in the other clip this is in it
 				if n in [21, 38, 41]: r.faces = false
+				# It stands on both feet while it turns to the front. The walk would leave it with one foot in the air, so: the start of the way into the shell
+				r.stands = from == "ds" and n in STANDS
+				if r.stands: r.phase = r.get("phase_now", r.phase)
 				# On two beats of the music the DS turns him to the front and back (pictures 22, 21, 41, 21, 22). The Wii U game has a movement of his for that
 				if n == 22 and int(r.get("picture", 99)) < 16 and _gone > 0: r.dance = _step; r.picture = 99
 				elif n < 16: r.dance = -99
@@ -470,10 +490,17 @@ func _place(r: Dictionary, t: float) -> void:
 			var d: float = fposmod(r.frame - r.frame_last + r.cycle * 0.5, r.cycle) - r.cycle * 0.5
 			f = r.frame_last + d * t
 		c.pose(r.play, f)
-		if r.clip == "walk" and c.model.data.has_meta("soles"):
-			var low := INF
-			for q: Array in c.model.data.get_meta("soles"): low = minf(low, (c.model.bone_place(r.play, f, q[0]) * q[1]).y)
-			c.translate_object_local(Vector3(0, 1.0 - low, 0))
+		if c.model.data.has_meta("soles"):
+			r.stand = move_toward(r.get("stand", 0.0), float(r.get("stands", false)), get_process_delta_time() * 60.0 / STAND_STEPS) if r.clip == "walk" else 0.0
+			c.blend("dive_st", 0.0, r.stand)
+			if r.clip == "walk": c.translate_object_local(Vector3(0, 1.0 - lerpf(_sole(c, r.play, f), _sole(c, "dive_st", 0.0), r.stand), 0))
+
+
+# How low the lower one of its soles is.
+static func _sole(c: Character, clip: String, frame: float) -> float:
+	var low := INF
+	for q: Array in c.model.data.get_meta("soles"): low = minf(low, (c.model.bone_place(clip, frame, q[0]) * q[1]).y)
+	return low
 
 
 func _take(figure: String) -> Character:

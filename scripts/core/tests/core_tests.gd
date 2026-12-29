@@ -82,6 +82,7 @@ func _ready() -> void:
 	test_rooms_turned_over()
 	test_view()
 	test_options()
+	test_own_places()
 	test_profile()
 	test_device()
 	test_input()
@@ -666,6 +667,18 @@ func test_options() -> void:
 	check(CoreOptions.max_fps_for(CoreOptions.Fps.MONITOR, 240, 143.98) == 144, "monitor")
 	check(CoreOptions.max_fps_for(CoreOptions.Fps.CAP, 240, 144.0) == 240, "limit")
 	CoreOptions.reset()
+
+
+## Figures walk where the game has them, between the dots of the DS, too.
+func test_own_places() -> void:
+	var Actors := preload("res://scripts/core/hd/wii/actors.gd")
+	var o := PackedInt32Array()
+	o.resize(72)
+	o[36] = 7
+	o[41] = 100 * 4096 + 2048; o[42] = 50 * 4096
+	o[44] = 101 * 4096; o[45] = 50 * 4096 + 1024
+	check(Actors._own_places(o, 7) == [Vector2(100.5, -50), Vector2(101, -50.25)], "half dots count")
+	check(Actors._own_places(o, 8).is_empty() and Actors._own_places(o, 0).is_empty(), "an unknown object has none")
 
 
 func test_profile() -> void:
