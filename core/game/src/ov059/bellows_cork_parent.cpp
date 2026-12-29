@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "autoload_2/sine_table.h"
 #include "ov059/wave_quad_drawer.h"
 #include "ov059/common.h"
@@ -90,7 +91,7 @@ BOOL BellowsCorkParent::TryClaimAttachedPlayer() {
         if (owner != NULL && IsSlotPlayerGroupObject(owner)) {
             SlotPlayer *player = (SlotPlayer *) owner;
             s8 ownerSlot = contact->mOwnerSlot;
-            if ((u32) ownerSlot < 2) {
+            if ((u32) ownerSlot < (u32) coop_slots()) {  // PORT: coop, was 2
                 ownerHorizontal = owner->mPos.x;
                 Vector topBounds;
                 TryGetTopBounds(&owner->mMainTileContact, &topBounds);

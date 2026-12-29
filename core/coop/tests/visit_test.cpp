@@ -6,6 +6,7 @@
 //   --open N             the game is open from step N on (default 1). -1 = never: the original for one player
 //   --come SEED          visitors come and go at random moments. --rivals: player 4 is a rival
 //   --partners           a room of friends: everybody's progress counts, and player 1 comes and goes, too
+//   --gone STEP          with --partners: player 1 leaves at this step, the others play on
 //   --visit P FROM TO [R]  player P (2 to 4) is there during these steps, R = 1: a rival. More than once is possible
 //   --level W L A        every level start loads this one
 //   --save FILE          save memory at the start (never written)
@@ -25,6 +26,7 @@
 //   --missing            names the variables that a restart does not bring back, apart from the heap
 //   --things             prints every object of a level when it appears, and what is there at the end
 //   --put X Y FROM TO SPEED X Y FROM TO SPEED   holds the host at two places of the level, one after the other. 0 0 0 0 0 = no second one
+//   --put-who N          ... this player instead of the host
 //   --entrance N         with --level: comes in here
 //   --verbose
 #define WIN32_LEAN_AND_MEAN
@@ -58,6 +60,7 @@ struct Visit { int player, from, to, rival; };
 static std::vector<Visit> sVisits;
 static bool sMash, sHostMash, sRivals, sPartners;
 static uint32_t sSeed;
+static int sGone = 1 << 30;
 static int sScene = -1, sSince;
 
 // ---- --jr: a player who stays between two walls (DS pixels) and fights the thing of this kind, with luck. Says when it falls below its floor
@@ -137,7 +140,7 @@ static Pads buttons(int n, int open) {         // by the turns of the game: a re
         for (int i = 1; i < 4; i++) others |= (p.pad[i] & VISIT_HERE) != 0;
         static int away;
         if (sSeed && others && n % 700 == 0) away = rnd(3) == 0;
-        if (away && others) p.pad[0] = 0;
+        if ((away || n >= sGone) && others) p.pad[0] = 0;
     }
     return p;
 }
@@ -326,6 +329,8 @@ int main(int argc, char **argv) {
         else if (a == "--come") sSeed = strtoul(next(), nullptr, 0), sRandom = sSeed;
         else if (a == "--rivals") sRivals = true;
         else if (a == "--partners") sPartners = true;
+        else if (a == "--gone") sGone = atoi(next());
+        else if (a == "--put-who") hw_place_slot = atoi(next()) - 1;
         else if (a == "--visit") {
             Visit v = {atoi(next()) - 1, 0, 0, 0};
             v.from = atoi(next()), v.to = atoi(next());

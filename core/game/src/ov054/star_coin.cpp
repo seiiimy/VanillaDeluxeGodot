@@ -128,7 +128,7 @@ void StarCoin::Collect() {
 
 BOOL StarCoin::TryCollectOnContact() {
     u16 maskedContactBits = mCollider.mContactCategoryBits & STAR_COIN_COLLECT_CATEGORY_MASK;
-    if (maskedContactBits == 0 || !visit_leads(mCollider.mContactSlot)) {  // PORT: open games
+    if (maskedContactBits == 0 || !visit_joins(mCollider.mContactSlot)) {  // PORT: open games
         return FALSE;
     }
     Collect();
@@ -136,7 +136,7 @@ BOOL StarCoin::TryCollectOnContact() {
 }
 
 void StarCoin::ReactToEnemyContact() {
-    if (mCollider.mContactSlot == -1 || !visit_leads(mCollider.mContactSlot)) {
+    if (mCollider.mContactSlot == -1 || !visit_joins(mCollider.mContactSlot)) {
         return;
     }
     Collect();

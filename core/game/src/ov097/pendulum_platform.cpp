@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov097/pendulum_platform.h"
 #include "ov097/height_bump_surface.h"
 #include "geometry_flush_and_node_opcodes.h"
@@ -102,7 +103,7 @@ s32 PendulumPlatform::ComputeRiderInputs(s32 *direction, s32 *directionInputCoun
     LineRider *rider = mLine.mFirstRider;
     while (rider != NULL) {
         s32 ownerSlot = (rider->mObject)->mOwnerSlot;
-        if ((u32) ownerSlot < 2) {
+        if ((u32) ownerSlot < (u32) coop_slots()) {  // PORT: coop, was 2
             u16 buttonBits = gSlotDownBits[ownerSlot];
             riderCount++;
             if ((buttonBits & 0x20) != 0) {

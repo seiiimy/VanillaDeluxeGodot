@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov010/tiled_part_quad_bar.h"
 #include "main/sound_requests.h"
 #include "ov000/collider.h"
@@ -72,7 +73,7 @@ BOOL TiledPartQuadBar::AdvanceRotateAndAccelerate(s32 handlerArg) {
             mVelocity.x = -0x7000;
             mAcceleration.x = 0x100;
         }
-        if (mSlotIndex <= 1) {
+        if (mSlotIndex < coop_slots()) {  // PORT: coop, was <= 1
             AddScore(mSlotIndex, 100);
         }
         Vector transientPos(mInitialPos);

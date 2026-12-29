@@ -99,6 +99,7 @@ int visit_leads(int slot) { return !visit_on || (slot >= 0 && slot < PLACES && (
 int visit_nobody(int slot) { return visit_on && sHere != 0 && slot >= 0 && slot < PLACES && (sHere >> slot & 1) == 0; }
 int visit_guest(int slot) { return visit_on && slot >= 0 && slot < PLACES && (sHere & ~sLead) >> slot & 1; }
 int visit_rival(int slot) { return visit_guest(slot) && (sRival >> slot & 1) != 0; }
+int visit_joins(int slot) { return !visit_on || (visit_here(slot) && !visit_rival(slot)); }
 int visit_alone(void) { return visit_on && (sHere & (sHere - 1)) == 0; }
 int visit_first(void) {
     if (!visit_on) return 0;

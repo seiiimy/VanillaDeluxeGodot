@@ -24,6 +24,7 @@
 #include "ov010/slot_zoom.h"
 #include "autoload_3/course_tables_rect_entries.h"
 #include "main/rect_records.h"
+#include "main/smoothed_value.h"
 
 enum {
     PLAYER = 0x15,          // kind of the player object
@@ -37,6 +38,9 @@ enum {
     ZOOM_WIDE = 320 * PIXEL, ZOOM_HIGH = 192 * PIXEL,  // what is seen without it: nearly all of a wide picture
     ZOOM_BESIDE = 112 * PIXEL, ZOOM_ABOVE = 88 * PIXEL, // so much stays around them
     ZOOM_HOLD = 45,         // steps until it comes nearer again
+    HOLD = 36 * PIXEL,      // the players stay within this distance beside the DS picture: just inside a wide one
+    HOLD_GIVE = 16 * PIXEL, // farther out nobody is pulled back, he comes in his bubble (coop_after_player)
+    ABOVE_MOST = 120,       // dots of free sky over a room that count
 };
 
 extern "C" {
@@ -48,12 +52,14 @@ static struct {
     s32 valid;
     u32 frames;  // steps in this part of the level: fewer than before means a new part
 } sCamera;
+static s32 sHeld[COOP_MAX_PLAYERS], sHeldAt[COOP_MAX_PLAYERS];  // the edge of the picture has held him for so many steps, the last time in this one
 static struct { s32 want, hold, several; } sZoom = {0x1000, 0, 0};  // how far back the shared picture wants to be. several: more than one plays
 
 void coop_player_reset(void);
 void coop_campaign_reset(void) {  // a new game
     sCamera = {};
     sZoom = {0x1000, 0, 0};
+    for (s32 i = 0; i < COOP_MAX_PLAYERS; i++) sHeld[i] = sHeldAt[i] = 0;
     coop_menu_player = 0;
     coop_player_reset();
 }
@@ -85,6 +91,7 @@ int coop_touch(u32 player, void *record) {
 
 void coop_level_start(u8 *mask, u8 *first, u8 *second) {
     coop_music_reset();
+    coop_trip_reset();
     if (!coop_campaign()) return;
     *mask = (1 << coop_players) - 1;
     *second = *first ^ 1;
@@ -158,13 +165,13 @@ int coop_others_play(int slot) {
 }
 
 // The nearest player who plays, or the nearest of all when nobody does.
-static s32 nearest(const Vector *pos) {
+static s32 nearest(const Vector *pos, BOOL noRival = FALSE) {
     s32 best = 0;
     s64 distance = 0;
     BOOL bestPlays = FALSE, any = FALSE;
     for (s32 i = 0; i < coop_players; i++) {
         SlotPlayer *p = GetObjectBySlot(i);
-        if (p == NULL) continue;
+        if (p == NULL || (noRival && !visit_joins(i))) continue;
         s64 dx = (p->mPos.x - pos->x) >> 12, dy = (p->mPos.y - pos->y) >> 12, d = dx * dx + dy * dy;
         BOOL in = plays(p);
         if (any && (in < bestPlays || (in == bestPlays && d >= distance))) continue;
@@ -183,7 +190,7 @@ void coop_focus(void *process) {
         return;
     }
     if (visit_on && (p->mKindNumber == PROCESS_KIND_CHECKPOINT_FLAG_OFFSET_X || p->mKindNumber == PROCESS_KIND_CHECKPOINT_FLAG_OFFSET_X + 1)) {
-        gCurrentSlot = visit_first();  // the flag in the middle of the level is for those whose progress counts
+        gCurrentSlot = nearest(&((WorldObject *) p)->mPos, TRUE);  // the flag in the middle of the level is for everybody but a rival
         return;
     }
     if (p->mKindNumber == PLAYER)
@@ -208,22 +215,48 @@ void coop_unfocus(void) {
 // who moves away stays in the picture and the others are held at the border (coop_player.cpp).
 static s32 clamp(s32 v, s32 low, s32 high) { return v < low ? low : v > high ? high : v; }
 
+// Dots of open sky over a room: there is no other room there, and the uppermost tiles of this one are empty, so nothing is cut off.
+static s32 sky_above(u32 room) {
+    const RectRecord *own = FindRectById(room, NULL);
+    if (own == NULL) return 0;
+    const auto answer = gTileMapView->mTileFlags;  // the game remembers the last tile it was asked for
+    const s32 left = own->mLeft > (gViewLeft[0] >> 12) - 64 ? own->mLeft : (gViewLeft[0] >> 12) - 64;
+    s32 free = own->mTop;
+    for (s32 x = left + 8; x < own->mLeft + own->mWidth && x < ((gViewLeft[0] + gViewWidth[0]) >> 12) + 64 && free > 0; x += 16)
+        if (GetTileValueAtFixedPos(x << 12, -(own->mTop + 8) << 12) != 0) free = 0;
+    gTileMapView->mTileFlags = answer;
+    for (u32 i = 0; i < gTableRecordCounts[7] && free > 0; i++) {
+        const RectRecord *r = &gCourseTables[7].mRectRecords[i];
+        const s32 end = r->mTop + r->mHeight;
+        if (r == own || r->mLeft >= own->mLeft + own->mWidth || r->mLeft + r->mWidth <= own->mLeft || end > own->mTop) continue;
+        if (own->mTop - end < free) free = own->mTop - end;
+    }
+    return free < 8 ? 0 : free > ABOVE_MOST ? ABOVE_MOST : free;
+}
+
+// How far back the picture may go here
+static s32 zoom_most(const SlotPlayer *one) {
+    if (coop_rules.no_zoom || coop_rules.alone || (gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP) != 0) return 0x1000;
+    s32 room_x = GetRectWidth(one->mContainingRectId), room_y = GetRectHeight(one->mContainingRectId);
+    // To the sides as far as the camera may go now. Upwards to the top of the room and into the open sky over it: the game holds the picture down
+    // only while it is as high as the screen, and a higher one stands on the lower limit
+    const s32 free_x = (gSlotRightBounds[0] - gSlotLeftBounds[0]) >> 12, free_y = (gTileMapView->mBottomBound[0] + gSlotRectTopBottomNegatedFixed[0][0]) >> 12;
+    if (free_x < room_x) room_x = free_x;
+    if (free_y < room_y) room_y = free_y;
+    if (room_y < 192 * ZOOM_MOST / 0x1000 + 8) room_y += sky_above(one->mContainingRectId);
+    s32 most = ZOOM_MOST;
+    if ((room_x - 8) * 0x1000 / 256 < most) most = (room_x - 8) * 0x1000 / 256;
+    if ((room_y - 8) * 0x1000 / 192 < most) most = (room_y - 8) * 0x1000 / 192;
+    return most < 0x1080 ? 0x1000 : most;
+}
+
 // As in the newer games: players who go away from each other are both seen, the picture goes back as far as the room allows. The game has
-// this zoom for its own scenes, the level around the picture is there then. Rooms as high as one screen (half of all) have no room for it.
+// this zoom for its own scenes, the level around the picture is there then.
 static void zoom_for(s32 apart_x, s32 apart_y, const SlotPlayer *one) {
     s32 want = (s32) ((s64) (apart_x + ZOOM_BESIDE) * 0x1000 / ZOOM_WIDE);
     const s32 high = (s32) ((s64) (apart_y + ZOOM_ABOVE) * 0x1000 / ZOOM_HIGH);
     if (high > want) want = high;
-    s32 room_x = GetRectWidth(one->mContainingRectId), room_y = GetRectHeight(one->mContainingRectId);
-    // To the sides as far as the camera may go now. Upwards to the top of the room: the game holds the picture down only while it is as high
-    // as the screen, and a higher one stands on the lower limit
-    const s32 free_x = (gSlotRightBounds[0] - gSlotLeftBounds[0]) >> 12, free_y = (gTileMapView->mBottomBound[0] + gSlotRectTopBottomNegatedFixed[0][0]) >> 12;
-    if (free_x < room_x) room_x = free_x;
-    if (free_y < room_y) room_y = free_y;
-    s32 most = ZOOM_MOST;
-    if ((room_x - 8) * 0x1000 / 256 < most) most = (room_x - 8) * 0x1000 / 256;
-    if ((room_y - 8) * 0x1000 / 192 < most) most = (room_y - 8) * 0x1000 / 192;
-    if (most < 0x1080 || coop_rules.no_zoom || coop_rules.alone || (gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP) != 0) most = 0x1000;
+    const s32 most = zoom_most(one);
     want = clamp(want & ~0x1f, 0x1000, most);
     if (want >= sZoom.want) sZoom.want = want, sZoom.hold = ZOOM_HOLD;
     else if (sZoom.hold > 0 && sZoom.want <= most) sZoom.hold--;
@@ -256,13 +289,49 @@ void coop_view_exact(int slot, int *left, int *top) {
     *left += coop_view_nudge[0], *top += coop_view_nudge[1];
 }
 
+// The edges of the picture of all hold the players together, as in the newer games: nobody runs out of it and leaves the others behind. The host of an
+// open game is not held by his visitors, they are fetched (coop_after_player).
+int coop_edges(int slot, s32 x, s32 *edges) {
+    if (!coop_campaign() || coop_rules.camera != COOP_CAMERA_SHARED || coop_rules.alone || !sZoom.several || gCurrentKind != 3 || slot < 0 || slot >= coop_players) return 0;
+    if (gViewScrollMode != 0 || gPathScrollNextPointIndex[slot] != 0 || (gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP) != 0 || (gCourseEndFlags & COURSE_END_SLOT_BITS) != 0) return 0;
+    edges[0] = gViewLeft[0] - HOLD, edges[1] = gViewLeft[0] + gViewWidth[0] + HOLD;
+    const s32 out = x < edges[0] ? edges[0] - x : x - edges[1];
+    if (out <= 0 || out > HOLD_GIVE || !visit_joins(slot) || !plays(GetObjectBySlot(slot))) return 0;
+    for (s32 i = 0; i < coop_players; i++) {
+        const SlotPlayer *q = GetObjectBySlot(i);
+        if (i == slot || !visit_joins(i) || (visit_leads(slot) && !visit_leads(i)) || !plays(GetObjectBySlot(i)) || (x < edges[0] ? q->mPos.x <= x : q->mPos.x >= x)) continue;
+        if (sHeldAt[slot] != gElapsedFrames) sHeld[slot] = sHeldAt[slot] == gElapsedFrames - 1 ? sHeld[slot] + 1 : 1, sHeldAt[slot] = gElapsedFrames;
+        return 1;
+    }
+    return 0;
+}
+
+int coop_holds(int slot) { return sHeldAt[slot] == gElapsedFrames ? sHeld[slot] : 0; }
+
 void coop_view_center(int slot) {
-    if (!coop_campaign() || coop_rules.camera != COOP_CAMERA_SHARED) return;
+    if (!coop_campaign()) return;
+    if (slot == 0) coop_trip_step();
+    if (coop_rules.camera != COOP_CAMERA_SHARED) {
+        coop_watch(slot);
+        return;
+    }
     if (slot == 0) {
         SlotPlayer *in[COOP_MAX_PLAYERS];
         s32 n = 0;
         for (s32 i = 0; i < coop_players; i++)
             if (plays(GetObjectBySlot(i)) && visit_leads(i)) in[n++] = GetObjectBySlot(i);
+        if (n > 0 && visit_on) {   // visitors belong to it, too, as long as all of them fit in
+            const s32 most = zoom_most(in[0]), reach_x = most * 256 + 2 * HOLD + 8 * PIXEL, reach_y = most * 192;
+            s32 left = in[0]->mPos.x, right = left, low = in[0]->mPos.y, high = low;
+            const auto takes = [&](const SlotPlayer *p, BOOL always) {
+                const s32 l = p->mPos.x < left ? p->mPos.x : left, r = p->mPos.x > right ? p->mPos.x : right, d = p->mPos.y < low ? p->mPos.y : low, u = p->mPos.y > high ? p->mPos.y : high;
+                if (!always && (r - l > reach_x || u - d > reach_y)) return FALSE;
+                left = l, right = r, low = d, high = u;
+                return TRUE;
+            };
+            for (s32 i = 1; i < n; i++) takes(in[i], TRUE);
+            for (s32 i = 0; i < coop_players; i++) if (visit_guest(i) && !visit_rival(i) && plays(GetObjectBySlot(i)) && takes(GetObjectBySlot(i), FALSE)) in[n++] = GetObjectBySlot(i);
+        }
         for (s32 i = 0; i < coop_players && n == 0; i++)  // the picture belongs to the host. While he is away it goes with a friend
             if (plays(GetObjectBySlot(i)) && !visit_rival(i)) in[n++] = GetObjectBySlot(i);
         if (n == 0) {
@@ -283,7 +352,7 @@ void coop_view_center(int slot) {
                 }
                 s32 half = gViewWidth[0] / 2 - EDGE;
                 goal.x = a->mPos.x / 2 + b->mPos.x / 2;
-                if (b->mPos.x - a->mPos.x > 2 * half) {
+                if (coop_rules.alone && b->mPos.x - a->mPos.x > 2 * half) {
                     // Away from the other wins; both or none: to the right, where the levels lead.
                     BOOL left = a->mVelocity.x < 0 && b->mVelocity.x <= 0;
                     goal.x = left ? a->mPos.x + half : b->mPos.x - half;

@@ -274,7 +274,7 @@ void UpdateZoom(void) {
                 if (together > factorTarget) factorTarget = together;
                 if (together > 0x1000) gZoomFactorMax[i] = 0x1800;
                 rectId = GetObjectBySlot(i)->mContainingRectId;
-                if (GetRectWidth(rectId) <= 0x100 || GetRectHeight(rectId) <= 0xc0) {
+                if (together <= 0x1000 && (GetRectWidth(rectId) <= 0x100 || GetRectHeight(rectId) <= 0xc0)) {  // PORT: coop, it knows the room
                     factorTarget = 0x1000;
                 }
                 if (factorTarget > gZoomFactorMax[i]) {

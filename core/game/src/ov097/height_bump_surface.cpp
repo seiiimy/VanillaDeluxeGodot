@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov097/height_bump_surface.h"
 #include "geometry_flush_and_node_opcodes.h"
 #include "background_pointer_getters.h"
@@ -133,7 +134,7 @@ void HeightBumpSurface::UpdateContactsAndStartBump() {
         if (chain1Owner != NULL) {
             if (IsObjectInGroupOne(chain1Owner)) {
                 s32 contactOwnerSlot = chain1Contact->mOwnerSlot;
-                if ((u32) contactOwnerSlot < 2) {
+                if ((u32) contactOwnerSlot < (u32) coop_slots()) {  // PORT: coop, was 2
                     s32 contactPosX = chain1Contact->mPosition->x;
                     if (mBumps[0].TryStart(contactPosX + 0x3000 - mPos.x, contactOwnerSlot)) {
                         mTileBoundsRecord.mFirst = contactPosX + 0x3000 - mPos.x;

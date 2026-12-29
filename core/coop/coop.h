@@ -157,7 +157,12 @@ int coop_carry_list(int32_t *out);      // returns the number of players, 0 = no
 void *coop_player_object(int slot);
 void coop_after_player(void *player);
 int coop_falls_free(void *player);
+int coop_edges(int slot, int32_t x, int32_t *edges);   // 1 = he is at the edge of the picture of all, and it holds him: its left and right border
+int coop_holds(int slot);         // steps that the edge has held him back
 void coop_travel(void *player);   // through a pipe or door to another place of the same level
+void coop_trip_reset(void);       // a new level
+void coop_watch(int slot);         // a camera each: who has no life left watches a friend
+void coop_trip_step(void);        // once per step: the picture goes along when the first player is not there
 void coop_in_pipe(void *player, int lies);     // he sits in the pipe he will come out of. lies: it lies on its side
 int coop_waits_inside(void *player);           // 1 = the one before him is not out yet
 void coop_stands_beside(void *player);  // the level begins: he gets a place of his own beside the first one

@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov107/pendulum_chain.h"
 #include "main/save_blocks.h"
 #include "fixed12.h"
@@ -190,7 +191,7 @@ s32 PendulumChain::AdvanceFixedAmplitude() {
     s32 riderCount = 0;
     if (riderPtr != NULL) {
         for (; riderPtr != NULL; riderPtr = riderPtr->mNext) {
-            if ((u32) riderPtr->mObject->mOwnerSlot < 2) {
+            if ((u32) riderPtr->mObject->mOwnerSlot < (u32) coop_slots()) {  // PORT: coop, was 2
                 riderCount++;
                 if (riderPtr->mLineDistance > deepestRider) {
                     deepestRider = riderPtr->mLineDistance;
@@ -256,7 +257,7 @@ s32 PendulumChain::AdvanceRiderDriven() {
     if (riderPtr != NULL) {
         for (; riderPtr != NULL; riderPtr = riderPtr->mNext) {
             ownerSlot = riderPtr->mObject->mOwnerSlot;
-            if ((u32) ownerSlot < 2) {
+            if ((u32) ownerSlot < (u32) coop_slots()) {  // PORT: coop, was 2
                 if (riderPtr->mLineDistance > deepestRider) {
                     deepestRider = riderPtr->mLineDistance;
                 }

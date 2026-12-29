@@ -100,6 +100,7 @@ enum {
     AWAY_LIMIT = 90,         // steps outside the shared picture
     BESIDE = 52 * PIXEL,     // so far beside the DS picture one is still seen in a wide one (342 dots), or nearly
     STAND_LIMIT = 300,       // steps the level may stand still while somebody walks around in it
+    EDGE_LIMIT = 90,         // steps the edge of the picture holds one back for somebody who does nothing
     HELD_LIMIT = 1800,       // steps held still while the level runs: whatever held him is gone
     DROP_KEYS = 0xc03,       // A B X Y
     GRAB_REACH = 22 * PIXEL, // distance between the two when one picks up the other
@@ -131,6 +132,7 @@ enum { SQUASH_STEPS = 15 };
 extern "C" void coop_goal_reset(void);
 extern "C" void coop_player_reset(void) {
     coop_goal_reset();
+    coop_trip_reset();
     for (s32 i = 0; i < COOP_MAX_PLAYERS; i++) sState[i] = {};
 }
 
@@ -540,6 +542,17 @@ void coop_after_player(void *player) {
         if ((gCourseEndFlags & COURSE_END_SLOT_BITS) == 0) coop_let_out(slot);
         else if (in_scene(p)) p->mStatusFlags |= PLAYER_FLAG_START_BOSS_KEY_GET;  // the boss is gone and nobody came for him
     }
+    // The edge of the picture holds him because somebody else does nothing at the other one: that one is fetched
+    if (coop_holds(slot) > EDGE_LIMIT) {
+        SlotPlayer *last = NULL;
+        const BOOL right = p->mPos.x > gViewLeft[0] + gViewWidth[0] / 2;
+        for (s32 i = 0; i < coop_players; i++) {
+            SlotPlayer *q = GetObjectBySlot(i);
+            if (i == slot || q == NULL || !visit_joins(i) || !coop_player_plays(q) || q->mActionsBlocked || (last != NULL && (right ? q->mPos.x >= last->mPos.x : q->mPos.x <= last->mPos.x))) continue;
+            last = q;
+        }
+        if (last != NULL && last->mMoveSpeed == 0 && (gParticipantInputBits[last->mOwnerSlot].mDownBits & 0xf0) == 0) last->SetActionFunc(&SlotPlayer::AdvanceCoopReturn, 0);
+    }
     if (coop_rules.camera != COOP_CAMERA_SHARED || !coop_player_plays(p) || !coop_others_play(slot) || p->mActionsBlocked ||
         (gCourseEndFlags & COURSE_END_SLOT_BITS) != 0) {
         sState[slot].away = 0;
@@ -566,18 +579,136 @@ int coop_falls_free(void *player) {
     return 1;
 }
 
+// The picture belongs to the first place, and what it needs in another part of the level (its borders, colours, the music, the curtain) comes with that
+// player when he is put at the entrance. When he has left the game or has no life any more he goes nowhere: the picture stayed at the start of the
+// level while the others stood elsewhere, below its lower border, and all of them were lost at once (GitHub #53). So the places that do not go
+// themselves are moved here, with the same steps as SlotPlayer::AdvancePlaceAtEntrance and without their players.
+static struct { s32 step, mask, first, to; } sTrip;   // to: the player whom somebody watches, -1 = everybody goes to the entrance
+enum { TRIP_NONE = 0, TRIP_CLOSES, TRIP_PLACES, TRIP_OPENS };
+
+static struct { s32 on, x, y; } sWatch[COOP_MAX_PLAYERS];   // where the picture of one without a life is
+
+void coop_trip_reset(void) {
+    sTrip = {};
+    for (s32 i = 0; i < COOP_MAX_PLAYERS; i++) sWatch[i] = {};
+}
+
+static void trip_begins(s32 mask, s32 to) {
+    if (mask == 0) return;
+    ScreenTransition &t = gScreenTransitionHolder.mScreenTransition;
+    sTrip = {TRIP_CLOSES, mask, (mask & 1 << coop_own) != 0, to};
+    for (s32 i = 0; i < coop_players; i++) {
+        if ((mask >> i & 1) == 0) continue;
+        const u8 flags = gSlotFlags[i];
+        t.mShapeIndex[i] = (flags & 8) != 0 ? 1 : (flags & 2) != 0 ? 8 : (flags & 4) != 0 ? 9 : GetShapeIndexForCharacter(GetSlotCharacter(i));
+        gSlotFlags[i] &= ~6;
+        t.mLevelFlags[i] |= SCREEN_TRANSITION_FLAG_FADE_OUT_BUSY | SCREEN_TRANSITION_FLAG_FADE_OUT_REQUEST;
+        gFadeOutRequestedSlotBits |= (u8) (1 << i);
+    }
+    const s32 music = GetSlotSeqId(coop_own);
+    if (sTrip.first && ((gTimeRemaining + 0xfff) >> 12) != 0 && music < 0x70 && music != gRememberedSeqId) StopSeqIfNoRequestAndSetLoadPending(30);
+}
+
+void coop_trip_step(void) {
+    if (sTrip.step == TRIP_NONE || gCurrentKind != 3) {
+        sTrip.step = TRIP_NONE;
+        return;
+    }
+    ScreenTransition &t = gScreenTransitionHolder.mScreenTransition;
+    const s32 current = gCurrentSlot;
+    gCurrentSlot = coop_own;
+    BOOL closed = TRUE;
+    for (s32 i = 0; i < coop_players; i++) if ((sTrip.mask >> i & 1) != 0) closed &= (t.mLevelFlags[i] & SCREEN_TRANSITION_FLAG_FADE_OUT_BUSY) == 0;
+    if (sTrip.step == TRIP_CLOSES) {
+        if (closed) sTrip.step = TRIP_PLACES;
+    } else if (sTrip.step == TRIP_PLACES) {
+        for (s32 i = 0; i < coop_players; i++) {
+            if ((sTrip.mask >> i & 1) == 0) continue;
+            const SlotPlayer *friend_ = sTrip.to >= 0 ? GetObjectBySlot(sTrip.to) : NULL;
+            const s32 rect = friend_ != NULL ? friend_->mContainingRectId : gSlotEntries[i]->mContainingRectId;
+            Vector position = ComputeEntryPositionAndSetSlotBit(gSlotEntryIds[i], i);
+            if (friend_ != NULL) position = friend_->mPos;
+            if (GetObjectBySlot(i) != NULL) GetObjectBySlot(i)->mContainingRectId = rect;
+            if (i == coop_own) {
+                UploadExtendedPalettes(rect);
+                ApplyRectLightingIfCurrentSlot(i);
+            }
+            ResetSlotZoom(ComputeEntryZoom(gSlotEntryIds[i]), i);
+            gSlotViewCenterPos[i] = position;
+            gTileMapView->ResetSlot(&gSlotViewCenterPos[i], (u16) i, 0);
+        }
+        sTrip.step = TRIP_OPENS;
+    } else {
+        for (s32 i = 0; i < coop_players; i++) {
+            if ((sTrip.mask >> i & 1) == 0) continue;
+            ResetPrevViewAndCreateEntryObjects((u8) i);
+            const u8 shape = t.mShapeIndex[i];
+            t.mShapeIndex[i] = (gSlotFlags[i] & 8) != 0 ? 1 : shape == 8 ? 9 : shape == 9 ? 8 : GetShapeIndexForCharacter(GetSlotCharacter(i));
+            if ((gSlotEntries[i]->mFlags & 1) != 0) gSlotFlags[i] |= 1;
+            else gSlotFlags[i] &= ~1;
+            t.mLevelFlags[i] |= SCREEN_TRANSITION_FLAG_FADE_IN_BUSY | SCREEN_TRANSITION_FLAG_FADE_IN_REQUEST;
+            gSlotFlags[i] &= ~8;
+            gFadeOutRequestedSlotBits &= ~(1 << i);
+        }
+        gTileMapView->ApplyRectsAndRefreshSlots();
+        if (sTrip.first) {
+            if (((gTimeRemaining + 0xfff) >> 12) != 0) {
+                SetAndMovePlayerVolume(0x7f, 1);
+                StartSeqRememberingId(GetSlotSeqId(coop_own));
+            }
+            if ((gSlotEntries[coop_own]->mFlags & 1) != 0) reg_GX_POWCNT &= ~0x8000;
+            else reg_GX_POWCNT |= 0x8000;
+        }
+        sTrip.step = TRIP_NONE;
+    }
+    gCurrentSlot = current;
+}
+
+// A camera each, and he has no life any more: his picture showed the place where he was lost until the others were done. Now he watches one of them,
+// wherever that one goes. A 1-Up of the others brings him back as before.
+void coop_watch(int slot) {
+    static const s32 kFar = 320 * PIXEL;
+    SlotPlayer *p = GetObjectBySlot(slot);
+    auto &w = sWatch[slot];
+    if (p == NULL || coop_player_plays(p) || coop_player_returns(p) || !p->mLifeRemoved || GetSlotLivesRemaining(slot) != 0) {
+        w.on = 0;
+        return;
+    }
+    if (w.on) gSlotViewCenterPos[slot].x = w.x, gSlotViewCenterPos[slot].y = w.y;   // the game puts it back to himself in every step
+    if (sTrip.step != TRIP_NONE && !(sTrip.step == TRIP_OPENS && sTrip.to >= 0 && (sTrip.mask >> slot & 1) != 0)) return;
+    if ((gCourseEndFlags & COURSE_END_SLOT_BITS) != 0) return;
+    const SlotPlayer *q = sTrip.step == TRIP_OPENS ? GetObjectBySlot(sTrip.to) : partner_of(slot);
+    if (q == NULL || q->mActionFunc == &SlotPlayer::AdvancePlaceAtEntrance || gSlotEntries[q->mOwnerSlot] == NULL ||
+        (q->mActionsBlocked && gSlotEntries[q->mOwnerSlot]->mContainingRectId != q->mContainingRectId)) return;   // he is still in the pipe that leads to the other room
+    const s32 dx = q->mPos.x - (gViewLeft[slot] + gViewWidth[slot] / 2), dy = q->mPos.y + gViewTop[slot] + gViewHeight[slot] / 2;
+    if (sTrip.step == TRIP_NONE && (q->mContainingRectId != p->mContainingRectId || dx > kFar || dx < -kFar || dy > kFar || dy < -kFar)) {
+        gSlotEntryIds[slot] = gSlotEntryIds[q->mOwnerSlot];
+        gSlotEntries[slot] = gSlotEntries[q->mOwnerSlot];
+        gSlotFlags[slot] = gSlotFlags[q->mOwnerSlot];
+        trip_begins(1 << slot, q->mOwnerSlot);
+        return;
+    }
+    w.on = 1, w.x = gSlotViewCenterPos[q->mOwnerSlot].x, w.y = gSlotViewCenterPos[q->mOwnerSlot].y;
+    gSlotViewCenterPos[slot].x = w.x, gSlotViewCenterPos[slot].y = w.y;
+}
+
 // One picture: everyone goes through the pipe or door that one player took.
 void coop_travel(void *player) {
     SlotPlayer *p = (SlotPlayer *) player;
     if (!coop_campaign() || coop_rules.camera != COOP_CAMERA_SHARED) return;
-    s32 from = p->mOwnerSlot;
+    s32 from = p->mOwnerSlot, stay = 0;
     for (s32 i = 0; i < coop_players; i++) {
         SlotPlayer *q = GetObjectBySlot(i);
-        if (i == from || q == NULL || (!coop_player_plays(q) && !coop_player_returns(q))) continue;
-        if (q->mActionFunc == &SlotPlayer::AdvancePlaceAtEntrance) continue;
+        if (i == from || q == NULL || q->mActionFunc == &SlotPlayer::AdvancePlaceAtEntrance) continue;
+        const BOOL goes = coop_player_plays(q) || coop_player_returns(q);
+        if (!goes && coop_rules.alone) continue;
         gSlotEntryIds[i] = gSlotEntryIds[from];
         gSlotEntries[i] = gSlotEntries[from];
         gSlotFlags[i] = gSlotFlags[from];
+        if (!goes) {
+            stay |= 1 << i;
+            continue;
+        }
         q->UnlinkObjectIfLinked();
         s32 argument = 0;
         q->SetCurrentFunc(&SlotPlayer::AdvanceGroundMove, (s32) &argument);
@@ -587,6 +718,7 @@ void coop_travel(void *player) {
         q->mVelocity.y = 0;
         q->SetActionFunc(&SlotPlayer::AdvancePlaceAtEntrance, 0);
     }
+    trip_begins(stay, -1);
 }
 
 // To the side, but never into a wall: with four in a narrow place somebody was pushed into it and nobody got out any more.

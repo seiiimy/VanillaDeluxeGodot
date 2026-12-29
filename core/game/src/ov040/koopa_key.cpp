@@ -104,7 +104,7 @@ s32 KoopaKey::ReactToHazard() {
 }
 
 BOOL KoopaKey::EnterCarriedStateOnContact() {
-    if ((u16) (mCollider.mContactCategoryBits & 1) != 0 && visit_leads(mCollider.mContactSlot)) {  // PORT: open games
+    if ((u16) (mCollider.mContactCategoryBits & 1) != 0 && visit_joins(mCollider.mContactSlot)) {  // PORT: open games
         gSharedSlotIndex = mCollider.mContactSlot;
         mCollider.RemoveFromColliderList();
         SetCurrentFunc(&gKoopaKeyCarriedFuncEntry);

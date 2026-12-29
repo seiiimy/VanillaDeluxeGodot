@@ -36,6 +36,8 @@
 extern "C" int snprintf(char *out, __SIZE_TYPE__ size, const char *format, ...);
 
 int hw_suit;
+extern "C" int hw_place_slot;
+static s32 place_slot(void) { return hw_place_slot >= 0 ? hw_place_slot : visit_first(); }
 
 extern "C" void state_place(void) {
     if (hw_suit != 0 && deluxe_on && gCurrentKind != 3) {  // the map
@@ -46,8 +48,8 @@ extern "C" void state_place(void) {
     if (hw_suit != 0 && deluxe_on && gCurrentKind == 3 && gCourseFrames == 20 && GetObjectBySlot(0) != NULL) deluxe_wear(0, hw_suit);
     const int *place = hw_place;
     if (hw_place[8] != 0 && (s32) gCourseFrames >= hw_place[7]) place += 5;  // a second place after the first one
-    if (place[3] == 0 || gCurrentKind != 3 || (s32) gCourseFrames < place[2] || (s32) gCourseFrames > place[3] || GetObjectBySlot(0) == NULL) return;
-    SlotPlayer *p = GetObjectBySlot(0);
+    if (place[3] == 0 || gCurrentKind != 3 || (s32) gCourseFrames < place[2] || (s32) gCourseFrames > place[3] || GetObjectBySlot(place_slot()) == NULL) return;
+    SlotPlayer *p = GetObjectBySlot(place_slot());
     // Flies there, 7 pixels per step: what the camera passes in one jump is never created. Faster ways jump over pipes and walls,
     // and the last 320 pixels are slow again, but not with 60 to 99. From 100 on: 60, and slow at the end
     s32 dx = (place[0] << 12) - p->mPos.x, dy = (-place[1] << 12) - p->mPos.y;
@@ -66,6 +68,7 @@ extern "C" {
 
 int hw_level_override[5] = {-1, 0, 0, -1, -1};
 int hw_place[10];
+int hw_place_slot = -1;
 
 int state_scene(void) { return gCurrentKind; }
 int state_turn(void) { return gElapsedFrames; }

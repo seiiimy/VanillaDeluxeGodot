@@ -33,7 +33,8 @@ int visit_nobody(int slot);      // an empty place while others play: enemies do
 int visit_guest(int slot);       // he is there, but his progress does not count: a visitor, friend or rival
 int visit_first(void);           // the first of those who lead. When nobody is left who does: the first who is there
 int visit_rival(int slot);
-int visit_leads(int slot);       // flags, pipes, doors, Star Coins, keys: 0 = not for him
+int visit_leads(int slot);       // the map, the menus, the common lives, the file, the cannon to another world: 0 = not for him
+int visit_joins(int slot);       // flags, pipes, doors, Star Coins, keys: everybody but a rival
 int visit_alone(void);           // open, and only one is there
 // The fight in this level: slot of the rival or -1, the tries he has left, and how it ended: 0 not yet, 1 he has lost, 2 he has won
 int visit_fight(int *tries, int *ended);

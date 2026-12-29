@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov090/spring_mushroom.h"
 #include "fixed12.h"
 #include "ov090/mushroom_drawers.h"
@@ -83,7 +84,7 @@ void SpringMushroom::LaunchPlayersAndStartSpring() {
         SlotPlayer *player = (SlotPlayer *) attachment->mOwner;
         if (player->mGroup == 1) {
             s8 slot = player->mOwnerSlot;
-            if ((u32) slot < 2) {
+            if ((u32) slot < (u32) coop_slots()) {  // PORT: coop, was 2
                 u8 *boostWindow = mBoostWindowBySlot[slot];
                 if (player->mMotionFlags & PLAYER_FLAG_SPIN_JUMP) {
                     boostWindow[0] = 0;
@@ -152,7 +153,7 @@ s32 SpringMushroom::TryInitOnCreate() {
     mLine.mLineFlags = lineFlags;
     mLine.AddToList();
     mDrawer.InitSizes(height);
-    MIi_CpuClear32(0, mBoostWindowBySlot, 4);
+    MIi_CpuClear32(0, mBoostWindowBySlot, sizeof mBoostWindowBySlot);  // PORT: coop, was 4
     mSpringAmplitude = 0;
     mSpringAngle = 0;
     RefreshDisplacement();

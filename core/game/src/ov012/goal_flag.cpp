@@ -136,7 +136,7 @@ void GoalFlag::AdvanceCurrentFuncOrDefault() {
 }
 
 BOOL GoalFlag::TryStartGrabAndAward() {
-    if ((u16) (mCollider.mContactCategoryBits & 1) != 0 && visit_leads(mCollider.mContactSlot) && ((gTimeRemaining + 0xfff) >> 12) != 0) {
+    if ((u16) (mCollider.mContactCategoryBits & 1) != 0 && visit_joins(mCollider.mContactSlot) && ((gTimeRemaining + 0xfff) >> 12) != 0) {
         mGrabSlot = mCollider.mContactSlot;
         SlotPlayer *player = GetObjectBySlot(mGrabSlot);
         if (player->mActionsBlocked == 0) {

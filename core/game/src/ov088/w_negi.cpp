@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov088/quad_drawer.h"
 #include "registers.h"
 #include "ov000/reactive_object.h"
@@ -106,7 +107,7 @@ void WNegi::AdvanceCurrentFunc(s32 funcArgument) {
 }
 
 void WNegi::RecordSlotCarried(u32 slot) {
-    if (slot < 2) {
+    if (slot < (u32) coop_slots()) {  // PORT: coop, was 2
         mIsSlotCarried[slot] = 1;
     }
 }
@@ -223,8 +224,7 @@ void WNegi::CarryFlaggedPlayers() {
 }
 
 static inline void ClearTwoFlagBytes(u8 *flags) {
-    *flags++ = 0;
-    *flags++ = 0;
+    for (s32 i = 0; i < PLAYER_PLACES; i++) flags[i] = 0;  // PORT: coop, was two
 }
 
 BOOL WNegi::AdvanceUntilPlayerContact(s32 funcArgument) {
@@ -345,8 +345,7 @@ BOOL WNegi::AdvanceNormalState() {
     mLeftBounds.RefreshBounds();
     mRightBounds.RefreshBounds();
     u8 *isSlotCarried = mIsSlotCarried;
-    isSlotCarried[0] = 0;
-    isSlotCarried[1] = 0;
+    ClearTwoFlagBytes(isSlotCarried);
     mPrevPos.x = mPos.x;
     mPrevPos.y = mPos.y;
     mPrevPos.z = mPos.z;

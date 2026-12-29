@@ -29,8 +29,10 @@ public address book that file sharing programs keep together (Mainline DHT, BEP 
 
 ### Who may do what
 
-In a room of friends everybody's progress counts. In somebody's own game (Who Can Join Me?) the visitors help: they fight, push, carry and collect
-coins, but the flag, pipes, doors, Star Coins, the middle flag and the key of the boss are for the player whose game it is. The picture follows him.
+In a room of friends everybody's progress counts. In somebody's own game (Who Can Join Me?) the visitors play along fully, too: the flag, pipes, doors,
+Star Coins, the middle flag and the key of the boss. Only the map, the menus, the cannon to another world and the file are for the player whose game
+it is. The picture shows everybody as long as they fit in, and holds them at its edges. It never holds the host for a visitor: who falls behind is
+fetched in his bubble. A rival takes nothing and leads nowhere.
 
 ### Rivals
 
