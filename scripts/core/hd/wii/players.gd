@@ -171,7 +171,7 @@ func step(feed) -> void:
 				hide[r.row] = true            # he wears a helmet, and keeps it on
 				continue
 			used[r.key] = used.get(r.key, 0) + 1
-			var id := "%s|%d%s" % [r.key, used[r.key], "|small" if r.get("small", false) and r.name.ends_with("_cap") else ""]
+			var id := "%s|%d%s" % [r.key, used[r.key], "|small" if r.get("small", false) and r.name.ends_with("_cap") else "|bare" if r.toad and WITH_CAP.has(r.name) else ""]      # bare: the DS counts its bones anew
 			hide[r.row] = true; r.id = id
 			if r.live:
 				var part_now := now; var part_last := last
@@ -361,15 +361,20 @@ func show_moment(feed, t0: float) -> void:
 
 
 # Finds model and clips. "" = covered, else the reason why not.
+## At the goal the brothers show their heads without the cap. A Toad's cap is his head: it is the same model as before, and it is there already.
+## Asked for by its other name it had to be read first, and for a moment he was the DS figure, then wore his everyday head on the body of a suit.
+const WITH_CAP := {"mario_head_nocap": "mario_head_cap", "small_head_nocap": "small_head_cap", "luigi_head_nocap": "luigi_head_cap", "s_luigi_head_noc": "s_luigi_head_c"}
+
 func _cover(r: Dictionary, power: int) -> String:
 	# shell form: the body is the usual one, its blue shell is a model only the DS has and stays with hd_pieces.gd
 	r.toad = r.paint > 0
 	r.suited = false
 	var hybrid_model := imported_only and Library.Table.HYBRID_MODELS.has(r.name)
 	var base: String = "h:" + r.name if hybrid_model else r.name
+	var head: String = WITH_CAP.get(r.name, r.name)
 	if r.toad:
 		if Library.Table.toad_part(r.name) < 0: return "no Toad for " + r.name
-		base = r.name + "%0"
+		base = head + "%0"
 		if library.find(base).is_empty(): return "no Toad in the files"      # the core draws one of our own
 	if not library.is_ready(base):
 		library.prepare(base)
@@ -379,7 +384,7 @@ func _cover(r: Dictionary, power: int) -> String:
 	if not better and not from_ds or r.toad and not better: return "no model for " + base
 	r.key = base + ("#fire" if power == FIRE and not better else "")
 	if r.toad:
-		var worn := "%s%%%d" % [r.name, r.suit]
+		var worn := "%s%%%d" % [head, r.suit]
 		if r.suit >= 2 and Library.Table.TOAD.has(r.suit) and Library.Table.toad_part(r.name) < 2 and not library.find(worn).is_empty():
 			if not library.is_ready(worn): library.prepare(worn)
 			elif library._models.get(worn) != null and library._models[worn].data.source != "ds": r.key = worn; r.suited = true
