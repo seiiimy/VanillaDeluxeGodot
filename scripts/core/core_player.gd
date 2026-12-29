@@ -249,6 +249,7 @@ func load_state(state: PackedByteArray) -> int:
 	_card_since = -1
 	_card_over = false
 	_bridge_from = -1
+	_card_left = -1
 	_loaded_from = steps_done if deluxe and deluxe.visible else -1
 	if upscale: upscale.reset()
 	_hold()
@@ -481,6 +482,7 @@ func _bridge(on: bool, ready: bool) -> void:
 func _wait_at_card(here: bool) -> void:
 	var was := _card_since >= 0
 	if not here:
+		if _card_from >= 0: _card_left = steps_done
 		_card_from = -1
 		_card_since = -1
 		_card_over = false
@@ -515,10 +517,16 @@ func _draw_curtain(waits: bool) -> void:
 ## The DS picture is not for the eyes now: an old one, or one that would jump to the new look in a moment. The window shows black.
 const LOADED := 150              # steps: a 3D style shows black after a save state, until the place of that moment is there
 var _loaded_from := -1
+## The card with the lives is over and the level begins behind a closed mask: the DS picture with its frame stood there for a moment (report of 29 Dec)
+const AFTER_CARD := 30
+var _card_left := -1             # step at which the card went away
 const CARD_NEW := 4              # steps: its first pictures still show the map
 func is_covered() -> bool:
 	if _loaded_from >= 0 and not (steps_done > _loaded_from and deluxe != null and deluxe.visible and not view.visible) and steps_done - _loaded_from < LOADED: return true
 	_loaded_from = -1
+	if _card_left >= 0:
+		if view.visible and steps_done >= _card_left and steps_done - _card_left < AFTER_CARD: return true
+		_card_left = -1
 	return _curtain_since >= 0 or _bridge_from >= 0 and not deluxe.visible and steps_done - _bridge_from < (BRIDGE_WIDE if view.wide_comes else BRIDGE) or _card_from >= 0 and steps_done - _card_from < CARD_NEW
 
 
