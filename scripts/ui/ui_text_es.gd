@@ -137,7 +137,7 @@ const TABLE := {
 	"style.wiiu.info": "Modelos, paisajes y menús de tu propio New Super Mario Bros. U.",
 	"style.deluxe.info": "El mismo juego redibujado en 3D, con 13 paisajes para elegir.",
 	"style.wiiu.files": "Necesita tu propio New Super Mario Bros. U. Elígelo en Opciones, Juego.", "style.wiiu.ask": "Este estilo se hace con tu propio New Super Mario Bros. U. ¿Elegir tus archivos ahora?",
-	"style.wiiu.again": "Este estilo ya puede mostrar más del juego de Wii U: las voces y los movimientos de los Toads, el hielo y los mapas. Se hacen con tus archivos, por eso hay que leerlos una vez más. Tarda cerca de un minuto.",
+	"style.wiiu.again": "Este estilo ya puede mostrar más del juego de Wii U: las cuestas y los bordes del suelo, más frases de los Toads, el aro rojo y el lanzador de Bill Bala. Se hacen con tus archivos, por eso hay que leerlos una vez más. Tarda cerca de un minuto.",
 	"style.wiiu.later": "Ahora no", "style.wiiu.done": "Listo. El estilo Wii U ya tiene todo lo que puede usar de tus archivos.",
 	"style.menu": "Esc o Select: menú de la versión de PC", "opt.look": "Estilo", "opt.look.help": "Imagen y menús: Original con las dos pantallas de DS, Original panorámico, Original + menús nuevos, Wii U o Deluxe. F8 lo cambia cuando quieras.",
 	"opt.style": "Estilo Deluxe", "opt.style.help": "El aspecto del paisaje Deluxe. Puedes cambiarlo mientras juegas.",

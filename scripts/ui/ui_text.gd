@@ -138,7 +138,7 @@ const TABLES := {"en": {
 	"style.wiiu.info": "Models, scenery and menus out of your own New Super Mario Bros. U.",
 	"style.deluxe.info": "The same game redrawn in 3D, with 13 sceneries to choose from.",
 	"style.wiiu.files": "Needs your own New Super Mario Bros. U. Choose it in Options, Game.", "style.wiiu.ask": "This style is made from your own New Super Mario Bros. U. Choose your files now?",
-	"style.wiiu.again": "This style can show more of the Wii U game now: the voices and movements of the Toads, the ice, the world maps. They are made from your files, so they have to be read once more. It takes about a minute.",
+	"style.wiiu.again": "This style can show more of the Wii U game now: hills and edges of the ground, more words of the Toads, the red ring, the Bill Blaster. They are made from your files, so they have to be read once more. It takes about a minute.",
 	"style.wiiu.later": "Not Now", "style.wiiu.done": "Done. The Wii U style now has everything it can use from your files.",
 	"style.menu": "Esc or Select: menu of the PC version", "opt.look": "Style", "opt.look.help": "Picture and menus: Original with both DS screens, Original Widescreen, Original + New UI, Wii U or Deluxe. F8 changes it at any time.",
 	"opt.style": "Deluxe Style", "opt.style.help": "The look of the Deluxe scenery. You can change it while you play.",

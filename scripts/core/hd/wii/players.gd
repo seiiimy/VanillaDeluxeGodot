@@ -399,7 +399,7 @@ func _cover(r: Dictionary, power: int) -> String:
 	if imported_only and library.source_of(r.key) != "wiiu": return "no imported Wii U model"
 	r.live = false; r.enemy = false; r.by_clips = false
 	var ds = library._ds_model(r.name)
-	if better and (hybrid_model or Library.Table.BY_CLIPS.has(r.name)): r.by_clips = true
+	if better and (hybrid_model or Library.Table.BY_CLIPS.has(r.name) and not (rounded and library._models[r.key].data.source == "ds")): r.by_clips = true
 	elif better and ds:
 		var d = library._models[r.key].data
 		var body: bool = Library.entry(r.name).get("player", 0) == 1

@@ -137,7 +137,7 @@ const TABLE := {
 	"style.wiiu.info": "来自你自己的《New 超级马力欧兄弟U》的模型、场景和菜单。",
 	"style.deluxe.info": "同一个游戏，用 3D 重新绘制，有 13 种场景可选。",
 	"style.wiiu.files": "需要你自己的《New 超级马力欧兄弟U》。请在选项、游戏里选择。", "style.wiiu.ask": "这个风格来自你自己的《New 超级马力欧兄弟U》。现在选择文件吗？",
-	"style.wiiu.again": "这个风格现在能呈现更多 Wii U 游戏的内容：奇诺比奥的声音和动作、冰块和世界地图。它们由你的文件生成，所以需要再读取一次，大约一分钟。",
+	"style.wiiu.again": "这个风格现在能呈现更多 Wii U 游戏的内容：地面的斜坡和边缘、奇诺比奥的更多语音、红色圆环和炮弹发射台。它们由你的文件生成，所以需要再读取一次，大约一分钟。",
 	"style.wiiu.later": "以后再说", "style.wiiu.done": "完成。Wii U 风格现在已使用你文件中的全部可用内容。",
 	"style.menu": "Esc 或 Select：打开电脑版菜单", "opt.look": "风格", "opt.look.help": "画面和菜单：原版（两个 DS 屏幕）、原版宽屏、原版 + 新界面、Wii U 或 Deluxe。随时可按 F8 更改。",
 	"opt.style": "Deluxe 风格", "opt.style.help": "Deluxe 场景的外观。游戏中也可以更改。",

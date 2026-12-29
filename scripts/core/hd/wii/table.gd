@@ -120,8 +120,8 @@ const MODELS := {
 	"wait_model": {"what": "Swooper, hanging", "class": "Basabasa", "find": ["basabasa_wait"], "clips": {"wait": ["wait", "hang"]}, "pack": ["basabasa"], "seen": 0},
 	"killer": {"what": "Bullet Bill", "class": "Killer", "find": ["killer"], "seen": 0},
 	"mag_killer": {"what": "Banzai Bill", "class": "MagKiller", "find": ["magnum_killer", "killer_big", "big_killer"], "seen": 0},
-	"I_killer_houdai": {"what": "Bill Blaster", "class": "KillerCannon", "find": ["killerhoudai", "obj_killer_houdai", "houdai"], "seen": 0},
-	"I_killer_ashiba": {"what": "foot of the Bill Blaster", "class": "KillerCannon", "part_of": "I_killer_houdai"},
+	"I_killer_houdai": {"what": "Bill Blaster", "class": "KillerCannon", "pack": ["killer_houdai"], "find": ["killer_houdai_a"], "seen": 1},
+	"I_killer_ashiba": {"what": "foot of the Bill Blaster", "class": "KillerCannon", "pack": ["killer_houdai"], "find": ["killer_houdai_b"], "seen": 1},
 	"I_killer_black": {"what": "inside of the Bill Blaster", "class": "KillerCannon", "part_of": "I_killer_houdai"},
 	"magnum_battery": {"what": "Banzai Bill cannon", "class": "MagnumBattery", "find": ["magnum_houdai", "killer_houdai_big"], "seen": 0},
 	"magnum_battery2": {"what": "Banzai Bill cannon, foot", "class": "MagnumBattery", "part_of": "magnum_battery"},
@@ -186,7 +186,7 @@ const MODELS := {
 	# ---------------------------------------------------------------- items, coins, flags, switches
 	"coin": {"what": "Star Coin", "class": "StarCoin", "solo": 1, "pack": ["star_coin"], "find": ["star_coinA"], "seen": 1},
 	"blie_coin": {"what": "Star Coin already taken", "class": "StarCoin", "solo": 1, "pack": ["star_coin"], "find": ["star_coinB"], "seen": 1},
-	"obj_e3_ring": {"what": "red ring", "class": "ObjE3Ring", "solo": 1, "rounded": 1, "ds_names": {"w_ring.1": "w_ring.2"}, "find": ["redring", "obj_redring", "ring"], "seen": 0},
+	"obj_e3_ring": {"what": "red ring", "class": "ObjE3Ring", "solo": 1, "rounded": 1, "ds_names": {"w_ring.1": "w_ring.2"}, "pack": ["red_ring"], "find": ["red_ring"], "seen": 1},
 	"obj_big_kinoko": {"what": "Mega Mushroom", "class": "ContentObject", "solo": 1, "rounded": 1, "none": "not in the game. The model of the DS with a round shape, it stretches and jumps like there", "seen": 1},
 	"obj_goal_flag": {"what": "goal flag", "class": "GoalFlag", "find": ["goal_flag", "obj_goal_flag", "flag"], "clips": {"wait": ["wait", "flag_wait"]}, "seen": 0},
 	"obj_goal_flagR": {"what": "goal flag, secret exit", "class": "GoalFlag", "find": ["goal_flag", "obj_goal_flag", "flag"], "color": "red", "clips": {"wait": ["wait", "flag_wait"]}, "seen": 0},
@@ -405,7 +405,7 @@ const BY_CLIPS := {
 	"koopa": 0.89, "koopa_jr": 1.36, "met_body": 1.0, "met_shell": 1.0, "wanwan": 1.0, "dossun": 0.0, "killer": 1.0, "bilikyu": 0.68, "hammer_bros": 0.82,
 	"jugem_body": 1.0, "jugem_cloud": 1.0, "keronpa": 1.0, "bakubaku": 0.0, "sanbo_head": 0.0, "sanbo_body": 0.0,
 	"toge_met_body": 1.0, "wait_model": 0.0, "basabasa": 0.0, "mega_bros": 0.74, "m_hammer": 0.6, "I_hanmmer": 0.75, "boomerang": 0.0,
-	"cursor_koopa_jr": 0.0, "cursor_peach": 0.0,
+	"cursor_koopa_jr": 0.0, "cursor_peach": 0.0, "obj_e3_ring": 0.34, "I_killer_houdai": 1.0, "I_killer_ashiba": 1.0,
 	"big_pukupuku": 0.0, "head": 0.0, "body01": 0.0, "body02": 0.0, "body03": 0.0, "body04": 0.0,
 }
 ## These do not stand upright where the DS has the whole model, but lie as this bone of it does: Peach over the head of Bowser Jr.
@@ -416,7 +416,8 @@ const ALONE := {"koopa_jr": ["guard", 5.5, "shell", "koopa_jr_shell", Vector3(0,
 ## Colours of these by the class of the game's object: {class number: {material: picture}}.
 const BY_KIND := {"hammer_bros": {0x58: {"mat_bros_all": "bros_all.1"}, 0x59: {"mat_bros_all": "bros_all.2"}}}
 ## Built around another point or another way round than the DS model: [turn around the upright axis in degrees, shift].
-const PLACED := {"I_hanmmer": [90.0, Vector3(0, -7, 0)], "boomerang": [0.0, Vector3(0, 10, -6)]}
+## The Bill Blaster looks along its own z axis.
+const PLACED := {"I_hanmmer": [90.0, Vector3(0, -7, 0)], "boomerang": [0.0, Vector3(0, 10, -6)], "I_killer_houdai": [-90.0, Vector3(0, -8, 0)], "I_killer_ashiba": [-90.0, Vector3(0, -8, 0)]}
 ## These hop while they walk, on the DS one foot stays on the ground: the lower one of these bones is kept there.
 const FEET := {"hammer_bros": ["ankle_l1", "ankle_r1"], "mega_bros": ["ankle_l1", "ankle_r1"]}
 ## Not "gabon": the Spike of the snow levels has another shape in the DS game.
@@ -461,7 +462,7 @@ const NEEDS := {
 	"Bowser": ["koopa_model", "koopa"],
 }
 ## Copied too when they are there, for later versions.
-const NICE := ["I_iceflower", "I_propeller", "I_musasabi", "P_rcha", "obj_dokan", "obj_block", "teresa", "paipo", "kuriboMini", "kuriboBig", "nokonokoBig", "bros_mega", "hanachan", "peach", "fire_cannon", "middle_flag", "goal_set", "KinopioMdl", "KinopioAnm", "ice", "ice_piece", "obj_chikuwa_block"]
+const NICE := ["I_iceflower", "I_propeller", "I_musasabi", "P_rcha", "obj_dokan", "obj_block", "teresa", "paipo", "kuriboMini", "kuriboBig", "nokonokoBig", "bros_mega", "hanachan", "peach", "fire_cannon", "middle_flag", "goal_set", "KinopioMdl", "KinopioAnm", "ice", "ice_piece", "obj_chikuwa_block", "red_ring", "killer_houdai"]
 
 ## Suits of the Deluxe game mode, by ExtraPower (core/deluxe/deluxe.h): 2 propeller, 3 acorn. Same bones as the usual body.
 ## 1 (ice) is the usual body with the third set of colours. "name@2" is the model in that suit.
