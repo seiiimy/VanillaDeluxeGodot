@@ -201,7 +201,7 @@ func _learn(c: Vector2i) -> void:
 		_slabs[c] = id
 		return
 	_solid[c] = true
-	if not StyleGround.SLOPES.has(value & 0xff): return      # 10: level ground beside a slope
+	if not StyleGround.SLOPES.has(value & 0xff) and value & 0xff != Ground.UNDER: return
 	if value & 0x200000: _slopes[c] = value & 0xff
 	elif value & 0x400000: _slopes[c] = value & 0xff | 64
 
@@ -324,7 +324,7 @@ func _piece(list: Array) -> MeshInstance3D:
 		for c: Vector2i in slots[s]:
 			var spot := Ground.spot(_picked[c])
 			var first := pos.size()
-			var lean: Array = StyleGround.SLOPES[_slopes[c] & 63] if _example.leaning.has(c) and _slopes.has(c) else [0, 0]
+			var lean: Array = StyleGround.SLOPES.get(_slopes[c] & 63, [0, 0]) if _example.leaning.has(c) and _slopes.has(c) else [0, 0]
 			for q: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)]:
 				pos.append(Vector3((c.x + q.x) * 16.0, -(c.y + q.y) * 16.0 - lerpf(lean[0], lean[1], q.x), FRONT + (0.1 if lean != [0, 0] else 0.0)))
 				uv.append(spot.position + spot.size * q)

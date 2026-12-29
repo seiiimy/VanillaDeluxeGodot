@@ -14,8 +14,9 @@ const FOLDER := "course_res_pack/%s.szs"        # beside the folder "actor"
 const READY := "scenery"                        # beside "content": what make() wrote
 const CELL := 64                                # 60 for the tile and 2 around it
 const EDGE := 2.0
-const VERSION := 1
+const VERSION := 2                              # 1: before 1.0.95, slopes without what hangs down below them
 const FLOOR := 0x0b; const CEILING := 0x0c      # kinds of slope in the tile values, the second number is that of the DS
+const UNDER := 10                               # the tile below a slope (or above, at a ceiling) that its grass hangs down over. Both games have it
 const NEAR := [Vector2i(0, -1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(1, 1)]
 const WORTH := [6, 5, 5, 5, 2, 2, 2, 2]
 
@@ -29,6 +30,7 @@ var cells := {}                 # of the example: cell -> id (slot << 8 | tile)
 var slope := {}                 # of the example: cell -> kind of slope
 var values := {}                # id -> value of the tile
 var random := {}                # id -> [how many kinds of it there are, one after the other; where the game mixes them: in rows (1), in columns (2)]
+var is_old := false             # read by a version that did not know the slopes yet
 var _level := ""
 var _names: Array[String] = []
 var _packs := {}                # name -> files
@@ -80,7 +82,8 @@ func _load(folder: String, level: String, area: int) -> bool:
 	_level = level
 	var f := FileAccess.open(path, FileAccess.READ)
 	var d = f.get_var() if f else null
-	if not d is Dictionary or d.get("version") != VERSION: return false
+	if not d is Dictionary or d.get("version", 0) not in [1, VERSION]: return false
+	is_old = d.version != VERSION
 	cells = d.cells; slope = d.slope; random = d.random
 	for i in 4:
 		_names.append(str(i))
@@ -142,6 +145,7 @@ func _learn() -> bool:
 	var cut := _cut_off(_level in HOLLOW)
 	cut.merge(_loose())
 	cut.merge(_strays())
+	cut.merge(_straight())
 	for c: Vector2i in cells:
 		if cut.has(c): continue
 		if cells.has(c + Vector2i.RIGHT) and not cut.has(c + Vector2i.RIGHT): _beside[_kind(c) << 16 | _kind(c + Vector2i.RIGHT)] = true
@@ -177,6 +181,32 @@ func _cut_off(hollow: bool) -> Dictionary:
 		var side: bool = k & 0xf0 != 0xf0 and not slope.has(c) and not slope.has(c + Vector2i.UP)
 		if side and inside.has(cells[c]) or most >= 2 and (inside.has(cells[c]) or hollow and all[cells[c]] * 10 < most): out[c] = true
 	return out
+
+
+## Pieces of the middle at an open side, where a block ends behind another one or out of sight: the grass was cut off straight there (first step
+## of 1-1, report of 29 Dec). Only where the example has a proper end for the same surroundings.
+func _straight() -> Dictionary:
+	var by := {}                      # signature and side -> [cells with an end, cells without]
+	for c: Vector2i in cells:
+		if slope.has(c) or slope.has(c + Vector2i.UP): continue
+		var k := _key(cells, slope, c)
+		for side in 2:
+			if cells.has(c + (Vector2i.RIGHT if side else Vector2i.LEFT)): continue
+			var name := k << 1 | side
+			if not by.has(name): by[name] = [[], []]
+			by[name][int(_is_full(_kind(c), side))].append(c)
+	var out := {}
+	for name: int in by:
+		if by[name][0].is_empty(): continue
+		for c: Vector2i in by[name][1]: out[c] = true
+	return out
+
+
+var _full_sides := {}           # tile << 1 | side -> nothing of its outer border can be looked through
+func _is_full(id: int, side: int) -> bool:
+	var name := id << 1 | side
+	if not _full_sides.has(name): _full_sides[name] = Array(_rim(id, CELL - EDGE - 1 if side else EDGE)).all(func(v: Vector4) -> bool: return v.w > 0.9)
+	return _full_sides[name]
 
 
 ## End pieces that got into the middle, where two blocks lie over each other: they left a step there. An example with few ceilings has one of
@@ -262,6 +292,11 @@ func pick(solid: Dictionary, slopes: Dictionary, only := {}) -> Dictionary:
 		if not solid.has(c) or from.has(c): continue
 		var list := _list(solid, slopes, c)
 		leaning.erase(c)
+		if list.is_empty() and slopes.get(c, 0) & 63 == UNDER:          # an example without this slope: plain ground
+			var level := slopes.duplicate()
+			level.erase(c)
+			list = _list(solid, level, c)
+			if list.is_empty(): list = _nearest(solid, level, c)
 		if list.is_empty(): list = _nearest(solid, slopes, c)
 		if list.is_empty() and slopes.has(c):
 			list = _nearest({c: true, c + Vector2i.LEFT: true, c + Vector2i.RIGHT: true, c + Vector2i.DOWN: true, c + Vector2i(-1, 1): true, c + Vector2i(1, 1): true} if slopes[c] < 64

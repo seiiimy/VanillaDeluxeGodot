@@ -197,11 +197,12 @@ func _place(list: PackedByteArray) -> void:
 
 # An object is a list of rows, a row a list of [flags, id]. Flag 1: this part repeats sideways, 2: this row repeats downwards,
 # 4: stands once. head 0x80 to 0x83 is a slope: rows[0] are its steps, rows[1] what lies on one side of a step, rows[2] on the other.
+# The newer games write 0x90 to 0x93: there rows[1] lies below each step, or above it at a ceiling (_put_leaning).
 static func _read_objects(data: PackedByteArray, starts: PackedByteArray) -> Array:
 	var out := []
 	for o in starts.size() / 4:
 		var i := starts.decode_u16(o * 4)
-		var head := data[i] if i < data.size() and data[i] >= 0x80 and data[i] < 0x84 else 0
+		var head := data[i] if i < data.size() and data[i] & 0xec == 0x80 else 0
 		var rows := [[], [], []]
 		var part := 0
 		var row := []
@@ -276,10 +277,26 @@ func _put_block(rows: Array, box: Rect2i) -> void:
 		if r < n: _put_row(rows[r], box.position.x, box.position.y + y, box.size.x)
 
 
+# The slopes of the newer games: as many steps as go in, each with its second row right behind it, on the side of the ground.
+func _put_leaning(o: Dictionary, box: Rect2i) -> void:
+	var step: Array = o.rows[0]; var behind: Array = o.rows[1]
+	var wide: int = step[0].size(); var high := step.size()
+	var falls: bool = o.head & 2; var from_right: bool = o.head & 1
+	for n in mini(box.size.x / wide, (box.size.y - behind.size()) / high):
+		var x := box.size.x - wide * (n + 1) if from_right else wide * n
+		var y := behind.size() + high * n if falls else box.size.y - behind.size() - high * (n + 1)
+		for part: Array in [[behind, y - behind.size() if falls else y + high], [step, y]]:
+			for i in part[0].size():
+				for k in part[0][i].size(): _put(box.position + Vector2i(x + k, part[1] + i), part[0][i][k][1])
+
+
 # head 0x80: climbs from the lower left, 0x81 from the lower right, 0x82 falls from the upper left, 0x83 from the upper right.
 func _put_slope(o: Dictionary, box: Rect2i) -> void:
 	var step: Array = o.rows[0]
 	if step.is_empty() or step[-1].is_empty(): return
+	if o.head & 0x10:
+		_put_leaning(o, box)
+		return
 	var wide: int = step[-1].size()
 	var up: bool = o.head < 0x82
 	var from_right: bool = o.head & 1
