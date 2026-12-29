@@ -184,6 +184,26 @@ func _shapes() -> HdShapes:
 func _props_without() -> Array: return ["brickwork"] if course.tileset == "dokannaka" else []
 
 
+# Among those patches are the thin ledges one jumps through from below. They went with them, and nobody saw what he stood on (reports of 29 Dec)
+func _build_rest(in_ground: Callable) -> void:
+	super._build_rest(in_ground)
+	if _props_without().is_empty(): return
+	var at: Array[Transform3D] = []
+	for c: Vector2i in course.cells:
+		if HdGround.one_way(course.behaviour.get(course.cells[c], 0)): at.append(Transform3D(Basis.IDENTITY, Vector3(c.x * 16.0 + 8.0, -c.y * 16.0 - 8.0, 0.0)))
+	if at.is_empty(): return
+	var many := MultiMesh.new()
+	many.transform_format = MultiMesh.TRANSFORM_3D
+	many.mesh = _shapes().mesh("ledge")
+	many.instance_count = at.size()
+	for i in at.size(): many.set_instance_transform(i, at[i])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = many
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.name = "Ledges"
+	add_child(node)
+
+
 func solid_cells() -> Dictionary: return super.solid_cells() if ground else _solid if _slabs.is_empty() else _solid.merged(_slabs)
 
 
