@@ -3307,7 +3307,7 @@ BOOL WorldMap::TryEnterNodeState() {
         gIsMapHandlersEnabled = 0;
         SetState(WORLD_MAP_STATE_NODE_OPEN);
     }
-    StartSoundId(SE_SYS_COURSE_IN, NULL);
+    coop_voice_start(0, SE_SYS_COURSE_IN, NULL);  // PORT: coop, a Toad has a voice of his own
     return TRUE;
 }
 

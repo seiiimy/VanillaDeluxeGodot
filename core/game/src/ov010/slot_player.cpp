@@ -17481,7 +17481,6 @@ BOOL SlotPlayer::AdvanceOnExecute() {
     mPathProgressTracker.RefreshSlotProgress();
     coop_after_player(this);  // PORT: coop
     deluxe_step(mOwnerSlot);  // PORT: Deluxe mode
-    if (mOwnerSlot == 0) coop_voice_step();
     cheats_step(this);  // PORT: cheats
     return TRUE;
 }

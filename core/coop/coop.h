@@ -106,6 +106,8 @@ int coop_voices(void);            // loads the voices of both brothers. 0 = not 
 void coop_voices_reset(void);     // the console starts anew: nothing is loaded
 int coop_voice(int slot, uint32_t sound);   // a player is about to make this sound. 1 = he is a Toad, and the display has his own voice for it
 extern int coop_voice_pitch;      // so much higher is the next sound, in 1/64 of a half tone: the DS has no voice for a Toad, a brother's stands in
+extern int coop_voice_tracks, coop_voice_silent;   // which tracks of that sound are the voice, and which are not played
+void coop_voice_start(int slot, uint32_t sound, const void *position);   // the same for a voice that somebody else starts: the fish that eats him, the map
 void coop_voice_step(void);       // once per step
 int coop_voice_list(int32_t *out, int max);   // rows of 2 for the display: voice | Toad << 8 | slot << 16, steps ago
 extern int toad_quiet;            // per PC, not part of the game: the display plays the voices of the Toads

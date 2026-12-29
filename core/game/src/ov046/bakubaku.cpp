@@ -558,7 +558,7 @@ BOOL Bakubaku::AdvanceEatenUntilTimerEnds() {
     if (step == FUNC_STEP_ENTER) {
         mCurrentFuncStep = step + 1;
         mEatenTimer = 0x40;
-        StartSoundId(SE_VOC_BAKU_EATEN, &mPos);
+        coop_voice_start(mContactSlot, SE_VOC_BAKU_EATEN, &mPos);  // PORT: coop, a Toad has a voice of his own
     } else if (step != FUNC_STEP_EXIT) {
         s32 frame = (mModel.mFrameIndexCounter.mFramePosition + 0x1000) & -0x1000;
         if (frame == 0x2a000 && mPrevAnimationFrame != frame) {

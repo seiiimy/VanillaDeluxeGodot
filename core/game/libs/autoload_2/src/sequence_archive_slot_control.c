@@ -3,7 +3,7 @@
 #include "autoload_2/value_helpers_player_volume_and_loop_names.h"
 #include "autoload_3/sound_player_state_and_kind_records.h"
 
-extern int coop_voice_pitch;  // PORT: core/coop/coop_voices.cpp
+extern int coop_voice_pitch, coop_voice_tracks, coop_voice_silent;  // PORT: core/coop/coop_voices.cpp
 
 s32 gCurrentSeqTempoRatio = 0x100;
 s32 gSecondSeqTempoRatio = 0x100;
@@ -240,7 +240,8 @@ s32 StartSeqArcPickingSlot(s32 a, s32 b, s32 *p, s32 c) {
             NNS_SndPlayerWriteGlobalVariable(1, p[2] - 1);
         }
         NNS_SndArcPlayerStartSeqArc(e, b, a);
-        if (coop_voice_pitch != 0) NNS_SndPlayerSetTrackPitch(&e->mUnk_00, 0xffff, coop_voice_pitch);  // PORT: a Toad
+        if (coop_voice_pitch != 0) NNS_SndPlayerSetTrackPitch(&e->mUnk_00, coop_voice_tracks, coop_voice_pitch);  // PORT: a Toad
+        if (coop_voice_silent != 0) NNS_SndPlayerSetTrackMuteEx(&e->mUnk_00, coop_voice_silent, 1);
         if (b == 29 && a == 40) {
             SetAndMovePlayerVolume(0, 1);
             gArc29Seq40StartedFlag = 1;

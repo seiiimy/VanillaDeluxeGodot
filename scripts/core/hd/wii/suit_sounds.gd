@@ -18,6 +18,7 @@ const VOICES := ["SE_VOC_MA_PRPL_JUMP", "SE_VOC_LU_PRPL_JUMP"]      # a copy wit
 ## What a Toad says, for the Yellow one (KO) and the Blue one (KO2)
 const TOADS := ["SE_VOC_KO_", "SE_VOC_KO2_"]
 const TOAD_WORDS := ["JUMP_2ND", "JUMP_3RD", "WALL_KICK", "CLEAR_NORMAL", "DAMAGE_ELEC", "DAMAGE_FIRE", "ROPE_RELEASE", "CLIFF_UP", "CLIFF_DOWN", "ROPE_CATCH", "CANNON_SHOT", "PRPL_JUMP"]
+const TOAD_MORE := ["CS_COURSE_IN_MULTI", "DAMAGE_EATEN"]      # since 1.0.95: a pack made before that is still good
 const PACK := "suit_sounds.bin"
 const MARK := 0x31535644          # "DVS1"
 ## Attacks of the fastest settings, 127 down to 109
@@ -38,10 +39,11 @@ var _chance := RandomNumberGenerator.new()
 static func enough(found: Dictionary) -> bool: return NAMES.all(func(n: String) -> bool: return found.has(n) or n in VOICES)
 ## Made before the Toads had voices?
 static func has_toads(found: Dictionary) -> bool: return TOADS.all(func(t: String) -> bool: return TOAD_WORDS.all(func(w: String) -> bool: return found.has(t + w)))
+static func has_more(found: Dictionary) -> bool: return TOADS.all(func(t: String) -> bool: return TOAD_MORE.all(func(w: String) -> bool: return found.has(t + w)))
 static func names() -> Array:
 	var out := NAMES.duplicate()
 	for t: String in TOADS:
-		for w: String in TOAD_WORDS: out.append(t + w)
+		for w: String in TOAD_WORDS + TOAD_MORE: out.append(t + w)
 	return out
 
 

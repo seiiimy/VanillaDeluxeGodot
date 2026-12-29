@@ -101,6 +101,7 @@ void SetCurrentSoundArchiveToZero(void) {
 extern "C" void start_options_apply(void);  // core/platform/sys_start.cpp
 void UpdateSoundRequest(void) {
     start_options_apply();  // PORT: Sound Mode and Button Layout from our menu
+    coop_voice_step();  // PORT: coop, also on the map
     if (gSoundRequestBlockFlags & 1) {
         return;
     }

@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov008/world_select_ring.h"
 #include "ov008/save_slot_scene.h"
 #include "ov008/world_map_scene.h"
@@ -144,7 +145,7 @@ void WorldSelectRing::NopEnterSelection() {}
 void WorldSelectRing::AdvanceSelection() {
     u16 pressedBits = gParticipantInputBits[gOwnParticipantInputIndex].mPressedBits;
     if ((pressedBits & 1) != 0) {
-        StartSoundId(SE_SYS_COURSE_IN, NULL);
+        coop_voice_start(0, SE_SYS_COURSE_IN, NULL);  // PORT: coop, a Toad has a voice of his own
         RequestObjectAndFadeOut(9, mSelectedIndex);
         return;
     }

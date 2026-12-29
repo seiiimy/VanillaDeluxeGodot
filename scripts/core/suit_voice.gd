@@ -53,17 +53,22 @@ func _exit_tree() -> void:
 	_task = -1
 
 
+static var _tried := false
+static func _worth(found: Dictionary) -> int: return 0 if not Sounds.enough(found) else 1 if not Sounds.has_toads(found) else 2 if not Sounds.has_more(found) else 3
+
+
 static func _find() -> Dictionary:
 	var out: Dictionary = Sounds.read(Files.COPY.path_join(Sounds.PACK))
-	if not Sounds.enough(out) or not Sounds.has_toads(out):
+	if _worth(out) < 3:
 		var own := Sounds.read(OWN)
-		if Sounds.enough(own) and (Sounds.has_toads(own) or not Sounds.enough(out)): out = own
-	if Sounds.enough(out) and Sounds.has_toads(out): return out
+		if _worth(own) > _worth(out): out = own
+	if _worth(out) == 3 or _worth(out) == 2 and _tried: return out
+	_tried = true                 # once: a copy of the game may lack the newest words for ever
 	for root: String in [OS.get_environment("WIIU_DIR"), Files.root()]:      # a folder that is used where it is
 		if root == "" or not FileAccess.file_exists(root.path_join(Sounds.PLACE)): continue
 		if Sounds.make(FileAccess.get_file_as_bytes(root.path_join(Sounds.PLACE)), OWN): return Sounds.read(OWN)
 	var d: PackedByteArray = Files.sound_archive()          # files that were read before the game used their sounds
-	return Sounds.read(OWN) if d.size() and Sounds.make(d, OWN) else out if Sounds.enough(out) else {}
+	return Sounds.read(OWN) if d.size() and Sounds.make(d, OWN) else out if Sounds.enough(out) else {}      # a pack without the newest words is better than none
 
 
 func end() -> void:
@@ -125,14 +130,16 @@ static func _who(core: RefCounted, slot: int) -> int:
 
 
 # What the Toads say: rows of 2, see coop_voice_list in core/coop/coop_voices.cpp. The numbers are those of Voice there
-const WORDS := {1: "JUMP_2ND", 2: "JUMP_3RD", 3: "WALL_KICK", 4: "CLEAR_NORMAL", 5: "DAMAGE_ELEC", 6: "DAMAGE_FIRE", 7: "ROPE_RELEASE", 8: "CLIFF_UP", 9: "CLIFF_DOWN", 10: "ROPE_CATCH", 11: "CANNON_SHOT"}
+const WORDS := {1: "JUMP_2ND", 2: "JUMP_3RD", 3: "WALL_KICK", 4: "CLEAR_NORMAL", 5: "DAMAGE_ELEC", 6: "DAMAGE_FIRE", 7: "ROPE_RELEASE", 8: "CLIFF_UP", 9: "CLIFF_DOWN", 10: "ROPE_CATCH", 11: "CANNON_SHOT", 12: "CS_COURSE_IN_MULTI", 13: "DAMAGE_EATEN"}
+const OLDER := {"CS_COURSE_IN_MULTI": "ROPE_RELEASE", "DAMAGE_EATEN": "DAMAGE_FIRE"}      # what comes nearest in a pack of before 1.0.95
 func _toads(l: PackedInt32Array, volume: float) -> void:
 	for i in range(0, l.size() - 1, 2):
 		var at := _step - l[i + 1]
 		var what := l[i] | 1 << 24                    # not one of the sounds of the suits
 		if l[i + 1] > LATE or absi(at - int(_heard.get(what, -1000))) <= NEAR: continue
 		_heard[what] = at
-		play(Sounds.TOADS[clampi((l[i] >> 8 & 255) - 1, 0, 1)] + WORDS.get(l[i] & 255, ""), volume)
+		var who: String = Sounds.TOADS[clampi((l[i] >> 8 & 255) - 1, 0, 1)]; var word: String = WORDS.get(l[i] & 255, "")
+		play(who + (word if _streams.has(who + word) else OLDER.get(word, word)), volume)
 
 
 func _single(what: int, ago: int, volume: float) -> void:
