@@ -1,15 +1,16 @@
 extends Node3D
-## The flags at the end of a level: the one that slides down the pole and the one that goes up on the castle. A style can have shapes of its own for
-## them (HdWorld.own_shape). In all styles the second one is not shown before it rises: it waits 48 dots lower and looked out between the battlements
-## (2-6, report of 29 Dec). The balls of fire of the Flame Chomp are done here, too: a flat model with a DS picture on it.
-## Called by hd_scene.gd like hd_slabs.gd.
+## Models of the DS that are only a picture on a square, as things of their own. Called by hd_scene.gd like hd_slabs.gd:
+##   the flags at the end of a level: the one that slides down the pole and the one that goes up on the castle (HdWorld.own_shape has them). In all
+##   styles the second one is not shown before it rises: it waits 48 dots lower and looked out between the battlements (2-6, report of 29 Dec)
+##   the balls of fire of the Flame Chomp (own_shape)
+##   the gates in the sewers that turn when somebody runs against them (2-3, report of 29 Dec)
 
-const NAMES := {"s_flag": "flag_win", "obj_goal_flag": "flag", "obj_goal_flagR": "flag_red", "keronpa_body": "fire"}
+const NAMES := {"s_flag": "flag_win", "obj_goal_flag": "flag", "obj_goal_flagR": "flag_red", "keronpa_body": "fire", "W_ben": "gate", "W_ben_01": "gate_left"}
 const SIZE := {"keronpa_body": 8.0}      # these are balls with the radius 1
 const MODEL := 12              # numbers per row of d3_model, see players.gd
 const PAINT := 11
 const WAITS := 48.0            # SFlag::mDrawOffsetY at the beginning
-const FRONT := 1.0
+const FRONT := {"W_ben": 16.0, "W_ben_01": 16.0}      # the gates lie on the wall of bricks, not in it
 
 var _nodes := {}               # object -> [node, now, last, seen, shape]
 var _of: HdWorld
@@ -18,6 +19,7 @@ var _of: HdWorld
 func step(feed: HdFeed, world: HdWorld) -> Array:
 	if world != _of:
 		_of = world
+		_gates.clear()
 		for n: Array in _nodes.values(): n[0].queue_free()
 		_nodes.clear()
 	for n: Array in _nodes.values(): n[3] = false
@@ -35,11 +37,13 @@ func step(feed: HdFeed, world: HdWorld) -> Array:
 				out.append(id)
 				continue
 			var mesh := world.own_shape(NAMES[name], _who(names, m) if name == "s_flag" else 0)
+			if mesh == null: mesh = _gate(1.0 if name == "W_ben" else -1.0) if name.begins_with("W_ben") else null
 			if mesh == null: continue
 			out.append(id)
 			var by := Basis.from_scale(Vector3.ONE * float(SIZE.get(name, 1.0)))
 			while _nodes.has(id) and _nodes[id][3]: id += 0x1000000      # one object with several of them
 			_show(id, mesh, now * Transform3D(by, Vector3.ZERO), _place(f, i * 24 + 12) * Transform3D(by, Vector3.ZERO))
+			_nodes[id][5] = FRONT.get(name, 1.0)
 	for id: int in _nodes.keys():
 		_nodes[id][0].visible = _nodes[id][3]
 	return out
@@ -71,7 +75,7 @@ func _show(id: int, mesh: Mesh, now: Transform3D, last: Transform3D) -> void:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		node.layers = HdLight.SCENERY
 		add_child(node)
-		_nodes[id] = [node, now, last, true, null]
+		_nodes[id] = [node, now, last, true, null, 1.0]
 	var n: Array = _nodes[id]
 	if n[4] != mesh:
 		n[4] = mesh
@@ -81,13 +85,34 @@ func _show(id: int, mesh: Mesh, now: Transform3D, last: Transform3D) -> void:
 	n[3] = true
 
 
+## A golden plate of 15 x 38 that hangs on one end, with the arrow that shows the way through. side: 1 it points to +x
+var _gates := {}
+func _gate(side: float) -> ArrayMesh:
+	if _gates.has(side): return _gates[side]
+	var m := HdMesh.new()
+	for q: Array in [[0.0, 5.0, "8c6206"], [1.1, 6.4, "ffc92e"], [2.7, 6.0, "e09c0c"]]:      # rim, frame, the field in it
+		var by: float = q[0]
+		m.tint = Color(q[2])
+		m.xf.origin = Vector3(0, 0, q[1] - 5.0 if q[2] != "e09c0c" else 1.0)
+		m.add_plate(PackedVector2Array([Vector2(-7.6 + by, 7.3 + by), Vector2(7.6 - by, 7.3 + by), Vector2(7.6 - by, 41.4 - by * 0.4), Vector2(4.0 - by * 0.4, 45.6 - by), Vector2(-4.0 + by * 0.4, 45.6 - by), Vector2(-7.6 + by, 41.4 - by * 0.4)]), 5.0, 0.7, 3)
+	for q: Array in [[4.6, 7.4, 1.6, "ffffff"], [2.6, 4.0, 2.2, "f0301c"]]:
+		var wide: float = q[0]; var high: float = q[1]
+		var line := PackedVector2Array([Vector2(-wide * 0.9, 25.0 - high), Vector2(wide, 25.0), Vector2(-wide * 0.9, 25.0 + high)])
+		if side < 0.0: line = PackedVector2Array([Vector2(wide * 0.9, 25.0 + high), Vector2(-wide, 25.0), Vector2(wide * 0.9, 25.0 - high)])
+		m.tint = Color(q[3])
+		m.xf.origin = Vector3(0, 0, q[2])
+		m.add_plate(line, 5.0, 0.4, 2)
+	_gates[side] = m.build(null, _of.look.material("used"))
+	return _gates[side]
+
+
 func show_moment(feed: HdFeed, t: float) -> void:
 	var move := feed.piece_offset(false)
 	for id: int in _nodes:
 		var n: Array = _nodes[id]
 		if not n[3]: continue
 		var at: Transform3D = (n[2] as Transform3D).interpolate_with(n[1], t)
-		at.origin += feed.moves.get(id, Vector3.ZERO) + Vector3(move.x, move.y, FRONT)
+		at.origin += feed.moves.get(id, Vector3.ZERO) + Vector3(move.x, move.y, n[5])
 		n[0].transform = at
 
 

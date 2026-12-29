@@ -1377,7 +1377,7 @@ func test_in_the_door() -> void:
 
 
 func test_goal_and_shapes() -> void:
-	var Goal := preload("res://scripts/core/hd/world/hd_goal.gd")
+	var Goal := preload("res://scripts/core/hd/world/hd_flat_things.gd")
 	check(not Goal.rises(-352.0, 304 * 4096) and not Goal.rises(-352.0, -304 * 4096), "the flag on the castle waits 48 dots lower and is not shown")
 	check(Goal.rises(-351.0, -304 * 4096) and Goal.rises(-304.0, 304 * 4096), "as soon as it moves it is there")
 	var Shapes := preload("res://scripts/core/hd/wii/wiiu_shapes.gd")
