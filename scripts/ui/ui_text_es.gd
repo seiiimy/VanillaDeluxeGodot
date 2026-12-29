@@ -169,6 +169,7 @@ const TABLE := {
 	"opt.monitor": "Monitor", "opt.monitor.help": "El monitor en el que se abre el juego.",
 	"opt.fps": "Imágenes por segundo", "opt.fps.help": "Con qué frecuencia se dibuja la imagen. Más imágenes reaccionan antes. El juego en sí va siempre a su velocidad original.",
 	"opt.fps.monitor": "Monitor", "opt.fps.max": "Sin límite", "opt.fps.n": "%d FPS",
+	"opt.showfps": "Mostrar FPS", "opt.showfps.help": "Muestra en la esquina inferior derecha cuántas imágenes se dibujan por segundo.",
 	"opt.vsync": "Sincronización V", "opt.vsync.help": "Activada quita los cortes en la imagen, pero la muestra un poco más tarde. Desactivada reacciona antes.",
 	"opt.layout": "Pantallas", "opt.layout.help": "Una pantalla lo muestra todo en una vista. Las otras muestran las dos pantallas de DS; Panorámico, con más del nivel a los lados.",
 	"opt.layout.one": "Una pantalla", "opt.layout.stack": "DS apiladas", "opt.layout.side": "DS lado a lado", "opt.layout.big": "Grande y pequeña", "opt.layout.wide": "Ambas, panorámico",

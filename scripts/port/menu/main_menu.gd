@@ -1088,6 +1088,7 @@ func _all_rows(c: int) -> Array[Dictionary]:
 			add_row.call("size", UiSettings.SIZES.map(func(s: Vector2i): return "%d x %d" % [s.x, s.y]), UiSettings.num("window") == 2)
 			add_row.call("fps", UiSettings.FPS.map(func(f: int): return UiText.t("opt.fps.monitor") if f < 0 else (UiText.t("opt.fps.max") if f == 0 else UiText.t("opt.fps.n") % f)))
 			add_row.call("vsync", t.call(["on", "off"]))
+			add_row.call("showfps", t.call(["off", "on"]))
 			if DisplayServer.get_screen_count() > 1:
 				add_row.call("monitor", range(1, DisplayServer.get_screen_count() + 1).map(str))
 		"audio":

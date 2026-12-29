@@ -27,6 +27,7 @@ var _toast := ""
 var _toast_t := 0.0
 var _toast_for := TOAST
 var _toast_view := Control.new()
+var _fps := Label.new()             # pictures per second, Options, Video
 var egg := UiEgg.new()              # a secret of the main menu
 var _wait_release := false          # buttons that closed a menu must be let go before the game sees any
 const RELEASE_AT_MOST := 0.5        # seconds
@@ -41,7 +42,7 @@ func _ready() -> void:
 	if LaunchSetup.asked():             # set-up without a window: nothing of the program itself starts
 		set_process(false)
 		set_process_input(false)
-		for n: Node in [view, bug, cheevos, discord, open_play, _toast_view, egg]: n.free()
+		for n: Node in [view, bug, cheevos, discord, open_play, _toast_view, _fps, egg]: n.free()
 		add_child(LaunchSetup.new())
 		return
 	# Questions of the game on the map ("Save?", "Saved.") lie in a window of the style, not in the dark box of the DS
@@ -91,6 +92,14 @@ func _ready() -> void:
 	_toast_view.z_index = 10
 	_toast_view.draw.connect(_draw_toast)
 	add_child(_toast_view)
+	_fps.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 8)
+	_fps.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_fps.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_fps.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_fps.z_index = 10
+	_fps.add_theme_constant_override("outline_size", 6)
+	_fps.add_theme_color_override("font_outline_color", Color.BLACK)
+	add_child(_fps)
 	add_child(egg)
 	if not skip_start:
 		_begin.call_deferred()
@@ -697,6 +706,10 @@ func _close_game() -> void:
 ## The runner is a child of this node, so it steps after this function and before PlayView collects the pictures.
 func _process(delta: float) -> void:
 	_read_pads()
+	_fps.visible = UiSettings.num("showfps") == 1
+	if _fps.visible:
+		_fps.add_theme_font_size_override("font_size", roundi(size.y / 40.0))
+		_fps.text = UiText.t("opt.fps.n") % Engine.get_frames_per_second()
 	if not egg.faces.is_empty() and not top() is MainMenu: egg.clear()
 	if view.game and stack.is_empty():
 		var held := 0

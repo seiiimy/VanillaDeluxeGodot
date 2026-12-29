@@ -169,6 +169,7 @@ const TABLE := {
 	"opt.monitor": "显示器", "opt.monitor.help": "游戏在哪个显示器上打开。",
 	"opt.fps": "帧率", "opt.fps.help": "画面绘制的频率。帧数越多反应越快。游戏本身始终以原来的速度运行。",
 	"opt.fps.monitor": "跟随显示器", "opt.fps.max": "无限制", "opt.fps.n": "%d FPS",
+	"opt.showfps": "显示帧率", "opt.showfps.help": "在右下角显示每秒绘制的帧数。",
 	"opt.vsync": "垂直同步", "opt.vsync.help": "开启可消除画面撕裂，但每帧会稍晚显示。关闭时反应最快。",
 	"opt.layout": "屏幕", "opt.layout.help": "“单屏”在一个画面里显示全部内容。其他选项显示 DS 的两个屏幕，“宽屏双屏”还会在两侧显示更多关卡内容。",
 	"opt.layout.one": "单屏", "opt.layout.stack": "DS 上下", "opt.layout.side": "DS 左右", "opt.layout.big": "一大一小", "opt.layout.wide": "宽屏双屏",

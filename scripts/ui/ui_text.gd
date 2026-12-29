@@ -170,6 +170,7 @@ const TABLES := {"en": {
 	"opt.monitor": "Monitor", "opt.monitor.help": "The monitor the game opens on.",
 	"opt.fps": "Frame Rate", "opt.fps.help": "How often the picture is drawn. More pictures react faster. The game itself always runs at its original speed.",
 	"opt.fps.monitor": "Monitor", "opt.fps.max": "Unlimited", "opt.fps.n": "%d FPS",
+	"opt.showfps": "Show Frame Rate", "opt.showfps.help": "Shows in the lower right corner how many pictures are drawn per second.",
 	"opt.vsync": "V-Sync", "opt.vsync.help": "On removes tearing, but shows each picture a little later. Off reacts fastest.",
 	"opt.layout": "Screens", "opt.layout.help": "One Screen shows everything in one view. The others show both DS screens, Widescreen with more of the level at the sides.",
 	"opt.layout.one": "One Screen", "opt.layout.stack": "DS Stacked", "opt.layout.side": "DS Side by Side", "opt.layout.big": "Large and Small", "opt.layout.wide": "Both, Widescreen",
