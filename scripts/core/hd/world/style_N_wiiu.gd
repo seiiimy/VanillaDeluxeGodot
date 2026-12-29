@@ -443,13 +443,24 @@ func _piece(list: Array) -> MeshInstance3D:
 static var _flat := {}
 static var _shader: Shader
 
+## They lie in front of the players, and from the camera that was a dot and a half further down at the lower edge of the picture: whoever stood there
+## hung in the air (2-6 and 1-1, reports of 29 Dec). So they are drawn as if they lay in the plane of the players, only their depth stays.
+const AT_FEET := "void vertex() {
+	vec4 at = MODEL_MATRIX * vec4(VERTEX, 1.0);
+	vec4 real = PROJECTION_MATRIX * (VIEW_MATRIX * at);
+	at.z = 0.0;
+	POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * at);
+	POSITION.z = real.z / real.w * POSITION.w;
+}
+"
+
 ## Pictures of the Wii U game have their light painted in.
 static func flat(t: Texture2D, paint := []) -> ShaderMaterial:
 	var name := [t, paint]
 	if not _flat.has(name):
 		if _shader == null:
 			_shader = Shader.new()
-			_shader.code = "shader_type spatial;\nrender_mode unshaded, cull_back, shadows_disabled, depth_draw_opaque;\nuniform sampler2D sheet : source_color, filter_linear, repeat_disable;\n" + Paint.CODE + "void fragment() {\n	vec4 c = texture(sheet, UV);\n	ALBEDO = min(repaint(c.rgb), vec3(1.0));\n	ALPHA = c.a;\n	ALPHA_SCISSOR_THRESHOLD = 0.5;\n	ALPHA_ANTIALIASING_EDGE = 0.4;\n	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(sheet, 0));\n}"
+			_shader.code = "shader_type spatial;\nrender_mode unshaded, cull_back, shadows_disabled, depth_draw_opaque;\nuniform sampler2D sheet : source_color, filter_linear, repeat_disable;\n" + Paint.CODE + AT_FEET + "void fragment() {\n	vec4 c = texture(sheet, UV);\n	ALBEDO = min(repaint(c.rgb), vec3(1.0));\n	ALPHA = c.a;\n	ALPHA_SCISSOR_THRESHOLD = 0.5;\n	ALPHA_ANTIALIASING_EDGE = 0.4;\n	ALPHA_TEXTURE_COORDINATE = UV * vec2(textureSize(sheet, 0));\n}"
 		var m := ShaderMaterial.new()
 		m.shader = _shader
 		m.set_shader_parameter("sheet", t)

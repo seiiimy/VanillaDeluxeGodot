@@ -250,7 +250,7 @@ func _pipe_joint() -> ArrayMesh:
 	var steel := look.colour("colours.pipe_box", Color("#a4b3ad"))
 	m.tint = steel.darkened(0.28)
 	m.xf.origin = Vector3(0, 16, 0)
-	m.add_round_box(Vector3(31.4, 31.4, 31.4), 2.0, 3)
+	m.add_round_box(Vector3(33.4, 33.4, 31.4), 1.4, 3)      # over the ends of the pipes: at 32 the sky shone through between them (2-6)
 	m.tint = steel
 	m.xf.origin = Vector3(0, 16, 1.0)
 	m.add_round_box(Vector3(26.0, 26.0, 32.4), 2.4, 3)
