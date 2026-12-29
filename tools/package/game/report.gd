@@ -136,6 +136,10 @@ func _empty_queue() -> bool:
 	return true
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST: sink.add("the window is closed")
+
+
 func _process(delta: float) -> void:
 	frames += 1
 	if frames == 2:
@@ -210,6 +214,7 @@ func _new_notes() -> String:
 
 # ---------------------------------------------------------------- the running game
 func _node_added(node: Node) -> void:
+	if node is UiScreen: sink.add("page %s" % node.get_script().get_global_name())      # three sessions in a row ended somewhere in the menu, and nothing said where (29 Dec)
 	if not node is CorePlayer:
 		return
 	_player = node
