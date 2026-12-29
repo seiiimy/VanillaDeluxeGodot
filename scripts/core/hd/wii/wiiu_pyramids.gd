@@ -5,11 +5,11 @@ extends RefCounted
 const STATUES := ["Kohaku1", "Stone1", "mt_hashira", "mt_lift_moaidon", "mt_dansou"]
 ## Where they stand in that scene: [x, y of the foot, z, height, turn in degrees]. The camera begins at x -3870 and goes along with the level.
 const SMALL := [[-5500, -700, -11900, 1560, 24], [-3250, -700, -12300, 1340, 28], [-900, -700, -11900, 1500, 22], [1600, -700, -12300, 1320, 30], [3900, -700, -11900, 1560, 25], [6400, -700, -12300, 1380, 24], [8800, -700, -11900, 1500, 26]]
-const LARGE := [[-1450, -900, -10900, 3000, 24], [6200, -900, -10900, 3000, 24]]
+const LARGE := [[-1450, -900, -10900, 3000, 36], [6200, -900, -10900, 3000, 36]]
 const CODE := "shader_type spatial;
 render_mode unshaded, cull_back, shadows_disabled, fog_disabled;
 uniform vec3 lit : source_color = vec3(0.93, 0.58, 0.20);
-uniform vec3 dark : source_color = vec3(0.70, 0.36, 0.10);
+uniform vec3 dark : source_color = vec3(0.64, 0.33, 0.08);       // the DS has its right side in the shade (2-5, report of 29 Dec)
 uniform vec3 haze : source_color = vec3(0.98, 0.78, 0.42);
 uniform float rows = 24.0;
 uniform float far = 0.0;
@@ -25,7 +25,7 @@ void fragment() {
 	gap = mix(1.0, gap, clamp(1.4 - 2.0 * fwidth(p.y), 0.0, 1.0));
 	vec3 c = mix(dark, lit, COLOR.r) * (0.93 + 0.13 * any_of(id));
 	c *= 0.94 + 0.12 * smoothstep(0.55, 0.95, in_stone.y);
-	c *= mix(0.74, 1.0, gap);
+	c *= mix(0.62, 1.0, gap);
 	c = mix(c, haze, clamp(far + 0.55 * pow(1.0 - UV.y, 2.5), 0.0, 0.9));
 	ALBEDO = c;
 }"
@@ -56,7 +56,7 @@ static func dress(port: Node, view: MeshInstance3D, data: RefCounted, large: boo
 		var m := MeshInstance3D.new()
 		m.mesh = _mesh()
 		m.position = Vector3(p[0], p[1], p[2])
-		m.rotation.y = deg_to_rad(p[4])
+		m.rotation.y = -deg_to_rad(p[4])      # so its right side is the one in the shade
 		m.scale = Vector3.ONE * float(p[3])
 		m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var own := ShaderMaterial.new()
