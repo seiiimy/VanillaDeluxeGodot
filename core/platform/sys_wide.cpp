@@ -334,6 +334,20 @@ static s32 level_tile(s32 px, s32 py) {
     return page == NULL ? -1 : page[((px & 0xf0) >> 4) + (py & 0xf0)];
 }
 
+// The game notes where the flag of the castle goes up when it draws the castle. With a picture for each player one PC had drawn it and the other
+// had not, when somebody took the flag far ahead of his friend: the flags stood at different places, and the online game stopped as out of step
+// (report of 29 Dec). So together it is looked up in the level itself: the castle nearest to who has got there.
+extern "C" void coop_flag_place(int x, int y) {
+    s32 best = 0x7fffffff;
+    gSFlagPosX = gSFlagPosY = 0;
+    for (s32 ty = y / 16 - 40; ty <= y / 16 + 40; ty++)
+        for (s32 tx = x / 16 - 64; tx <= x / 16 + 64; tx++) {
+            if (level_tile(tx * 16, ty * 16) != 0x5b2) continue;
+            const s32 dx = tx * 16 - x, dy = ty * 16 - y, far = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
+            if (far < best) best = far, gSFlagPosX = tx << 16, gSFlagPosY = -(ty << 16);
+        }
+}
+
 static void read_tile(s32 tx, s32 ty, WideTile *t) {
     const s32 value = level_tile(tx * 16, ty * 16);
     t->tile = 0, t->block = 0, t->flags = 0, t->behaviour = 0;

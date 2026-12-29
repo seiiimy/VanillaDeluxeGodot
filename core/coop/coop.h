@@ -132,6 +132,8 @@ int coop_view_of(int slot);         // whose view shows this player: with one pi
 int coop_own_cameras(void);         // 1 = the campaign with a camera for each player
 int coop_draws_for_both(void);      // 1 = a camera each, and the game draws now: what one of the two sees is drawn by both
 int coop_panel(int slot);           // 1 = the lower screen of this console is the one of this player: the campaign has one for all
+int coop_together(void);           // 1 while others are in the same level: together at home or online, or as visitors of an open game
+void coop_flag_place(int x, int y); // where the flag of the castle beside this place of the level (dots, y down) goes up
 int coop_slots(void);               // how many can own something: 2 as in the original, or the players of the campaign
 int coop_nobody(void);              // whose it is when nobody did it: 3 as in the original, 7 when that is the fourth player
 int coop_in_rect(int rect);        // 1 = one of the players of this level is in this part of it (what the original asks for two)

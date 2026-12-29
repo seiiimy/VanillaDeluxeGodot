@@ -132,6 +132,7 @@ int coop_draws_for_both(void) {
 }
 int coop_panel(int slot) { return slot == (coop_campaign() ? 0 : gCurrentSlot); }
 int coop_view_of(int slot) { return coop_campaign() && coop_rules.camera == COOP_CAMERA_SHARED ? 0 : slot; }
+int coop_together(void) { return coop_campaign() || visit_on; }
 int coop_slots(void) { return coop_campaign() && coop_players > 2 ? coop_players : 2; }
 int coop_nobody(void) { return coop_slots() > 3 ? 7 : 3; }
 

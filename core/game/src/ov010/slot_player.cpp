@@ -3189,6 +3189,7 @@ BOOL SlotPlayer::AdvanceGoalPole(s32 funcArgument) {
                 mMoveSpeed = 0;
                 mTargetSpeed = 0;
             }
+            if (coop_together()) coop_flag_place(mPos.x >> 12, -mPos.y >> 12);  // PORT: coop
             TryCreateSFlag();
             break;
         }

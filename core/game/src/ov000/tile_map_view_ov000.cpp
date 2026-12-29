@@ -6050,7 +6050,7 @@ u16 TileMapView::StoreQuadGridValueAndGetTile(u16 tile, u16 pixelX, u16 pixelY) 
     }
     if (tile >= 0x5b0 && tile <= 0x5bb) {
         tableValue = gQuadGridValuesTile5b0[tile - 0x5b0];
-        if (tile == 0x5b2) {
+        if (tile == 0x5b2 && !coop_together()) {  // PORT: coop, not every picture has seen the castle, see coop_flag_place
             gSFlagPosX = pixelX << 12;
             gSFlagPosY = -(pixelY << 12);
         }
