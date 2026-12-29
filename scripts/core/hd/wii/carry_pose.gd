@@ -201,6 +201,72 @@ func apply(l: Dictionary, names: PackedStringArray, clip_id: Callable) -> void:
 	l.d3_bone_f = b
 
 
+## Whoever opens a door a few dots beside its middle is pushed there by the game: for one to three steps he runs sideways, then turns to the door once
+## more. On the DS nobody sees it, a large figure jumps about in the doorway (bonus house, report of 29 Dec). So he keeps standing with his back to
+## us, as he opened it, until the game has turned him again, and goes over into its walk.
+const DOOR := "door_walk"
+const DOOR_LONG := 14            # steps it may take at most
+const DOOR_OVER := 0.2           # share per step
+var _doors := {}                 # object -> {turn, from, share, share_last, poses: {model: bones}, at}
+
+func door_moves(l: Dictionary, names: PackedStringArray, clip_id: Callable) -> void:
+	if not clip_id.is_valid(): return
+	var m: PackedInt32Array = l.d3_model
+	var f: PackedFloat32Array = l.d3_model_f
+	var turn := int(l.get("state", PackedInt32Array([0]))[0])
+	for k in m.size() / MODEL:
+		var a := k * 6 * 4
+		if not names[k].contains("\t" + ROOT) or l.d3_anim.size() <= a + 3 or l.d3_anim[a + 3] <= 0: continue
+		var called: Array = clip_id.call(l.d3_anim[a + 1], l.d3_anim[a + 2])
+		var clip: String = called[1] if called.size() > 1 else ""
+		var id := m[k * MODEL + 2]
+		if clip != DOOR and not _doors.has(id): continue
+		var place := _read(f, k * 24)
+		var s: Dictionary = _doors.get_or_add(id, {"turn": turn - 1, "from": -100, "share": 0.0, "share_last": 0.0, "poses": {}, "at": place.origin})
+		if turn != s.turn:
+			var kept := in_door(clip, place.basis.z, turn - int(s.from))
+			s.share_last = s.share if turn == s.turn + 1 else 0.0
+			s.turn = turn
+			s.share = 1.0 if kept == 1 and not s.poses.is_empty() else move_toward(s.share, 0.0, DOOR_OVER) if clip == DOOR else 0.0
+			if kept == 1 and turn - int(s.from) == 1 and s.share > 0.0: s.share_last = 1.0      # what was seen a step ago is the pose that is kept
+			if kept == 0:
+				s.from = turn
+				if s.share <= 0.0:
+					s.at = place.origin
+					s.poses.clear()
+					for o in m.size() / MODEL:
+						if m[o * MODEL + 2] == id and _of_him(names[o]): s.poses[names[o]] = l.d3_bone_f.slice(m[o * MODEL + 6] * 24, (m[o * MODEL + 6] + m[o * MODEL + 7]) * 24)
+			elif kept < 0 and s.share <= 0.0 and s.share_last <= 0.0:
+				_doors.erase(id)
+				continue
+		if s.share <= 0.0 and s.share_last <= 0.0: continue
+		var b: PackedFloat32Array = l.d3_bone_f
+		for o in m.size() / MODEL:
+			var pose: PackedFloat32Array = s.poses.get(names[o], PackedFloat32Array()) if m[o * MODEL + 2] == id else PackedFloat32Array()
+			if pose.size() != m[o * MODEL + 7] * 24: continue
+			for t in 2:
+				var share: float = s.share if t == 0 else s.share_last
+				if share <= 0.0: continue
+				var by: Vector3 = _read(f, k * 24 + t * 12).origin - s.at
+				for j in m[o * MODEL + 7]:
+					var x := (m[o * MODEL + 6] + j) * 24 + t * 12
+					var own := _read(pose, j * 24).translated(by)
+					_write(b, x, own if share >= 1.0 else _read(b, x).interpolate_with(own, share))
+		l.d3_bone_f = b
+
+
+# The door is a model of the same object: it stays where it is
+static func _of_him(row: String) -> bool:
+	var n := row.get_slice("\t", 0)
+	return row.contains("\t" + ROOT) or n.contains("_head") or n.ends_with("_cap") or n == "mario_shell"
+
+
+## 0: he stands with his back to us in the door. 1: he did a moment ago, and the game moves him about. -1: neither. since: steps since the last 0
+static func in_door(clip: String, looks: Vector3, since: int) -> int:
+	if clip == DOOR and absf(atan2(looks.x, looks.z)) > 3.1: return 0
+	return 1 if since > 0 and since <= DOOR_LONG and clip in [DOOR, "run", "walk", "wait"] else -1
+
+
 # What a player in a suit does (core/deluxe/deluxe.h, ExtraMove) -> the original's animation. The drill is the one of the DS.
 enum Move { NONE, FLY, FLOAT, DRILL, GLIDE, PUSH, ROLL, SAIL, CLING }
 const SUIT_CLIPS := {Move.FLY: "PL_spin_jump", Move.FLOAT: "PL_spin_jump", Move.GLIDE: "M_glide", Move.PUSH: "M_glide", Move.ROLL: "star_roll", Move.SAIL: "M_flutter"}

@@ -81,6 +81,7 @@ func _ready() -> void:
 	test_map_trees()
 	test_exact_places_and_nets()
 	test_no_jump_when_the_picture_changes()
+	test_in_the_door()
 	test_goal_and_shapes()
 	test_open_sides_of_narrow_rooms()
 	test_rooms_turned_over()
@@ -1364,6 +1365,15 @@ func test_no_jump_when_the_picture_changes() -> void:
 	var Actors := preload("res://scripts/core/hd/wii/actors.gd")
 	check(Actors.came_from(Vector2(100, -50), Vector2(101, -50), Vector2(94, -34)) == Vector2(100, -50), "from where it stood")
 	check(Actors.came_from(Vector2(400, -50), Vector2(101, -50), Vector2(100, -50)) == Vector2(100, -50), "but not across the level")
+
+
+func test_in_the_door() -> void:
+	var Carry := preload("res://scripts/core/hd/wii/carry_pose.gd")
+	check(Carry.in_door("door_walk", Vector3(0, 0, -1), 200) == 0, "his back to us")
+	check(Carry.in_door("run", Vector3(-1, 0, 0), 1) == 1 and Carry.in_door("door_walk", Vector3(-1, 0, -1), 5) == 1, "pushed into the middle of the door")
+	check(Carry.in_door("run", Vector3(-1, 0, 0), 60) == -1 and Carry.in_door("door_walk", Vector3(1, 0, 0), 300) == -1, "on his way to it he runs and turns")
+	check(Carry.in_door("jump", Vector3(0, 0, -1), 2) == -1, "and nothing else is touched")
+	check(Carry._of_him("mario_model\tall_root\tskl_root") and Carry._of_him("small_head_cap\tx") and Carry._of_him("luigi_head_nocap\tx") and not Carry._of_him("W_tobira\tx"), "the door itself stays where it is")
 
 
 func test_goal_and_shapes() -> void:

@@ -95,6 +95,7 @@ func step(feed) -> void:
 		carry.prepare(library)
 		carry.suit_moves(l, names, clip_id, Frozen.rows(l, Frozen.PLAYER))
 	carry.toad_moves(l, names, clip_id, Frozen.rows(l, Frozen.PLAYER) if l.has("deluxe") else {}, library, PAINT)
+	if not from_ds: carry.door_moves(l, names, clip_id)
 	var f: PackedFloat32Array = l.d3_model_f
 	var bodies := []; var parts := []
 	for i in m.size() / MODEL:
