@@ -69,7 +69,7 @@ const TABLE := {
 	"mini.start": "由玩家 1 选择第一个游戏", "mini.mouse": "键盘和鼠标", "mini.nobody": "使用鼠标，或连接手柄",
 	# Online
 	"online.title": "和朋友一起玩", "online.create": "创建房间", "online.join": "加入房间", "online.versus": "马力欧 VS 路易吉", "online.coop": "合作冒险",
-	"online.game": "游戏", "online.service": "服务",
+	"online.game": "游戏", "online.service": "服务", "online.world": "世界 %d", "online.new": "新游戏",
 	"online.create.text": "邀请朋友", "online.join.text": "粘贴邀请",
 	"online.create.help.text": "会为你复制一份邀请。把它粘贴到聊天里，再复制朋友发回来的回复。",
 	"online.join.help.text": "在聊天里复制朋友的邀请，然后按这里。也可以在菜单的任何页面按 Ctrl + V。",

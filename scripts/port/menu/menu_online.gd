@@ -249,6 +249,31 @@ func fill() -> void:
 		Page.TEXT: _text_page()
 
 
+## What is played, in words: also which world the file of the adventure is in, so nobody has to know what "Vanilla 2" was.
+func choice() -> String:
+	if game != 1: return UiText.t("online." + GAMES[game])
+	var mode := "deluxe" if deluxe else "vanilla"
+	if _files.get("mode") != mode: _files = {"mode": mode, "all": SaveVault.summary(SaveVault.load_save(mode))}
+	var f: Dictionary = _files.all[file] if file < _files.all.size() else {}
+	return "%s, %s %d: %s" % [UiText.t("online.coop"), UiText.t("mode." + mode), file + 1, UiText.t("online.world") % f.world if f.get("used", false) else UiText.t("online.new")] + (" " + UiText.t("online.own") if own_camera else "")
+
+var _files := {}              # {mode, all}: what the three files hold, read once per mode
+
+
+## The host can still change it while the room is open. Mario vs. Luigi is for two, so it is left out when more are here.
+func change_room(step: int) -> void:
+	if not p.is_host() or p.state != NetProvider.State.IN_ROOM:
+		return
+	var was := [game, file, deluxe, own_camera]
+	for i in 14:
+		_change(2, step)
+		if game != 0 or p.players() <= 2 and p.own_seats() < 2: break
+	if was == [game, file, deluxe, own_camera]: return
+	p.set_settings(_settings())
+	UiSound.play("cursor")
+	m._build()
+
+
 ## The last button chooses the service. With only one there is nothing to choose.
 func _rows() -> int:
 	return 4 if list.size() > 1 else 3
@@ -262,9 +287,7 @@ func _home() -> void:
 		var on: bool = i == m.sel
 		var label: String = UiText.t(b[0] + ".text" if i < 2 and by_text() else b[0])
 		if i == 2:
-			label = UiText.t("online." + GAMES[game]) + ("" if game != 1 else ", " + UiText.t("mode.deluxe" if deluxe else "mode.vanilla") + " %d" % (file + 1))
-			if game == 1 and own_camera:
-				label += " " + UiText.t("online.own")
+			label = choice()
 		elif i == 3:
 			label = p.title()
 		var usable := i > 1 or (why == "" and not working())
@@ -412,6 +435,13 @@ func _room() -> void:
 		d.button(UiText.t(act), Color8(220, 120, 40) if act == "online.not_ready" else Color8(70, 180, 40), Rect2(0, 0, 270, 58), true, 0.5, "", _can_start() if act == "online.start" else not late), press_room).sig = [act, _can_start()]
 	if p.id() in ["direct", "code"]:
 		m._p(Rect2(c - 165, BAND + 326, 330, 24), 0, "", func(d: MenuDraw): d.text(UiText.t("online.address"), Vector2(165, 12), 0.25, MenuDraw.WHITE2, 1, 1, 330)).sig = "address"
+	if p.is_host():
+		var words := choice()
+		var wide: float = m.V.x - 2.0 * m.M
+		m._p(Rect2(m.M, BAND - 62, wide, 40), 3, "", func(d: MenuDraw):
+			var w := minf(MenuDraw.text_w(words, 0.42), wide - 80.0)
+			d.text(words, Vector2(wide / 2.0, 20), 0.42, MenuDraw.GOLD, 1, 1, wide - 80.0)
+			for s: float in [-1.0, 1.0]: d.triangle(Vector2(wide / 2.0 + s * (w / 2.0 + 24.0), 20), 9, Vector2(0, s), MenuDraw.YELLOW), change_room.bind(1)).sig = ["choice", words]
 	m._note(_status())
 	m._hints = [["accept", "ok"]] + ([["sides", "online.here.short"]] if p.can_share() else []) + [["alt", "online.copy"]] + ([["alt2", "online.paste"]] if _free() and p.members.size() > 1 else []) + [["back", "online.leave"]]
 
@@ -924,6 +954,8 @@ func nav(a: StringName) -> void:
 				answer()
 			elif side:
 				seats(step)
+			elif step != 0:
+				change_room(step)
 		Page.TEXT:
 			if a == &"accept":
 				answer()

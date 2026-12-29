@@ -70,7 +70,7 @@ const TABLES := {"en": {
 	"mini.start": "Player 1 chooses the first game", "mini.mouse": "Keyboard and Mouse", "mini.nobody": "Mouse, or connect a controller",
 	# Online
 	"online.title": "Play a Friend", "online.create": "Create a Room", "online.join": "Join a Room", "online.versus": "Mario Vs. Luigi", "online.coop": "Co-op",
-	"online.game": "Game", "online.service": "Service",
+	"online.game": "Game", "online.service": "Service", "online.world": "World %d", "online.new": "New",
 	"online.create.text": "Invite a Friend", "online.join.text": "Paste an Invitation",
 	"online.create.help.text": "Copies an invitation for you. Paste it into your chat, then copy the answer your friend sends back.",
 	"online.join.help.text": "Copy your friend's invitation in the chat, then press this. Or press Ctrl + V on any page of the menu.",

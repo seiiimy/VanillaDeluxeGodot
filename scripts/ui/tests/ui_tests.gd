@@ -3071,6 +3071,15 @@ func _online_flow() -> void:
 	eq(m._say_text, UiText.t("online.copied"), "the code can be copied")
 	f.arrive("A Very Long Player Name 123")
 	await _room_check(m, "with a friend")
+	pad(JOY_BUTTON_DPAD_DOWN)
+	eq([m.online.game, f.settings.get("mode"), f.settings.has("file")], [1, "coop", true], "the host changes what is played while the room is open, and the friend is told")
+	ok(m.online.choice().contains(UiText.t("online.world") % 3), "the file says how far it is: " + m.online.choice())
+	m.online.file = 2
+	ok(m.online.choice().contains(UiText.t("online.new")), "an unused one says New: " + m.online.choice())
+	m.online.file = 0
+	await _room_check(m, "with another game")
+	pad(JOY_BUTTON_DPAD_UP)
+	eq(m.online.game, 0, "and back")
 	pad(JOY_BUTTON_A)
 	ok(not m.online._can_start() and UiSound.last == "no", "the host cannot start before the friend is ready")
 	f.friend(true)

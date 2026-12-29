@@ -69,7 +69,7 @@ const TABLE := {
 	"mini.start": "El jugador 1 elige el primer juego", "mini.mouse": "Teclado y ratón", "mini.nobody": "Ratón, o conecta un mando",
 	# Online
 	"online.title": "Jugar con un amigo", "online.create": "Crear una sala", "online.join": "Entrar en una sala", "online.versus": "Mario contra Luigi", "online.coop": "Cooperativo",
-	"online.game": "Juego", "online.service": "Servicio",
+	"online.game": "Juego", "online.service": "Servicio", "online.world": "Mundo %d", "online.new": "Nueva",
 	"online.create.text": "Invitar a un amigo", "online.join.text": "Pegar una invitación",
 	"online.create.help.text": "Copia una invitación para ti. Pégala en tu chat y luego copia la respuesta que te envíe tu amigo.",
 	"online.join.help.text": "Copia la invitación de tu amigo en el chat y pulsa esto. O pulsa Ctrl + V en cualquier página del menú.",
