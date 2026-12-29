@@ -81,11 +81,36 @@ static func _read(path: String) -> Array:
 		if r == null or r.model_names().is_empty(): continue
 		var d = r.model(r.model_names()[0])
 		if d == null: continue
+		_clouds_go_down(d)
 		var clips: Dictionary = r.clips()
 		var moves = r.clip(clips.keys()[0], clips.values()[0]) if clips.size() else null
 		return [d, moves, Stages.programs(files.get(f.get_basename() + ".sharc", PackedByteArray()), d.materials.map(func(m: Dictionary) -> String: return m.get("program", m.name))),
 			Stages.haze(files.get(f.get_basename() + ".baglenv", PackedByteArray())), _offset(files.get(f.get_basename() + ".camera", PackedByteArray()))]
 	return []
+
+
+## The sea of clouds lies in rows, and the front ones can be looked through a little. The camera there never sees where the second row ends below; ours
+## stands nearer and did: a straight line across the clouds (2-6 and the cloud of 1-1, reports of 29 Dec). So this row, and the sky behind it, go on
+## below their end as their own mirror picture.
+static func _clouds_go_down(d: RefCounted) -> void:
+	if not d.materials.any(func(m: Dictionary) -> bool: return m.name == "kumoRoll_B"): return
+	for s: Dictionary in d.surfaces:
+		if not d.materials[s.material].name in ["kumoRoll_B", "mt_sora_gr"]: continue
+		var pos: PackedVector3Array = s.pos; var n := pos.size(); var low := INF
+		for v in pos: low = minf(low, v.y)
+		for i in n: pos.append(Vector3(pos[i].x, 2.0 * low - pos[i].y, pos[i].z))
+		s.pos = pos
+		for key in ["nrm", "col", "col2", "bones", "weights"]:
+			var all = s[key]
+			all.append_array(all.duplicate())
+			s[key] = all
+		for k in s.uv.size():
+			var uv: PackedVector2Array = s.uv[k]
+			uv.append_array(uv.duplicate())
+			s.uv[k] = uv
+		var idx: PackedInt32Array = s.idx
+		for i in range(0, idx.size(), 3): idx.append_array(PackedInt32Array([idx[i] + n, idx[i + 2] + n, idx[i + 1] + n]))
+		s.idx = idx
 
 
 ## Every view has a small file about its camera. The only thing in it that is ever used: how far the horizon is shifted.

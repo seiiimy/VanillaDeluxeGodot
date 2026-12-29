@@ -12,7 +12,7 @@ const FRONT := 10.0            # the ground is drawn in front of what comes out 
 const PLAIN := "clean"
 
 ## DS ground -> level and area of the Wii U game with the same kind of ground
-const GROUND := {"nohara": ["1-1", 1], "sabaku": ["2-1", 1], "sabaku_boss": ["1-21", 1], "kaigan": ["3-1", 1], "kaigan2": ["3-1", 1], "kaigan3": ["3-1", 1],
+const GROUND := {"nohara": ["1-1", 1], "sabaku": ["2-1", 1], "sabaku2": ["2-1", 1], "sabaku_boss": ["1-21", 1], "kaigan": ["3-1", 1], "kaigan2": ["3-1", 1], "kaigan3": ["3-1", 1],
 	"setsugen": ["4-1", 1], "setsugen2": ["4-1", 1], "jungle": ["5-1", 1], "kazan": ["6-1", 1], "kazangake": ["6-1", 1], "kazangake2": ["6-1", 1],
 	"kumo": ["7-3", 1], "kumo2": ["7-3", 1], "koopa_heigen": ["8-1", 1], "koopa_iwa": ["8-1", 1], "yougan": ["8-2", 1], "yougantate": ["8-4", 1],
 	"chika": ["1-2", 2], "chika2": ["1-2", 2], "chika3": ["1-2", 2], "chika4": ["1-2", 2], "suichu": ["3-2", 2], "dokansoto": ["1-23", 1],
@@ -34,7 +34,7 @@ const SAND_ROCK := [["d0cbb8", "d8bc68"], ["4c9a2c", "58a828"]]      # the oases
 const RED_EARTH := [["7d5526", "a8502b"], ["e6d3a3", "f4c08a"]]
 const STONE := [["8a4a1c", "a3a7c2"], ["f0d98a", "c3d0c6"]]
 const RUIN := [["9aa32a", "9a7cc8"], ["62a01e", "9274c0"], ["1f7a45", "bfa862"], ["c9d2bb", "dccd96"]]
-const PAINT := {"toride": PURPLE, "toride_boss": PURPLE, "yakata": STONE, "yakata2": STONE, "yakata_boss": [["8a4a1c", "5fa488"], ["f0d98a", "d6d49a"]], "sabaku": RED_EARTH, "kaigan3": SAND_ROCK, "sabaku_boss": RUIN, "kazan": [["a8a27a", "6f5c4c"], ["4f8f80", "3f3532"]], "dokansoto": [["8a4a1c", "b08c30"], ["f0d98a", "e6cf6a"]]}
+const PAINT := {"toride": PURPLE, "toride_boss": PURPLE, "yakata": STONE, "yakata2": STONE, "yakata_boss": [["8a4a1c", "5fa488"], ["f0d98a", "d6d49a"]], "sabaku": RED_EARTH, "sabaku2": RED_EARTH, "kaigan3": SAND_ROCK, "sabaku_boss": RUIN, "kazan": [["a8a27a", "6f5c4c"], ["4f8f80", "3f3532"]], "dokansoto": [["8a4a1c", "b08c30"], ["f0d98a", "e6cf6a"]]}
 const HALL := [["47423b", "2b3a86"], ["8a2a12", "26337a"], ["d8d2cc", "7d92d8"]]
 const DAY := [["1c56a8", "58b0e8"], ["6a78a4", "d4ecf8"], ["4a2a5e", "63aebd"]]      # the forest of World 5 lies in the sun
 const ROCKS := [["8d97a3", "a8967f"], ["4f9be0", "2fa597"]]
@@ -46,7 +46,7 @@ const NOON := [["f6e6b4", "fbd84a"], ["f0a24a", "f2a638"], ["97917a", "c2a05a"]]
 const PAINT_FAR := {"sabaku": NOON, "sabaku3": NOON, "sabaku4": NOON, "sabaku5": NOON, "toride": [["4a4a48", "4a3d72"]], "toride_boss": [["4a4a48", "2f5a5a"]], "yakata": HALL, "yakata_boss": [["47423b", "3f6a66"], ["8a2a12", "8c2226"], ["d8d2cc", "c23a34"]],
 	"setsugen": DAY, "setsugen3": DAY, "dokan_W5": [["1c56a8", "8a3a80"], ["6a78a4", "bfd8ee"], ["4a2a5e", "6fa6c4"]],
 	"kazan": EMBERS, "kazangake": ROCKS, "kazangake2": ROCKS, "dokan_W6": ROCKS, "koopa_shiro": [["47504f", "5e4c44"], ["4fc8c8", "b0683a"]], "dokansoto": [["4a4a48", "2c4640"]], "koopa_iwa": DUSK, "koopa_heigen": DUSK,
-	"sabaku_boss": [["4a4a48", "6a3f36"]], "kumo2": [["4a90dc", "f2c23a"], ["a9c8f0", "ffe48e"], ["f4f8ff", "fff3c4"]]}
+	"sabaku_boss": [["4a4a48", "6a3f36"]], "kumo2": [["4a90dc", "e8ae2c"], ["a9c8f0", "f4cf6c"], ["f4f8ff", "f3dda0"]]}      # darker than on the DS: the coins there have a dark rim, these got lost in it
 ## Its camera is that of the level: a lens of 20 degrees, as near as the picture is high, and it moves along one to one. Where it stands at
 ## the beginning, and how far the horizon is shifted, was measured in 1-1 of the running Wii U game (two places of the level and the title).
 ## top: so far up something is painted, measured from the place where the camera begins. wall: left end, right end and depth of the back wall
@@ -105,7 +105,7 @@ func open(from: HdCourse, style := "N_wiiu") -> void:
 	shapes.files = course.files
 	shapes.cave = place.begins_with("chika")
 	shapes.place = course.blocks
-	shapes.sand = place == "sabaku"
+	shapes.sand = place.begins_with("sabaku") and place != "sabaku_boss"
 	shapes.tones = _tones(["stone", "pyramid"])
 	_paint = PAINT.get(place, [])
 	_others = HdProps.not_ground(course.behaviour, course.tileset, look)
@@ -259,6 +259,8 @@ func _learn(c: Vector2i) -> void:
 const SLABS := {
 	"sabaku": {288: [0, 0, 0], 289: [0, 1, 0], 290: [0, 2, 0], 291: [0, 0, 1], 292: [0, 1, 1], 293: [0, 2, 1], 294: [0, 0, 2], 295: [0, 1, 2], 296: [0, 2, 2], 297: [0, 3, 0], 298: [0, 3, 2], 301: [0, 3, 3],
 		313: [0, 0, 0], 314: [0, 2, 0], 329: [0, 0, 2], 330: [0, 2, 2]},
+	"sabaku2": {288: [0, 0, 0], 289: [0, 1, 0], 290: [0, 2, 0], 291: [0, 0, 1], 292: [0, 1, 1], 293: [0, 2, 1], 294: [0, 0, 2], 295: [0, 1, 2], 296: [0, 2, 2], 297: [0, 3, 0], 298: [0, 3, 2], 299: [0, 0, 3], 300: [0, 2, 3], 301: [0, 3, 3],
+		313: [0, 0, 0], 314: [0, 2, 0], 329: [0, 0, 2], 330: [0, 2, 2]},      # the outer side of 2-Castle: walls of long bricks
 	"toride": {256: [0, 3, 0], 272: [0, 3, 2], 257: [0, 3, 3], 258: [0, 0, 3], 259: [0, 2, 3], 260: [0, 0, 0], 261: [0, 2, 0], 276: [0, 0, 2], 277: [0, 2, 2],
 		273: [0, [0.0, 0.0, 0.5, 0.5], [0.0, 0.5, 0.5, 1.0], [0.5, 0.0, 1.0, 1.0]], 274: [0, [0.0, 0.0, 0.5, 0.5], [0.5, 0.0, 1.0, 0.5], [0.0, 0.5, 1.0, 1.0]],
 		262: [1, 0, 0], 263: [1, 2, 0], 278: [1, 0, 2], 279: [1, 2, 2], 265: [1, 3, 3], 267: [1, 3, 3], 268: [1, 3, 3], 283: [1, 3, 3], 280: [1, 0, 3], 281: [1, 2, 3],
@@ -266,7 +268,7 @@ const SLABS := {
 		298: [1, 0, 0], 299: [1, 2, 0], 314: [1, 0, 2], 315: [1, 2, 2], 300: [1, 0, 0], 301: [1, 2, 0], 316: [1, 0, 2], 317: [1, 2, 2],
 		320: [1, 0, 0], 321: [1, 2, 0], 336: [1, 0, 2], 337: [1, 2, 2], 322: [1, 0, 0], 323: [1, 2, 0], 338: [1, 0, 2], 339: [1, 2, 2], 326: [1, 3, 0], 342: [1, 3, 2], 340: [1, 0, 3], 341: [1, 2, 3],
 		330: [1, 0, 0], 331: [1, 2, 0], 346: [1, 0, 2], 347: [1, 2, 2], 332: [1, 0, 0], 333: [1, 2, 0], 348: [1, 0, 2], 349: [1, 2, 2], 354: [1, 3, 3]}}
-const SLAB := {"sabaku": [[["9a9ba4", "dc7a1c"], ["ffffff", "ffb454"]]],
+const SLAB := {"sabaku": [[["9a9ba4", "dc7a1c"], ["ffffff", "ffb454"]]], "sabaku2": [[["9a9ba4", "dc7a1c"], ["ffffff", "ffb454"]]],
 	"toride": [[["9a9ba4", "6b98c4"], ["ffffff", "b9daf2"]], [["9a9ba4", "7a58c0"], ["ffffff", "c4b0f0"]]]}
 var _slabs := {}               # cell -> tile
 var _slab_node: Node3D

@@ -101,7 +101,9 @@ vec4 hd_tex(sampler2D t, vec2 uv, ivec2 mode) {
 	vec2 size = vec2(textureSize(t, 0));
 	vec2 dx = dFdx(uv), dy = dFdy(uv);
 	float texels = max(length(dx * size), length(dy * size));   // texels per screen pixel
-	vec4 plain = textureGrad(t, hd_wrap(uv, mode, size), dx, dy);
+	// A smaller copy of the picture has larger dots: half of one of those stays away from the edge, else the row of the other side shines through as a
+	// hairline over far clouds (3-4, report of 29 Dec)
+	vec4 plain = textureGrad(t, hd_wrap(uv, mode, size / min(exp2(ceil(log2(max(texels, 1.0)))), min(size.x, size.y))), dx, dy);
 	float big = clamp((1.0 - texels) * 2.0, 0.0, 1.0) * hd_crisp;
 	if (big <= 0.0) return plain;
 	vec2 p = uv * size - 0.5;
