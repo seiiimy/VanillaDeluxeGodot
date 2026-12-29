@@ -231,6 +231,7 @@ func _pictures(feed, done: Dictionary) -> void:
 		if imported_only: r.owner = s[k + 1]
 		r.seen = true
 		r.extra = _extras.get(s[k + 1], 0)
+		if _gone > 0: r.number_was = r.get("number", w[1]); r.was = Vector2(r.place.x, r.place.y)
 		r.name = w[0]; r.number = w[1]; r.color = w[4]; r.shade = w[7]
 		r.grow = grow; r.right = right
 		r.last_roll = r.get("roll", roll); r.roll = roll
@@ -239,8 +240,9 @@ func _pictures(feed, done: Dictionary) -> void:
 		r.exact = false
 		if w[0] in ["koopa", "goomba"] and grow == 1.0 and roll == 0.0 and r.last_roll == 0.0:
 			var own := _own_places(feed.objects, s[k + 1])
-			if own.size() and own[0].distance_to(now) < 10.0 and own[1].distance_to(last) < 10.0:
-				now = own[0]; last = own[1]; r.exact = true
+			if own.size() and own[0].distance_to(now) < 10.0:
+				now = own[0]; last = own[1] if own[1].distance_to(own[0]) < 24.0 else own[0]; r.exact = true
+		if not r.exact and r.get("number_was", w[1]) != w[1]: last = came_from(r.was, now, last)
 		r.last_place = Vector3(last.x, last.y, z); r.place = Vector3(now.x, now.y, z)
 		r.walter = UiEgg.walters and w[0] == "item" and w[1] == 0 and w[7] != "green"      # the secret: no mushroom
 		if r.walter:
@@ -274,6 +276,11 @@ var _boo_here := -1
 func _has_boo() -> bool:
 	if _boo_here < 0: _boo_here = 0 if library.find("balloon_teresa").is_empty() else 1
 	return _boo_here == 1
+
+
+## Every picture has its feet at another place in it, and `last` is made of the corner of the picture before. When the picture changed, the figure
+## came from somewhere else for one step: it flickered (the winged Koopa of 3-2 when it turns, reports of 29 Dec). was: where it really stood
+static func came_from(was: Vector2, now: Vector2, last: Vector2) -> Vector2: return was if was.distance_to(now) < 24.0 else last
 
 
 # Where the game has an object now and one step ago, y up; [] = not in the list. Its picture on the DS only lies on whole dots: a figure

@@ -80,6 +80,9 @@ func _ready() -> void:
 	test_slabs()
 	test_map_trees()
 	test_exact_places_and_nets()
+	test_no_jump_when_the_picture_changes()
+	test_goal_and_shapes()
+	test_open_sides_of_narrow_rooms()
 	test_rooms_turned_over()
 	test_view()
 	test_options()
@@ -1355,6 +1358,42 @@ func test_exact_places_and_nets() -> void:
 		o[0] = row[0]; o[1] = row[1]; o[7] = row[2]; o[31] = row[3]
 		all.append_array(o)
 	check(HdFeed.behind_nets(all) == [1, 3], "Koopas and the player on the far side, nobody else")
+
+
+func test_no_jump_when_the_picture_changes() -> void:
+	var Actors := preload("res://scripts/core/hd/wii/actors.gd")
+	check(Actors.came_from(Vector2(100, -50), Vector2(101, -50), Vector2(94, -34)) == Vector2(100, -50), "from where it stood")
+	check(Actors.came_from(Vector2(400, -50), Vector2(101, -50), Vector2(100, -50)) == Vector2(100, -50), "but not across the level")
+
+
+func test_goal_and_shapes() -> void:
+	var Goal := preload("res://scripts/core/hd/world/hd_goal.gd")
+	check(not Goal.rises(-352.0, 304 * 4096) and not Goal.rises(-352.0, -304 * 4096), "the flag on the castle waits 48 dots lower and is not shown")
+	check(Goal.rises(-351.0, -304 * 4096) and Goal.rises(-304.0, 304 * 4096), "as soon as it moves it is there")
+	var Shapes := preload("res://scripts/core/hd/wii/wiiu_shapes.gd")
+	var three := [[Vector3(0, 0, 0), Vector3.BACK, Vector2(0, 0)], [Vector3(10, 0, 0), Vector3.BACK, Vector2(1, 0)], [Vector3(0, 10, 0), Vector3.BACK, Vector2(0, 1)]]
+	var low: Array = Shapes._cut(three, 5.0, -1.0, 1); var high: Array = Shapes._cut(three, 5.0, 1.0, 1)
+	check(low.size() == 4 and high.size() == 3, "a triangle cut in two: %d and %d corners" % [low.size(), high.size()])
+	check(low.all(func(c: Array) -> bool: return c[0].y <= 5.0001) and high.all(func(c: Array) -> bool: return c[0].y >= 4.9999), "each on its side")
+	check(high.all(func(c: Array) -> bool: return absf(c[2].y - c[0].y / 10.0) < 0.0001), "the picture on it is cut at the same place")
+	var by := {}
+	Shapes._take(by, ["m", null, PackedVector3Array([three[0][0], three[1][0], three[2][0]]), PackedVector3Array(), PackedVector2Array(), PackedInt32Array([0, 1, 2]), [1, 1], "", false], Transform3D.IDENTITY, Vector2(3.2, INF), 0)
+	check(by.m[1].size() == 3 and Array(by.m[1]).all(func(v: Vector3) -> bool: return v.x > 3.19), "only what lies right of a line")
+
+
+func test_open_sides_of_narrow_rooms() -> void:
+	var w := HdWorld.new(); var c := HdCourse.new()
+	c.views = [Rect2i(0, 0, 256, 192)]; c.tileset = "toride"; c.cells = {Vector2i(0, 5): 256, Vector2i(3, 9): 256}
+	w.course = c
+	var ground := func(id: int) -> bool: return id >= 256
+	var all := w._with_sides(ground)
+	check(all.has(Vector2i(-1, 2)) and all.has(Vector2i(16, 2)) and all.has(Vector2i(23, 11)), "a tower room without walls gets some at both sides")
+	check(not all.has(Vector2i(5, 5)) and c.cells.size() == 2, "nothing is changed inside of it")
+	c.tileset = "kaigan"; c.cells = {Vector2i(15, 10): 272, Vector2i(15, 11): 256}
+	all = w._with_sides(ground)
+	check(not all.has(Vector2i(-1, 8)) and w._open_air.has(Vector2i(-1, 8)), "at the sea its sides stay open")
+	check(all.get(Vector2i(-1, 10), 0) == HdWorld.SHORE and all.get(Vector2i(-1, 11), 0) == HdWorld.EARTH, "and the same land lies at the other side: %s" % [all.get(Vector2i(-1, 10), 0)])
+	w.free()
 
 
 func test_walk() -> void:
