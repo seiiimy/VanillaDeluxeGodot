@@ -299,7 +299,10 @@ const SIDE := 8                  # tiles
 ## Walls of single stones: how wide and high each is, and its tiles. Everywhere else the tile of the edge is earth like the rest.
 const STONES := {"toride": [[[258, 259]], [[260, 261], [276, 277]], [[256], [272]], [[257]], [[273]], [[274]]],
 	"toride_boss": [[[432, 433]], [[464]]]}
+var _open_air := {}              # beside a narrow room: here its edge is open, so no ground goes on
+
 func _with_sides(is_ground: Callable) -> Dictionary:
+	_open_air.clear()
 	var narrow := course.views.filter(func(z: Rect2i) -> bool: return z.size.x < WIDEST_ZONE)
 	if narrow.is_empty(): return course.cells
 	var out: Dictionary = course.cells.duplicate()
@@ -317,8 +320,51 @@ func _with_sides(is_ground: Callable) -> Dictionary:
 					# The room's own edge, or a thin wall right behind it (2-3): it goes on. Behind an open edge anything else ends it.
 					if id >= 0 and out.has(at - Vector2i(e[1], 0)) and not course.cells.has(at - Vector2i(e[1], 0)): break
 					id = there if is_ground.call(there) else -1
+	if course.tileset == "toride": _close_sides(narrow, out)
+	if course.tileset == "kaigan": _far_shore(narrow, out)
 	if STONES.has(course.tileset): _lay_stones(out, STONES[course.tileset])
+	for z: Rect2i in narrow:
+		for y in range(floori(z.position.y / 16.0), ceili(z.end.y / 16.0)):
+			for e: Array in [[floori(z.position.x / 16.0), -1], [ceili(z.end.x / 16.0) - 1, 1]]:
+				if is_ground.call(int(out.get(Vector2i(e[0], y), 0))): continue
+				for n in range(1, SIDE + 1):
+					var c := Vector2i(e[0] + e[1] * n, y)
+					if not out.has(c): _open_air[c] = true
 	return out
+
+
+## Some rooms of towers have no wall at their sides, on the DS the picture ends there. In the wide picture the room stood open to nothing (3-Tower,
+## report of 29 Dec): a wall closes it, _lay_stones makes it one of stones.
+func _close_sides(narrow: Array, out: Dictionary) -> void:
+	for z: Rect2i in narrow:
+		for y in range(floori(z.position.y / 16.0) - 1, ceili(z.end.y / 16.0) + 1):
+			for n in range(1, SIDE + 1):
+				for x: int in [floori(z.position.x / 16.0) - n, ceili(z.end.x / 16.0) - 1 + n]:
+					if not out.has(Vector2i(x, y)) and _nobody_sees(Vector2i(x, y)): out[Vector2i(x, y)] = 257
+
+
+func _nobody_sees(c: Vector2i) -> bool:
+	var r := Rect2i(c * 16, Vector2i(16, 16))
+	return not course.views.any(func(v: Rect2i) -> bool: return v.intersects(r))
+
+
+## A room at the sea with land on one side only (3-1, report of 29 Dec): the same land rises out of the water at the other side.
+const SHORE := 273; const EARTH := 256
+
+func _far_shore(narrow: Array, out: Dictionary) -> void:
+	for z: Rect2i in narrow:
+		var left := floori(z.position.x / 16.0); var right := ceili(z.end.x / 16.0) - 1; var low := ceili(z.end.y / 16.0)
+		var top := [low, low]
+		for side in 2:
+			for y in range(low - 1, floori(z.position.y / 16.0) - 1, -1):
+				if not course.cells.get(Vector2i([left, right][side], y), 0) in range(EARTH, SHORE + 2): break
+				top[side] = y
+		if (top[0] == low) == (top[1] == low): continue
+		var way := -1 if top[0] == low else 1
+		for n in range(1, SIDE + 1):
+			for y in range(mini(top[0], top[1]), low + 1):
+				var c := Vector2i((right if way > 0 else left) + way * n, y)
+				if not out.has(c) and _nobody_sees(c): out[c] = SHORE if y == mini(top[0], top[1]) else EARTH
 
 
 ## Lays stones over the cells that were added, always the same ones: the largest that fits, but not always.

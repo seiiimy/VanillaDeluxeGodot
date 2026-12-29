@@ -156,7 +156,7 @@ func _open_distance(files: String) -> void:
 	for word in places(course):
 		if word.begins_with("back_"): n = DISTANCE.get(word.trim_prefix("back_"), "")
 	if n == "": n = DISTANCE.get(course.tileset, "")
-	if _round_stones(): n = ""
+	if _back_is("chika3") or _back_is("toride"): n = ""
 	if n == "": return
 	if course.back == 52: n = "Sabaku"
 	if course.back == 8: n = DISTANCE.nohara_W1_1
@@ -225,9 +225,18 @@ func _shapes() -> HdShapes:
 
 
 ## Small caves have round blue stones on black behind them on the DS (1-1). The Wii U game has upright slabs there, so they keep the shared stones, without the lamp
-func _round_stones() -> bool:
+## A tower has a wall of rough stones on the DS, with pillars and dark arches. The wall of the Wii U game has none of these, and nobody recognised it
+## (2-Tower, reports of 28 and 29 Dec): the shared wall as well, darker, its windows without the evening behind them.
+func _back_is(name: String) -> bool:
 	var all := places(course)
-	return "back_chika3" in all or course.tileset == "chika3" and not all.any(func(n: String) -> bool: return n.begins_with("back_"))
+	return "back_" + name in all or course.tileset == name and not all.any(func(n: String) -> bool: return n.begins_with("back_"))
+
+
+func _dark_arches(layer: Dictionary) -> void:
+	layer.items = layer.items.filter(func(i: Dictionary) -> bool: return i.get("look", "") != "beam")
+	for i: Dictionary in layer.items:
+		if i.shape == "window_evening": i.merge({"shape": "niche", "size": 0.56, "y": i.y - 7}, true)
+		if i.shape == "block_wall": i.merge({"seed": 5, "colours": i.colours.map(func(c: String) -> String: return "#" + Color(c).darkened(0.30).to_html(false))}, true)
 
 
 ## The sewer of 2-3: its wall stands still behind the ledges and has the bricks of the DS, 16 x 8: it went along at half the speed and they were twice as large
@@ -238,7 +247,9 @@ func theme(style: String) -> HdTheme:
 			layer.factor = 1.0; layer.rise = 1.0
 			for item: Dictionary in layer.items:
 				if item.shape == "block_wall": item.merge({"seed": 7, "wide": [16, 16], "high": [8, 8], "depth": 1.4}, true)
-	if _round_stones():
+	if _back_is("toride"):
+		for layer: Dictionary in t.list("background"): _dark_arches(layer)
+	if _back_is("chika3"):
 		for layer: Dictionary in t.list("background"): layer.items = layer.items.filter(func(i: Dictionary) -> bool: return not i.shape in ["light", "glow", "lantern", "lamp"])
 	return t
 
@@ -361,7 +372,7 @@ func _go_on(only: Dictionary) -> void:
 		var more := []
 		for c: Vector2i in last:
 			for n: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
-				if _whole.has(c + n) or _seen(c + n): continue
+				if _whole.has(c + n) or _seen(c + n) or _open_air.has(c + n): continue
 				_whole[c + n] = true
 				more.append(c + n)
 		last = more
