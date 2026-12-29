@@ -432,6 +432,8 @@ extern "C" s32 room_mirror(void) {
     return view != NULL && view->mBg2Screens[gCurrentSlot].mScreenIndex == BG2_SCREEN_INDEX_MIRRORED ? view->mMirrorWidth : 0;
 }
 
+static BOOL wide_in_wall(s32 x, s32 y);
+static s32 sBeside;              // so many dots on each side do not belong to the room
 static void read_camera(WideSide *side) {
     const s32 slot = gCurrentSlot;
     WideCamera *c = &side->camera;
@@ -480,6 +482,41 @@ static void read_camera(WideSide *side) {
     for (s32 i = 0; i < 2; i++) sKept.room[i] = fresh ? imin(room[i], 256 << 12) : ease(sKept.room[i], imin(room[i], 256 << 12), speed);
     c->free_left = sKept.room[0], c->free_right = sKept.room[1];
     c->room_left = sKept.room[0] >> 12, c->room_right = sKept.room[1] >> 12;
+    // A room as narrow as the DS picture (towers, bonus rooms, 8-2) stood between black bars. In the styles made of the DS's own dots the picture goes on
+    // beside it: fill_beside. The 3D styles have walls of their own there
+    const s32 missing = imin(wide_wanted - 256, 240) - c->room_left - c->room_right;   // 240: the map is a ring, as above
+    sBeside = 0;
+    if (missing > 1 && !wide_only_lists && !(side->flags & WIDE_WRAP) && zoom == 0x1000 && c->mirror == 0 && gMirrorTransitionState == 0 &&
+        ((c->left | c->right) & 0xffff) == 0) {
+        sBeside = missing / 2;
+        c->free_left += sBeside << 12, c->free_right += sBeside << 12;
+        c->room_left += sBeside, c->room_right += sBeside;
+    }
+}
+
+// Beside a narrow room: where its last column of tiles is solid the wall goes on, two columns in turn, as walls are drawn. A pipe that lies there
+// (the game draws it with its blocks, not in this map) comes out of the wall above it. Everywhere else the background is seen. Only on the picture: the game's map comes back after the pass.
+static void fill_beside(u16 *map, const WideCamera *c, s32 left, s32 right) {
+    const s32 slot = gCurrentSlot, x0 = gViewLeft[slot] >> 12, y0 = gViewTop[slot] >> 12, from = c->left >> 12, to = c->right >> 12;
+    const u16 *blank = &gBg2ScreenEntryTable[gTileValueTable[0] << 2];
+    const auto at = [map](s32 x, s32 y) -> u16 * { return &map[((y & 0x1f8) << 3) + ((x & 0x1f8) >> 3)]; };
+    const auto pipe = [](s32 value) {
+        static const u8 kLying[] = {117, 133, 172, 188, 232, 248, 196, 212, 238, 254, 193, 209, 157, 127, 155};   // without their mouths
+        for (const u8 tile : kLying) if (value == tile) return TRUE;
+        return FALSE;
+    };
+    const auto solid = [](s32 x, s32 y) { return wide_in_wall((x + 8) << 12, -((y + 8) << 12)); };
+    for (s32 y = y0 & ~15; y < y0 + (gViewHeight[slot] >> 12); y += 16)
+        for (s32 x = (x0 - left) & ~15; x < x0 + (gViewWidth[slot] >> 12) + right; x += 16) {
+            if (x >= from && x < to) continue;
+            const BOOL before = x < from;
+            const s32 last = before ? from : to - 16, next = before ? from + 16 : to - 32, far = before ? (from - x) >> 4 : ((x - to) >> 4) + 1;
+            s32 row = y;
+            while (row > y - 5 * 16 && row >= y0 - 16 && pipe(level_tile(last, row))) row -= 16;
+            const BOOL wall = row >= 0 && solid(last, row) && !pipe(level_tile(last, row));
+            const s32 source = (far & 1) != 0 && wall && solid(next, row) ? next : last;
+            for (s32 k = 0; k < 4; k++) *at(x + (k & 1) * 8, y + (k >> 1) * 8) = wall ? *at(source + (k & 1) * 8, row + (k >> 1) * 8) : blank[0];
+        }
 }
 
 // The part of the level that the wide picture shows, DS pixels beside the original one
@@ -700,6 +737,7 @@ extern "C" void wide_draw_pass(void) {  // hook: right before the game draws
     u16 *map = NULL;
     const BOOL level = has_level();
     s32 left = 0, right = 0;
+    sBeside = 0;
     if (level) {
         side->flags |= WIDE_LEVEL | WIDE_WIDEN | WIDE_EXACT;
         TileMapView *view = gTileMapView;
@@ -718,8 +756,10 @@ extern "C" void wide_draw_pass(void) {  // hook: right before the game draws
         find_changes(side, (side->flags & WIDE_CUT) != 0);
         map = (u16 *) G2_GetBG2ScrPtr();
         memcpy(mapBefore, map, sizeof mapBefore);
-        fill_columns((left * zoom) >> 12, (right * zoom) >> 12);
-        if (wide_check) check_columns((left * zoom) >> 12, (right * zoom) >> 12);
+        const s32 levelLeft = left - sBeside, levelRight = right - sBeside;
+        fill_columns((levelLeft * zoom) >> 12, (levelRight * zoom) >> 12);
+        if (wide_check) check_columns((levelLeft * zoom) >> 12, (levelRight * zoom) >> 12);
+        if (sBeside > 0) fill_beside(map, &side->camera, left, right);
         for (s32 i = 0; i < MAP_WORDS; i++)
             if (map[i] != mapBefore[i]) f->patch[f->patches++] = i << 16 | map[i];
         wide_cull_left = (left + 8) * zoom, wide_cull_right = (right + 8) * zoom;
@@ -774,7 +814,8 @@ extern "C" void wide_draw_pass(void) {  // hook: right before the game draws
             if (wide_in_wall(ball.x, ball.y + 0x8000)) ball.z -= 0x30000;                // behind it until they have rolled out
         }
         note_object(side, owner, owner->TryPassDrawGate() != 0);
-        draw_wider(owner, draw, left, right);
+        if (sBeside > 0 && owner->mKindNumber == PROCESS_KIND_TILE_MAP_VIEW_PROCESS) draw_wider(owner, draw, left - sBeside, right - sBeside);  // coins and blocks of the room, not of the next one
+        else draw_wider(owner, draw, left, right);
         wide_level_sprites(0);
         end_object(side, index);
         u16 part = 0;
