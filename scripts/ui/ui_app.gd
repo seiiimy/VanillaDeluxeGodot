@@ -219,6 +219,9 @@ func first_screen() -> void:
 ## Where the game begins, and where it comes back to when a game is left: the title of the DS game itself, or the main menu.
 ## The first time the player chooses a style.
 func front(first := false, state := MainMenu.S.TITLE) -> void:
+	if UiSettings.owns_window and DisplayServer.has_feature(DisplayServer.FEATURE_ICON):
+		var icon := RomCheck.icon()
+		if icon: DisplayServer.set_icon(icon)
 	UiStyles.dress()
 	if UiStyles.chosen() < 0:
 		show_only(StyleScreen.make(true))

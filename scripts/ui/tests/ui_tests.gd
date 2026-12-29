@@ -55,7 +55,7 @@ func _ready() -> void:
 		print("Set VD_ROM to run these tests")
 		get_tree().quit(2)
 		return
-	for t in [_texts, _settings, _rom_files, _rom_versions, _chinese, _spanish, _fixed_pictures, _wide_both, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen, _new_version]:
+	for t in [_texts, _settings, _rom_icon, _rom_files, _rom_versions, _chinese, _spanish, _fixed_pictures, _wide_both, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen, _new_version]:
 		part = t.get_method()
 		t.call()
 	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _four_players, _hud_together, _hybrid_portraits, _hybrid_reserves, _hybrid_objects, _consoles, _versus_here, _microphone, _styles_flow, _own_cameras, _stop_menu, _one_menu, _states, _pause_shapes, _quick_flow, _join_flow, _updater, _own_toads]:
@@ -456,6 +456,33 @@ func _discord() -> void:
 	s._process(1.0)
 	s.free(); a.free()
 	Config.use(null)
+
+
+## The picture for the task bar comes out of the ROM, and no file or a damaged one does no harm.
+func _rom_icon() -> void:
+	var was := RomCheck.keep_path
+	RomCheck.keep_path = UiSettings.path.get_base_dir() + "/icon.nds"
+	if FileAccess.file_exists(RomCheck.keep_path): DirAccess.remove_absolute(RomCheck.keep_path)
+	ok(RomCheck.icon() == null, "no ROM, no icon")
+	var rom := PackedByteArray()
+	rom.resize(0x400)
+	rom.encode_u32(0x68, 0x4000)
+	var write := func() -> void:
+		var f := FileAccess.open(RomCheck.keep_path, FileAccess.WRITE)
+		f.store_buffer(rom)
+		f.close()
+	write.call()
+	ok(RomCheck.icon() == null, "nor when it would lie behind the end")
+	rom.encode_u32(0x68, 0x100)
+	rom[0x120 + 64 * 5 / 2 + 4 * 3] = 0x10          # second row of pieces, second piece, its fourth row: the second dot has colour 1
+	rom.encode_u16(0x320 + 2, 31)
+	write.call()
+	var icon := RomCheck.icon()
+	eq(icon.get_size(), Vector2i(256, 256), "large enough for the task bar")
+	eq(icon.get_pixel(9 * 8 + 4, 11 * 8 + 4), Color.RED, "every dot is at its place")
+	eq(icon.get_pixel(0, 0).a, 0.0, "the first colour is clear")
+	DirAccess.remove_absolute(RomCheck.keep_path)
+	RomCheck.keep_path = was
 
 
 ## The bits of the cheats go to the running game at once, and to none that is played with a friend.

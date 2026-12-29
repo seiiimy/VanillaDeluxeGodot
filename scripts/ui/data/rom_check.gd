@@ -136,6 +136,26 @@ static func mend() -> bool:
 	return r.ok and take(r.bytes) == "" and remembered()
 
 
+## The picture of the DS menu out of the player's ROM, for the task bar: 32 x 32 dots in 16 colours, the first one clear. null: there is none.
+static func icon() -> Image:
+	var f := FileAccess.open(keep_path, FileAccess.READ)
+	if f == null: return null
+	f.seek(0x68)
+	var at := f.get_32()
+	if at == 0 or at + 0x240 > f.get_length(): return null
+	f.seek(at + 0x20)
+	var dots := f.get_buffer(0x200)
+	var colours := f.get_buffer(0x20)
+	var image := Image.create_empty(32, 32, false, Image.FORMAT_RGBA8)
+	for i in 1024:                       # in pieces of 8 x 8
+		var n := dots[i / 2] >> 4 if i & 1 else dots[i / 2] & 15
+		if n == 0: continue
+		var c := colours.decode_u16(n * 2)
+		image.set_pixel(i / 64 % 4 * 8 + i % 8, i / 256 * 8 + i % 64 / 8, Color((c & 31) / 31.0, (c >> 5 & 31) / 31.0, (c >> 10 & 31) / 31.0))
+	image.resize(256, 256, Image.INTERPOLATE_NEAREST)      # else Windows blurs it
+	return image
+
+
 ## True when the next start can go on without asking.
 static func remembered() -> bool:
 	return FileAccess.file_exists(keep_path) and RomStore.is_ready() and RomVersions.is_whole(keep_path)
