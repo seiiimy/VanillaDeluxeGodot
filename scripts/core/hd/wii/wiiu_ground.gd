@@ -317,7 +317,26 @@ func pick(solid: Dictionary, slopes: Dictionary, only := {}) -> Dictionary:
 
 func _list(solid: Dictionary, slopes: Dictionary, c: Vector2i) -> Dictionary:
 	var list: Dictionary = _wide.get(_far(solid, slopes, c), {})
-	return list if not list.is_empty() else _close.get(_key(solid, slopes, c), {})
+	if not list.is_empty(): return list
+	var k := _key(solid, slopes, c)
+	return _inside() if k == FULL else _close.get(k, {})
+
+
+## What stands inside the ground, for a place whose wider surroundings the example does not have. Castle walls have a light rim that goes over
+## two tiles: the second one has ground on all sides, too, and stood as a bright bar in the middle of a wall (2-Castle, report of 29 Dec).
+var _deep_inside := {}
+func _inside() -> Dictionary:
+	if not _deep_inside.is_empty(): return _deep_inside
+	var all: Dictionary = _close.get(FULL, {})
+	var count := {}                   # tile -> [how often it has ground on all sides, how often two tiles of it]
+	for c: Vector2i in all:
+		if not count.has(_kind(c)): count[_kind(c)] = [0, 0]
+		count[_kind(c)][0] += 1
+		if _far(cells, slope, c) == (FULL << 16 | 0xffff): count[_kind(c)][1] += 1
+	for c: Vector2i in all:
+		if count[_kind(c)][1] * 4 >= count[_kind(c)][0]: _deep_inside[c] = true
+	if _deep_inside.is_empty(): _deep_inside = all
+	return _deep_inside
 
 
 ## The upper edges first, each from its left end to its right one at once: of all ways to go along it the one with the fewest places where

@@ -32,7 +32,7 @@ const DISTANCE := {"nohara": "Isiyama_3", "nohara_W1_1": "Isiyama_3", "nohara2":
 const PURPLE := [["9aa32a", "8a6cd6"], ["62a01e", "7f62cc"], ["1f7a45", "6f9bd2"], ["c9d2bb", "a9cdee"]]
 const SAND_ROCK := [["d0cbb8", "d8bc68"], ["4c9a2c", "58a828"]]      # the oases of World 2: the chalk of the beach is sandstone there
 const RED_EARTH := [["7d5526", "a8502b"], ["e6d3a3", "f4c08a"]]
-const STONE := [["8a4a1c", "7f869c"], ["f0d98a", "cfdcd2"]]
+const STONE := [["8a4a1c", "a3a7c2"], ["f0d98a", "c3d0c6"]]
 const RUIN := [["9aa32a", "9a7cc8"], ["62a01e", "9274c0"], ["1f7a45", "bfa862"], ["c9d2bb", "dccd96"]]
 const PAINT := {"toride": PURPLE, "toride_boss": PURPLE, "yakata": STONE, "yakata2": STONE, "yakata_boss": [["8a4a1c", "5fa488"], ["f0d98a", "d6d49a"]], "sabaku": RED_EARTH, "kaigan3": SAND_ROCK, "sabaku_boss": RUIN, "kazan": [["a8a27a", "6f5c4c"], ["4f8f80", "3f3532"]], "dokansoto": [["8a4a1c", "b08c30"], ["f0d98a", "e6cf6a"]]}
 const HALL := [["47423b", "2b3a86"], ["8a2a12", "26337a"], ["d8d2cc", "7d92d8"]]
@@ -106,6 +106,7 @@ func open(from: HdCourse, style := "N_wiiu") -> void:
 	shapes.cave = place.begins_with("chika")
 	shapes.place = course.blocks
 	shapes.sand = place == "sabaku"
+	shapes.tones = _tones(["stone", "pyramid"])
 	_paint = PAINT.get(place, [])
 	_others = HdProps.not_ground(course.behaviour, course.tileset, look)
 	_values = _soil()
@@ -116,7 +117,7 @@ func open(from: HdCourse, style := "N_wiiu") -> void:
 	things = HdThings.new()
 	add_child(things)
 	things.build(course.cells, look, shapes)
-	_build_rest(func(c: Vector2i) -> bool: return _solid.has(c))
+	_build_rest(func(c: Vector2i) -> bool: return _solid.has(c) or _slabs.has(c))      # else the stones of the DS stand behind ours and show at the side
 	_build_sand()
 	_open_distance(files)
 	if _far == null:                  # the shared distance
@@ -170,12 +171,38 @@ func _zone_of(camera: Vector3) -> Rect2:
 	return Rect2(_zone)
 
 
+## The hewn blocks of the DS are golden in World 1, white in the bonus houses, grey in the sea. Those of the Wii U game are always grey: they get the
+## tone of the picture that lies there. kind -> [average, light parts]
+func _tones(kinds: Array) -> Dictionary:
+	var out := {}
+	if course.pictures == null or course.blocks != "": return out      # there the game puts other colours over the picture
+	var here := {}
+	for c: Vector2i in course.cells: here[course.cells[c]] = true
+	for kind: String in kinds:
+		for id in look.get_at("tiles", {}).get(kind, []):
+			if not here.has(int(id)): continue
+			var img := Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
+			if not course.pictures.paint(int(id), img, Vector2i.ZERO): continue
+			var all := []
+			for i in 256: if img.get_pixel(i & 15, i >> 4).a > 0.5: all.append(img.get_pixel(i & 15, i >> 4))
+			if all.size() < 200: continue
+			all.sort_custom(func(a: Color, b: Color) -> bool: return a.get_luminance() < b.get_luminance())
+			var mean := func(from: int, to: int) -> Color:
+				var sum := Color(0, 0, 0)
+				for c: Color in all.slice(from, to): sum += c
+				return Color(sum.r / (to - from), sum.g / (to - from), sum.b / (to - from))
+			out[kind] = [(mean.call(all.size() / 5, all.size()) as Color).to_html(false), (mean.call(all.size() * 5 / 6, all.size()) as Color).to_html(false)]
+			break
+	return out
+
+
 # A place whose ground the Wii U game does not have still gets its blocks
 func _shapes() -> HdShapes:
 	var s := Shapes.new(look)
 	var files := root()
 	if files != "": s.tiles = Ground.of(files, GROUND.nohara[0], GROUND.nohara[1])
 	s.place = course.blocks
+	s.tones = _tones(["stone", "pyramid"])
 	return s
 
 
@@ -449,8 +476,10 @@ class Shapes extends HdShapes:
 	var cave := false
 	var place := ""                # HdCourse.blocks
 	var sand := false              # the desert has light stones
+	var tones := {}                # see _tones
 
 	func paint_of(name: String) -> Array:
+		if tones.has(name): return [["9a9ba4", tones[name][0]], ["ffffff", tones[name][1]]] + ([["2b3aa8", tones[name][0]]] if name == "pyramid" else [])
 		if sand and name == "stone": return [["9a9ba4", "d2bf86"], WHITE]
 		return BY_PLACE.get(place, {}).get(name, BLUE if cave and name == "brick" else [])
 
