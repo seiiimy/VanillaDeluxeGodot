@@ -405,6 +405,7 @@ func _pose(r: Dictionary) -> bool:
 			if e.is_empty(): return false
 			figure = e[0]; tall = e[1]
 			if figure == "x:mushroom" and r.shade == "green": figure = "x:mushroom_1up"
+			if figure == "x:shell_blue": r.spin = PI / 2; r.spin_last = PI / 2       # it lies on its side view, as on the DS (3-1, report of 29 Dec)
 			r.faces = false; r.up = -minf(tall, 16.0) * 0.5          # the propeller comes on top
 		_: return false
 	if not library.is_ready(figure):

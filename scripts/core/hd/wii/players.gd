@@ -19,6 +19,8 @@ const MODEL := 12                 # numbers per row of d3_model, see core/ext/ho
 const PAINT := 11                 # column of d3_model: player 3 (1, Yellow Toad) or player 4 (2, Blue Toad)
 const POWER := 40                 # column of the "state" list
 const FIRE := 2
+const TOAD_SHELL := 1.2        # a Toad is wider than Mario: the shell of the DS was a small plate on the back (2-6, report of 29 Dec)
+const SHELL_LIES := 3.2        # so much higher when he is in it: it is larger on all sides
 const SHELL := 5
 ## Face pictures of the DS (mario_eye.1 open, 2 half, 3 closed, 4 hurt) -> number of the newer game's picture.
 const FACES := {1: 0, 2: 1, 3: 2, 4: 5}
@@ -159,10 +161,11 @@ func step(feed) -> void:
 		if not ok: continue
 		var gone := not drawn.has(b.row)  # not in this picture, or
 		# inside the blue shell the DS shows nothing of the player
-		for a in b.anims:
-			if a.kind == "J.AC" and b.power == SHELL and b.name.ends_with("_model"): gone = gone or "shell_in" in clip_id.call(a.file, a.index)
+		gone = gone or b.power == SHELL and _in_shell(b)
 		var now := _shift(feed, b.now.origin.z, false) if flat else Vector3.ZERO; var last := _shift(feed, b.last.origin.z, true) if flat else Vector3.ZERO
 		if feed.inside.has(m[b.row * MODEL + 2]): now += feed.inside[m[b.row * MODEL + 2]]; last += feed.inside[m[b.row * MODEL + 2]]
+		if b.name == "mario_shell" and m[b.row * MODEL + PAINT] > 0 and bodies.any(func(o: Dictionary) -> bool: return m[o.row * MODEL + 2] == m[b.row * MODEL + 2] and _in_shell(o)):
+			now.y += SHELL_LIES; last.y += SHELL_LIES
 		var hangs: bool = b.name.ends_with("_model") and b.anims.any(func(a: Dictionary) -> bool: return a.kind == "J.AC" and _by_hands(clip_id.call(a.file, a.index)))
 		for r in b.group:
 			r.grip = hangs and r.row == b.row
@@ -171,7 +174,7 @@ func step(feed) -> void:
 				hide[r.row] = true            # he wears a helmet, and keeps it on
 				continue
 			used[r.key] = used.get(r.key, 0) + 1
-			var id := "%s|%d%s" % [r.key, used[r.key], "|small" if r.get("small", false) and r.name.ends_with("_cap") else "|bare" if r.toad and WITH_CAP.has(r.name) else ""]      # bare: the DS counts its bones anew
+			var id := "%s|%d%s" % [r.key, used[r.key], "|small" if r.get("small", false) and r.name.ends_with("_cap") else "|bare" if r.toad and WITH_CAP.has(r.name) else "|toad" if r.name == "mario_shell" and r.paint > 0 else ""]      # bare: the DS counts its bones anew
 			hide[r.row] = true; r.id = id
 			if r.live:
 				var part_now := now; var part_last := last
@@ -365,9 +368,13 @@ func show_moment(feed, t0: float) -> void:
 ## Asked for by its other name it had to be read first, and for a moment he was the DS figure, then wore his everyday head on the body of a suit.
 const WITH_CAP := {"mario_head_nocap": "mario_head_cap", "small_head_nocap": "small_head_cap", "luigi_head_nocap": "luigi_head_cap", "s_luigi_head_noc": "s_luigi_head_c"}
 
+func _in_shell(b: Dictionary) -> bool:
+	return b.name.ends_with("_model") and b.anims.any(func(a: Dictionary) -> bool: return a.kind == "J.AC" and "shell_in" in clip_id.call(a.file, a.index))
+
+
 func _cover(r: Dictionary, power: int) -> String:
 	# shell form: the body is the usual one, its blue shell is a model only the DS has and stays with hd_pieces.gd
-	r.toad = r.paint > 0
+	r.toad = r.paint > 0 and r.name != "mario_shell"      # his shell is Mario's, only larger: TOAD_SHELL
 	r.suited = false
 	var hybrid_model := imported_only and Library.Table.HYBRID_MODELS.has(r.name)
 	var base: String = "h:" + r.name if hybrid_model else r.name
@@ -438,7 +445,7 @@ func _live(id: String, r: Dictionary, l: Dictionary, m: PackedInt32Array, now: V
 		var by := 0.0
 		if r.enemy: by = Library.Table.SAME_BONES[r.name].get("size", -1.0)
 		elif not body:                      # heads and caps were made in the size of their body
-			if e.has("rounded"): by = 1.0
+			if e.has("rounded"): by = 1.0 / TOAD_SHELL if r.name == "mario_shell" and r.get("paint", 0) > 0 else 1.0
 			elif e.get("solo", 0): by = 1.0 / library.fit(r.key).basis.x.x
 			else: by = 0.9834 if r.name.begins_with("s_") or r.name.begins_with("small") or r.name.ends_with("_cap") and not e.has("bone") and r.get("small", false) else 1.8
 		c.on_feet = r.toad and body and r.name.begins_with("s")      # the big ones stand right as they are
