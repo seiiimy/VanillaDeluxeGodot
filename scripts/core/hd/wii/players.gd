@@ -441,6 +441,7 @@ func _live(id: String, r: Dictionary, l: Dictionary, m: PackedInt32Array, now: V
 			if e.has("rounded"): by = 1.0
 			elif e.get("solo", 0): by = 1.0 / library.fit(r.key).basis.x.x
 			else: by = 0.9834 if r.name.begins_with("s_") or r.name.begins_with("small") or r.name.ends_with("_cap") and not e.has("bone") and r.get("small", false) else 1.8
+		c.on_feet = r.toad and body and r.name.begins_with("s")      # the big ones stand right as they are
 		c.setup(library._models[r.key], ds.data, not body and not r.enemy and not e.has("rounded"), by, Library.Table.SAME_BONES.get(r.name, {}).get("names", {}))
 		add_child(c)
 		_parts[id] = {"character": c, "live": true, "look": ""}

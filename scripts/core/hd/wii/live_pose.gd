@@ -17,6 +17,9 @@ var grip := false                 # he hangs by his hands: those have to be wher
 var _gripped := false             # the same one step ago
 var grip_at := []                 # how high the hands have to be, now and one step ago, when another movement lies over that of the DS. Empty: where the bones have them
 var neck_shift := [Vector3.ZERO, Vector3.ZERO]  # accumulated body offsets, last and now
+var on_feet := false              # set before setup(): his soles are where those of the DS are. The legs of a small Toad bend at other places, and he floated two dots over the ground (report of 29 Dec)
+var _feet := []                   # [bone, ankle over the sole here, the same on the DS], in DS units
+const MOST_UP := 5.0
 var _single := false
 var _partner := PackedInt32Array()  # bone -> bone of the DS model, -1 = none
 var _more := PackedVector3Array()   # how the joint sits on its parent, compared with the DS, in DS units
@@ -49,6 +52,11 @@ func setup(m: Model, ds: RefCounted, single: bool, scale_by := 0.0, names := {})
 			var other: Vector3 = (ds.bind[_partner[p]].affine_inverse() * ds.bind[k]).origin
 			if own.distance_to(other) > 0.05: more = own - other
 		_more.append(more)
+	if on_feet and not single:
+		var low := [_sole(d), _sole(ds)]
+		for n: String in ["ankle_l1", "ankle_r1"]:
+			var i := d.bone(n)
+			if i >= 0 and _partner[i] >= 0: _feet.append([i, (d.bind[i].origin.y - low[0]) / size, ds.bind[_partner[i]].origin.y - low[1]])
 	_w = m._width
 	_data = m._table.slice(0, _w * 12)
 	_data.resize(_w * 4 * ROWS)
@@ -58,6 +66,13 @@ func setup(m: Model, ds: RefCounted, single: bool, scale_by := 0.0, names := {})
 		own.set_shader_parameter("hd_pose", _table)
 		materials.append(own)
 		set_surface_override_material(i, own)
+
+
+static func _sole(d: RefCounted) -> float:
+	var low := INF
+	for s: Dictionary in d.surfaces:
+		for p: Vector3 in s.pos: low = minf(low, p.y)
+	return low if is_finite(low) else 0.0
 
 
 # How much longer the bones of this model are than those of the DS model, or how much taller it is if it has only one.
@@ -115,6 +130,15 @@ func _row(row: int, b: PackedFloat32Array, at: int, shift: Vector3, holds := fal
 		_data[o] = m.x.x / size; _data[o + 1] = m.y.x / size; _data[o + 2] = m.z.x / size; _data[o + 3] = at3.x
 		_data[o + 4] = m.x.y / size; _data[o + 5] = m.y.y / size; _data[o + 6] = m.z.y / size; _data[o + 7] = at3.y
 		_data[o + 8] = m.x.z / size; _data[o + 9] = m.y.z / size; _data[o + 10] = m.z.z / size; _data[o + 11] = at3.z
+	if not holds and not _feet.is_empty():
+		var here := INF; var there := INF
+		for f: Array in _feet:
+			var t: Transform3D = place[f[0]]
+			here = minf(here, t.origin.y + moved[f[0]].y - t.basis.y.y * f[1])
+			there = minf(there, t.origin.y - t.basis.y.y * f[2])
+		var step := clampf(there - here, -MOST_UP, MOST_UP)
+		for i in _partner.size(): _data[(row * _w + i * 3) * 4 + 7] += step
+		neck_shift[row - LAST].y += step
 	if not holds or _single: return
 	# Luigi's legs are longer, and the size of the figure is that of his hips: so his arms are shorter than on the DS and ended below the rope
 	var hand := -1
