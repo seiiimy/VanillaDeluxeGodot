@@ -34,6 +34,10 @@ const RELEASE_AT_MOST := 0.5        # seconds
 var _waited := 0.0
 var _dialog: FileDialog
 var _extra := 0                     # extra buttons held in the last frame
+const COURSE_BAR_ON := 0.75
+const COURSE_BAR_OFF := 0.35
+var _road_held := false
+var _road_focused := true
 var _prompt_kind := ""
 var _pads := {}                     # controllers that were used since they were plugged in: id -> name
 
@@ -837,6 +841,13 @@ func _input(e: InputEvent) -> void:
 ## Controllers and bindings of scripts/core: GameCube adapters in menus, and the three extra buttons in the game.
 func _read_pads() -> void:
 	CoreInput.shared().poll()
+	# Track this even in menus and on the map, so a held stick never fires on returning to a level.
+	var road_now := _road_held
+	if _road_focused:
+		var tilt := UiPads.course_bar_axis()
+		road_now = tilt > COURSE_BAR_OFF if _road_held else tilt >= COURSE_BAR_ON
+	var road_down := road_now and not _road_held
+	_road_held = road_now
 	for d in CoreInput.shared().devices:
 		if d.kind != CoreNames.KEYBOARD and not _pads.has(d.id) and d.read_actions() != 0:
 			_pads[d.id] = d.name
@@ -869,6 +880,20 @@ func _read_pads() -> void:
 		elif up & UiPads.ITEMS[who]: view.touch_button(false)
 	if down & UiPads.PEEK and view.hud.picking < 0:
 		_peek()
+	if road_down: _toggle_course_bar()
+
+
+## The shortcut changes only the existing course-bar preference, not the other HUD modes.
+func _toggle_course_bar() -> void:
+	if not view.game or not stack.is_empty() or _wait_release or UiStyles.now() != UiStyles.HYBRID \
+		or view.st.scene != "level" or view.st.paused or not view.st.has_course() or not view.hud.shown() \
+		or view.hud.picking >= 0 or view.hud.menu_here or view.many.visible or view.sub_visible():
+		return
+	var show := UiSettings.num("hudshow")
+	if show == 2: return          # "Only the Picture" is a deliberate choice; don't turn the rest back on.
+	UiSettings.put("hudshow", 1 - show)
+	if not UiSettings.save_file(): toast(UiText.t("save.write"))
+	view.hud.queue_redraw()
 
 
 ## A controller that somebody plays with is gone: the game stops until it is back or another one is used.
@@ -980,9 +1005,12 @@ func _tell_cheats() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		_road_focused = false
 		nav.clear()
 		AudioServer.set_bus_mute(0, UiSettings.num("mute") == 1)
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
+		_road_focused = true
+		_road_held = true     # first return to neutral, even if a stick is held across task switching
 		AudioServer.set_bus_mute(0, false)
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		UiSettings.save_file()

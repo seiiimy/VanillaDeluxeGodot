@@ -58,7 +58,7 @@ func _ready() -> void:
 	for t in [_texts, _settings, _rom_icon, _rom_files, _rom_versions, _chinese, _spanish, _fixed_pictures, _wide_both, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen, _new_version]:
 		part = t.get_method()
 		t.call()
-	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _four_players, _hud_together, _hybrid_portraits, _hybrid_reserves, _hybrid_objects, _consoles, _versus_here, _microphone, _styles_flow, _own_cameras, _stop_menu, _one_menu, _states, _pause_shapes, _quick_flow, _join_flow, _updater, _own_toads]:
+	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _four_players, _hud_together, _hybrid_portraits, _hybrid_fonts, _hybrid_counters, _hybrid_reserves, _hybrid_objects, _hybrid_render_resolution, _hybrid_course_bar, _consoles, _versus_here, _microphone, _styles_flow, _own_cameras, _stop_menu, _one_menu, _states, _pause_shapes, _quick_flow, _join_flow, _updater, _own_toads]:
 		part = t.get_method()
 		if OS.get_environment("VD_ONLY") == "" or part in OS.get_environment("VD_ONLY").split(",") or OS.get_environment("VD_ONLY").begins_with("-") and not part in OS.get_environment("VD_ONLY").trim_prefix("-").split(","):
 			await t.call()
@@ -1498,6 +1498,310 @@ func _hybrid_portraits() -> void:
 	CoreInput.shared().party = 1
 
 
+## Optional real import smoke test: use the same existing menu atlas and
+## metadata as Wii U mode, and keep the UI/clickable places unmodified.
+func _hybrid_fonts() -> void:
+	await _make(Vector2i(1280, 720), "level", true)
+	var before := WiiUFiles.root()
+	var root := UiSettings.path.get_base_dir().path_join("hud_fonts")
+	var menu := root.path_join("menu")
+	DirAccess.make_dir_recursive_absolute(root.path_join(WiiUFiles.ACTORS))
+	DirAccess.make_dir_recursive_absolute(menu)
+	var provided := OS.get_environment("VD_WIIU_MENU")
+	var files := ["menu.json", "font_number.png", "font_title.png", "font_text.png"]
+	for file in files:
+		if FileAccess.file_exists(menu.path_join(file)): DirAccess.remove_absolute(menu.path_join(file))
+	WiiUFiles.use(root)
+	MenuSkinWiiu.refresh()
+	UiStyles.use(UiStyles.HYBRID)
+	await frames(2)
+	var h := app.view.hud
+	h.now += 9.0
+	var old := PortraitTrace.new()
+	old.record = true
+	h.draw_with(old)
+	var geometry := h.parts.duplicate()
+	var hits := h.areas.duplicate()
+	eq(HudView.hybrid_font("287", "number"), "", "an old import falls back safely")
+	if provided.is_empty():
+		# Minimal test-only atlases use distinct widths and intentionally omit
+		# characters that are not supported by the Western game fonts.
+		var fonts := {}
+		for font in ["number", "title", "text"]:
+			var letters := {}
+			var chars := "\u00d70123456789" if font == "number" else "World-0123456789" if font == "title" else "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-\u00d7 "
+			for c in chars: letters[str(c.unicode_at(0))] = [0, 0, 0, 24]
+			fonts[font] = {"letters": letters, "cell": [92, 104] if font == "number" else [48, 60], "size": [128, 128], "cap": [999, 0] if font == "number" else [16, 45]}
+			var img := Image.create_empty(128, 128, false, Image.FORMAT_RGBA8)
+			img.fill(Color.WHITE)
+			eq(img.save_png(menu.path_join("font_" + font + ".png")), OK, "write a test font")
+		var out := FileAccess.open(menu.path_join("menu.json"), FileAccess.WRITE)
+		out.store_string(JSON.stringify({"fonts": fonts}))
+		out.close()
+	else:
+		for file in files: eq(DirAccess.copy_absolute(provided.path_join(file), menu.path_join(file)), OK, "use the supplied imported font")
+	MenuSkinWiiu.refresh()
+	eq(HudView.hybrid_font("\u00d705", "number"), "number", "the genuine multiplication sign is present in the HUD number face")
+	eq(HudView.hybrid_font("287", "number"), "number", "timer uses the number face")
+	eq(HudView.hybrid_font("World 1-1", "title"), "title", "world name uses the title face")
+	eq(HudView.hybrid_font("X", "title"), "text", "alternate imported face handles letters the title lacks")
+	eq(HudView.hybrid_font("\u4e16\u754c", "title"), "", "unsupported characters retain their normal font")
+	var trace := PortraitTrace.new()
+	trace.record = true
+	h.draw_with(trace)
+	for label in ["x05", "x27", "287", "00041350", "World 1-1"]:
+		var first := old.texts.filter(func(q): return q.text == label)
+		var next := trace.texts.filter(func(q): return q.text == label.replace("x", "\u00d7"))
+		if not ok(first.size() == 1 and next.size() == 1, label + " remains visible exactly once"): continue
+		var a: Rect2 = first[0].px
+		var b: Rect2 = next[0].px
+		ok(absf(a.get_center().y - b.get_center().y) < 0.01, label + " retains its baseline")
+		ok(b.size.x > 0 and b.size.x <= a.size.x + 0.01, label + " fits its existing space")
+		if label in ["287", "00041350"]: ok(absf(a.end.x - b.end.x) < 0.01, label + " remains right aligned")
+		else: ok(absf(a.position.x - b.position.x) < 0.01, label + " remains left aligned")
+	eq(h.parts, geometry, "all movable HUD positions preserved")
+	eq(h.areas, hits, "all reserve hitboxes preserved")
+	var fallback := PortraitTrace.new()
+	fallback.record = true
+	h._hud_text(fallback, "\u4e16\u754c", Vector2(40, 40), 0.4, MenuDraw.WHITE2, 0, 100.0, "title")
+	eq(fallback.texts[0].text, "\u4e16\u754c", "unsupported localised label is still drawn, not blank")
+	# The normal renderer for the other visual modes must never enter this
+	# path. Pause/menu hints call MenuDraw directly even when Hybrid is active.
+	for mode in [UiStyles.ORIGINAL, UiStyles.WIDE, UiStyles.WIIU, UiStyles.DELUXE, UiStyles.NEW_UI]:
+		UiSettings.values.look = mode
+		eq(HudView.hybrid_font("287", "number"), "", "only Hybrid substitutes the font")
+	UiStyles.use(UiStyles.HYBRID)
+	game.show_scene("map")
+	await frames(2)
+	trace = PortraitTrace.new()
+	trace.record = true
+	h.draw_with(trace)
+	ok(trace.texts.any(func(q): return q.text == "\u00d705"), "world map lives use Wii U multiplication glyph")
+	ok(trace.texts.any(func(q): return q.text == "\u00d714"), "world map Star Coin count uses Wii U number face")
+	ok(trace.texts.any(func(q): return q.text.begins_with("World")), "world map name remains visible")
+	UiStyles.use(UiStyles.NEW_UI)
+	if before != "": WiiUFiles.use(before)
+	else: DirAccess.remove_absolute(WiiUFiles.NOTE)
+	MenuSkinWiiu.refresh()
+
+
+## Imported coin and timer assets are a texture-only change. Keep all numeric
+## text, HUD part placements, and clickable reserves exactly as before.
+func _hybrid_counters() -> void:
+	await _make(Vector2i(1280, 720), "level", true)
+	var before := WiiUFiles.root()
+	var root := UiSettings.path.get_base_dir().path_join("counter_icons")
+	var menu := root.path_join("menu")
+	DirAccess.make_dir_recursive_absolute(root.path_join(WiiUFiles.ACTORS))
+	DirAccess.make_dir_recursive_absolute(menu)
+	var names := ["hud_coin", "hud_clock"]
+	var originals := ["im_coin_01", "im_timer_00"]
+	for name in names:
+		if FileAccess.file_exists(menu.path_join(name + ".png")): DirAccess.remove_absolute(menu.path_join(name + ".png"))
+	WiiUFiles.use(root)
+	MenuSkinWiiu.refresh()
+	UiStyles.use(UiStyles.HYBRID)
+	await frames(2)
+	var h := app.view.hud
+	h.now += 9.0
+	var old := PortraitTrace.new()
+	old.record = true
+	h.draw_with(old)
+	var geometry := h.parts.duplicate()
+	var hits := h.areas.duplicate()
+	var tags: Array[Dictionary] = []
+	for name in originals:
+		var matching := old.normal.filter(func(q): return q.name == name)
+		if not ok(matching.size() == 1, name + " retains its existing fallback"): continue
+		tags.append(matching[0])
+	if tags.size() == 2:
+		# Run with synthetic, distinct assets by default. Optionally verify the very
+		# same draw path using a player's own extracted menu PNGs.
+		var provided := OS.get_environment("VD_WIIU_MENU")
+		for ix in names.size():
+			var file := menu.path_join(names[ix] + ".png")
+			if provided != "":
+				eq(DirAccess.copy_absolute(provided.path_join(names[ix] + ".png"), file), OK, "copy a supplied imported HUD asset into the fixture")
+			else:
+				var img := Image.create_empty(36 + 4 * ix, 36 + 4 * ix, false, Image.FORMAT_RGBA8)
+				img.fill(Color.GOLD if ix == 0 else Color.SKY_BLUE)
+				eq(img.save_png(file), OK, "make a synthetic counter icon")
+			MenuSkinWiiu.refresh()
+			var trace := PortraitTrace.new()
+			trace.record = true
+			h.draw_with(trace)
+			for j in names.size():
+				var tex := MenuSkinWiiu.pic(names[j])
+				var matching := trace.imported.filter(func(q): return q.texture == tex)
+				if j <= ix:
+					ok(tex != null and matching.size() == 1, names[j] + " uses the imported texture, once")
+					if matching.size() == 1:
+						eq(matching[0].rect.get_center(), tags[j].at, "counter centre is unchanged")
+						eq(matching[0].rect.size, Vector2.ONE * tags[j].height, "counter dimensions stay square")
+					ok(not trace.normal.any(func(q): return q.name == originals[j]), "no second copy of the fallback icon")
+				else:
+					ok(trace.normal.any(func(q): return q.name == originals[j]), "missing texture falls back independently")
+			eq(trace.texts, old.texts, "counter text and its geometry are unchanged")
+			eq(h.parts, geometry, "movable HUD positions are unchanged")
+			eq(h.areas, hits, "reserve hitboxes are unchanged")
+		UiStyles.use(UiStyles.NEW_UI)
+		var normal := PortraitTrace.new()
+		h.draw_with(normal)
+		for j in names.size():
+			ok(normal.normal.any(func(q): return q.name == originals[j]), "New UI does not use the Hybrid counter substitution")
+			ok(not normal.imported.any(func(q): return q.texture == MenuSkinWiiu.pic(names[j])), "New UI does not draw the Hybrid texture")
+	UiStyles.use(UiStyles.NEW_UI)
+	if before != "": WiiUFiles.use(before)
+	else: DirAccess.remove_absolute(WiiUFiles.NOTE)
+	MenuSkinWiiu.refresh()
+
+
+func _hybrid_course_bar() -> void:
+	_fake_input()
+	await _make(Vector2i(1280, 720), "level", true)
+	UiStyles.use(UiStyles.HYBRID)
+	await frames(3)
+	var h := app.view.hud
+	h.draw_with(MenuDraw.recorder(1.0))
+	ok(h.parts.has("road") and h.areas.has("item"), "Hybrid starts with its course bar and usable item")
+	fake.down["0 a3"] = 0.70
+	await frames(3)
+	eq(UiSettings.num("hudshow"),0,"small downward movement does not toggle")
+	fake.down["0 a3"] = 0.9
+	await frames(3)
+	h.draw_with(MenuDraw.recorder(1.0))
+	eq(UiSettings.num("hudshow"),1,"one downward engagement hides only the course bar")
+	ok(not h.parts.has("road") and h.areas.has("item") and h.parts.has("coins"), "only the bar leaves the HUD")
+	eq(game.touches.size(),0,"tilting down does not use a stored item")
+	var kept := FileAccess.get_file_as_string(UiSettings.path)
+	UiSettings.load_file()
+	eq(UiSettings.num("hudshow"),1,"shortcut immediately persists to settings and survives reload")
+	await frames(8)
+	eq(UiSettings.num("hudshow"),1,"holding the stick cannot repeat")
+	fake.down["0 a3"] = 0.50
+	await frames(2)
+	fake.down["0 a3"] = 0.9
+	await frames(2)
+	eq(UiSettings.num("hudshow"),1,"hysteresis resists drift between thresholds")
+	eq(FileAccess.get_file_as_string(UiSettings.path),kept,"held stick does not rewrite the settings")
+	fake.down.clear()
+	await frames(2)
+	fake.down["0 a3"] = 0.9
+	await frames(3)
+	h.draw_with(MenuDraw.recorder(1.0))
+	ok(UiSettings.num("hudshow") == 0 and h.parts.has("road"),"release and tilt again restores the course bar")
+	fake.down.clear()
+	await frames(2)
+	app.open_menu()
+	fake.down["0 a3"] = 0.9
+	await frames(3)
+	eq(UiSettings.num("hudshow"),0,"the shortcut does nothing in a menu")
+	app.resume()
+	await frames(4)
+	eq(UiSettings.num("hudshow"),0,"holding the stick when the menu closes never toggles")
+	fake.down.clear()
+	await frames(3)
+	var device: CoreDevice = CoreInput.shared().devices[1]
+	device.profile.bind("r", 1,"a3+")
+	fake.down["0 a3"] = 0.9
+	await frames(3)
+	eq(UiSettings.num("hudshow"),0,"tilt bound to another action is not stolen by the HUD")
+	ok(device.action_pressed("r"),"the custom gameplay binding still works")
+	device.profile.reset()
+	device.profile.save()
+	fake.down.clear()
+	await frames(2)
+	UiSettings.put("hudshow",2)
+	fake.down["0 a3"] = 0.9
+	await frames(3)
+	eq(UiSettings.num("hudshow"),2,"Only the Picture remains a deliberate setting")
+	fake.down.clear()
+	await frames(2)
+	UiSettings.put("hudshow",0)
+	game.show_scene("map")
+	await frames(3)
+	fake.down["0 a3"] = 0.9
+	await frames(3)
+	eq(UiSettings.num("hudshow"),0,"map navigation never changes the course bar setting")
+	game.show_scene("level")
+	await frames(3)
+	eq(UiSettings.num("hudshow"),0,"a held direction entering a course never toggles")
+	fake.down.clear()
+	await frames(2)
+	await extra(JOY_BUTTON_RIGHT_STICK)
+	ok(game.touches.has(HudView.ITEM_SPOT),"right-stick click still uses the stored item")
+	eq(UiSettings.num("hudshow"),0,"right-stick click never changes the course bar")
+	UiStyles.use(UiStyles.NEW_UI)
+	await frames(2)
+	fake.down["0 a3"] = 0.9
+	await frames(3)
+	eq(UiSettings.num("hudshow"),0,"the shortcut is Hybrid-only")
+	fake.down.clear()
+	await frames(2)
+
+
+func _hybrid_render_resolution() -> void:
+	await _make(Vector2i(1280, 720), "level")
+	var old_render := UiSettings.num("render")
+	var old_dlss := CoreOptions.upscale()
+	UiStyles.use(UiStyles.DELUXE)
+	CoreOptions.set_upscale(2)  # a remembered Deluxe DLSS setting must not grey out Hybrid
+	CoreOptions.set_deluxe_share(60)
+	UiStyles.use(UiStyles.HYBRID)
+	app.open_menu()
+	app.push(MainMenu.options())
+	var r := _row("render")
+	ok(r.on, "Hybrid can change the normal Render Resolution row even with remembered Deluxe DLSS")
+	eq(r.words.size(), UiSettings.SHARES.size(), "Hybrid exposes all current resolution presets")
+	eq(UiSettings.SHARES[r.value], 60, "Hybrid inherits the Deluxe resolution already selected")
+	eq(_menu()._all_rows(0).filter(func(item: Dictionary): return item.id == "render").size(), 1, "one common Render Resolution row")
+	for i in UiSettings.SHARES.size():
+		key(KEY_RIGHT)
+		var index: int = posmod(int(r.value) + i + 1, UiSettings.SHARES.size())
+		eq(UiSettings.num("render"), index, "the options row selects %d percent (0 = auto)" % UiSettings.SHARES[index])
+		if index == 0:
+			ok(CoreOptions.fits_itself(), "Automatic shares Deluxe's fit setting")
+		else:
+			eq(CoreOptions.deluxe_share(), UiSettings.SHARES[index], "Hybrid writes the existing renderer percentage")
+			eq(HybridView.model_target_size(Vector2i(1280,720)), Vector2i(Vector2(1280,720) * (UiSettings.SHARES[index] / 100.0)), "the model layer uses the selected shared percentage")
+	_menu().back()
+	app.resume()
+	UiSettings.put("render", UiSettings.SHARES.find(150))
+	CoreOptions.read_file()
+	eq(CoreOptions.deluxe_share(), 150, "Hybrid supersampling survives reloading the shared options file")
+	eq(CoreOptions.upscale(), 2, "Hybrid did not alter the DLSS preference")
+	UiStyles.use(UiStyles.DELUXE)
+	app.open_menu()
+	app.push(MainMenu.options())
+	var deluxe_row := _row("render")
+	eq(UiSettings.SHARES[deluxe_row.value], 150, "Deluxe reads the Hybrid choice")
+	ok(not deluxe_row.on, "Deluxe still disables the row with actual DLSS")
+	CoreOptions.set_upscale(0)
+	ok(_row("render").on,"Deluxe can change resolution when DLSS is off")
+	UiSettings.put("render", UiSettings.SHARES.find(75))
+	_menu().back()
+	app.resume()
+	UiStyles.use(UiStyles.HYBRID)
+	eq(HybridView.model_target_size(Vector2i(1280,720)), Vector2i(960,540), "the new Deluxe value takes effect in Hybrid")
+	UiSettings.put("render", 0)
+	var quality := CoreOptions.deluxe_quality()
+	var fit := GfxFit.new()
+	CoreOptions.fit({"deluxe_share": 100})
+	fit._easier(30.0, true)
+	eq(CoreOptions.deluxe_share(), 60, "Hybrid Automatic adapts the actual shared percentage")
+	fit._easier(60.0, true)
+	eq(CoreOptions.deluxe_share(), GfxFit.LEAST, "Hybrid Automatic never goes lower than the shared minimum")
+	fit._easier(60.0, true)
+	eq([CoreOptions.graphics(), UiStyles.now(), CoreOptions.deluxe_quality(), CoreOptions.fits_itself()], [CoreOptions.Graphics.CLASSIC, UiStyles.HYBRID, quality, true], "Hybrid Automatic preserves style, lighting quality and the automatic setting at minimum")
+	UiStyles.use(UiStyles.NEW_UI)
+	app.open_menu()
+	app.push(MainMenu.options())
+	ok(not _row("render").on, "Original + New UI still disables Render Resolution")
+	app.resume()
+	CoreOptions.set_upscale(old_dlss)
+	UiSettings.put("render", old_render)
+
+
 ## The exact native group is hidden only if the corresponding replacement was made.
 func _hybrid_objects() -> void:
 	for id in [34,35,41,45,104,105,106]:
@@ -1604,8 +1908,16 @@ func _hybrid_reserves() -> void:
 						ok(not box.intersects(icon_rect),what + ": coin row clears the reserves")
 				if not clocks.is_empty() and not d.imported.is_empty():
 					ok(absf(clocks[0].at.y-d.imported[0].rect.get_center().y)<0.01,what+": life and timer share top baseline")
-				var first: Rect2 = h.areas["item"]
-				ok(first.position.y < v.y * 0.5, what + ": below the lives, not in the bottom corner")
+				# Default layout only: saved drag offsets intentionally override this ordering.
+				var rows: Array[String] = ["lives"]
+				if h.counters: rows.append("coins")
+				rows.append_array(["stars", "name", "item"])
+				for ix in range(1, rows.size()):
+					var above: Rect2 = h.parts[rows[ix - 1]]
+					var below_box: Rect2 = h.parts[rows[ix]]
+					ok(above.end.y <= below_box.position.y + 0.01, what + ": " + rows[ix - 1] + " above " + rows[ix])
+				for box: Rect2 in h.areas.values():
+					ok((h.parts["name"] as Rect2).end.y < box.position.y, what + ": every item's hit area is below the world")
 				if h.how == "side":
 					for r: Rect2 in h.areas.values(): ok(not r.intersects((app.view.place.main as Rect2).grow(-1.0)), what + ": no reserve covers the DS picture")
 				for i in n:
@@ -1644,6 +1956,19 @@ func _hybrid_reserves() -> void:
 	h.draw_with(d)
 	ok(h.areas.has("item2"), "empty reserve retains its ring")
 	ok(actual == "" or not d.keys.has(actual) or UiPads.item_word(0) == actual, "empty reserve has no hint of its own")
+	var original_hit: Rect2 = h.areas["item"]
+	var original_name: Rect2 = h.parts["name"]
+	UiSettings.values.hudmove[UiStyles.IDS[UiStyles.HYBRID]] = {"item": [0.08, 0.05]}
+	h.draw_with(MenuDraw.recorder(1.0))
+	var shifted: Rect2 = h.areas["item"]
+	eq(shifted.position - original_hit.position, (Vector2(0.08, 0.05) * h.area.size.y).round(), "custom Hybrid item offset moves its hit area")
+	eq(h.parts["name"], original_name, "moving the reserve does not move the world label")
+	eq(h.area_at(shifted.get_center()), "item", "moved reserve is clickable at its new position")
+	UiSettings.values.hudmove.erase(UiStyles.IDS[UiStyles.HYBRID])
+	h.st.bonus = true
+	h.draw_with(MenuDraw.recorder(1.0))
+	ok(not h.parts.has("stars") and (h.parts["name"] as Rect2).end.y < (h.areas["item"] as Rect2).position.y, "bonus stage without stars keeps its name above the reserve")
+	h.st.bonus = false
 	UiStyles.use(UiStyles.NEW_UI)
 	h.draw_with(MenuDraw.recorder(1.0))
 	ok((h.areas["item"] as Rect2).position.y > 360.0, "New UI still has its original lower reserve box")

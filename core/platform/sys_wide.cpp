@@ -200,7 +200,7 @@ static void restore_memory(void) {
 struct EntryOwner {
     u32 object;
     u16 kind, part;
-    BOOL level, pool;
+    BOOL level, pool, player_fire;
 };
 static EntryOwner sOwner[128];
 static BOOL sPass, sOpen;
@@ -225,6 +225,13 @@ extern "C" void wide_level_sprites(int begin) {  // hook: sprites placed in the 
     sFirst = gMainFirstNextIndex, sSecond = gMainSecondNextIndex;
 }
 
+// Called immediately after a player fireball emits its actual OAM entries.
+extern "C" void wide_player_fireball(u16 first, u16 second) {
+    if (!sPass) return;
+    for (u32 i = first; i < gMainFirstNextIndex && i < 128; i++) sOwner[i].player_fire = TRUE;
+    for (s32 i = second; i > (s16) gMainSecondNextIndex && i >= 0 && i < 128; i--) sOwner[i].player_fire = TRUE;
+}
+
 static SpriteCount sCountBefore[256];
 
 // The same order as BuildAndUploadOam
@@ -243,7 +250,7 @@ static void build_oam(Prepared *f) {
                 side->spr_object[to] = o->object;
                 side->spr_kind[to] = o->kind;
                 side->spr_part[to] = o->part;
-                side->spr_screen[to] = !o->level;
+                side->spr_screen[to] = (!o->level ? 1 : 0) | (o->player_fire ? 2 : 0);
                 // From a pool of points and coins the numbering says nothing: let the pictures decide
                 side->spr_id[to] = o->object == 0 || (o->pool && o->level) ? 0 : o->object << 8 | (o->part & 0xff);
                 from = gMainEntryPool[from].mUnk_06;

@@ -27,7 +27,7 @@ The game asks once how it should look. **F8** goes to the next style at any time
 | Wii U | Scenery, characters, world maps, display and menus out of your own New Super Mario Bros. U |
 | Deluxe | The game in 3D, with 13 looks to choose from and to mix, and the menus of the PC version |
 
-Hybrid needs your own imported Wii U actor files. Life portraits and player indicators use the Wii U display portraits where present, while keeping the New UI layout and all other icons. Missing portraits keep their normal New UI look. The Hybrid reserve items sit in compact rings under the lives, one per player, with the actual bound key or button at the lower-right. They are still clickable or usable with the normal item button. It changes the course picture only, not the game rules or saves; maps and menus retain the Original + New UI presentation. If a model is unavailable or the classic renderer cannot be used (including independent two-console pictures), the DS visuals remain.
+Hybrid needs your own imported Wii U actor files. Life portraits, player indicators, coin and timer icons and the course/map HUD lettering use the Wii U display assets where present, while keeping the New UI layout, menus and other icons. Missing pictures and unsupported glyphs keep their normal New UI look. The Hybrid reserve items sit in compact rings below the course name, one per player, with the actual bound key or button at the lower-right. They are still clickable or usable with the normal item button. It changes the course picture only, not the game rules or saves; maps and menus retain the Original + New UI presentation. If a model is unavailable or the classic renderer cannot be used (including independent two-console pictures), the DS visuals remain.
 
 In Original and Original Widescreen, Esc (or Select on a controller) opens the menu of the PC version. Each style remembers what you change in it.
 
@@ -58,8 +58,10 @@ The three extra power-ups also get their original sounds. The dump needs its `CA
 
 It has to be an unpacked dump: a folder, or a zip of it, with the three folders `code`, `content` and `meta` in it. A dump made with Dumpling on the Wii U looks like that. Packed or encrypted files (`.wua`, `.wux`, `.wud`, `.app`) cannot be read. Online, each player sees their own look: it does not matter if only one of you has the files.
 
+In Hybrid, tilt the right stick down and release to show or hide the course progress bar during a course. The game remembers this through the existing Shown in a Level setting; clicking the right stick still uses the stored item.
+
 ## Render Resolution and HDR
-**Render Resolution** (Options, Video) is the size in which the 3D styles are drawn, from 40 to 200 % of your window. Below 100 % is faster, above it the edges are finer. Automatic finds what your PC can do.
+**Render Resolution** (Options, Video) is the size in which the 3D styles are drawn, from 40 to 200 % of your window. Below 100 % is faster, above it the edges are finer. Automatic finds what your PC can do. Hybrid uses this same choice for its imported 3D models, while its DS scenery and HUD retain their usual resolution.
 
 **HDR** (Options, Video, More) makes the sun, lava and coins brighter than white in the Wii U and Deluxe styles. The game asks once when Windows runs your screen in HDR mode, and has to start again for it. It uses Direct3D 12, so ray tracing and DLSS are not there with it. We could not look at it on a real HDR screen yet.
 

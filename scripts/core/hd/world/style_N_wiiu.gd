@@ -465,13 +465,9 @@ func look_at_view(camera: Vector3, time: float) -> void:
 class Shapes extends HdShapes:
 	const BLOCKS := {"question": 49, "brick": 48, "used": 50, "stone": 52, "ledge": 51, "red_block": 208, "pyramid": 54}
 	const Me := preload("res://scripts/core/hd/world/style_N_wiiu.gd")
-	const BLUE := [["8a4a34", "3f7fd6"]]      # below the ground the bricks are blue, in the DS game as in the first one of all
-	## The DS has its ? blocks, bricks and ledges in other colours in some places (HdCourse.BLOCKS): blue below the ground and in towers, grey, orange
-	const WHITE := ["ffffff", "ffffff"]
-	const BY_PLACE := {
-		"blue": {"question": [["f0c000", "3c9cf0"], WHITE], "brick": BLUE, "used": [["7a4208", "35629e"]], "ledge": [["b98a50", "46a4e0"]]},
-		"orange": {"question": [["f0c000", "f58c2c"], WHITE], "brick": [["8a4a34", "c8640f"]]},
-		"silver": {"question": [["f0c000", "b9bcb2"], WHITE], "brick": [["8a4a34", "8c8786"]], "used": [["7a4208", "80847a"]], "ledge": [["b98a50", "aaa6a8"]]}}
+	const BLUE := Paint.BLUE
+	const WHITE := Paint.WHITE
+	const BY_PLACE := Paint.BLOCKS_BY_PLACE
 	var tiles: RefCounted
 	var cave := false
 	var place := ""                # HdCourse.blocks

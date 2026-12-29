@@ -20,6 +20,8 @@
 #include "main/file_slot.h"
 #include "main/text_reader_and_canvas.h"
 #include "main/sub_oam_entries.h"
+#include "main/main_oam_entries.h"
+extern "C" void wide_player_fireball(u16 first, u16 second);
 #include "main/plane_vector.h"
 #include "autoload_2/object_lists.h"
 #include "autoload_2/approach_target_values.h"
@@ -113,9 +115,14 @@ void ProjectilePool::DrawProjectiles() {
         if (projectile->mPresent != 0) {
             scale.mX = projectile->mScale.x;
             scale.mY = projectile->mScale.y;
+            const bool player = BALL_IS_PLAYERS(projectile->mKind);
+            const int colour = player ? deluxe_ball_colour(BALL_SLOT(projectile->mKind)) : 0;
+            const u16 first = gMainFirstNextIndex, second = gMainSecondNextIndex;
             projectile->mEntryTable.AddCurrentRowMainOamEntries(
                 projectile->mPos.x, projectile->mPos.y + 0x4000,
-                (projectile->mTileDrawBits | (projectile->mDirection ^ 1)), BALL_IS_PLAYERS(projectile->mKind) ? deluxe_ball_colour(BALL_SLOT(projectile->mKind)) : 0, 3, &scale, 0, &zeroRecord, 0);
+                (projectile->mTileDrawBits | (projectile->mDirection ^ 1)), colour, 3, &scale, 0, &zeroRecord, 0);
+            // Visual only, and only during the sidecar's wide capture.
+            if (player && colour == 0) wide_player_fireball(first, second);
         }
         projectile++;
     }

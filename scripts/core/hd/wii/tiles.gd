@@ -4,9 +4,11 @@ extends RefCounted
 
 const Packs := preload("packs.gd")
 const Gx2 := preload("gx2_texture.gd")
+const Paint := preload("wiiu_paint.gd")
 
 const LEVEL := "course_res_pack/1-1.szs"        # beside the folder "actor"
 const SET := "Pa0_jyotyu"
+const UNDERGROUND := "Pa0_jyotyu_chika"
 const CELL := 64                                # 60 for the tile and 2 around it
 ## name -> [file, column, row] in cells, or [file, frame] of a moving picture (128 x 128 each)
 const NAMES := {
@@ -29,20 +31,48 @@ static func open(actor: String) -> RefCounted:
 func has_image(n: String) -> bool: return NAMES.has(n)
 
 
-func image(n: String, _pal := "") -> Image:
+func image(n: String, _pal := "", set_name := SET) -> Image:
 	var at: Array = NAMES[n]
-	var s := sheet(at[0])
+	var s := sheet(set_name if at[0] == SET else at[0], set_name)
 	return s.get_region(Rect2i(at[1] * CELL, at[2] * CELL, CELL, CELL)) if s else null
 
 
+## Only the Hybrid brick and used-block overlays vary with the DS area palette. Keep its question
+## block artwork as it was. For blue use the original underground Wii U art with the same DS-blue
+## paint used by the existing Wii U style (the raw underground artwork is grey/brown).
+func hybrid_faces() -> Dictionary:
+	var out := {}
+	for name in ["hatena_anime", "block_anime", "used"]:
+		var img: Image = image(name) if name == "used" else sheet(name)
+		if _face_ok(img, name): out[name] = img
+	for pal in ["blue", "orange", "silver"]:
+		for name in ["block_anime", "used"]:
+			var art: String = "brick" if name == "block_anime" else "used"
+			var paint: Array = Paint.BLOCKS_BY_PLACE[pal].get(art, [])
+			if paint.is_empty(): continue
+			var img: Image = out.get(name)
+			if pal == "blue":
+				var underground: Image = image(name, "", UNDERGROUND) if name == "used" else sheet(name, UNDERGROUND)
+				if _face_ok(underground, name): img = underground
+			if not _face_ok(img, name): continue
+			var tinted := Paint.paint_image(img, paint[0])
+			if _face_ok(tinted, name): out[pal + ":" + name] = tinted
+	return out
+
+
+static func _face_ok(img: Image, name: String) -> bool:
+	return img != null and img.get_size() == Vector2i(CELL, CELL if name == "used" else CELL * 16)
+
+
 ## A whole picture file of the tile set, null if it is not there.
-func sheet(n: String) -> Image:
-	if _sheets.has(n): return _sheets[n]
-	_sheets[n] = null
-	if _files.is_empty():
+func sheet(n: String, set_name := SET) -> Image:
+	var key := set_name + "/" + n
+	if _sheets.has(key): return _sheets[key]
+	_sheets[key] = null
+	if not _files.has(set_name):
 		var all := Packs.files(Packs.unpack(FileAccess.get_file_as_bytes(path)))
-		if all.has(SET): _files = Packs.files(Packs.unpack(all[SET]))
-	var d: PackedByteArray = _files.get("BG_tex/%s.gtx" % n, PackedByteArray())
+		_files[set_name] = Packs.files(Packs.unpack(all[set_name])) if all.has(set_name) else {}
+	var d: PackedByteArray = _files[set_name].get("BG_tex/%s.gtx" % n, PackedByteArray())
 	if d.size() < 64 or d.slice(0, 4).get_string_from_ascii() != "Gfx2": return null
 	var o := _u(d, 4); var s := -1
 	while o + 32 <= d.size():                    # blocks: 11 describes the picture, 12 holds it
@@ -50,10 +80,10 @@ func sheet(n: String) -> Image:
 		if head < 32: break
 		if kind == 11: s = o + head
 		elif kind == 12 and s >= 0:
-			_sheets[n] = Gx2.decode(d, o + head, _u(d, s + 4), _u(d, s + 8), _u(d, s + 60), _u(d, s + 20), _u(d, s + 48), _u(d, s + 52), d.slice(s + 0x84, s + 0x88))
+			_sheets[key] = Gx2.decode(d, o + head, _u(d, s + 4), _u(d, s + 8), _u(d, s + 60), _u(d, s + 20), _u(d, s + 48), _u(d, s + 52), d.slice(s + 0x84, s + 0x88))
 			break
 		o += head + _u(d, o + 20)
-	return _sheets[n]
+	return _sheets[key]
 
 
 static func _u(d: PackedByteArray, o: int) -> int: return d[o] << 24 | d[o + 1] << 16 | d[o + 2] << 8 | d[o + 3]

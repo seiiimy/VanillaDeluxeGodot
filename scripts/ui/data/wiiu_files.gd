@@ -17,6 +17,8 @@ const PART := "user://wiiu_part"          # until everything is there
 const ACTORS := "content/Common/actor"
 const LEVELS := "content/Common/course_res_pack"
 const SOUND_FILE := "content/CAFE/sound/cafe_redpro_sound.bfsar"
+const FIREBALL := preload("res://scripts/core/hd/wii/wiiu_fireball.gd")
+const FIREBALL_CORE := "fireball_core.png"
 const SOUNDS := "res://scripts/core/hd/wii/suit_sounds.gd"
 const STYLE := "res://scripts/core/hd/world/style_N_wiiu.gd"      # the style that is made of these files
 const MAPS := "res://scripts/core/hd/wii/wiiu_map_pack.gd"         # the world maps of that style
@@ -124,6 +126,7 @@ static func _import(path: String) -> Dictionary:
 	var fault := _try(PART)
 	if fault != "": return _answer(fault)
 	_make_sounds(from, zip)
+	_make_fireball(from, zip)
 	_make_menu(from, zip)
 	_make_scenery(from, zip)
 	_make_maps(from, zip)
@@ -144,6 +147,38 @@ static func _make_sounds(from: Dictionary, zip: RefCounted) -> void:
 	var s: GDScript = load(SOUNDS)
 	var d: PackedByteArray = zip.read(from.sounds) if zip else FileAccess.get_file_as_bytes(from.sounds)
 	if d.size(): s.make(d, PART.path_join(s.PACK))
+
+
+# Optional, authentic particle artwork. Keep the small decoded texture in the
+# local import, never ship the particle archive. Older imports can read their
+# original extracted folder (or ZIP) without changing anything on disk.
+static func _fireball_from(from: Dictionary, zip: RefCounted) -> Image:
+	var at := _where(from,FIREBALL.BANK)
+	if at == "": return null
+	return FIREBALL.image(zip.read(at) if zip else FileAccess.get_file_as_bytes(at))
+
+
+static func _make_fireball(from: Dictionary, zip: RefCounted) -> void:
+	var im := _fireball_from(from,zip)
+	if im: im.save_png(PART.path_join(FIREBALL_CORE))
+
+
+static func fireball_image(folder: String) -> Image:
+	var at := folder.path_join(FIREBALL_CORE)
+	if FileAccess.file_exists(at):
+		var im := Image.load_from_file(at)
+		if im and im.get_size() == Vector2i(128,128): return im
+	at = folder.path_join("content").path_join(FIREBALL.BANK)
+	if FileAccess.file_exists(at): return FIREBALL.image(FileAccess.get_file_as_bytes(at))
+	# The imported directory can be used without its source; in that case DS
+	# remains. Do not automatically re-import or alter the user's files.
+	var parent_path := FileAccess.get_file_as_string(folder.path_join(MADE_BY)).get_slice("\n",1).strip_edges() if FileAccess.file_exists(folder.path_join(MADE_BY)) else ""
+	if parent_path == "" or not (FileAccess.file_exists(parent_path) or DirAccess.dir_exists_absolute(parent_path)): return null
+	var from := _source(parent_path)
+	if from.key != "": return null
+	if from.zip == "": return _fireball_from(from,null)
+	var zip = load(ZIP).new()
+	return _fireball_from(from,zip) if zip.open(from.zip) else null
 
 
 ## Where the files came from, "" when that is not there any more.

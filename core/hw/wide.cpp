@@ -242,9 +242,10 @@ void read_sprites(Frame &f, const Frame *last, const WideSide *side) {
         f.spr_first[i] = at;
         if (wide_shown) gfx2d_obj_pixels(&f.l, i, f.spr_px.p + at, o.w);
         at += o.w * o.h;
-        const bool screen = !level || (side && side->spr_screen[o.slot]);
+        const bool screen = !level || (side && (side->spr_screen[o.slot] & 1));
         s.flags = (screen ? WIDE_SPR_SCREEN : 0) | (o.affine ? WIDE_SPR_AFFINE : 0) | (o.hflip ? WIDE_SPR_HFLIP : 0) | (o.vflip ? WIDE_SPR_VFLIP : 0) |
                   (o.mode == GFX2D_OBJ_BLEND || o.mode == GFX2D_OBJ_BITMAP ? WIDE_SPR_BLEND : 0) | (o.mode == GFX2D_OBJ_WINDOW ? WIDE_SPR_WINDOW : 0);
+        if (!screen && side && (side->spr_screen[o.slot] & 2)) s.flags |= WIDE_SPR_PLAYER_FIRE;
         s.w = o.w, s.h = o.h, s.box_w = o.box_w, s.box_h = o.box_h, s.priority = o.priority, s.palette = o.palette, s.alpha = o.alpha, s.slot = o.slot;
         s.tile = o.attr[2] & 1023;
         s.picture = wide_shown ? gfx2d_obj_key(&f.l, i) : 0;

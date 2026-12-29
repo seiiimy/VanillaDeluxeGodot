@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://tools/package/tests/hybrid_palettes.gd" id="1"]
+
+[node name="HybridPalettes" type="Node"]
+script = ExtResource("1")

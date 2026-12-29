@@ -38,6 +38,7 @@
 //   --ds-memory FILE OUT    compares the memory by its DS addresses with a recording of the original, see ds_memory.h.
 //                           OUT gets the names of what differs. --ds-every N: only every Nth turn
 //   --achievements FILE N OUT   the same achievements over this game and over that recording, see cheevo_test.h
+//   --check-player-fire     with --wide, require at least one live player-fireball sprite tag during the run
 //   --no-draw               skips drawing, for speed
 //   --ds-dump TURN FILE     writes the main memory as the DS would have it after that turn
 //   --wav OUT.wav           records the sound
@@ -506,6 +507,8 @@ int main(int argc, char **argv) {
     ReferenceObjects objects;
     ReferencePlayers players;
     bool verbose = false, align = true, checkHeaps = false, brief = false;
+    bool checkPlayerFire = false;
+    unsigned fireRows = 0, frontFireRows = 0;
     DsMemoryTest dsMemory;
     std::string dsMemoryOut;
     static CheevoTest cheevos;
@@ -630,6 +633,7 @@ int main(int argc, char **argv) {
         else if (a == "--save") savePath = next();
         else if (a == "--wav") wavPath = next(), snd_muted = 0;  // written to the file only, nothing is played
         else if (a == "--watch") watches.push_back({next(), nullptr, 0});
+        else if (a == "--check-player-fire") checkPlayerFire = true;
         else if (a == "--no-draw") hw_no_draw = 1;
         else if (a == "--ds-dump") {
             sDumps.push_back({atoi(next()), ""});
@@ -849,6 +853,19 @@ int main(int argc, char **argv) {
             if (!cheevosOut.empty() && (!waiting || with) && !loads) cheevos.turn(turn);
             if (dsMemory.file && (!waiting || with) && !loads) dsMemory.compare(turn, verbose);
             if (!sPictures.empty()) compare_picture(turn);
+            if (checkPlayerFire) {
+                const WideFrame *wf = wide_frame();
+                if (wf && wf->flags & WIDE_LEVEL) {
+                    for (int i = 0; i < wf->sprite_count; ++i) {
+                        const WideSprite &sp = wf->sprite[i];
+                        if (!(sp.flags & WIDE_SPR_PLAYER_FIRE)) continue;
+                        if (sp.flags & (WIDE_SPR_SCREEN | WIDE_SPR_WINDOW) || sp.w != 16 || sp.h != 16)
+                            return fprintf(stderr, "bad player projectile tag on sprite %d turn %d\n", i, turn), 1;
+                        ++fireRows;
+                        if (sp.priority < 2) ++frontFireRows;
+                    }
+                }
+            }
             if (sWideEvery && turn % sWideEvery == 0) compare_wide(turn);
             for (auto &m : memories)
                 if (m.turn == turn) write_memory(m.file.c_str());
@@ -918,5 +935,9 @@ int main(int argc, char **argv) {
     }
     hw_shutdown();
     fflush(nullptr);
+    if (checkPlayerFire) {
+        printf("Player fireball sprite rows: %u (%u at the front)\n", fireRows, frontFireRows);
+        if (!fireRows || !frontFireRows) return 1;
+    }
     return 0;
 }

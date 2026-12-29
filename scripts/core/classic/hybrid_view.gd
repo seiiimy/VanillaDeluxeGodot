@@ -31,8 +31,9 @@ var stage_count := 0
 var bounce_count := 0
 var coin_count := 0
 var pop_count := 0
-var coin_mask := PackedInt32Array()
+var tile_mask := PackedInt32Array()       # exact native cells replaced in this draw
 var coins := {}  # separate pool per genuine imported model
+var _coin_bounds := {}
 var coin_counts := {}
 var prop_count := 0
 var props := {}
@@ -40,6 +41,7 @@ var _prop_counts := {}
 var _active_cells := {}
 var _gone_cells := {}
 var _last_area := ""
+var _block_palette := "unknown"
 var _last_step := -1
 var hidden_batches := 0
 var hidden_sprites := 0
@@ -47,6 +49,12 @@ var _tiles_task := -1
 var _tile_source := ""
 var _images := {}
 var _data_ok := false
+var _fit := GfxFit.new()
+var fireball_texture: Texture2D
+var fireballs: Array[Sprite3D] = []
+var fireball_count := 0
+var _fireball_image: Image
+var _fireball_task := -1
 
 func open(rom: PackedByteArray) -> void:
 	disable_3d = true
@@ -76,6 +84,7 @@ func open(rom: PackedByteArray) -> void:
 	if _data_ok:
 		_tile_source = Library.folder_of("wiiu", actors.library._roots.wiiu)
 		_tiles_task = WorkerThreadPool.add_task(_read_tiles)
+		_fireball_task = WorkerThreadPool.add_task(_read_fireball.bind(actors.library._roots.wiiu))
 	camera.make_current()
 	display.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	display.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -88,10 +97,7 @@ func open(rom: PackedByteArray) -> void:
 func _read_tiles() -> void:
 	var source = Tiles.open(_tile_source)
 	if not source: return
-	for name: String in ["hatena_anime","block_anime","used"]:
-		var img: Image = source.image(name) if name == "used" else source.sheet(name)
-		if img and img.get_width() == 64 and img.get_height() == (64 if name == "used" else 1024):
-			_images[name] = img
+	_images = source.hybrid_faces()
 
 func _tiles_ready() -> void:
 	if _tiles_task < 0 or not WorkerThreadPool.is_task_completed(_tiles_task): return
@@ -100,13 +106,28 @@ func _tiles_ready() -> void:
 	for key in _images: tile_textures[key] = ImageTexture.create_from_image(_images[key])
 	_images.clear()
 
+func _read_fireball(folder: String) -> void:
+	_fireball_image = WiiUFiles.fireball_image(folder)
+
+
+func _fireball_ready() -> void:
+	if _fireball_task < 0 or not WorkerThreadPool.is_task_completed(_fireball_task): return
+	WorkerThreadPool.wait_for_task_completion(_fireball_task)
+	_fireball_task = -1
+	if _fireball_image: fireball_texture = ImageTexture.create_from_image(_fireball_image)
+	_fireball_image = null
+
+
 func _exit_tree() -> void:
+	_fit.stop()
 	if _tiles_task >= 0: WorkerThreadPool.wait_for_task_completion(_tiles_task)
+	if _fireball_task >= 0: WorkerThreadPool.wait_for_task_completion(_fireball_task)
 	frame.core = null
 	frame.lists = {}
 
 func stop() -> void:
-	coin_mask.clear()
+	if render_target_update_mode != SubViewport.UPDATE_DISABLED: _fit.stop()
+	tile_mask.clear()
 	_active_cells.clear(); _gone_cells.clear(); _last_area = ""
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
 	models.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -122,6 +143,24 @@ static func block_face(id: int) -> String:
 	if id >= 80 and id <= 95: return "block_anime"
 	if id in [48, 49] or id >= 64 and id <= 79: return "hatena_anime"
 	return ""
+
+
+## The original game chooses the common-block palette using the area header's BG1 tileset number.
+## This is the same table the Wii U style uses. A missing or malformed header cannot be assumed orange.
+static func area_block_palette(data: PackedByteArray) -> String:
+	if data.size() < 32: return "unknown"
+	var at := data.decode_u32(24)
+	if at < 32 or at + 6 > data.size() or data.decode_u32(28) < 6: return "unknown"
+	var number := data.decode_u16(at + 4)
+	return HdCourse.BLOCKS.get(number,"") if number < 76 else "unknown"
+
+
+static func block_key(face: String, palette: String) -> String:
+	if face in ["", "hatena_anime"]: return face
+	if palette == "unknown": return ""             # retain the exact native sprite/tile
+	if palette in ["blue", "silver"] or palette == "orange" and face == "block_anime":
+		return palette + ":" + face
+	return face
 
 
 static func coin_tile(id: int) -> String:
@@ -155,10 +194,27 @@ func _tile(key: String, place: Vector3, zoom := 1.0) -> void:
 	one.position = place
 	one.scale = Vector3.ONE * zoom
 	one.texture = tile_textures[key]
-	var tick := int(feed.time * 60.0 + 0.5) / 4 % 16 if key != "used" else 0
+	var tick := int(feed.time * 60.0 + 0.5) / 4 % 16 if not key.ends_with("used") else 0
 	one.region_rect = Rect2(2, 2 + 64*tick, 60, 60)
 	one.visible = true
 	stage_count += 1
+
+
+## Align the model to the DS cell/sprite centre using the same visible bind-pose vertices as _tall().
+## Imported coins are centred already (not bottom-pivoted); subtracting a fixed half-height sank them.
+static func coin_model_bounds(data) -> AABB:
+	var lo := Vector3(INF,INF,INF); var hi := -lo
+	for s in data.surfaces:
+		if data.bone_shown[s.bone] == 0 or s.soft: continue
+		for p: Vector3 in s.pos:
+			lo = lo.min(p); hi = hi.max(p)
+	return AABB(lo,hi-lo) if hi.y > lo.y else AABB()
+
+
+static func coin_transform(bounds: AABB, place: Vector3, yaw: float) -> Transform3D:
+	var scale_to := 15.0 / maxf(bounds.size.y,1.0)
+	var basis := Basis(Vector3.UP,yaw).scaled(Vector3.ONE*scale_to)
+	return Transform3D(basis,place-basis*bounds.get_center())
 
 
 func _coin(place: Vector3, key: String) -> bool:
@@ -171,11 +227,15 @@ func _coin(place: Vector3, key: String) -> bool:
 		if c == null: return false
 		if c.model.data.source != "wiiu":
 			c.free(); return false
+		if not _coin_bounds.has(key):
+			var bounds := coin_model_bounds(c.model.data)
+			if bounds.size.y <= 0.0:
+				c.free(); return false
+			_coin_bounds[key] = bounds
 		tiles_node.add_child(c); pool.append(c)
 	var c: Character = pool[count]
-	var scale_to := 15.0 / maxf(Library._tall(c.model.data), 1.0)
 	var yaw := fposmod(feed.time * 60.0 * TAU / 64.0, TAU)
-	c.transform = Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale_to), place + Vector3(0, -7.5, 0))
+	c.transform = coin_transform(_coin_bounds[key],place,yaw)
 	c.visible = true
 	coin_counts[key] = count + 1
 	coin_count += 1
@@ -244,13 +304,58 @@ static func sprite_group(block: PackedByteArray, s: PackedInt32Array, o: int) ->
 	return wanted
 
 
-func _objects(block: PackedByteArray, s: PackedInt32Array, cells: Dictionary) -> Dictionary:
+## Tagged by the actual projectile pool at draw time. Same image is used by
+## enemies so identifying it just from its pixels is insufficient.
+static func is_player_fireball(flags: int, known: Array) -> bool:
+	return flags & F.PLAYER_FIRE != 0 and not flags & (F.SCREEN | F.WINDOW) and known.size() >= 2 and known[0] == "fireball" and known[1] >= 0 and known[1] < 4
+
+
+func _fireball(block: PackedByteArray, s: PackedInt32Array, o: int, known: Array) -> bool:
+	if fireball_texture == null or not is_player_fireball(s[o+C.FLAGS],known): return false
+	# Do not remove a masked or combined DS quad, or an occluded projectile
+	# that cannot share the Hybrid model plane without changing its visibility.
+	if s[o+C.PRIORITY] >= 2: return false
+	var group := sprite_group(block,s,o)
+	if group < 0: return false
+	if fireball_count == fireballs.size():
+		var node := Sprite3D.new()
+		node.shaded = false
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		node.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+		node.texture = fireball_texture
+		node.pixel_size = 16.0/128.0
+		tiles_node.add_child(node); fireballs.append(node)
+	var item := fireballs[fireball_count]
+	var flags := s[o+C.FLAGS]
+	var grow := 1.0
+	if flags & F.AFFINE:
+		var det := float(s[o+C.PA])*s[o+C.PD]-float(s[o+C.PB])*s[o+C.PC]
+		if absf(det) < 1.0: return false
+		grow = 256.0/sqrt(absf(det))
+	var center := Vector2(s[o+C.X],s[o+C.Y])/4096.0 + Vector2(s[o+C.BOX_W],s[o+C.BOX_H])*0.5
+	# Original sheet entries are anchored differently per picture. The reader
+	# reports the art offset; subtract this to make rotation continuous.
+	center.x -= float(known[2])*grow*(-1.0 if flags & F.HFLIP else 1.0)
+	center.y -= float(known[3])*grow*(-1.0 if flags & F.VFLIP else 1.0)
+	item.position = Vector3(center.x,-center.y,1.0)
+	item.scale = Vector3.ONE*grow
+	# Native Wii U core emitter rotates -20 degrees per update.
+	item.rotation.z = fposmod(feed.time*60.0*-PI/9.0,TAU)
+	item.visible = true
+	fireball_count += 1
+	block.encode_float(group+80,0.0)
+	hidden_sprites += 1
+	return true
+
+
+func _objects(block: PackedByteArray, s: PackedInt32Array, cells: Dictionary, can_mask: bool) -> Dictionary:
 	var skip := {}
 	var keys: PackedInt64Array = feed.lists.get("w_sprite_key", PackedInt64Array())
 	for i in mini(keys.size(), s.size()/C.SIZE):
 		var o := i*C.SIZE
 		if s[o+C.FLAGS] & (F.SCREEN | F.WINDOW) or s[o+C.PRIORITY] >= 2: continue
 		var name: Array = actors._reader.what(keys[i])
+		if _fireball(block,s,o,name): continue
 		var coin_key := coin_sprite(name)
 		var k := s[o+C.KIND]
 		if coin_key == "" and (k not in [0xf0,0xf1,0xf2,0xf3,0xf4,0xf5,0xf6,0xf7,0x79] or not name.is_empty()): continue
@@ -305,8 +410,10 @@ func _objects(block: PackedByteArray, s: PackedInt32Array, cells: Dictionary) ->
 			if d < near: near = d; chosen = record[0]; from = cell
 		# In a first frame, or after a camera cut, classify only an actual full block.
 		if chosen == "":
-			chosen = "block_anime" if k >= 0xf3 else "hatena_anime" if q.white > 12 else "used" if q.most > 0.4 else "block_anime"
+			var face := "block_anime" if k >= 0xf3 else "hatena_anime" if q.white > 12 else "used" if q.most > 0.4 else "block_anime"
+			chosen = block_key(face,_block_palette)
 		if not tile_textures.has(chosen): continue
+		if near < 20.0 and cells.has(from) and not can_mask: continue
 		# The visible part of the OAM picture is its real animated position.
 		center += Vector2(box.position) + Vector2(box.size)*0.5 - Vector2(s[o+C.W],s[o+C.H])*0.5
 		var zoom := 1.0
@@ -320,20 +427,52 @@ func _objects(block: PackedByteArray, s: PackedInt32Array, cells: Dictionary) ->
 	return skip
 
 
-# The DS level layer is a wrapped hardware tilemap. Mark only coin cells whose
-# real replacement is already loaded; the Hybrid compositor makes those cells
-# transparent to the lower scenery. No actual native tile or shared texture is edited.
+# The DS level layer is a wrapped hardware tilemap. Use ClassicLayer.is_level (not a scenery
+# layer's apparent position), and require the same ordinary, tile-aligned scroll as the coin mask.
+static func mask_for_cells(block: PackedByteArray, seen: PackedInt32Array, camera_pos: Vector2) -> PackedInt32Array:
+	if seen.size() < 4 or seen[2] <= 0 or seen[3] <= 0 or seen.size() < 4 + seen[2]*seen[3] or block.size() < 36:
+		return PackedInt32Array()
+	var layers := block.decode_u32(32)
+	if layers < 256 or layers + 4*128 > block.size(): return PackedInt32Array()
+	for n in 4:
+		var o := layers + n*128
+		# ClassicLayer: shown, kind, priority, by_line, scroll_only, wrap, is_level.
+		if block.decode_s32(o) == 0 or block.decode_s32(o+4) <= 1 or block.decode_s32(o+24) == 0 \
+			or block.decode_s32(o+16) == 0 or block.decode_s32(o+12) != 0:
+			continue
+		var offset := Vector2i(floori(camera_pos.x)-floori(block.decode_s32(o+64)/4096.0),floori(camera_pos.y)-floori(block.decode_s32(o+68)/4096.0))
+		if offset.x%16 != 0 or offset.y%16 != 0: return PackedInt32Array()
+		var mask := PackedInt32Array([seen[0],seen[1],seen[2],seen[3],offset.x,offset.y,n])
+		mask.resize(7+seen[2]*seen[3])
+		return mask
+	return PackedInt32Array()
+
+
+static func mask_cell_index(mask: PackedInt32Array, cell: Vector2i) -> int:
+	if mask.size() < 7: return -1
+	var rel := cell-Vector2i(mask[0],mask[1])
+	if rel.x < 0 or rel.y < 0 or rel.x >= mask[2] or rel.y >= mask[3]: return -1
+	var i := 7+rel.y*mask[2]+rel.x
+	return i if i < mask.size() else -1
+
+
+# Mark only cells with their replacement actually drawn. Cutting that one native layer lets the
+# real lower scenery show through the transparent Wii U corners, while preserving other layers.
+# No actual native tile, collision, or shared texture is edited.
 func _blocks_and_coins(block: PackedByteArray, s: PackedInt32Array) -> void:
 	stage_count = 0; bounce_count = 0; coin_count = 0; pop_count = 0; prop_count = 0
 	_prop_counts.clear()
-	coin_mask.clear()
+	fireball_count = 0
+	_fireball_ready()
+	tile_mask.clear()
 	coin_counts.clear()
 	var seen: PackedInt32Array = feed.lists.get("level_tiles",PackedInt32Array())
 	var cells := {}
-	var mask_layer := -1
-	var offset := Vector2i.ZERO
+	var masked := 0
 	if feed.area_name != _last_area or feed.step < _last_step:
 		_active_cells.clear(); _gone_cells.clear()
+	if feed.area_name != _last_area:
+		_block_palette = area_block_palette(actors._rom.get_file("/course/%s.bin" % feed.area_name)) if actors._rom else "unknown"
 	_last_area = feed.area_name; _last_step = feed.step
 	if seen.size() >= 4 and seen[2] > 0 and seen[3] > 0 and seen.size() >= 4+seen[2]*seen[3]:
 		var total := seen[2]*seen[3]
@@ -341,39 +480,54 @@ func _blocks_and_coins(block: PackedByteArray, s: PackedInt32Array) -> void:
 		for j in total:
 			var cell := Vector2i(seen[0]+j%seen[2],seen[1]+j/seen[2])
 			var id := HdFeed._switched(seen[4+j],flags)
-			var key := block_face(id)
+			var key := block_key(block_face(id),_block_palette)
 			if key != "": cells[cell] = key
 			if _active_cells.has(cell) and key != _active_cells[cell]:
 				_gone_cells[cell] = [_active_cells[cell],feed.step]
-		# Offset from a hardware picture coordinate to a level pixel. The ordinary
-		# scrolling layer and game camera differ by whole cells, including wrap.
-		for n in 4:
-			var o := block.decode_u32(32)+n*128
-			if block.decode_s32(o+24) != 0 and block.decode_s32(o+16) != 0 and block.decode_s32(o+12) == 0:
-				offset = Vector2i(floori(feed.camera.x)-floori(block.decode_s32(o+64)/4096.0),floori(feed.camera.y)-floori(block.decode_s32(o+68)/4096.0))
-				if offset.x%16 == 0 and offset.y%16 == 0: mask_layer = n
-				break
-		if mask_layer >= 0:
-			coin_mask = PackedInt32Array([seen[0],seen[1],seen[2],seen[3],offset.x,offset.y,mask_layer])
-			coin_mask.resize(7+total)
+		tile_mask = mask_for_cells(block,seen,feed.camera)
+		if not tile_mask.is_empty():
 			for j in total:
 				var key := coin_tile(HdFeed._switched(seen[4+j],flags))
 				if key == "": continue
 				var place := Vector3((seen[0]+j%seen[2])*16.0+8,-(seen[1]+j/seen[2])*16.0-8,0)
-				if _coin(place,key): coin_mask[7+j] = 1
+				if _coin(place,key):
+					tile_mask[7+j] = 1
+					masked += 1
 	for cell in _gone_cells.keys():
 		if feed.step - _gone_cells[cell][1] > 90: _gone_cells.erase(cell)
-	if coin_count == 0: coin_mask.clear()
-	var skip := _objects(block,s,cells)
+	var skip := _objects(block,s,cells,not tile_mask.is_empty())
+	for i in range(fireball_count,fireballs.size()): fireballs[i].visible = false
 	for cell: Vector2i in cells:
-		if skip.has(cell) or not tile_textures.has(cells[cell]): continue
-		_tile(cells[cell],Vector3(cell.x*16.0+8,-cell.y*16.0-8,0))
+		var i := mask_cell_index(tile_mask,cell)
+		# If this frame cannot locate the original cell, keep its native art rather than double-drawing it.
+		if i < 0: continue
+		if not skip.has(cell):
+			if not tile_textures.has(cells[cell]): continue
+			_tile(cells[cell],Vector3(cell.x*16.0+8,-cell.y*16.0-8,0))
+		# skip records a successfully replaced hit/bounce sprite from this cell; its static native
+		# base must also stay hidden until the motion ends.
+		tile_mask[i] = 1
+		masked += 1
+	if masked == 0: tile_mask.clear()
 	_active_cells = cells
 	for i in range(stage_count,tiles.size()): tiles[i].visible = false
 	for key in coins:
 		for i in range(coin_counts.get(key,0),coins[key].size()): coins[key][i].visible = false
 	for key in props:
 		for i in range(_prop_counts.get(key,0),props[key].size()): props[key][i][0].visible = false
+
+
+static func model_target_size(target: Vector2i) -> Vector2i:
+	return Vector2i(Vector2(target) * CoreOptions.share_of(CoreOptions.deluxe_share(), Vector2(target))).max(Vector2i(2, 2))
+
+
+# Only the transparent actor layer changes resolution. Keep the original DS image, masking,
+# composition, camera framing and HUD at their existing sizes.
+func _size_layers(target: Vector2i) -> void:
+	var model_size := model_target_size(target)
+	if models.size != model_size: models.size = model_size
+	if size != target: size = target
+	if display.size != Vector2(target): display.size = Vector2(target)
 
 
 func apply(core: RefCounted, lists: Dictionary, block: PackedByteArray, target: Vector2i) -> PackedByteArray:
@@ -389,12 +543,14 @@ func apply(core: RefCounted, lists: Dictionary, block: PackedByteArray, target: 
 	if not feed.has_level_lists or not feed.in_level():
 		stop(); return block
 	_tiles_ready()
-	size = target; models.size = target; display.size = Vector2(target)
+	_size_layers(target)
 	actors.receive(feed.lists)
 	block = block.duplicate()   # never edit the native feed, including on fallback
 	var old: PackedInt32Array = lists.get("d3_batch", PackedInt32Array())
 	var original_s: PackedInt32Array = lists.get("w_sprite", PackedInt32Array())
 	actors.step(feed)
+	camera.follow(feed,1.0,Vector2(target))
+	stage.line_up(camera.position)
 	actors.show_moment(feed,1.0)
 	var after: PackedInt32Array = feed.lists.get("d3_batch", PackedInt32Array())
 	var n := block.decode_u32(128)
@@ -430,8 +586,8 @@ func apply(core: RefCounted, lists: Dictionary, block: PackedByteArray, target: 
 		var owner: int = r.get("owner",0)
 		r.character.visible = owner != 0 and owners.has(owner) and owners[owner] == handled.get(owner,0)
 	_blocks_and_coins(block,original_s)
-	camera.follow(feed,1.0,Vector2(target))
-	stage.line_up(camera.position)
 	render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	models.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	# Automatic shares the same percentage as Deluxe, but only the model layer can be adjusted here.
+	_fit.watch(models, true)
 	return block

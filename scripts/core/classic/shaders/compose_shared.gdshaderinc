@@ -12,7 +12,7 @@ layout(set = 0, binding = 1, std140) uniform View {
 	ivec4 layer_size[4]; // stored w, h, picture w, h
 	vec4 slide;          // per layer: scenery that follows the camera only in part moves less at the end of a zone
 	vec4 edge;           // first and last DS column that shows something, black cover of a screen change, exact DS picture
-	uvec4 have;          // bits: which sprite pictures exist (priority | see-through << 2), bit 8 mask; fine dots; z, as float: names and boxes on the map stand so far beside the ground; w: Hybrid, where the list of the coin cells begins
+	uvec4 have;          // bits: which sprite pictures exist (priority | see-through << 2), bit 8 mask; fine dots; z, as float: names and boxes on the map stand so far beside the ground; w: Hybrid, where the replacement cell mask begins
 } v;
 layout(set = 0, binding = 2) uniform sampler2D drawn[4];
 layout(set = 0, binding = 3) uniform sampler2D source[4];
@@ -48,7 +48,7 @@ vec4 background(int n, vec2 ds, float up) {  // up: so many times finer than the
 		}
 	} else at = v.layer_pos[n].xy + vec2(m.x * ds.x + m.y * ds.y, m.z * ds.x + m.w * ds.y);
 	#ifdef HYBRID
-	// Only the live coin cells actually drawn with an imported model are cut out.
+	// Only live level cells with a successfully drawn replacement are cut out; lower native layers remain.
 	uint mask_at = v.have.w;
 	if (mask_at != 0u && n == int(b[mask_at + 6u])) {
 		ivec2 cell = ivec2(floor((at + vec2(int(b[mask_at+4u]), int(b[mask_at+5u]))) / 16.));

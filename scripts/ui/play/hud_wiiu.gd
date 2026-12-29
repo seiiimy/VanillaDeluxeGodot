@@ -33,6 +33,27 @@ static func _wide(s: String, f: Dictionary, sx: float, space: float) -> float:
 	return w
 
 
+## Hybrid adopts the imported HUD font only when the complete line can be
+## drawn. Older or differently localised imports must not lose characters.
+static func has_line(font: String, s: String) -> bool:
+	var f := MenuSkinWiiu._font(font)
+	if f.is_empty() or f.get("tex") == null or not f.get("letters") is Dictionary: return false
+	for i in s.length():
+		if s[i] != " " and not f.letters.has(str(s.unicode_at(i))): return false
+	return true
+
+
+## A native HUD cell scaled to the old New UI capital height. The number
+## atlas has its own fixed digit metrics and no alphabetic cap-height entry.
+static func hybrid_size(font: String, scale: float) -> Vector2:
+	var m: Array = FONTS[font]
+	var cap := 76.0
+	if font != "number":
+		var bounds: Array = MenuSkinWiiu._font(font).get("cap", [])
+		cap = float(bounds[1] - bounds[0] + 1) if bounds.size() == 2 and bounds[1] >= bounds[0] else float(m[1]) * 0.65
+	return Vector2(m[0], m[1]) * (MenuDraw.CAP * MenuDraw.EM * scale / maxf(1.0, cap))
+
+
 ## A line as the game writes it. at: left end, middle or right end (align 0, 1, 2) at half height. Returns its width.
 static func say(d: MenuDraw, font: String, s: String, at: Vector2, size: Vector2, cols: Array = PLAIN, align := 0, space := 0.0, max_w := 0.0, under := UNDER) -> float:
 	var f := MenuSkinWiiu._font(font if font != "bare" else "text")

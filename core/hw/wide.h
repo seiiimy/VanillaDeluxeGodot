@@ -134,6 +134,7 @@ enum {
     WIDE_SPR_VFLIP = 32,
     WIDE_SPR_BLEND = 64,      // see-through: eva parts of it, evb parts of what is behind (WideBand)
     WIDE_SPR_WINDOW = 128,    // not a picture but a mask for the sprite window
+    WIDE_SPR_PLAYER_FIRE = 256, // read-only visual tag for a player-fired fireball (not ice or enemy projectiles)
 };
 typedef struct WideSprite {
     uint32_t id;              // stable; 0 = unknown, then prev_* come from comparing the pictures of two frames
@@ -284,7 +285,7 @@ typedef struct WideSide {
     // by hardware sprite entry
     uint32_t spr_id[128], spr_object[128];
     uint16_t spr_kind[128], spr_part[128];
-    uint8_t spr_screen[128];
+    uint8_t spr_screen[128]; // bit 0 = screen coordinates, bit 1 = player fireball
     int tile_x, tile_y, tile_cols, tile_rows;
     const WideTile *tile;
     int change_count;

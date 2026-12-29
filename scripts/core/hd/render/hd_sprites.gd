@@ -6,7 +6,7 @@ extends Node3D
 
 enum Col { ID, OBJECT, KIND, PART, FLAGS, X, Y, LAST_X, LAST_Y, W, H, BOX_W, BOX_H, PRIORITY, PALETTE, ALPHA, TILE, PA, PB, PC, PD, SLOT, PIXELS,
 	POWER, SIZE }       # POWER: what a flower of the Deluxe mode is, 1 to 3
-enum Flag { SCREEN = 1, NEW = 2, JUMP = 4, AFFINE = 8, HFLIP = 16, VFLIP = 32, BLEND = 64, WINDOW = 128 }
+enum Flag { SCREEN = 1, NEW = 2, JUMP = 4, AFFINE = 8, HFLIP = 16, VFLIP = 32, BLEND = 64, WINDOW = 128, PLAYER_FIRE = 256 }
 
 const SHADER := preload("shaders/hd_sprite.gdshader")
 const Packs := preload("../wii/packs.gd")

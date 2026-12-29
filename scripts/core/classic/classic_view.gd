@@ -92,7 +92,7 @@ func show_parts(core: Object, block: PackedByteArray, look: int, to: Vector2i, d
 		_look = look
 		_draw.look = look as ClassicDraw.Look
 	_draw.hybrid = _hybrid_this
-	_draw.hybrid_cells = hybrid.coin_mask if _hybrid_this else PackedInt32Array()
+	_draw.hybrid_cells = hybrid.tile_mask if _hybrid_this else PackedInt32Array()
 	_draw.hide_counters = hide
 	_draw.glides = not whole_dots
 	if look == ClassicDraw.Look.PIXELS:

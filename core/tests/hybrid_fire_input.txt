@@ -1,0 +1,29 @@
+# Fire Mario visual-tag integration test, using local ROM only.
+# core_test ROM --map 0 0 0 --level 0 1 0 2 --no-align --wide 342 60 --input core/tests/hybrid_fire_input.txt --turns 1300 --check-player-fire
+200 210 RIGHT
+230 245 A
+280 290 RIGHT
+310 325 A
+360 370 RIGHT
+390 405 A
+440 450 RIGHT
+470 485 A
+520 530 RIGHT
+550 565 A
+600 610 RIGHT
+630 645 A
+850 853 Y
+880 883 Y
+910 913 Y
+940 943 Y
+970 973 Y
+1000 1003 Y
+1030 1033 Y
+1060 1063 Y
+1090 1093 Y
+1120 1123 Y
+1150 1153 Y
+1180 1183 Y
+1210 1213 Y
+1240 1243 Y
+1270 1273 Y

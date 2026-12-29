@@ -102,7 +102,7 @@ The game asks once how it should look. F8 changes it at any time.
 
 **Like on a real DS, 4:3 and without the wide view?** In Options, Video, set **Screens** to *Large and Small* and **Classic Picture** to *DS (4:3)*.
 
-**Hybrid**, made by Kendoismebutmaybenot, keeps the DS scenery and Original + New UI presentation, while using available character, enemy and power-up models and interactive block faces from your imported Wii U files in courses. The life and player portraits also use the Wii U display icons when available, with compact reserve-item rings under the lives and the normal bound-button hints. Missing replacements keep their normal look.
+**Hybrid**, made by Kendoismebutmaybenot, keeps the DS scenery and Original + New UI presentation, while using available character, enemy and power-up models and interactive block faces from your imported Wii U files in courses. The life and player portraits, coin and timer icons and HUD lettering also use the Wii U display assets when available, with compact reserve-item rings below the course name and the normal bound-button hints. Missing replacements keep their normal look.
 
 **Deluxe** draws the same game in 3D. **Wii U** takes scenery, characters and menus out of your own files of New Super Mario Bros. U.
 

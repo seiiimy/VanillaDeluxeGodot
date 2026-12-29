@@ -77,6 +77,19 @@ static func _on(d: CoreDevice, action: String, no_sticks: bool) -> bool:
 	return false
 
 
+## A mapped pad's otherwise unused downward right-stick direction. Do not take away any custom binding,
+## and don't confuse the button/axis numbers of unmapped pads or a GameCube adapter with a modern pad.
+static func course_bar_axis() -> float:
+	var down := 0.0
+	for d in CoreInput.shared().devices:
+		if not d.kind in [CoreNames.XBOX, CoreNames.PLAYSTATION, CoreNames.SWITCH, CoreNames.GENERIC] or d.profile.raw:
+			continue
+		if CoreNames.ACTIONS.any(func(action: String) -> bool: return d.profile.binding(action, 0) == "a3+" or d.profile.binding(action, 1) == "a3+"):
+			continue
+		down = maxf(down, d.axis(JOY_AXIS_RIGHT_Y))
+	return down
+
+
 ## The stick that is pushed furthest. `both`: the left stick may move the pointer too.
 static func stick(both: bool) -> Vector2:
 	var best := Vector2.ZERO

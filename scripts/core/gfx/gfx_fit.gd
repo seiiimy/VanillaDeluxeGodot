@@ -80,7 +80,7 @@ func rest() -> void:
 	_began = _last
 
 
-func watch(viewport: Viewport) -> String:
+func watch(viewport: Viewport, resolution_only := false) -> String:
 	if not CoreOptions.fits_itself():
 		stop()
 		return ""
@@ -123,7 +123,7 @@ func watch(viewport: Viewport) -> String:
 		return ""
 	_slow = 0
 	rest()
-	return _easier(middle)
+	return _easier(middle, resolution_only)
 
 
 func stop() -> void:
@@ -135,9 +135,15 @@ func stop() -> void:
 	rest()
 
 
-func _easier(time: float) -> String:
+func _easier(time: float, resolution_only := false) -> String:
 	var quality := CoreOptions.deluxe_quality()
 	var share := CoreOptions.deluxe_share()
+	if resolution_only:
+		# Hybrid has no Deluxe lighting/quality setting to lower, and must never change the visual style.
+		if share > LEAST:
+			_most = mini(_most, share - 5)
+			CoreOptions.fit({"deluxe_share": mini(_step(share * sqrt(GOAL / time)), _most)})
+		return ""
 	if strong_card():
 		if share <= STRONG_LEAST and quality == 0: return ""
 		if share > STRONG_LEAST:                    # takes effect at once. Another quality has to be prepared first
