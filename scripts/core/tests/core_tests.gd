@@ -63,6 +63,7 @@ func _ready() -> void:
 	test_clock()
 	test_sprites_when_the_camera_steps_back()
 	test_every_style_at_low_quality()
+	test_shadows_are_not_black()
 	test_cards_without_msaa()
 	test_whole_fossils()
 	test_words_of_the_ds()
@@ -236,6 +237,17 @@ func test_every_style_at_low_quality() -> void:
 		if full is Array and low is Array:
 			check(low.size() == full.size() and low[0].size() == full[0].size() and low[0][1] < full[0][1], "%s: as many layers of grass, with fewer blades" % style)
 	HdTheme.low_detail = was
+
+
+## Shared surfaces have no shadow colour of their own: without light from the sky their shaded side is black.
+func test_shadows_are_not_black() -> void:
+	for style in HdTheme.styles():
+		for place in ["kinoko", "kaigan", "kumo"]:
+			var w := StyleWorld.make(style)
+			w.course = HdCourse.new()
+			w.course.tileset = place
+			check(w.theme(style).num("light.sky_power", 0.42) > 0.2, "%s in %s has light in its shadows" % [place, style])
+			w.free()
 
 
 ## Mega Mario knocks a pipe away: the game puts a torn end where the rest of it stands, and stones where the goal pole was. In the 3D

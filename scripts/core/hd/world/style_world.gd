@@ -42,6 +42,9 @@ func theme(style: String) -> HdTheme:
 	for name in ["sky", "cloud", "earth"]:
 		var d = plain.get_at("materials." + name)
 		if d != null: t.data.materials[name] = d
+	# Anime Sky and Storybook colour the shadows in their own shaders and have no light from the sky: on shared surfaces those would be black.
+	if t.num("light.sky_power", 0.42) <= 0.0:
+		for name in ["sky", "sky_power"]: t.data.light[name] = plain.get_at("light." + name)
 	return t
 
 
