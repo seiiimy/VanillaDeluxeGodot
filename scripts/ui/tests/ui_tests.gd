@@ -1618,7 +1618,7 @@ func _hybrid_portraits() -> void:
 	UiSettings.values.look = UiStyles.NEW_UI
 	UiStyles.dress()
 	if before != "": WiiUFiles.use(before)
-	else: DirAccess.remove_absolute(WiiUFiles.NOTE)
+	else: WiiUFiles._no_note()
 	MenuSkinWiiu.refresh()
 	CoreInput.shared().party = 1
 
@@ -1706,7 +1706,7 @@ func _hybrid_fonts() -> void:
 	ok(trace.texts.any(func(q): return q.text.begins_with("World")), "world map name remains visible")
 	UiStyles.use(UiStyles.NEW_UI)
 	if before != "": WiiUFiles.use(before)
-	else: DirAccess.remove_absolute(WiiUFiles.NOTE)
+	else: WiiUFiles._no_note()
 	MenuSkinWiiu.refresh()
 
 
@@ -1777,7 +1777,7 @@ func _hybrid_counters() -> void:
 			ok(not normal.imported.any(func(q): return q.texture == MenuSkinWiiu.pic(names[j])), "New UI does not draw the Hybrid texture")
 	UiStyles.use(UiStyles.NEW_UI)
 	if before != "": WiiUFiles.use(before)
-	else: DirAccess.remove_absolute(WiiUFiles.NOTE)
+	else: WiiUFiles._no_note()
 	MenuSkinWiiu.refresh()
 
 
@@ -2228,7 +2228,7 @@ func _styles_flow() -> void:
 	app.choose_style(UiStyles.NEW_UI)
 	ok(game == now and app.game_running(), "moving to or from Hybrid does not restart the game")
 	if previous != "": WiiUFiles.use(previous)
-	else: DirAccess.remove_absolute(WiiUFiles.NOTE)
+	else: WiiUFiles._no_note()
 	# Before 1.0.4 there was no such setting: nothing of it breaks, and the player is asked once
 	var f := FileAccess.open(UiSettings.path, FileAccess.WRITE)
 	f.store_string('{"mode": "vanilla", "music": 4, "kept": 7, "look": "x"}')

@@ -463,7 +463,23 @@ static func find(path: String) -> String:
 
 
 ## The folder in use, "" when none was chosen or it is gone.
+## Every picture and every letter of the Wii U style asks for this, about 80 times for one look of the display. With a file opened and read each time the
+## display took 24 ms, once a second and for two seconds after every coin (report of 30 Dec: it stutters at the first block). So the answer is kept.
 static func root() -> String:
+	var now := Time.get_ticks_msec()
+	if now - _root_ms >= ROOT_KEPT_MS:
+		_root = _read_root()
+		_root_ms = now
+	return _root
+
+
+const ROOT_KEPT_MS := 1000         # somebody can take the folder away while the game runs
+const LONG_AGO := -1000000
+static var _root := ""
+static var _root_ms := LONG_AGO
+
+
+static func _read_root() -> String:
 	if not FileAccess.file_exists(NOTE): return ""
 	var r := FileAccess.get_file_as_string(NOTE).strip_edges()
 	return r if DirAccess.dir_exists_absolute(r.path_join(ACTORS)) else ""
@@ -479,13 +495,22 @@ static func use(path: String) -> bool:
 
 static func _note(folder: String) -> bool:
 	var f := FileAccess.open(NOTE, FileAccess.WRITE)
-	return f != null and f.store_string(folder)
+	var fine := f != null and f.store_string(folder)
+	if f: f.close()
+	_root_ms = LONG_AGO
+	return fine
+
+
+static func _no_note() -> void:
+	if FileAccess.file_exists(NOTE): DirAccess.remove_absolute(NOTE)
+	_root_ms = LONG_AGO
 
 
 static func forget() -> void:
-	if FileAccess.file_exists(NOTE): DirAccess.remove_absolute(NOTE)
+	_no_note()
 	_clear(COPY)
 	_clear(PART)
+	_root_ms = LONG_AGO
 
 
 ## Looks at a zip or folder without copying or changing anything: {key, text, ready, all, missing, files, root}.
