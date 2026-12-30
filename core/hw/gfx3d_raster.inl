@@ -251,6 +251,7 @@ struct Texture {
     u64 key, shape, palette;
     u8 alpha;
     s32 list_no;
+    s32 turn;          // hw_cloth_turn it was made with
 };
 enum { TEX_KEY_MASK = 0x3ff0ffff, TEX_HASH = 512, TEX_KEEP_BYTES = 48 << 20 };
 Texture *g_tex_hash[TEX_HASH];
@@ -354,8 +355,42 @@ u32 suit_cloth(u16 usual, u16 fire, int suit) {
     return rgb6((u32) (c[0] * bright / 31 | c[1] * bright / 31 << 5 | c[2] * bright / 31 << 10));
 }
 
+// The clothes of a brother in the player's own colours: red or green cloth is cap or shirt, blue is the overalls. Skin, hair and shoes are brown and
+// not touched, folds and lights stay. The same rule as hd_dress in hd_char.gdshaderinc and OwnColours.dye. c: a colour of rgb6
+u32 own_cloth(u32 c, u32 paint) {
+    const int *own = hw_cloth[paint & HW_LUIGI ? 1 : 0];
+    const int cloth = own[paint & HW_HEAD ? 0 : 1], legs = paint & HW_HEAD ? -1 : own[2];
+    const float r = (float) (c & 63) / 63, g = (float) (c >> 8 & 63) / 63, b = (float) (c >> 16 & 63) / 63;
+    const float hi = r > g ? r > b ? r : b : g > b ? g : b, lo = r < g ? r < b ? r : b : g < b ? g : b;
+    if (hi < 0.02f) return c;
+    auto step = [](float from, float to, float v) { v = (v - from) / (to - from); v = v < 0 ? 0 : v > 1 ? 1 : v; return v * v * (3 - 2 * v); };
+    const float s = (hi - lo) / hi;
+    float share = 0, full = 1;
+    int to = -1;
+    if (cloth >= 0) {
+        const float red = r == hi ? step(0.55f, 0.72f, s) * (1 - step(0.12f, 0.24f, (g - b) / hi)) : 0;
+        const float green = step(0.35f, 0.55f, s) * step(0.04f, 0.14f, (g - (r > b ? r : b)) / hi);
+        share = red > green ? red : green, to = cloth, full = red > green ? 0.95f : 0.80f;
+    }
+    if (legs >= 0) {
+        const float blue = step(0.35f, 0.55f, s) * step(0.05f, 0.16f, (b - (r > g ? r : g)) / hi);
+        if (blue > share) share = blue, to = legs, full = 0.90f;
+    }
+    if (share <= 0) return c;
+    const float k = s / 0.85f > 1 ? 1 : s / 0.85f, light = hi / full > 1.25f ? 1.25f : hi / full, old[3] = {r, g, b};
+    u32 out = 0;
+    for (int i = 0; i < 3; i++) {
+        float w = (float) (to >> (16 - i * 8) & 255) / 255;
+        w = light * (1 + (( w < 0.05f ? 0.05f : w) - 1) * k);
+        w = old[i] + ((w > 1 ? 1 : w) - old[i]) * share;
+        out |= (u32) (w * 63 + 0.5f) << (i * 8);
+    }
+    return out | (c & 0xff000000);
+}
+
 void decode(Texture &t) {
     const int fmt = t.tex >> 26 & 7, n = t.w * t.h;
+    t.turn = hw_cloth_turn;
     const u32 addr = (t.tex & 0xffff) << 3;
     if (fmt == 5) {
         decode_compressed(t);
@@ -370,6 +405,7 @@ void decode(Texture &t) {
             const u16 c = pal16(base + i * 2);
             lut[i] = (suit ? suit_cloth(pal16(base - back + i * 2), c, suit) : rgb6(c)) | alpha;
         }
+        if (t.pal >> 16 & (HW_BODY | HW_HEAD)) for (u32 i = 0; i < PAL_ENTRIES[fmt]; i++) lut[i] = own_cloth(lut[i], t.pal >> 16);
         if (alpha && (t.tex & 0x20000000)) lut[0] &= 0xffffff;  // colour 0 is transparent (wire frames still show it)
         if (fmt == 1)
             for (u32 i = 256; i-- > 0;) lut[i] = (lut[i & 31] & 0xffffff) | ((i >> 3 & 0x1c) + (i >> 6)) << 24;
@@ -459,7 +495,7 @@ const Texture *find_texture(u32 tex, u32 pal) {
         g_tex_count++;
         t->next = *slot;
         *slot = t;
-    } else if (!texture_stale(*t)) {
+    } else if (!texture_stale(*t) && (!(t->pal >> 16 & (HW_BODY | HW_HEAD)) || t->turn == hw_cloth_turn)) {
         t->used = g_render_no;
         return t;
     }

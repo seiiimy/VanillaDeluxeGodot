@@ -211,6 +211,13 @@ int net_command(const char *line) {
 }
 static int command(const char *line) {
     if (!strncmp(line, "visit ", 6)) return visit_net_command(line + 6);     // open games, visit_net.h
+    if (!strncmp(line, "dress ", 6)) {      // nothing of the network: the clothes of both brothers in the player's own colours (hw_cloth)
+        int c[6] = {-1, -1, -1, -1, -1, -1};
+        sscanf(line + 6, "%d %d %d %d %d %d", c, c + 1, c + 2, c + 3, c + 4, c + 5);
+        for (int i = 0; i < 6; i++) hw_cloth[i / 3][i % 3] = c[i] < 0 ? -1 : c[i] & 0xffffff;
+        hw_cloth_turn++;
+        return 0;
+    }
     std::string all(line), word = all.substr(0, all.find(' ')), rest = all.size() > word.size() ? all.substr(word.size() + 1) : "";
     // A name lookup may take seconds: in the background, the display waits for this command
     if (word == "stun") {

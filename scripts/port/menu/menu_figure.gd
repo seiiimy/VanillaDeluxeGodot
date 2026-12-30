@@ -62,7 +62,9 @@ static func make(who: int, look := 0) -> MenuFigure:
 		f._size = f._body.size / HEAD
 		f._head.hide_part("mat_player_hat", false)
 		f._head.hide_part("mat_player_hair", true)
-	for part: LivePose in [f._body, f._head]: f.add_child(part)
+	for part: LivePose in [f._body, f._head]:
+		f.add_child(part)
+		OwnColours.put_on(part, who if look == 0 else -1, part == f._head)
 	f.show_at(0.0)
 	return f
 

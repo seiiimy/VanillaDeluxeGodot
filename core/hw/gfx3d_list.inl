@@ -125,7 +125,7 @@ void track_model(Track &l) {
     m.object = s.object;
     m.kind = s.object_kind;
     m.part = (u16) part;
-    m.paint = (u8) hw_paint;
+    m.paint = (u8) (hw_paint & ~HW_DRESS);
     m.cam = track_camera(l);
     m.base = g_track.pos;
     m.info.file = m.info.index = -1;
@@ -484,6 +484,7 @@ void finish_texture(Texture &t) {
         for (u32 i = 0; i < PAL_ENTRIES[fmt]; i++) pal = hash_step(pal, pal16(pal_base(t) + i * 2));
     }
     if (t.pal >> 16) pal = hash_step(pal, t.pal >> 16);  // hw_paint
+    if (t.pal >> 16 & (HW_BODY | HW_HEAD)) pal = hash_step(pal, (u32) t.turn);  // clothes in other colours are another picture
     if (!fmt) shape = pal = hash_step(pal, t.pal & 0x1fff);  // solid_texture
     t.shape = shape;
     t.palette = PAL_ENTRIES[fmt] || fmt == 5 || !fmt ? pal : 0;

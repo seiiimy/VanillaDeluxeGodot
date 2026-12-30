@@ -58,7 +58,7 @@ func _ready() -> void:
 	for t in [_texts, _settings, _rom_icon, _rom_files, _rom_versions, _chinese, _spanish, _fixed_pictures, _wide_both, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen, _new_version]:
 		part = t.get_method()
 		t.call()
-	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _online_who, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _four_players, _hud_together, _hybrid_portraits, _hybrid_fonts, _hybrid_counters, _hybrid_reserves, _hybrid_objects, _hybrid_render_resolution, _hybrid_course_bar, _consoles, _versus_here, _microphone, _styles_flow, _own_cameras, _stop_menu, _one_menu, _states, _pause_shapes, _quick_flow, _join_flow, _updater, _own_toads]:
+	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _online_who, _clothes, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _four_players, _hud_together, _hybrid_portraits, _hybrid_fonts, _hybrid_counters, _hybrid_reserves, _hybrid_objects, _hybrid_render_resolution, _hybrid_course_bar, _consoles, _versus_here, _microphone, _styles_flow, _own_cameras, _stop_menu, _one_menu, _states, _pause_shapes, _quick_flow, _join_flow, _updater, _own_toads]:
 		part = t.get_method()
 		if OS.get_environment("VD_ONLY") == "" or part in OS.get_environment("VD_ONLY").split(",") or OS.get_environment("VD_ONLY").begins_with("-") and not part in OS.get_environment("VD_ONLY").trim_prefix("-").split(","):
 			await t.call()
@@ -3481,6 +3481,48 @@ func _online_who() -> void:
 	ok(not f.ways.has("pick") and not o.seated()[0].has("figure"), "Mario vs. Luigi has its own figures")
 	UiSettings.put("crew", 0)
 	f.leave()
+
+
+## Options, Game, Clothes: six colours, the figures beside them, and nothing but cloth changes.
+func _clothes() -> void:
+	await _make(Vector2i(1920, 1080))
+	for l: Array in OwnColours.KEYS:
+		for k: String in l: UiSettings.put(k, 0)
+	eq(OwnColours.line(), "dress -1 -1 -1 -1 -1 -1", "nothing chosen: the game hears that")
+	var a: Color = OwnColours.PALETTE[9]
+	var b: Color = OwnColours.PALETTE[5]
+	for c: Array in [[Color8(248, 24, 24), "his cap"], [Color8(150, 12, 14), "a fold of it"], [Color8(40, 170, 60), "Luigi's cap"]]:
+		var out := OwnColours.dye(c[0], a, b)
+		ok(out.b > out.r and out.b > out.g, "%s becomes purple" % c[1])
+	for c: Array in [[Color8(248, 184, 136), "skin"], [Color8(104, 56, 24), "hair"], [Color8(120, 64, 24), "shoes"], [Color8(250, 250, 250), "gloves"], [Color8(16, 16, 16), "his moustache"], [Color8(248, 208, 40), "a button"]]:
+		var out := OwnColours.dye(c[0], a, b)
+		ok(absf(out.r - c[0].r) + absf(out.g - c[0].g) + absf(out.b - c[0].b) < 0.06, "%s stays" % c[1])
+	var legs := OwnColours.dye(Color8(32, 72, 216), a, b)
+	ok(legs.g > legs.b and legs.g > legs.r, "the overalls become green")
+	ok(OwnColours.dye(Color8(248, 24, 24), a, b).get_luminance() > OwnColours.dye(Color8(150, 12, 14), a, b).get_luminance() + 0.05, "folds stay darker")
+	app.show_only(MainMenu.options())
+	var m := app.top() as MainMenu
+	m._go(MainMenu.S.CLOTHES, 0)
+	await frames(2)
+	for v in [Vector2i(1280, 720), Vector2i(1024, 768), Vector2i(3440, 1440)]:
+		port.size = v
+		await frames(1)
+		m.now += 9.0
+		_check_screen(m, "clothes %s" % v)
+	port.size = Vector2i(1920, 1080)
+	await frames(1)
+	m.nav(&"right")
+	eq([UiSettings.num("cl_m_cap"), OwnColours.any(0), OwnColours.any(1)], [1, true, false], "right: the next colour")
+	m.nav(&"left"); m.nav(&"left")
+	eq(UiSettings.num("cl_m_cap"), OwnColours.PALETTE.size() - 1, "left of the first one is the last one")
+	for i in 5: m.nav(&"down")
+	m.nav(&"right")
+	eq(UiSettings.num("cl_l_legs"), 1, "the last row: Luigi's overalls")
+	eq(OwnColours.line().split(" ").size(), 7, "six numbers for the game")
+	m.nav(&"alt")
+	ok(not OwnColours.any(0) and not OwnColours.any(1), "reset: as they always were")
+	m.nav(&"back")
+	ok(m.state == MainMenu.S.OPTIONS and m._rows_of(3)[m.row].id == "clothes", "back is the row it was opened from")
 
 
 func _online_seats() -> void:

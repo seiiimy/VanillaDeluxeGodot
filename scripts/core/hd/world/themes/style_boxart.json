@@ -1,0 +1,57 @@
+{
+	"title": "Box Art: smooth and glossy, bright and clear, like the pictures printed on the box of the game",
+	"from": "clean",
+	"ground": {
+		"grass": {"blades": 0, "drop": 11.5, "lobe": 13.5, "puff": 5.4, "thick": 3.4},
+		"materials": {
+			"earth": {"grain": 0.0, "grain_colour": 0.0, "wander": 0.12, "relief": 0.7, "rough": 0.42, "gloss": 0.55, "light": "#ffd75a", "band": "#ff8a3a"},
+			"grass": {"top": "#9ef032", "mid": "#2fbf1c", "low": "#05661c", "strands": 0.0, "rough": 0.2, "gloss": 0.75, "groove": 1.0, "vary": 0.0, "edge": 0.5, "shine": 0.28}
+		}
+	},
+	"plants": {
+		"leaf": {"size": 9.5, "density": 0.05, "wide": 1.2, "messy": 0.15, "lift": 0.4},
+		"materials": {
+			"leaf": {"light": "#b4f04a", "mid": "#3cb82c", "dark": "#0d6b2a", "rough": 0.4, "gloss": 0.4, "body_light": 0.75},
+			"wood": {"rough": 0.45, "grain": 0.08, "blotch": 0.03}
+		}
+	},
+	"blocks": {
+		"blocks": {"round": 1.5, "frame": 1.5, "brick_gap": 0.7, "brick_round": 0.9},
+		"colours": {
+			"brick": "#b4552c", "mortar": "#4a2018", "gold": "#ffb90a", "gold_dark": "#d89a10", "mark": "#ffffff", "mark_side": "#b88a18",
+			"used": "#9c5430", "used_dark": "#6e3218", "coin": "#ffc81a", "coin_mark": "#d89008", "pipe": "#35ad47", "pipe_dark": "#0b5a26",
+			"block": "#d8a860", "block_dark": "#9c6e34"
+		},
+		"materials": {
+			"brick": {"rough": 0.36, "gloss": 0.5, "grain": 0.0, "blotch": 0.03, "coat": 0.35, "fill": 0.16},
+			"block": {"rough": 0.36, "grain": 0.0, "blotch": 0.03, "coat": 0.35},
+			"used": {"rough": 0.36, "coat": 0.35},
+			"gold": {"rough": 0.32, "gloss": 0.55, "coat": 0.4, "mirror": 0.3, "blotch": 0.0, "fill": 0.2},
+			"coin": {"rough": 0.18, "gloss": 0.95, "mirror": 1.9, "mirror_tint": 0.85, "mirror_sky": "#fffbe0", "mirror_ground": "#b46a00", "glow": 0.2},
+			"pipe": {"rough": 0.3, "gloss": 0.6, "coat": 0.35, "coat_rough": 0.18, "mirror": 0.85, "mirror_tint": 0.5, "blotch": 0.0, "edge_dark": 0.75}
+		}
+	},
+	"hills": {
+		"colours": {"far_leaf_core": "#2a9a4a"},
+		"materials": {
+			"far_leaf": {"light": "#9aea5c", "mid": "#38b850", "dark": "#127a44", "rough": 0.5, "haze": 0.05},
+			"hill": {"light": "#b4ee5a", "dark": "#46b83a", "haze": 0.04},
+			"dome_gold": {"grain": 0.0, "colour": "#ffce20", "colour_low": "#ffb70a", "band": "#ee8a08", "haze": 0.02, "shade": 0.3},
+			"dome_sand": {"grain": 0.0, "colour": "#ffd544", "colour_low": "#ffbe20", "band": "#f29416", "haze": 0.1, "shade": 0.25},
+			"dome_peach": {"grain": 0.0, "colour": "#ffdc6e", "colour_low": "#ffc846", "band": "#f5a236", "haze": 0.18, "shade": 0.22},
+			"dome_teal": {"grain": 0.0, "haze": 0.5, "shade": 0.3},
+			"dome_cream": {"grain": 0.0, "haze": 0.5, "shade": 0.3},
+			"dome_pink": {"grain": 0.0, "haze": 0.5, "shade": 0.3},
+			"dome_blue": {"grain": 0.0, "haze": 0.5, "shade": 0.3}
+		}
+	},
+	"sky": {
+		"haze": "#b8ecff",
+		"light": {"sun": "#fffaf0", "sun_power": 1.6, "sky": "#cfe6ff", "sky_power": 0.42, "height": -48, "side": -34, "blur": 0.09},
+		"materials": {
+			"sky": {"high": "#00a2ff", "middle": "#46c6ff", "horizon": "#d2f5ff", "sun_power": 0.0, "veil": 0.0},
+			"cloud": {"fluff": 0.0, "soft": 0.02, "balls": 8, "plain": 1.0, "light": "#ffffff", "shade": "#a8e4fb"},
+			"finish": {"contrast": 1.06, "saturation": 1.1}
+		}
+	}
+}

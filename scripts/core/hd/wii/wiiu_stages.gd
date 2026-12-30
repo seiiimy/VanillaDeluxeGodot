@@ -5,6 +5,10 @@ extends RefCounted
 ##
 ## The light maps of the game are made while it runs and are not in the files: LIGHT stands in for them.
 
+## The clothes of the brothers, with every suit: in the player's own colours, see OwnColours. His face, eyes and hair are no clothes.
+static func is_cloth(material: String) -> bool:
+	return material == "mat_P" or material.begins_with("mat_player") and not ["eye", "face", "hair"].any(func(w: String) -> bool: return material.contains(w))
+
 const HEAD := "shader_type spatial;\nrender_mode unshaded, shadows_disabled, fog_disabled, %s, %s;\n#include \"res://scripts/core/hd/wii/shaders/hd_char.gdshaderinc\"\n"
 const LIGHT := "vec4(vec3(mix(0.62, 1.0, smoothstep(-0.6, 0.7, world_up))), 1.0)"
 ## The second map only adds light. Its size was measured against the running game: about the same over near and far ground.
@@ -194,7 +198,7 @@ static func figure(m: Dictionary) -> Dictionary:
 			var wrap: Array = m.textures[slot].wrap
 			body += "\ttex = hd_tex(%s, %s, ivec2(%d, %d));\n" % [called, _place(o, p, at, own), wrap[0], wrap[1]]
 			if slot == main:
-				body += "\tseen = tex;\n\ttex.rgb *= hd_tint.rgb;\n"
+				body += "\tseen = tex;\n" + ("\ttex.rgb = hd_dress(tex.rgb);\n" if is_cloth(String(m.name)) else "") + "\ttex.rgb *= hd_tint.rgb;\n"
 		var swap: String = o.get("swap_table" + str(o.get("stage%d_tex_map_swap" % n, "0")), "rgba")
 		if swap != "rgba" and swap.length() == 4: body += "\ttex = tex.%s;\n" % swap
 		body += "\tkc = %s; ka = %s;\n" % [_konst(o.get("stage_color%d_konst" % n, "konst_8_8.rgb"), p, true, own), _konst(o.get("stage_alpha%d_konst" % n, "konst_8_8.a"), p, false, own)]
@@ -214,6 +218,7 @@ static func figure(m: Dictionary) -> Dictionary:
 	if m.cutout: body += "\tif (%s < %f) discard;\n" % [alpha, m.alpha_ref]
 	code += "void fragment() {\n" + body
 	if not body.contains("tex.rgb *= hd_tint.rgb"): code += "\tprev.rgb *= hd_tint.rgb;\n"      # its colour does not come from a picture: a coin
+	if String(m.name) == "mat_player_hat": code += "\tif (hd_legs.a < 0.5) prev.rgb = hd_dress(prev.rgb);\n"      # the cap of the acorn suit is red by a fixed colour, not by its picture
 	code += "\tprev.rgb = hd_star_paint(mix(prev.rgb, hd_flash.rgb, hd_flash.a), NORMAL);\n"
 	# This is the finished colour. Rays put their own light on it: there it is a surface as bright as those of the other figures.
 	code += "\tALBEDO = vec3(0.0); ROUGHNESS = 1.0; SPECULAR = 0.0;\n\tEMISSION = hd_linear(prev.rgb) * mix(1.0, 0.5, hd_rays);\n"

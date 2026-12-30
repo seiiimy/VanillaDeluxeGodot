@@ -25,6 +25,7 @@ const DEFAULTS := {
 	"wall": 0,          # beside the picture: 0 the wallpaper bought in the game, 1 black, 2 scenery
 	"touch": 0,         # 0 large bottom screen, but stacked where something goes from one to the other, 1 same size, 2 stacked, 3 large bottom screen
 	"boot": 0,          # 0 title screen, 1 straight into the last file
+	"cl_m_cap": 0, "cl_m_shirt": 0, "cl_m_legs": 0, "cl_l_cap": 0, "cl_l_shirt": 0, "cl_l_legs": 0,      # clothes of Mario and Luigi, see OwnColours
 	"crew": 0,                # who the first player was the last time: 0 Mario, 1 Luigi, 2 Yellow Toad, 3 Blue Toad
 	"file": 0, "who": 0,      # last file, last choice (0 Mario, 1 Luigi, 2 to 4: so many players, 5: two with a camera each)
 	"hudsize": 1,       # coins, lives and time during a level: 0 small, 1 as large as before, 2 large
@@ -57,7 +58,7 @@ const DEFAULTS := {
 	"more": 0,          # options: 0 only what most players look for, 1 everything
 }
 const TOP := {"window": 2, "size": 4, "monitor": 15, "smooth": 1, "music": 10, "effects": 10, "mute": 1, "confirm": 2, "pics": 4,
-	"pointer": 10, "wall": 2, "touch": 3, "boot": 1, "file": 2, "who": 9, "crew": 3, "mic": 1, "micgain": 10, "hudsize": 2, "hudshow": 2, "split": 1, "look": 5, "look_wanted": 5, "powers": 1, "more": 1, "hinted": 1, "deluxe_told": 1, "wiiu_asked": 99, "menuvol": 10, "newver": 1, "discord": 1, "join": 2, "rivals": 1, "met": 1, "nicked": 1, "nametags": 1, "showfps": 1, "cheat_lives": 1, "cheat_safe": 1, "cheat_time": 1, "cheat_jump": 1, "lang": 3, "styles_of": 9999}
+	"pointer": 10, "wall": 2, "touch": 3, "boot": 1, "file": 2, "who": 9, "crew": 3, "cl_m_cap": 14, "cl_m_shirt": 14, "cl_m_legs": 14, "cl_l_cap": 14, "cl_l_shirt": 14, "cl_l_legs": 14, "mic": 1, "micgain": 10, "hudsize": 2, "hudshow": 2, "split": 1, "look": 5, "look_wanted": 5, "powers": 1, "more": 1, "hinted": 1, "deluxe_told": 1, "wiiu_asked": 99, "menuvol": 10, "newver": 1, "discord": 1, "join": 2, "rivals": 1, "met": 1, "nicked": 1, "nametags": 1, "showfps": 1, "cheat_lives": 1, "cheat_safe": 1, "cheat_time": 1, "cheat_jump": 1, "lang": 3, "styles_of": 9999}
 
 ## Cheats, in the order of their bits in core/deluxe/deluxe.h.
 const CHEATS := ["cheat_lives", "cheat_safe", "cheat_time", "cheat_jump"]

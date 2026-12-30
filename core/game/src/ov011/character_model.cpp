@@ -17,6 +17,7 @@
 #include "fixed_vector_math_3.h"
 #include "linked_list_ops.h"
 #include "coop.h"
+#include "geometry_flush_and_node_opcodes.h"  // PORT
 
 void coop_toad_draw(CharacterModel *model, Vector *scale, u32 paletteRow, BOOL hidden, u32 diffuse, u32 ambient, BOOL shine);
 
@@ -288,6 +289,12 @@ void CharacterModel::Draw(MtxFx43 *matrix, Vector *scale, u32 paletteRow, BOOL d
         coop_toad_draw(this, scale, paletteRow, drawFlag, diffuseColor, ambientColor, drawUntexturedPass);
         return;
     }
+    const s32 plainPaint = hw_paint, bodyPaint = hw_dressed(mCharacterIndex, HW_BODY), headPaint = hw_dressed(mCharacterIndex, HW_HEAD);  // PORT: clothes in the player's own colours
+    const BOOL ownColours = (bodyPaint | headPaint) != 0 && drawUntexturedPass == 0 && paletteRow != 3;
+    if (ownColours) {
+        NNS_G3dGeFlushBuffer();
+        hw_paint = plainPaint | bodyPaint;
+    }
     if (drawUntexturedPass != 0) {
         SetBodyPolygonModeTwo(bodyModel);
         bodyModel->DrawWithScale(scale);
@@ -317,6 +324,10 @@ void CharacterModel::Draw(MtxFx43 *matrix, Vector *scale, u32 paletteRow, BOOL d
         NNS_G3dGeBufferOP_N(19, &texturedSecondStoreSlot, 1);
         RefreshNodeMatrices();
         bodyModel->TryRestoreNodeMatrix(15);
+        if (ownColours) {  // PORT
+            NNS_G3dGeFlushBuffer();
+            hw_paint = plainPaint | headPaint;
+        }
         if (mPartIndex < 2) {
             mPartAnimationObject->mFrame = mPartFrameCounter.mFramePosition;
             NNS_G3dRenderObjAddAnmObj(&partModel->mRenderObject, mPartAnimationObject);
@@ -331,6 +342,10 @@ void CharacterModel::Draw(MtxFx43 *matrix, Vector *scale, u32 paletteRow, BOOL d
         NNS_G3dGeBufferOP_N(20, &capRestoreSlot, 1);
         mCapModel.Draw(drawFlag, GetAnimationFrameIndexFixed(), paletteRow, diffuseColor, ambientColor,
                        drawUntexturedPass);
+    }
+    if (ownColours) {  // PORT
+        NNS_G3dGeFlushBuffer();
+        hw_paint = plainPaint;
     }
     if ((u8) (mDrawFlags & CHARACTER_MODEL_DRAW_FLAG_SHELL) != 0) {
         shellRestoreSlot = 30;

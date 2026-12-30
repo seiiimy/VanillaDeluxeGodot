@@ -75,6 +75,11 @@ extern const int *snd_effect_type;        // where the game keeps its choice: 0 
 // Bits 2 and 3: a suit of the Deluxe mode (ExtraPower), its cloth takes the place of the white one of the fire suit.
 // HW_SOLID: a polygon without a picture has colour number PLTT_BASE of hw_solid (0xRRGGBB), as if its picture were all in that colour.
 enum { HW_SOLID = 64, HW_PICTURE = 128, HW_PICTURES = 32 };
+// HW_BODY, HW_HEAD: the clothes of a brother in the colours that the player of this PC gave them, HW_LUIGI: it is Luigi. Only set while there are any
+// (hw_dressed), so without them every picture stays the very same one. hw_cloth: cap, shirt and overalls of both, 0xRRGGBB, -1 = as always.
+enum { HW_BODY = 16, HW_HEAD = 32, HW_LUIGI = 128, HW_DRESS = HW_BODY | HW_HEAD | HW_LUIGI };
+extern int hw_cloth[2][3], hw_cloth_turn;   // turn: counts up with every change
+int hw_dressed(int who, int part);          // the bits for hw_paint, part: HW_BODY or HW_HEAD. 0 = nothing was chosen
 extern int hw_paint;
 extern const uint32_t *hw_solid;
 // From number HW_PICTURE on it is one of these pictures instead: the sides are powers of two, px 0xRRGGBB.

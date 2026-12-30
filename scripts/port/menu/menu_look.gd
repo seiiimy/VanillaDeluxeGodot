@@ -3,7 +3,7 @@ extends RefCounted
 ## The page Deluxe Look: a whole style, or another style for each of its five parts, with a live view of real scenery.
 ## The styles are the theme files of scripts/core/hd/world/themes. A new file appears here by itself.
 
-const NAMES := {"meadow": "Meadow", "clean": "Clean", "natural": "Natural", "vivid": "Vivid", "golden": "Golden Evening", "mist": "Morning Mist",
+const NAMES := {"meadow": "Meadow", "clean": "Clean", "boxart": "Box Art", "natural": "Natural", "vivid": "Vivid", "golden": "Golden Evening", "mist": "Morning Mist",
 	"forest": "Lush Forest", "H_miniature": "Miniature", "I_clay": "Clay", "J_paper": "Papercraft", "K": "Storybook", "L": "Knitted Wool", "M": "Anime Sky"}
 const BAND := MenuDraw.BAND_T
 const LEFT := 500.0

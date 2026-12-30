@@ -17,6 +17,9 @@ instance uniform vec4 hd_star_low : instance_index(6) = vec4(0.0);   // Super St
 instance uniform vec4 hd_star_mid : instance_index(7) = vec4(0.0);
 instance uniform vec4 hd_star_high : instance_index(8) = vec4(0.0);
 
+instance uniform vec4 hd_cloth : instance_index(11) = vec4(0.0);       // the player's own colour of cap or shirt, a = 1 when he chose one
+instance uniform vec4 hd_legs : instance_index(10) = vec4(0.0);       // and of the overalls
+
 uniform float hd_rough = 0.62;
 uniform float hd_shine = 0.35;
 uniform float hd_metal = 0.0;
@@ -151,6 +154,22 @@ vec4 hd_dots_tex(sampler2D t, vec2 uv, ivec2 mode, float dots) {
 	if (dots < 0.5 || texels >= 1.0) return hd_tex(t, uv, mode);
 	vec2 q = sharp_dots(uv, size, dx, dy);
 	return mix(textureGrad(t, hd_wrap(uv, mode, size), dx, dy), textureLod(t, hd_wrap(q, mode, size), 0.0), clamp((1.0 - texels) * 2.0, 0.0, 1.0));
+}
+
+// Red or green cloth and blue cloth in the player's own colours. Skin, hair and shoes are brown and stay, folds and lights, too. The same rule as
+// own_cloth in core/hw/gfx3d_raster.inl and OwnColours.dye.
+// The light of these figures makes the weaker parts of a colour darker still, yellow became orange: so they are lifted here.
+vec3 hd_dress(vec3 c) {
+	float hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b));
+	if (hi < 0.02 || hd_cloth.a + hd_legs.a < 0.5) return c;
+	float s = (hi - lo) / hi;
+	float red = c.r >= hi ? smoothstep(0.55, 0.72, s) * (1.0 - smoothstep(0.12, 0.24, (c.g - c.b) / hi)) : 0.0;
+	float green = smoothstep(0.35, 0.55, s) * smoothstep(0.04, 0.14, (c.g - max(c.r, c.b)) / hi);
+	float blue = smoothstep(0.35, 0.55, s) * smoothstep(0.05, 0.16, (c.b - max(c.r, c.g)) / hi);
+	float share = max(red, green) * hd_cloth.a, full = red > green ? 0.86 : 0.66;
+	vec3 to = hd_cloth.rgb;
+	if (blue * hd_legs.a > share) { share = blue * hd_legs.a; to = hd_legs.rgb; full = 0.72; }
+	return mix(c, min(min(hi / full, 1.25) * mix(vec3(1.0), pow(max(to, vec3(0.05)), vec3(0.7)), clamp(s / 0.85, 0.0, 1.0)), vec3(1.0)), share);
 }
 
 vec3 hd_linear(vec3 c) {

@@ -10,7 +10,7 @@ extends UiScreen
 const K := preload("res://scripts/port/menu/menu_kit.gd")
 const P := preload("res://scripts/port/menu/menu_paint.gd")
 
-enum S { TITLE, GAME, FILES, PLAYER, ONLINE, OPTIONS, REMAP, SOUND, LOOK, MINI, WITH, WHO }
+enum S { TITLE, GAME, FILES, PLAYER, ONLINE, OPTIONS, REMAP, SOUND, LOOK, MINI, WITH, WHO, CLOTHES }
 
 const M := MenuDraw.M
 const BAND := MenuDraw.BAND_T
@@ -57,6 +57,7 @@ var _playing := ""
 # Mario Vs. Luigi
 var online := MenuOnline.new(self)
 var look := MenuLook.new(self)
+var clothes := MenuClothes.new(self)
 # Remap
 var controls_page := MenuControls.new(self)
 var _say_text := ""
@@ -203,6 +204,7 @@ func _fill() -> void:
 		S.MINI: _build_mini()
 		S.WITH: _build_with()
 		S.LOOK: look.fill()
+		S.CLOTHES: clothes.fill()
 		S.OPTIONS: _build_options()
 		S.REMAP: controls_page.fill()
 		S.SOUND: _build_sound()
@@ -510,7 +512,7 @@ func _character(who: int, px: int, cam := 34.0, cam_y := 14.0) -> Dictionary:
 	var look := PlayerLook.of(who)
 	who = who & 1
 	var name: String = ["mario", "luigi"][who]
-	var key := "%s%.1f%s" % [name, cam, "" if look == 0 else "#%d" % look]
+	var key := "%s%.1f%s" % [name, cam, "" if look == 0 else "#%d" % look] + (" " + OwnColours.sign_of(who) if look == 0 and OwnColours.any(who) else "")
 	px = maxi(px, _sizes.get(key, 0))
 	_sizes[key] = px
 	var v: Dictionary = _live.get(key, {})
@@ -532,6 +534,9 @@ func _character(who: int, px: int, cam := 34.0, cam_y := 14.0) -> Dictionary:
 		skel.add_child(att)
 		att.bone_name = "face_1"
 		att.add_child(head.build() if look == 0 else ToadFigure.head(look))
+		if look == 0:
+			OwnColours.paint(att, who, true)
+			OwnColours.paint(skel, who, false)
 		var wait := "wait" if who == 0 else "L_wait"
 		v = {"sv": sv, "skel": skel, "anim": anim, "rests": body.bones.map(func(b): return b.rest), "name": wait,
 			"frames": int(anim.anims[wait].frames) if anim.anims.has(wait) else 1, "key": key}
@@ -548,7 +553,7 @@ func _own_figures() -> bool:
 
 ## Empty while they are still being read: until then the figure of the DS stands there.
 func _figure(who: int, look: int, px: int, cam: float, cam_y: float) -> Dictionary:
-	var key := "own %d %d %.1f" % [who, look, cam]
+	var key := "own %d %d %.1f" % [who, look, cam] + (" " + OwnColours.sign_of(who) if look == 0 and OwnColours.any(who) else "")
 	var v: Dictionary = _live.get(key, {})
 	if v.is_empty():
 		var body := MenuFigure.make(who, look)
@@ -1022,7 +1027,7 @@ func _set_skin(i: int) -> void:
 # --- Options ------------------------------------------------------------------------------------
 
 ## What most players look for. The rest comes with the last row, More Options, and what does not count now is left out until then.
-const FEW := {"video": ["look", "style", "quality", "render", "classic", "layout", "window", "fps"], "audio": ["master", "music", "effects", "menuvol", "mute", "mic"], "game": ["lang", "nick", "join", "cheevo", "wiiu", "wii", "discord"]}
+const FEW := {"video": ["look", "style", "quality", "render", "classic", "layout", "window", "fps"], "audio": ["master", "music", "effects", "menuvol", "mute", "mic"], "game": ["clothes", "lang", "nick", "join", "cheevo", "wiiu", "discord"]}
 
 func _rows_of(c: int) -> Array[Dictionary]:
 	var all := _all_rows(c)
@@ -1124,6 +1129,7 @@ func _all_rows(c: int) -> Array[Dictionary]:
 			add_row.call("late", t.call(["off", "on"]), UiSettings.num("vsync") == 0)
 			add_row.call("adapter", t.call(["on", "off"]))
 		"game":
+			add_row.call("clothes", [UiText.t("opt.open")], true, func(): _go(S.CLOTHES, 0))
 			add_row.call("wall", t.call(["opt.wall.paper", "opt.wall.black", "opt.wall.scene"]))
 			add_row.call("hudsize", t.call(["opt.hudsize.0", "opt.hudsize.1", "opt.hudsize.2"]))
 			add_row.call("hudshow", t.call(["opt.hudshow.0", "opt.hudshow.1", "opt.hudshow.2"]))
@@ -1497,7 +1503,7 @@ func _go(s: int, new_sel := -1) -> void:
 
 
 func _hover(i: int) -> void:
-	if state in [S.OPTIONS, S.REMAP, S.SOUND, S.LOOK]:
+	if state in [S.OPTIONS, S.REMAP, S.SOUND, S.LOOK, S.CLOTHES]:
 		_held = _top_row(_rows_there)
 		if i != row:
 			row = i
@@ -1618,6 +1624,8 @@ func nav(a: StringName, _repeat := false) -> void:
 			online.nav(a)
 		S.LOOK:
 			look.nav(a)
+		S.CLOTHES:
+			clothes.nav(a)
 		S.OPTIONS:
 			var rows := _rows_of(cat)
 			if side:
@@ -1663,6 +1671,10 @@ func back() -> void:
 			UiSettings.save_file()
 			cat = 0
 			_go(S.OPTIONS, 2)
+		S.CLOTHES:
+			UiSettings.save_file()
+			cat = 3
+			_go(S.OPTIONS, maxi(0, _rows_of(3).find_custom(func(r: Dictionary) -> bool: return r.id == "clothes")))
 		S.OPTIONS:
 			if not UiSettings.save_file():
 				app.toast(UiText.t("save.write"))
@@ -1715,7 +1727,7 @@ func mouse_down(px: Vector2) -> void:
 
 func mouse_wheel(d: int) -> void:
 	if state in [S.OPTIONS, S.SOUND] and _rows_there > ROWS: _roll(d)
-	elif state in [S.OPTIONS, S.REMAP, S.SOUND, S.LOOK, S.GAME]:
+	elif state in [S.OPTIONS, S.REMAP, S.SOUND, S.LOOK, S.CLOTHES, S.GAME]:
 		nav(&"down" if d > 0 else &"up")
 
 

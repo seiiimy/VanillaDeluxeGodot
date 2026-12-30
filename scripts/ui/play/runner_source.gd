@@ -183,7 +183,13 @@ func _connect_gate() -> String:
 	player.ahead.begin(gate, CoreOptions.run_ahead())
 	player.left_game.connect(func(): _state = _state.merged({"left": 1}, true))
 	set_cheats(UiSettings.cheats())
+	dress()
 	return ""
+
+
+## The clothes of Mario and Luigi in the player's own colours, at once.
+func dress() -> void:
+	if gate.core and gate.core.has_method(&"net_command"): gate.core.net_command(OwnColours.line())
 
 
 ## Count at once, also in a running level. A game with a friend never has any, and with one of them on nothing is earned any more.

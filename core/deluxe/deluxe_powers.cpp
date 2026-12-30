@@ -11,6 +11,8 @@
 #include "main/common.h"
 #include "main/display_and_geometry_init.h"
 #include "autoload_3/course_and_remembered_game_state.h"
+#include "main/process_lists.h"
+#include "autoload_2/object_lists.h"
 #include "main/sound_ids.h"
 #include "main/sound_requests.h"
 #include "autoload_2/process_kinds.h"
@@ -41,6 +43,10 @@ enum {
     SOUNDS = 8,
     THINGS = 24,
     SLOTS = 4,
+    ICE_STANDS = 0, ICE_HELD, ICE_SLIDES,      // what a block of ice does: nothing, it is in somebody's hands, it was thrown or let go
+    ICE_SPEED = 0x3400,       // thrown: a little faster than a shell that is kicked
+    ICE_FALL = -0x4000,
+    ICE_SAFE = 14,            // so many steps it does not break at the one who threw it
 };
 
 static struct Extra {
@@ -48,7 +54,7 @@ static struct Extra {
     struct { s32 what; u32 step; } sound[SOUNDS];
     s32 next_sound;
     struct { u32 id; s32 power; } item[THINGS];
-    struct { ReactiveObject *thing; u32 id; s32 left; u32 seen; } frozen[THINGS];
+    struct { ReactiveObject *thing; u32 id; s32 left; u32 seen; s32 how, slot, dir, speed, fall, since; } frozen[THINGS];
     s32 next_item;
     u32 steps;
 } s;
@@ -226,6 +232,7 @@ int deluxe_freeze(void *thing) {
     s.frozen[place].id = o->mId;
     s.frozen[place].left = FROZEN_STEPS;
     s.frozen[place].seen = s.steps;
+    s.frozen[place].how = ICE_STANDS;
     o->mCollider.mDisabledBits |= COLLIDER_DISABLED_ACTIONS_BLOCKED;
     if (!sound(SOUND_FREEZE, o->mOwnerSlot, EXTRA_ICE)) StartSoundId(SE_PLY_ICE_SLIP, &o->mPos);
     return 1;
@@ -236,13 +243,91 @@ static void free_thing(s32 i) {
     s.frozen[i].left = 0;
 }
 
-// Called before the thing would move. Whoever touches it breaks it: it goes down as from a ball.
+// The ice breaks, and what is in it goes down as from a ball.
+static void break_ice(s32 i, int slot, BOOL to_right) {
+    ReactiveObject *o = s.frozen[i].thing;
+    free_thing(i);
+    o->mContactSide = to_right;
+    o->SetOwnerSlot(slot);
+    o->mThrowRequestBits &= ~(1 | REACTIVE_THROW_REQUEST_SLIDE_AFTER);
+    if (!sound(SOUND_ICE_BREAKS, slot, EXTRA_ICE)) StartSoundId(SE_OBJ_BLOCK_BREAK, &o->mPos);
+    o->ReactToProjectile();
+}
+
+// A block that slides takes everything with it that a ball can beat. TRUE = it hit something and is broken, too
+static BOOL hits_others(s32 i) {
+    ReactiveObject *o = s.frozen[i].thing;
+    const Collider &c = o->mCollider;
+    for (ObjectLink *link = gExecuteList.mUnk_00; link != NULL; link = link->mNextLink) {
+        ReactiveObject *other = (ReactiveObject *) link->mOwner;
+        if (link->mOwner->mCategory != 2 || other == o || !can_freeze(other->mKindNumber) || other->mDefeated) continue;
+        const Collider &d = other->mCollider;
+        const s32 dx = other->mPos.x + d.mParams.mOffsetX - (o->mPos.x + c.mParams.mOffsetX), dy = other->mPos.y + d.mParams.mOffsetY - (o->mPos.y + c.mParams.mOffsetY);
+        const s32 wide = c.mParams.mHalfWidth + d.mParams.mHalfWidth + 2 * PIXEL, high = c.mParams.mHalfHeight + d.mParams.mHalfHeight;
+        if (dx < -wide || dx > wide || dy < -high || dy > high) continue;
+        const int slot = s.frozen[i].slot;
+        for (s32 k = 0; k < THINGS; k++) if (s.frozen[k].left != 0 && s.frozen[k].id == other->mId) free_thing(k);
+        other->mContactSide = s.frozen[i].dir > 0;
+        other->SetOwnerSlot(slot);
+        other->ReactToProjectile();
+        return TRUE;
+    }
+    return FALSE;
+}
+
+// In the hands it goes along with them, where the game has its shells. Let go it falls and stands, thrown it slides over the ground until it meets a
+// wall or an enemy. 1 = done for this step
+static int carried(s32 i) {
+    auto &f = s.frozen[i];
+    ReactiveObject *o = f.thing;
+    if (f.how == ICE_HELD) {
+        SlotPlayer *p = GetObjectBySlot(f.slot);
+        if (p != NULL && p->mLinkedObject == o) {
+            s32 depth = 0x4000, up = -0x2000;
+            if (p->mPower == 0) depth += 0x1000;
+            if (p->mPower <= 1 && p->IsDownKeyDownWrapper()) up += p->mPower == 0 ? 0x2000 : 0x1000;
+            o->mOwnerSlot = f.slot;
+            o->PlaceAtCarrier(depth, up, 0);
+            o->mPos.z = p->mPos.z;
+            return 1;
+        }
+        const BOOL thrown = (o->mThrowRequestBits & REACTIVE_THROW_REQUEST_SLIDE_AFTER) != 0;
+        o->mThrowRequestBits &= ~(1 | REACTIVE_THROW_REQUEST_SLIDE_AFTER);
+        o->mFacing = p != NULL ? p->mFacing : o->mFacing;
+        f.how = ICE_SLIDES, f.dir = o->mFacing == FACING_RIGHT ? 1 : -1, f.since = s.steps;
+        f.speed = thrown ? ICE_SPEED : 0, f.fall = 0;
+        o->mVelocity.x = o->mVelocity.y = o->mVelocity.z = 0;
+        if (o->RefreshSideContactAndIsCenterSolid()) {      // against a wall there is no room for it
+            break_ice(i, f.slot, f.dir > 0);
+            return 1;
+        }
+    }
+    if (f.how != ICE_SLIDES) return 0;
+    f.fall = f.fall - 0x300 < ICE_FALL ? ICE_FALL : f.fall - 0x300;
+    o->mVelocity.x = f.dir * f.speed, o->mVelocity.y = f.fall;
+    o->mPos.x += o->mVelocity.x, o->mPos.y += o->mVelocity.y;
+    o->RefreshSurfaceVelocity();
+    o->mMainTileContact.RefreshContactFlags(o->mMainTileContact.mContactFlags);
+    o->RefreshSideContactsByMove();
+    const u32 contact = o->mMainTileContact.mContactFlags;
+    if ((contact & TILE_CONTACT_TOP_MASK) != 0) f.fall = 0;
+    if (f.speed != 0 && ((contact & (TILE_CONTACT_SIDE_RIGHT_MASK << (f.dir > 0 ? FACING_RIGHT : FACING_LEFT))) != 0 || hits_others(i))) {
+        break_ice(i, f.slot, f.dir > 0);
+        return 1;
+    }
+    if (f.speed == 0 && (contact & TILE_CONTACT_TOP_MASK) != 0) f.how = ICE_STANDS, o->mVelocity.y = 0;
+    o->RequestEndIfOutOfBounds(0);
+    return 0;
+}
+
+// Called before the thing would move. Whoever touches it breaks it, or picks it up when he holds the button for running.
 int deluxe_frozen(void *thing) {
     if (!deluxe_on) return 0;
     ReactiveObject *o = (ReactiveObject *) thing;
     for (s32 i = 0; i < THINGS; i++) {
         if (s.frozen[i].left == 0 || s.frozen[i].id != o->mId) continue;
         s.frozen[i].seen = s.steps;
+        if (carried(i)) return 1;
         const Collider &c = o->mCollider;
         for (s32 slot = 0; slot < players_now(); slot++) {
             SlotPlayer *p = GetObjectBySlot(slot);
@@ -250,12 +335,14 @@ int deluxe_frozen(void *thing) {
             const s32 dx = p->mPos.x - (o->mPos.x + c.mParams.mOffsetX), dy = p->mPos.y + 12 * PIXEL - (o->mPos.y + c.mParams.mOffsetY);
             const s32 wide = c.mParams.mHalfWidth + 9 * PIXEL, high = c.mParams.mHalfHeight + 14 * PIXEL;
             if (dx < -wide || dx > wide || dy < -high || dy > high) continue;
-            free_thing(i);
-            o->mContactSide = dx > 0;
-            o->SetOwnerSlot(slot);
+            if (s.frozen[i].how == ICE_SLIDES && slot == s.frozen[i].slot && (s32) s.steps - s.frozen[i].since < ICE_SAFE) continue;
+            if (s.frozen[i].how == ICE_STANDS && dy <= c.mParams.mHalfHeight && p->TryCarryObject(o)) {
+                s.frozen[i].how = ICE_HELD, s.frozen[i].slot = slot;
+                o->SetOwnerSlot(slot);
+                return 1;
+            }
             if (dy > c.mParams.mHalfHeight && p->mVelocity.y < 0) p->mVelocity.y = 0x3000;  // a small hop off the ice
-            if (!sound(SOUND_ICE_BREAKS, slot, EXTRA_ICE)) StartSoundId(SE_OBJ_BLOCK_BREAK, &o->mPos);  // the ice breaks
-            o->ReactToProjectile();
+            break_ice(i, slot, dx > 0);
             return 0;
         }
         if (--s.frozen[i].left == 0) {

@@ -11,6 +11,7 @@ uniform float soft = 0.12;    // soft edge
 uniform float flat_base = 0.75;
 uniform int balls : hint_range(4, 24) = 16;
 uniform float drift = 0.0;
+uniform float plain = 0.0;    // 1 = two smooth flat ovals, as printed on the box
 varying vec4 info;
 varying vec2 size;
 
@@ -22,6 +23,16 @@ void vertex() {
 }
 
 void fragment() {
+	if (plain > 0.5) {
+		float wide = size.x / size.y, side = rnd(3.0) < 0.5 ? -1.0 : 1.0;
+		vec2 at = vec2((UV.x - 0.5) * wide, 0.5 - UV.y) * 2.0;
+		vec2 one = (at - vec2(-side * wide * 0.12, 0.16)) / vec2(wide * 0.80, 0.66), two = (at - vec2(side * wide * 0.46, -0.36)) / vec2(wide * 0.50, 0.40);
+		float a1 = 1.0 - length(one), a2 = 1.0 - length(two), e1 = fwidth(a1) + 0.004, e2 = fwidth(a2) + 0.004;
+		float in1 = smoothstep(0.0, e1, a1), in2 = smoothstep(0.0, e2, a2);
+		vec3 first = mix(shade.rgb, light.rgb, smoothstep(-0.9, 0.7, -one.y)), second = mix(shade.rgb, light.rgb, smoothstep(-0.9, 0.5, -two.y));
+		ALBEDO = mix(mix(first, second, in2), far.rgb, info.b);
+		ALPHA = max(in1, in2) * info.g;
+	} else {
 	float aspect = size.x / size.y;
 	vec2 p = vec2((UV.x - 0.5) * aspect, 0.5 - UV.y) * 2.0;    // height -1..1
 	float half_w = aspect;
@@ -54,4 +65,5 @@ void fragment() {
 	vec3 c = mix(shade.rgb, light.rgb, smoothstep(0.12, 0.85, l));
 	ALBEDO = mix(c, far.rgb, info.b);
 	ALPHA = a * info.g;
+	}
 }

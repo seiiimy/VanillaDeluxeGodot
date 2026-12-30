@@ -116,6 +116,7 @@ const TABLE := {
 	"online.out.friend": "Aún no hay conexión. El router de tu amigo es el difícil. Su juego muestra lo que ayuda. ¿Permite el firewall de Windows Vanilla Deluxe en los dos PC?",
 	"online.out.none": "Aún no hay conexión. ¿Está el juego abierto en los dos PC y permitido en el firewall de Windows? Si es así, uno de los dos puede",
 	"online.out.how": "activar UPnP en el router, abrir allí el puerto UDP %d hacia %s, o usar el internet de un móvil. Después hagan una invitación nueva.",
+	"opt.clothes": "Ropa", "opt.clothes.help": "Los colores de gorra, camisa y overol. Solo en este PC: en línea, cada quien ve los colores que eligió.", "cl.cap": "Gorra", "cl.shirt": "Camisa", "cl.legs": "Overol", "cl.usual": "Normal", "cl.red": "Rojo", "cl.orange": "Naranja", "cl.yellow": "Amarillo", "cl.lime": "Lima", "cl.green": "Verde", "cl.teal": "Turquesa", "cl.sky": "Celeste", "cl.blue": "Azul", "cl.purple": "Morado", "cl.pink": "Rosa", "cl.brown": "Marrón", "cl.white": "Blanco", "cl.grey": "Gris", "cl.black": "Negro",
 	"online.free": "Lugar libre", "online.wait": "Esperando...", "online.you": "Tú", "online.who": "Personaje", "online.start": "¡Empezar!", "online.not_ready": "No está listo", "online.leave": "Salir",
 	"online.leave.sure": "¿Salir de la sala?", "online.came": "¡%s ha llegado!", "online.left": "%s se fue",
 	"online.send": "Envía este código a tu amigo. El juego espera aquí.",

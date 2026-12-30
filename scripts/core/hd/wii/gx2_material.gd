@@ -45,6 +45,7 @@ static func build(m: Dictionary) -> Dictionary:
 			code += "\tc.rgb = mix(c.rgb, c.r * vec3(1.0, 0.45, 0.23), brown * 0.9);\n"
 		# Measured in pictures of the other game: skin a fifth to a third lighter and never yellow, hair a dark brown that is not orange.
 		code += "\tc.rgb = mix(c.rgb, c.r * vec3(1.0, 0.675, 0.51), skin * 0.65);\n\tc.rgb *= 1.0 + skin * 0.22 * (1.0 - smoothstep(0.55, 0.98, c.r));\n"
+	if Stages.is_cloth(String(m.get("name", ""))): code += "\tc.rgb = hd_dress(c.rgb);\n"      # the clothes in the player's own colours
 	if m.get("corner_colors", false): code += "\tc *= in_col;\n"
 	if m.get("cutout", false): code += "\tif (c.a < %s) discard;\n" % str(m.get("alpha_ref", 0.5)).pad_decimals(3)
 	if maps.has("normal"):                # without stored tangents: worked out from the picture position

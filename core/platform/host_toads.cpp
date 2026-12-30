@@ -3,6 +3,13 @@
 #include <stdlib.h>
 #include <wchar.h>
 
+// The clothes in the player's own colours, hw.h. Here for the same reason: going back in time and save states must not bring older ones back
+int hw_cloth[2][3] = {{-1, -1, -1}, {-1, -1, -1}}, hw_cloth_turn;
+extern "C" int hw_dressed(int who, int part) {
+    const int *c = hw_cloth[who & 1];
+    return (part == HW_HEAD ? c[0] >= 0 : c[1] >= 0 || c[2] >= 0) ? part | (who & 1 ? HW_LUIGI : 0) : 0;
+}
+
 namespace {
 enum { FIRST = 8 + TOAD_PICTURES * 3 + TOAD_SHAPES * 3, LARGEST = 1 << 22, MAGIC = 0x31544456 };
 HostToads g_toads;

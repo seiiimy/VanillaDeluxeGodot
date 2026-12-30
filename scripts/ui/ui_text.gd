@@ -117,6 +117,7 @@ const TABLES := {"en": {
 	"online.out.friend": "No connection yet. Your friend's router is the difficult one. Your friend's game shows what helps. Does Windows' firewall allow Vanilla Deluxe on both PCs?",
 	"online.out.none": "No connection yet. Is the game open on both PCs, and allowed in Windows' firewall? If yes, one of you can",
 	"online.out.how": "switch on UPnP in the router, or forward UDP port %d to %s there, or use a phone's hotspot. Then make a new invitation.",
+	"opt.clothes": "Clothes", "opt.clothes.help": "The colours of cap, shirt and overalls. On this PC only: online, everybody sees the colours they chose themselves.", "cl.cap": "Cap", "cl.shirt": "Shirt", "cl.legs": "Overalls", "cl.usual": "Usual", "cl.red": "Red", "cl.orange": "Orange", "cl.yellow": "Yellow", "cl.lime": "Lime", "cl.green": "Green", "cl.teal": "Teal", "cl.sky": "Light Blue", "cl.blue": "Blue", "cl.purple": "Purple", "cl.pink": "Pink", "cl.brown": "Brown", "cl.white": "White", "cl.grey": "Grey", "cl.black": "Black",
 	"online.free": "Free Place", "online.wait": "Waiting...", "online.you": "You", "online.who": "Character", "online.start": "Start!", "online.not_ready": "Not Ready", "online.leave": "Leave",
 	"online.leave.sure": "Leave the room?", "online.came": "%s is here!", "online.left": "%s left",
 	"online.send": "Send this code to your friend. The game waits here.",
