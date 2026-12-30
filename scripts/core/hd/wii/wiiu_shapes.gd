@@ -123,6 +123,9 @@ static func castle() -> ArrayMesh:
 	return _made["castle"]
 
 
+const SINKS := 4.0        # the castle stands in the grass. On it one saw the meadow below its walls and its door (report of 30 Dec)
+const BACK := 16.0        # so far back that its round wall does not come through the grass
+
 ## The end of a level: "fort", "fort_front" (its wall right of the door), "pole_foot", and one tile of the pole ("pole", "pole_ball")
 static func goal(part: String) -> ArrayMesh:
 	if not _made.has(part):
@@ -130,18 +133,20 @@ static func goal(part: String) -> ArrayMesh:
 		match part:
 			"fort", "fort_front":
 				for p: Array in all.get("toride_std", []):
-					if p[7] != SNOW: _take(by, p, Transform3D.IDENTITY, Vector2(DOOR, INF) if part == "fort_front" else Vector2(-INF, INF), 0)
+					if p[7] != SNOW: _take(by, p, Transform3D(Basis(), Vector3(0, -SINKS, -BACK)), Vector2(DOOR, INF) if part == "fort_front" else Vector2(-INF, INF), 0)
+				if part == "fort_front": by = _above(by, 3.0)      # nearer to the camera, it reached down over the grass. The castle stands behind it
 			"pole_foot":
 				for p: Array in all.get("baseA", []): _take(by, p, Transform3D.IDENTITY)
 			"pole": _pole(by, all, 0.0, 16.0, 1.0)
 			"pole_ball": _pole(by, all, 56.0, 80.0, 1.0)
 		_made[part] = _mesh(by)
+		if part == "fort_front": _made[part].set_meta("back", BACK)
 	return _made[part]
 
 
-static func _pole(by: Dictionary, all: Dictionary, from: float, to: float, size: float) -> void:
+static func _pole(by: Dictionary, all: Dictionary, from: float, to: float, size: float, below := 0.0) -> void:
 	for p: Array in all.get("goal_flag", []):
-		if p[0] == "mat_goal_pole": _take(by, p, Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(0, -from * size, 0)), Vector2(0.0, (to - from) * size))
+		if p[0] == "mat_goal_pole": _take(by, p, Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(0, -from * size, 0)), Vector2(-below, (to - from) * size))
 
 
 ## The cloth of the goal pole ("flag", "flag_red"), as the DS model of it lies. Or the flag that goes up on the castle, who = see FLAGS
@@ -149,7 +154,7 @@ static func flag(name: String, who := 0) -> ArrayMesh:
 	var key := name if name != "flag_win" else str(who)
 	if not _made.has("cloth " + key):
 		var all := _read("goal_set"); var by := {}; var win := name == "flag_win"
-		if win: _pole(by, all, 22.0, 80.0, 0.85)
+		if win: _pole(by, all, 22.0, 80.0, 0.85, 15.0)      # below: down behind the battlements. It ended above them, in the air (report of 30 Dec)
 		var turn := Basis(Vector3(0, 0, 0.85), Vector3(0, 0.85, 0), Vector3(-0.85, 0, 0)) if win else Basis.from_scale(Vector3(1.0, 1.25, 1.28))
 		for p: Array in all.get("goal_flag_player" if win else "goal_flag", []):
 			if p[0] == "mat_goal_pole": continue
@@ -195,6 +200,15 @@ static func _take(by: Dictionary, p: Array, at: Transform3D, between := Vector2(
 		for i in range(2, corners.size()):
 			for c: Array in [corners[0], corners[i - 1], corners[i]]:
 				into[1].append(c[0]); into[2].append(c[1]); into[3].append(c[2])
+
+
+# Only what lies above this height.
+static func _above(from: Dictionary, y: float) -> Dictionary:
+	var out := {}
+	for name: String in from:
+		var p: Array = from[name]
+		_take(out, [name, p[0], p[1], p[2], p[3], PackedInt32Array(range(p[1].size())), p[4], null, p[5]], Transform3D.IDENTITY, Vector2(y, INF))
+	return out
 
 
 static func _cut(corners: Array, y: float, side: float, along: int) -> Array:

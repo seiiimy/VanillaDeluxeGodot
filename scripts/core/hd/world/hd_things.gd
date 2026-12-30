@@ -171,7 +171,7 @@ func _thing(thing: Dictionary, at: Vector3, seed: int) -> Node3D:
 		if thing.shape == "fort":
 			var front := _one("fort_front")
 			front.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			for i in front.mesh.get_surface_count(): front.set_surface_override_material(i, nearer(front.mesh.surface_get_material(i), FORT_FRONT))
+			for i in front.mesh.get_surface_count(): front.set_surface_override_material(i, nearer(front.mesh.surface_get_material(i), FORT_FRONT + float(front.mesh.get_meta("back", 0.0))))
 			node.add_child(front)
 	node.position = at
 	return node
