@@ -1216,7 +1216,7 @@ func _house(_group: Dictionary, _box_: Rect2i) -> void:
 			k += 1
 	_box(104, 0, 16, 161, 0, 10, 1.6, beam)
 	_box(0, 72, 122, 16, 1.5, 11, 1.8, beam.lightened(0.07))
-	_box(0, 151, 122, 10, 0.5, 10, 1.4, beam.darkened(0.08))
+	for q in [[0.0, 27.4], [68.6, 53.4]]: _box(q[0], 151, q[1], 10, 0.5, 10, 1.4, beam.darkened(0.08))   # it ends at the door on both sides
 	for q in [[-9.0, 0.0], [44.0, 0.0]]:   # two windows, the left one is cut by the edge
 		var left: float = maxf(q[0], 0.0)
 		_with("pane")
@@ -1225,15 +1225,25 @@ func _house(_group: Dictionary, _box_: Rect2i) -> void:
 		if q[0] >= 0: _box(q[0] - 4, -1, 4.6, 36, 0.8, 8, 1.0, beam.lightened(0.12))
 		_box(q[0] + 23.4, -1, 4.6, 36, 0.8, 8, 1.0, beam.lightened(0.12))
 		_box(maxf(q[0] - 8, 0), 35, q[0] + 32 - maxf(q[0] - 8, 0), 5, 3.5, 12, 1.4, beam.lightened(0.2))
-	# the door
-	_box(24, 128, 48, 5.5, 4, 14, 1.6, beam.lightened(0.24))
-	_box(27, 133, 42, 9, 1.6, 10, 1.2, beam.lightened(0.05))
-	for x in [27.0, 64.5]: _box(x, 141, 5, 51, 2, 11, 1.1, beam.lightened(0.14))
-	for i in 4: _box(32 + i * 8.15, 142, 7.8, 50, -1.5, 5, 0.8, [Color("#4a3a20"), Color("#42341c"), Color("#524124"), Color("#46371e")][i])
-	for y in [146.0, 164.0, 185.0]: _box(32, y, 32.5, 3.2, -0.6, 4, 0.7, Color("#5c4828"))
-	_with("iron")
-	var line := PackedVector2Array()
-	for i in 17: line.append(Vector2(37 + cos(TAU * i / 16.0) * 3.4, -170 + sin(TAU * i / 16.0) * 3.8))
+	# the door: lintel, two strips and a panel under it, posts, then the leaf with three cross beams and two fields of boards
+	_box(24, 128, 48, 4.4, 4, 14, 1.4, beam.lightened(0.24))
+	_box(29.6, 132.6, 36.8, 2.8, 2.6, 11, 0.8, beam.lightened(0.16))
+	_box(28.4, 134, 39.2, 8, 0.6, 9, 0.6, beam.darkened(0.3))
+	_box(30.4, 136, 35.2, 4.6, 1.5, 9, 1.0, beam.lightened(0.08))
+	_box(28.4, 141.4, 39.2, 2.4, 2.4, 11, 0.8, beam.lightened(0.16))
+	for x in [24.4, 68.2]: _box(x, 160, 3.4, 32, 0.8, 10, 0.9, beam.lightened(0.02))
+	for x in [27.6, 64.0]: _box(x, 143, 4.4, 49, 2, 11, 1.1, beam.lightened(0.14))
+	_box(31, 143, 34, 49, -3.4, 4, 0.2, Color("#1e150c"), 1)
+	for y in [143.6, 164.9, 186.4]: _box(32, y, 32, 5.6, -0.6, 4, 0.9, Color("#4c391f"))
+	for y in [149.4, 170.7]:
+		for x in [32.0, 60.0]: _box(x + 0.2, y - 0.4, 3.6, 16.4, -1.0, 4, 0.7, Color("#4c391f"))
+		for i in 4:
+			_box(36.2 + i * 5.95, y, 5.5, 15.6, -2.2, 3, 0.7, [Color("#4a3a20"), Color("#42341c"), Color("#524124"), Color("#46371e")][i])
+	_with("iron")   # the knocker: a bow that hangs from its plate
+	_box(35.6, 165.4, 4.2, 2.6, 0.6, 2, 0.6, Color("#b4cbe2"))
+	var line := PackedVector2Array([Vector2(34.9, -166.6)])
+	for i in 13: line.append(Vector2(37.7 - cos(PI * i / 12.0) * 2.9, -170.2 - sin(PI * i / 12.0) * 2.7))
+	line.append(Vector2(40.5, -166.6))
 	_m.tint = Color("#9ab4d0")
 	_m.add_stroke(line, 1.4, 1.6, 0.6, false)
 	_with("stone")

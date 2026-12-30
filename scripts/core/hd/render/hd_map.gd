@@ -28,6 +28,7 @@ var _plants := {}      # key of a group of trees -> node
 var _shapes: HdShapes
 var _look: HdTheme
 var _low := false
+var block := preload("hd_map_block.gd").new()      # the red ? block that flies about
 var wiiu: Node3D        # the map out of the player's Wii U files (wii/wiiu_map.gd), only in that style
 
 
@@ -255,6 +256,7 @@ func _init() -> void:
 	add_child(_back)
 	add_child(keep)
 	add_child(ends)
+	add_child(block)
 	pieces.hide_blocks = true  # asks _is_block for every piece
 	pieces.before = _look_again
 	camera.near = 40.0
@@ -339,6 +341,7 @@ func step(feed: HdFeed) -> void:
 		_growing.clear()
 		_grown_once = false
 		_back.build(number, _look, _shapes)
+	block.step(feed, _shapes)
 	if wiiu: _step_wiiu(feed)
 	_step_people(feed)
 	pieces.update(feed)
@@ -515,6 +518,7 @@ func show_moment(_feed: HdFeed, t: float) -> void:
 	camera.transform = _place(_last).interpolate_with(_place(_now), t)
 	camera.fov = rad_to_deg(2.0 * atan(1.0 / maxf(lerpf(_last[21], _now[21], t), 0.1)))
 	pieces.show_map(t)
+	block.show_moment(t)
 	if wiiu and wiiu.visible: wiiu.show_moment(_feed, t)
 	elif people: people.show_moment(_feed, t)
 

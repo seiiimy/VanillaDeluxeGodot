@@ -203,6 +203,42 @@ func _seesaw() -> ArrayMesh:
 	return m.build(out, look.material("pole"))
 
 
+## The red frames that turn in the towers: round bars, a cap with a steel ball at every corner, and the screw they turn on in the middle.
+## Their outer edge is the one the game lets people stand on.
+func _frame_square() -> ArrayMesh: return _frame([Vector2(18.9, 18.9), Vector2(-18.9, 18.9), Vector2(-18.9, -18.9), Vector2(18.9, -18.9)], 4.5, 5.3)
+func _frame_rect() -> ArrayMesh: return _frame([Vector2(27.5, 11.7), Vector2(-27.5, 11.7), Vector2(-27.5, -11.7), Vector2(27.5, -11.7)], 4.0, 4.6)
+func _frame_tri() -> ArrayMesh: return _frame([Vector2(0, 20.2), Vector2(-17.5, -10.1), Vector2(17.5, -10.1)], 3.7, 4.5)
+
+
+func _frame(corners: Array, bar: float, cap: float) -> ArrayMesh:
+	var gold := Color("#ffc61c"); var steel := Color("#dfe4f4")
+	var lie := Basis(Vector3.RIGHT, PI / 2)      # what is turned on the lathe looks at the player
+	var red := HdMesh.new(); var yellow := HdMesh.new(); var grey := HdMesh.new()
+	red.tint = Color("#e8170c")
+	yellow.tint = gold
+	for i in corners.size():
+		var a: Vector2 = corners[i]; var b: Vector2 = corners[(i + 1) % corners.size()]
+		var half := a.distance_to(b) / 2 - cap * 0.6
+		red.xf = Transform3D(Basis(Vector3.BACK, (b - a).angle() - PI / 2), Vector3((a.x + b.x) / 2, (a.y + b.y) / 2, 0))
+		red.add_lathe(PackedVector2Array([Vector2(bar, half), Vector2(bar, -half)]), 24)
+		var top := bar + 0.7
+		yellow.xf = Transform3D(lie, Vector3(a.x, a.y, 0))
+		yellow.add_lathe(PackedVector2Array([Vector2(cap * 0.52, top - 0.5), Vector2(cap * 0.66, top), Vector2(cap - 0.7, top - 0.1), Vector2(cap - 0.2, top - 0.5), Vector2(cap, top - 1.1), Vector2(cap, 0.7 - top), Vector2(cap - 0.7, -top), Vector2(0, -top)]), 28)
+		grey.tint = steel
+		grey.xf = Transform3D(Basis.IDENTITY, Vector3(a.x, a.y, top - 0.9))
+		grey.add_blob(Vector3(cap * 0.6, cap * 0.6, 1.9), 18)
+	yellow.xf = Transform3D(lie, Vector3.ZERO)
+	yellow.add_lathe(PackedVector2Array([Vector2(6.4, 3.0), Vector2(7.2, 4.3), Vector2(8.6, 4.7), Vector2(9.8, 4.2), Vector2(10.4, 3.0), Vector2(10.4, -3.0), Vector2(9.6, -4.2), Vector2(0, -4.2)]), 36)
+	grey.tint = steel
+	grey.xf = Transform3D(lie, Vector3.ZERO)
+	grey.add_lathe(PackedVector2Array([Vector2(0, 4.6), Vector2(4.4, 4.2), Vector2(6.2, 3.3), Vector2(6.7, 2.4)]), 32)
+	grey.tint = Color("#2a3040")
+	for turn: float in [0.0, PI / 2]:
+		grey.xf = Transform3D(Basis(Vector3.BACK, turn), Vector3(0, 0, 4.3))
+		grey.add_round_box(Vector3(7.6, 1.7, 0.9), 0.3, 2)
+	return grey.build(yellow.build(red.build(null, look.material("pipe")), look.material("gold")), look.material("pole"))
+
+
 func _square(size: float, r: float) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	var h := size / 2 - r
