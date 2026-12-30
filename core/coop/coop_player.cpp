@@ -511,6 +511,8 @@ static void let_go_on(void) {
 }
 
 // After a player's turn. Shared camera: one who stays outside the picture floats back to the others.
+int coop_touches(int slot) { return sState[slot].touched != 0; }
+
 void coop_after_player(void *player) {
     SlotPlayer *p = (SlotPlayer *) player;
     if (!coop_campaign() || visit_after_player(p)) return;

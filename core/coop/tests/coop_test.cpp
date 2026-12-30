@@ -406,7 +406,7 @@ int main(int argc, char **argv) {
         else if (a == "--objects") objectsAt = atoi(next());
         else if (a == "--find") for (char *w = strtok((char *) next(), ","); w; w = strtok(nullptr, ",")) sFind.push_back(atoi(w));  // every object of these kinds when it appears
         else if (a == "--ds-dump") dumpAt = atoi(next()), dumpPath = next(), ds_heap_wanted = 1;   // the 4 MB of the DS at this step, 0xEE where nothing is known
-        else if (a == "--numbers") numbersAt = atoi(next());
+        else if (a == "--numbers") numbersAt = atoi(next());          // -7: in every step of a level (steady.py)
         else if (a == "--put-speed") hw_place[4] = atoi(next());
         else if (a == "--put-who") hw_place_slot = atoi(next()) - 1;
         else if (a == "--level") for (int k = 0; k < 3; k++) hw_level_override[k] = atoi(next());
@@ -567,12 +567,12 @@ int main(int argc, char **argv) {
             fprintf(cameraLog, "%d %d %d %d %.2f %.2f %.2f %d %d %d\n", step, w->world, w->level, w->area, w->camera.x / 4096.0, w->camera.y / 4096.0, wide_origin(&v, nullptr, nullptr), w->camera.zoom, w->camera.room_left, w->camera.room_right);
         }
         if (logEvery && step % logEvery == 0) printf("step %d %s\n", step, hw_state_json());
-        if (step == numbersAt)
+        if (step == numbersAt || (numbersAt == -7 && state_scene() == 3))
             for (int p = 0; p < session.players; p++) {
                 static const char *const names[] = {"x", "y", "z", "vx", "vy", "vz", "power", "func", "action", "anim", "motion", "flags", "status", "extra", "contact", "safe", "blocked", "left", "top", "wide", "high", "zoom", "rect", "bottom", "override", "topbound", "scroll", "toplimit", "bottomlimit", "center", "catchup", "water", "surface"};
                 int32_t v[33];
                 const int n = coop_player_numbers(p, v);
-                printf("player %d:", p + 1);
+                printf("step %d player %d:", step, p + 1);
                 for (int i = 0; i < n; i++) printf(i > 9 && i < 15 ? " %s %x" : " %s %d", names[i], v[i]);
                 puts("");
             }

@@ -52,14 +52,17 @@ static struct {
     s32 valid;
     u32 frames;  // steps in this part of the level: fewer than before means a new part
 } sCamera;
+static struct { s32 goal, speed, beside, rate, jumped; } sGlide;  // the picture on its way to another middle, see glide
 static s32 sHeld[COOP_MAX_PLAYERS], sHeldAt[COOP_MAX_PLAYERS];  // the edge of the picture has held him for so many steps, the last time in this one
-static struct { s32 want, hold, several; } sZoom = {0x1000, 0, 0};  // how far back the shared picture wants to be. several: more than one plays
+static struct { s32 x, speed, beside, at; } sCounted[COOP_MAX_PLAYERS];  // where the picture counts him, see counted_x
+static struct { s32 want, hold, several, speed; } sZoom = {0x1000, 0, 0, 0};  // how far back the shared picture wants to be. several: more than one plays
 
 void coop_player_reset(void);
 void coop_campaign_reset(void) {  // a new game
     sCamera = {};
-    sZoom = {0x1000, 0, 0};
-    for (s32 i = 0; i < COOP_MAX_PLAYERS; i++) sHeld[i] = sHeldAt[i] = 0;
+    sZoom = {0x1000, 0, 0, 0};
+    sGlide = {};
+    for (s32 i = 0; i < COOP_MAX_PLAYERS; i++) sHeld[i] = sHeldAt[i] = 0, sCounted[i] = {};
     coop_menu_player = 0;
     coop_player_reset();
 }
@@ -302,10 +305,15 @@ static void zoom_for(s32 apart_x, s32 apart_y, const SlotPlayer *one) {
     const s32 high = (s32) ((s64) (apart_y + ZOOM_ABOVE) * 0x1000 / ZOOM_HIGH);
     if (high > want) want = high;
     const s32 most = zoom_most(one);
-    want = clamp(want & ~0x1f, 0x1000, most);
-    if (want >= sZoom.want) sZoom.want = want, sZoom.hold = ZOOM_HOLD;
+    // To the fraction: rounded to 1/128 the size changed in every second step only, by two dots, and the picture trembled while it went back or came nearer
+    want = clamp(want, 0x1000, most);
+    // It starts and ends gently: a quarter of the way in every step, and not much more than in the step before
+    s32 speed = 0;
+    if (want >= sZoom.want) speed = clamp((want - sZoom.want + 3) / 4, 0, (sZoom.speed > 0 ? sZoom.speed : 0) + 8), sZoom.hold = ZOOM_HOLD;
     else if (sZoom.hold > 0 && sZoom.want <= most) sZoom.hold--;
-    else sZoom.want = want > sZoom.want - 0x10 ? want : sZoom.want - 0x10;
+    else speed = clamp((want - sZoom.want - 3) / 4, (sZoom.speed < 0 ? sZoom.speed : 0) - 2, 0);
+    sZoom.speed = clamp(speed, -0x10, 0x40);
+    sZoom.want += sZoom.speed;
 }
 
 int coop_zoom(int slot) { return coop_campaign() && coop_rules.camera == COOP_CAMERA_SHARED && slot == 0 ? sZoom.want : 0x1000; }
@@ -315,12 +323,20 @@ int coop_zoom(int slot) { return coop_campaign() && coop_rules.camera == COOP_CA
 // The same with the fractions, never more than two dots from the game's own result.
 int coop_view_nudge[2];
 
+// Not the game's own zooms: a level opens out of half its size, and alone an open game is the original to the dot
+static BOOL is_exact(int slot) {
+    return slot == 0 && gZoom[slot] > 0x1000 && sZoom.several && coop_campaign() && coop_rules.camera == COOP_CAMERA_SHARED && !coop_rules.alone && gViewScrollMode == 0 &&
+           (gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP) == 0;
+}
+
+// Up and down the game works with the middle of the step before, in whole dots. Farther back that left the picture beside its place: a little in
+// every step, and by 29 dots when it had to go far at once. Here the middle belongs to the step it is used in.
+int coop_height_exact(int slot) { return is_exact(slot) && (gCourseGateFlags & COURSE_START_BANNER_ACTIVE) == 0; }
+
 void coop_view_exact(int slot, int *left, int *top) {
     coop_view_nudge[0] = coop_view_nudge[1] = 0;
     const s32 zoom = gZoom[slot];
-    // Not the game's own zooms: a level opens out of half its size, and alone an open game is the original to the dot
-    if (zoom <= 0x1000 || !sZoom.several || !coop_campaign() || coop_rules.camera != COOP_CAMERA_SHARED || coop_rules.alone || gViewScrollMode != 0) return;
-    if ((gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP) != 0) return;
+    if (!is_exact(slot)) return;
     const s32 wide = (s32) (((s64) zoom * 0x100000) >> 12), high = (s32) (((s64) zoom * 0xc0000) >> 12);
     const s32 ahead = clamp(gTileMapView->mKeyScrollOffset[slot] + gTileMapView->mHorizontalLead[slot] + gTileMapView->mZoneOffset[slot], -0x80000, 0x80000);
     const s32 first = gLeftBoundOverrides[slot] != 0 ? gLeftBoundOverrides[slot] : gSlotLeftBounds[slot], last = gSlotRightBounds[slot] - wide;
@@ -352,6 +368,36 @@ int coop_edges(int slot, s32 x, s32 *edges) {
 }
 
 int coop_holds(int slot) { return sHeldAt[slot] == gElapsedFrames ? sHeld[slot] : 0; }
+
+// Where the picture counts a player. Whom its edge drags against a wall or up a slope goes on unevenly, and the picture would tremble with him, for it looks
+// at the middle: so his way is evened out there while he is held, and while two push each other. Everybody else counts where he is.
+static s32 counted_x(const SlotPlayer *p) {
+    enum { FAR = 4 * PIXEL, AFTER = 8 };
+    auto &c = sCounted[p->mOwnerSlot];
+    const s32 x = p->mPos.x, speed = x - c.x;
+    if (c.at == gElapsedFrames) return x + c.beside;
+    if (c.at != gElapsedFrames - 1 || speed > FAR || speed < -FAR) c.speed = c.beside = 0;
+    else if ((sHeldAt[p->mOwnerSlot] != 0 && gElapsedFrames - sHeldAt[p->mOwnerSlot] < AFTER) || coop_touches(p->mOwnerSlot)) c.speed += (speed - c.speed) / 4, c.beside = (c.beside + c.speed - speed) * 3 / 4;
+    else c.speed = speed, c.beside = c.beside * 3 / 4;
+    c.x = x, c.at = gElapsedFrames;
+    return x + c.beside;
+}
+
+// The middle jumps when somebody comes, goes or is fetched. The picture goes on as it went, and then over there: gently at first, fast in between, gently at the end.
+static s32 glide(s32 goal) {
+    auto &g = sGlide;
+    const s32 speed = goal - g.goal, jump = speed - g.speed;
+    g.jumped = g.jumped == 0 && (jump > 2 * PIXEL || jump < -2 * PIXEL);
+    if (g.jumped) g.beside -= jump;   // for this step it goes on as before
+    else g.speed = speed;
+    g.goal = goal;
+    const s32 left = g.beside < 0 ? -g.beside : g.beside;
+    g.rate = left == 0 ? 0 : g.rate + 0x600;
+    if (g.rate > left / 6 + 0x100) g.rate = left / 6 + 0x100;
+    if (g.rate > 5 * PIXEL) g.rate = 5 * PIXEL;
+    g.beside = left <= g.rate ? 0 : g.beside < 0 ? g.beside + g.rate : g.beside - g.rate;
+    return goal + g.beside;
+}
 
 void coop_view_center(int slot) {
     if (!coop_campaign()) return;
@@ -396,14 +442,15 @@ void coop_view_center(int slot) {
                     if (in[i]->mPos.y > high->mPos.y || (high == low && in[i]->mPos.y == high->mPos.y)) high = in[i];
                 }
                 s32 half = gViewWidth[0] / 2 - EDGE;
-                goal.x = a->mPos.x / 2 + b->mPos.x / 2;
+                for (s32 i = 0; i < n; i++) counted_x(in[i]);
+                goal.x = counted_x(a) / 2 + counted_x(b) / 2;
                 if (coop_rules.alone && b->mPos.x - a->mPos.x > 2 * half) {
                     // Away from the other wins; both or none: to the right, where the levels lead.
                     BOOL left = a->mVelocity.x < 0 && b->mVelocity.x <= 0;
                     goal.x = left ? a->mPos.x + half : b->mPos.x - half;
                 }
                 goal.y = low->mPos.y / 2 + high->mPos.y / 2;
-                zoom_for(b->mPos.x - a->mPos.x, high->mPos.y - low->mPos.y, in[0]);
+                zoom_for(counted_x(b) - counted_x(a), high->mPos.y - low->mPos.y, in[0]);
             } else {
                 zoom_for(0, 0, in[0]);
             }
@@ -412,10 +459,11 @@ void coop_view_center(int slot) {
             if ((u32) gCourseFrames < sCamera.frames || far_x > CAMERA_FAR || far_x < -CAMERA_FAR || far_y > CAMERA_FAR || far_y < -CAMERA_FAR) sCamera.valid = FALSE;
             sCamera.frames = gCourseFrames;
             if (!sCamera.valid) {
-                sCamera.x = goal.x, sCamera.y = goal.y, sCamera.valid = TRUE;
+                sCamera.x = goal.x, sCamera.y = goal.y, sCamera.valid = TRUE, sGlide = {goal.x, 0, 0, 0, 0};
             } else {
                 // No jump when a player joins or leaves. While the goal is near the camera is exactly on it.
-                sCamera.x = clamp(goal.x, sCamera.x - CAMERA_STEP, sCamera.x + CAMERA_STEP);
+                sCamera.x = sZoom.several && !coop_rules.alone ? glide(goal.x) : clamp(goal.x, sCamera.x - CAMERA_STEP, sCamera.x + CAMERA_STEP);
+                if (!sZoom.several || coop_rules.alone) sGlide = {sCamera.x, 0, 0, 0, 0};
                 sCamera.y = clamp(goal.y, sCamera.y - CAMERA_STEP - 0x2000, sCamera.y + CAMERA_STEP + 0x2000);
             }
         }

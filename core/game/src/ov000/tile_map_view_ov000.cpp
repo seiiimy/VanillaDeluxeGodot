@@ -1688,6 +1688,12 @@ s32 TileMapView::ClampVerticalScrollToBounds(ViewTransform *viewTransform, s32 s
     transform = viewTransform;
     gNegativeYBlockedLatch[slotIndex] = 0;
     zoom = gZoom[slotIndex];
+    if (coop_height_exact(slotIndex)) {  // PORT: coop, the picture of all with fractions
+        const s32 below = (gBottomBoundOverrides[slotIndex] != 0 ? gBottomBoundOverrides[slotIndex] : mBottomBound[slotIndex]) - gViewHeight[slotIndex];
+        const s32 above = gSlotTopBounds[slotIndex], shift = gViewHeight[slotIndex] / 2 - 0x60000;
+        if (scroll - shift >= below || below < above) return below + shift;  // higher than its room it stands on the lower limit, the two would take turns
+        return scroll - shift < above ? above + shift : scroll;
+    }
     z = scroll - (transform->mCenterY << 12);
     zoomedScroll = (s32) (((s64) z * zoom + 0x800) >> 12) + (transform->mCenterY << 12);
     bottomLimit = tileMapView->mBottomBound[slotIndex] - gViewHeight[slotIndex];
@@ -1831,6 +1837,7 @@ s32 TileMapView::AdvanceVerticalFollowScroll(ViewTransform *viewTransform, s32 t
     zoomedScroll = MUL_FIXED12_ROUNDED(gVerticalScrolls[slotIndex].mMainScroll - (centerY << 12), gZoom[slotIndex]) +
                    (centerY << 12);
     zoomShift = MUL_FIXED12_ROUNDED(0x60000, gZoom[slotIndex]) - 0x60000;
+    if (coop_height_exact(slotIndex)) zoomedScroll = gVerticalScrolls[slotIndex].mMainScroll - zoomShift;  // PORT: coop
     ApproachFollowOffsets(slotIndex);
     flagBit = gCourseGateFlags & COURSE_START_BANNER_ACTIVE;
     if ((u8) flagBit != 0) {
@@ -1875,7 +1882,7 @@ s32 TileMapView::AdvanceVerticalFollowScroll(ViewTransform *viewTransform, s32 t
         }
     }
     newScroll = newScroll - gVerticalScrollOffsets[slotIndex];
-    if ((gCourseEndFlags & (4 << SLOT_OF_TWO(slotIndex))) != 0) {
+    if ((gCourseEndFlags & (4 << SLOT_OF_TWO(slotIndex))) != 0 && !coop_height_exact(slotIndex)) {
         newScroll &= -0x1000;
     }
     return newScroll;
