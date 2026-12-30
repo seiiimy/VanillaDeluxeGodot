@@ -132,6 +132,22 @@ extern "C" const u8 *rom_extra(u32 number, u32 *size) {
     }
     return NULL;
 }
+// The logo of the title is cut into other pieces in the other versions, and the tables for that are part of their program: number 45 of the list.
+// i: the three words before and after their pictures are exchanged, then the trade mark, the line with the year, what lies on top. NULL: as in the USA.
+struct OamSourceEntry;
+extern "C" OamSourceEntry *rom_logo(u32 i, s32 *x, s32 *y) {
+    u32 size;
+    const u8 *d = rom_extra(45, &size);
+    if (d == NULL || size < 9 * 8 || i >= 9 || ((u32) d & 3) != 0) return NULL;
+    const u32 from = *(const u32 *) (d + i * 8);
+    if (from < 9 * 8 || (from & 3) != 0) return NULL;
+    for (u32 at = from; at <= size - 8; at += 8) {
+        if (*(const u16 *) (d + at + 6) != 0xffff) continue;            // the last piece
+        *x = *(const s16 *) (d + i * 8 + 4), *y = *(const s16 *) (d + i * 8 + 6);
+        return (OamSourceEntry *) (d + from);
+    }
+    return NULL;
+}
 extern "C" BOOL rom_has_extras(void) { return hw_rom_size >= 0x200 && word(0x1f8) == 0x31584456; }
 
 // The Chinese font is far larger than the heaps of the USA version expect: such a font gets a place of its own. NULL: load it as usual.

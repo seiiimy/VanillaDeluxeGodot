@@ -432,6 +432,67 @@ static func _inside(from: NdsRom, list: Dictionary, notes: PackedStringArray) ->
 	_buttons(from, out, notes)
 	_one_picture(from.get_overlay(128), from.overlay_address(128), 3744, 40, out, notes)
 	_one_picture(from.get_overlay(130), from.overlay_address(130), 4096, 41, out, notes)
+	var pieces := logo(from)
+	if pieces.is_empty(): notes.append("the pieces of the title logo were not found")
+	else:
+		out[LOGO] = _logo_row(pieces)
+		notes.append("title logo: " + ", ".join(pieces.map(func(p: Array) -> String: return "%d,%d %s" % [p[0], p[1], (p[2] as PackedByteArray).hex_encode()])))
+	return out
+
+
+const LOGO := 45                         # its number in the list, see core/platform/sys_romdata.cpp
+## The logo of the title is cut into pieces of the size a DS can draw. How is said by tables in the program (part 9), not in a file, and the Japanese logo
+## has other pieces (report of 30 Dec). Nine times [x, y, pieces of 8 bytes]: "New", "SUPER" and "MARIO BROS." each before and after its pictures are
+## exchanged, then the trade mark, the line with the year and what lies on top of the three. x, y: added to the place in UI_O_menu_title_logo_u.bncl.
+## Empty: not found, or not to be trusted.
+static func logo(from: NdsRom) -> Array:
+	var d := from.get_overlay(9); var base := from.overlay_address(9)
+	var to := func(o: int) -> int:       # where the pointer at o leads to in this part, -1 = nowhere
+		var v := d.decode_u32(o) - base
+		return v if v >= 0 and v <= d.size() - 8 and v & 3 == 0 else -1
+	var found := []
+	for o in range(0, d.size() - 72, 4): # six rows: place 2, 2, 1, 1, 0, 0, pointer, 0, x, y, 0
+		if range(6).all(func(k: int) -> bool: return d.decode_u32(o + k * 12) == 2 - k / 2 and to.call(o + k * 12 + 4) >= 0 and d[o + k * 12 + 8] == 0 and d[o + k * 12 + 11] == 0): found.append(o)
+	if found.size() != 1: return []
+	var out := []; var starts := []
+	for k in 6: out.append([d.decode_s8(found[0] + k * 12 + 9), d.decode_s8(found[0] + k * 12 + 10), to.call(found[0] + k * 12 + 4)])
+	for k in 3: starts.append(d.decode_u32(found[0] + k * 24 + 4))
+	var lists := []                      # the list with all pieces begins with those of the three words
+	for o in range(0, d.size() - 24, 4):
+		if range(3).all(func(k: int) -> bool: return d.decode_u32(o + k * 4) == starts[k]) and range(3, 6).all(func(k: int) -> bool: return to.call(o + k * 4) >= 0): lists.append(o)
+	if lists.size() != 1: return []
+	for v in [[4, 1], [3, 0], [5, 3]]: out.append([v[1], 0, to.call(lists[0] + v[0] * 4)])
+	for p: Array in out:
+		var end: int = p[2]
+		while end <= d.size() - 8 and end < p[2] + 64 * 8 and d.decode_u16(end + 6) != 0xffff: end += 8
+		if end > d.size() - 8 or d.decode_u16(end + 6) != 0xffff: return []
+		p[2] = d.slice(p[2], end + 8)
+	return out
+
+
+# For the core: nine times where the pieces begin, x and y. Then the pieces
+static func _logo_row(pieces: Array) -> PackedByteArray:
+	var out := PackedByteArray(); out.resize(pieces.size() * 8)
+	for i in pieces.size():
+		out.encode_u32(i * 8, out.size()); out.encode_s16(i * 8 + 4, pieces[i][0]); out.encode_s16(i * 8 + 6, pieces[i][1])
+		out.append_array(pieces[i][2])
+	return out
+
+
+## The same for the menus: [x, y, wide, high, tile, colours, behind] as MenuKit.TITLE_OBJS has it.
+static func logo_objs(from: NdsRom) -> Array:
+	const SIZES := [[[8, 8], [16, 16], [32, 32], [64, 64]], [[16, 8], [32, 8], [32, 16], [64, 32]], [[8, 16], [8, 32], [16, 32], [32, 64]]]
+	var places := from.get_file("/uiStudio/UI_O_menu_title_logo_u.bncl")
+	var pieces := logo(from); var out := []
+	if places.size() < 56 or pieces.is_empty(): return out
+	for v: Array in [[6, 3], [7, 4], [8, 5], [0, 2], [2, 1], [4, 0]]:
+		var d: PackedByteArray = pieces[v[0]][2]
+		var at := Vector2i(places.decode_u16(8 + v[1] * 8) & 0xfff, places.decode_u16(10 + v[1] * 8) & 0xfff) + Vector2i(pieces[v[0]][0], pieces[v[0]][1])
+		for i in range(0, d.size(), 8):
+			var a := d.decode_u16(i); var b := d.decode_u16(i + 2); var c := d.decode_u16(i + 4)
+			if a >> 14 == 3: return []
+			var size: Array = SIZES[a >> 14][b >> 14]
+			out.append([at.x + (b & 511) - (512 if b & 256 else 0), at.y + (a & 255) - (256 if a & 128 else 0), size[0], size[1], (c & 1023) * 4, c >> 12, 0 if v[0] >= 6 else 1])
 	return out
 
 

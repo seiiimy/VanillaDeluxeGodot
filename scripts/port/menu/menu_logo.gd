@@ -6,7 +6,8 @@ class_name MenuLogo
 const K := preload("res://scripts/port/menu/menu_kit.gd")
 const AREA := Rect2(20, 6, 217, 116)        # part of the DS screen with the logo
 const PAD := 6.0             # room around it for the shadow
-const SIZE := AREA.size + Vector2(PAD, PAD) * 2.0
+static var area := AREA      # the Japanese one is wider
+static var size := AREA.size + Vector2(PAD, PAD) * 2.0
 const SHINE := "shader_type canvas_item;
 uniform float shine = -1.0;    // 0..1 across the logo
 void fragment() {
@@ -32,7 +33,10 @@ static func refresh() -> void:
 static func prepare() -> void:
 	if _svg != "" or not RomStore.is_ready():
 		return
-	var src := K._objs_image(range(6, K.TITLE_OBJS.size())).get_region(Rect2i(AREA))
+	var whole_picture := K._objs_image(range(6, K.pieces().size()))
+	area = AREA if K.pieces() == K.TITLE_OBJS else AREA.merge(whole_picture.get_used_rect())
+	size = area.size + Vector2(PAD, PAD) * 2.0
+	var src := whole_picture.get_region(Rect2i(area))
 	src.convert(Image.FORMAT_RGBA8)
 	var b := src.get_data()
 	var n := src.get_width() * src.get_height()
@@ -74,11 +78,11 @@ static func _paint(px: float) -> void:
 	prepare()
 	_px = px
 	var img := Image.new()
-	if img.load_svg_from_string("<svg xmlns='http://www.w3.org/2000/svg' width='%d' height='%d' viewBox='%d %d %d %d'>%s</svg>" % [SIZE.x, SIZE.y, -PAD, -PAD, SIZE.x, SIZE.y, _svg], px) != OK:
+	if img.load_svg_from_string("<svg xmlns='http://www.w3.org/2000/svg' width='%d' height='%d' viewBox='%d %d %d %d'>%s</svg>" % [size.x, size.y, -PAD, -PAD, size.x, size.y, _svg], px) != OK:
 		img = Image.create_empty(4, 4, false, Image.FORMAT_RGBA8)
 	img.convert(Image.FORMAT_RGBA8)
 	_tex = ImageTexture.create_from_image(img)
-	var s := Vector2i(SIZE)
+	var s := Vector2i(size)
 	var dark := Image.create_empty(s.x, s.y, false, Image.FORMAT_RGBA8)
 	var small := img.duplicate() as Image
 	small.resize(s.x, s.y, Image.INTERPOLATE_LANCZOS)

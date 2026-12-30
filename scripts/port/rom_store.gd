@@ -218,6 +218,7 @@ const OV0_TABLES := {
 	"top_nsc": 0x31234, "top_ncl": 0x31364, "ncl": 0x31494, "bot_ncl": 0x315c4, "pnl": 0x316f4,
 }
 const TABLE_FILE := "/__level_tables.json"
+const LOGO_FILE := "/__title_logo.json"       # only of a version that is not the American one: how its title logo is cut into pieces
 
 
 func load_rom_path(path: String) -> void:
@@ -261,6 +262,7 @@ func load_rom_bytes(bytes: PackedByteArray) -> void:
 			extracted[p] = rom.get_file(p)
 	extracted[TABLE_FILE] = JSON.stringify(_level_tables(rom)).to_utf8_buffer()
 	extracted[FONT_FILE] = rom.get_font()
+	if RomVersions.is_made(bytes): extracted[LOGO_FILE] = JSON.stringify(RomVersions.logo_objs(rom)).to_utf8_buffer()
 	files = extracted
 	save_cache()
 	rom_loaded.emit()

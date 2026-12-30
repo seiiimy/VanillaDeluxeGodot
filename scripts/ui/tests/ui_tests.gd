@@ -914,7 +914,23 @@ func _rom_versions() -> void:
 	eq(RomStore._level_tables(got), RomStore._level_tables(usa), "the tables of level pictures say the same")
 	eq(got.get_font(), usa.get_font(), "the font is found")
 	var places: int = r.bytes.decode_u32(RomVersions.MARK + 4)
-	eq(r.bytes.decode_u32(places), 46, "three archives and 42 pictures of the program are found, and it says which state made it")
+	eq(r.bytes.decode_u32(places), 47, "three archives, 42 pictures and the pieces of the title logo are found in the program, and it says which state made it")
+	# The pieces of the title logo, out of the program: in this version they are those that were measured
+	var kit := preload("res://scripts/port/menu/menu_kit.gd")
+	eq(RomVersions.logo_objs(usa), kit.TITLE_OBJS, "the pieces of the title logo")
+	eq(RomVersions.logo_objs(got), kit.TITLE_OBJS, "also in the new order")
+	var pieces := RomVersions.logo(usa)
+	var told := RomVersions._logo_row(pieces)
+	for i in 9:
+		var from_row := told.slice(told.decode_u32(i * 8), told.decode_u32(i * 8) + pieces[i][2].size())
+		ok(from_row == pieces[i][2] and from_row.decode_u16(from_row.size() - 2) == 0xffff and [told.decode_s16(i * 8 + 4), told.decode_s16(i * 8 + 6)] == [pieces[i][0], pieces[i][1]], "the core gets them, %d" % i)
+	var kept: Dictionary = RomStore.files
+	RomStore.files = {}
+	eq(kit.pieces(), kit.TITLE_OBJS, "without a word about it the logo is that of the USA")
+	var others := kit.TITLE_OBJS.map(func(o: Array) -> Array: return [o[0] + 1] + o.slice(1))
+	RomStore.files = {RomStore.LOGO_FILE: JSON.stringify(others).to_utf8_buffer()}
+	eq(kit.pieces(), others, "another version says how its logo is cut")
+	RomStore.files = kept
 	other.resize(0x1000000)
 	ok(not RomCheck.check_bytes(other, "cut.nds").ok, "a cut off one is not taken")
 	# Texts and fonts in a folder with any name, and a font that is called otherwise

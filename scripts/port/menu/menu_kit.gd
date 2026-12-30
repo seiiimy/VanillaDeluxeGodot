@@ -284,8 +284,14 @@ const TITLE_OBJS := [
 ## Logo y "©2006 Nintendo" (OBJ 4 bpp de UI_O_menu_title_logo), en una imagen 256×192.
 static func title_objs() -> Image:
 	if not _cache.has("objs"):
-		_cache.objs = _objs_image(range(TITLE_OBJS.size()))
+		_cache.objs = _objs_image(range(pieces().size()))
 	return _cache.objs
+
+
+## The Japanese logo is cut into other pieces: the player's game says how.
+static func pieces() -> Array:
+	var own = JSON.parse_string(RomStore.get_file(RomStore.LOGO_FILE).get_string_from_utf8()) if RomStore.files.has(RomStore.LOGO_FILE) else null
+	return own.map(func(o: Array) -> Array: return o.map(func(v: float) -> int: return int(v))) if own is Array and own.size() > 6 else TITLE_OBJS
 
 
 static func _objs_image(which: Array) -> Image:
@@ -303,17 +309,19 @@ static func _objs_image(which: Array) -> Image:
 	var order := []
 	for i in which:
 		order.append(i)
+	var objs := pieces()
 	order.sort_custom(func(a, b):
-		var A: Array = TITLE_OBJS[a]
-		var B: Array = TITLE_OBJS[b]
+		var A: Array = objs[a]
+		var B: Array = objs[b]
 		return A[6] > B[6] if A[6] != B[6] else a > b)
 	for i in order:
-		var o: Array = TITLE_OBJS[i]
+		var o: Array = objs[i]
 		var tw: int = o[2] / 8
 		for k in tw * (o[3] / 8):
 			var t: int = o[4] + k
 			var X: int = o[0] + (k % tw) * 8
 			var Y: int = o[1] + (k / tw) * 8
+			if t * 32 + 32 > g.size(): continue
 			for yy in 8:
 				for xx in 8:
 					var b := g[t * 32 + yy * 4 + xx / 2]
@@ -374,7 +382,7 @@ static func title_parts() -> Dictionary:
 	var small := P.img(342, 192)
 	var logo := P.img(342, 192)
 	P.comp(small, _objs_image([0, 1, 2, 3, 4, 5]), T_SIDE, 0)
-	P.comp(logo, _objs_image(range(6, TITLE_OBJS.size())), T_SIDE, 0)
+	P.comp(logo, _objs_image(range(6, pieces().size())), T_SIDE, 0)
 	out.front = t_scale(Lf)
 	out.small = t_scale(small)
 	out.logo = t_scale(logo)

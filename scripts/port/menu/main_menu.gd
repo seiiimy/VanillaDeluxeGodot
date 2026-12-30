@@ -425,7 +425,7 @@ func _build_title() -> void:
 		d.zoom = 1.0 + 0.035 * sin(maxf(t, 0.0) * 3.2)
 		d.text(UiText.t("title.press"), Vector2(260, 32), 0.6, MenuDraw.WHITE2, 1, 1, 520)
 		d.zoom = 1.0).live = true
-	if RomStore.is_ready() and MenuDraw.skin != "wiiu":
+	if RomStore.is_ready() and MenuDraw.skin != "wiiu" and K.pieces() == K.TITLE_OBJS:      # another logo brings its own
 		_p(Rect2((V.x + MenuLogo.AREA.size.x * LOGO) / 2.0 + 8.0, 62 + 98 * LOGO, 40, 24), 0, "", func(d: MenuDraw):
 			d.snap = false
 			d.text("TM", Vector2(0, 12 - _drop()), 0.3, MenuDraw.WHITE2, 0, 1)).live = true
@@ -455,7 +455,7 @@ func _place_logo() -> void:
 				c.position = Vector2((V.x - 760.0) / 2.0, y0() + 60.0 - _drop()) * k
 			continue
 		c.texture = MenuLogo.texture(LOGO * k) if i == 1 else MenuLogo.shadow(LOGO * k)
-		var s := MenuLogo.SIZE * LOGO
+		var s := MenuLogo.size * LOGO
 		var drop := _drop()
 		var at := Vector2((V.x - s.x) / 2.0, y0() + 62.0 - MenuLogo.PAD * LOGO - drop)
 		c.size = s * k

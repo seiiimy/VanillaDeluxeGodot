@@ -3326,14 +3326,21 @@ void TitleLogo::ShowFinalState() {
     mExtraLayersShown = 1;
 }
 
+extern "C" OamSourceEntry *rom_logo(u32 i, s32 *x, s32 *y);  // PORT: the pieces of another version, core/platform/sys_romdata.cpp
+
 void TitleLogo::Draw() {
     if (mExtraLayersShown != 0) {
-        AddMainOamEntriesAtEntryPos(3, gFileTableSlot4Tables0Entry4, 0, 0, 0, 0, 0, NULL, 0, 1,
-                                    -gTitleSequence->mViewOscillation.mHeightOffset >> 12);
-        AddMainOamEntriesAtEntryPos(4, gFileTableSlot4Tables0Entry3, 0, 0, 0, 0, 0, NULL, 0, 0,
-                                    -gTitleSequence->mViewOscillation.mHeightOffset >> 12);
-        AddMainOamEntriesAtEntryPos(5, gFileTableSlot4Tables0Entry5, 0, 0, 0, 0, 0, NULL, 0, 3,
-                                    -gTitleSequence->mViewOscillation.mHeightOffset >> 12);
+        // PORT: from a table, because another version has pieces of its own
+        static const struct {
+            OamSourceEntry *entries;
+            s32 x;
+        } kLayers[3] = {{gFileTableSlot4Tables0Entry4, 1}, {gFileTableSlot4Tables0Entry3, 0}, {gFileTableSlot4Tables0Entry5, 3}};
+        for (s32 i = 0; i < 3; i++) {
+            s32 x = kLayers[i].x, y = 0;
+            OamSourceEntry *own = rom_logo(6 + i, &x, &y);
+            AddMainOamEntriesAtEntryPos(3 + i, own != NULL ? own : kLayers[i].entries, 0, 0, 0, 0, 0, NULL, 0, x,
+                                        y + (-gTitleSequence->mViewOscillation.mHeightOffset >> 12));
+        }
     }
     for (s32 i = 0; i < 3; i++) {
         mParts[i].Draw(i);
@@ -3359,9 +3366,11 @@ void TitleLogoPart::Draw(s32 partIndex) {
     } else {
         angle = 0;
     }
-    AddMainOamEntriesAtEntryPos(
-        partEntry->mEntryIndex, partEntry->mOamEntries, 16, partEntry->mAddend, 0, 0, angle, NULL, 0,
-        partEntry->mOffsetX, partEntry->mOffsetY + ((mOffset - gTitleSequence->mViewOscillation.mHeightOffset) >> 12));
+    s32 x = partEntry->mOffsetX, y = partEntry->mOffsetY;
+    OamSourceEntry *own = rom_logo(partIndex * 2 + (mAlternateTable != 0), &x, &y);  // PORT
+    AddMainOamEntriesAtEntryPos(partEntry->mEntryIndex, own != NULL ? own : partEntry->mOamEntries, 16, partEntry->mAddend, 0, 0,
+                                angle, NULL, 0, x,
+                                y + ((mOffset - gTitleSequence->mViewOscillation.mHeightOffset) >> 12));
 }
 
 void TitleLogoPart::UpdateMotionAndState(s32 partIndex) {
