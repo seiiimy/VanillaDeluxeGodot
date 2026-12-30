@@ -114,9 +114,10 @@ func step(feed: HdFeed, s: PackedInt32Array, keys: PackedInt64Array, reader: Ref
 				m = m.affine_inverse()
 				turn = Basis(Vector3(m.x.x, -m.x.y, 0), Vector3(-m.y.x, m.y.y, 0), Vector3.BACK)
 				turn.z *= sqrt(absf(m.determinant()))
+				if feed.zoom != 1.0: turn = turn.scaled(Vector3.ONE * feed.zoom)      # as in HdSprites
 		var middle := Vector2(s[o + C.BOX_W], s[o + C.BOX_H]) * 0.5
-		var now := Vector2(s[o + C.X], s[o + C.Y]) / 4096.0 + middle
-		var last := Vector2(s[o + C.LAST_X], s[o + C.LAST_Y]) / 4096.0 + middle
+		var now := Vector2(s[o + C.X], s[o + C.Y]) / 4096.0 + middle * feed.zoom
+		var last := Vector2(s[o + C.LAST_X], s[o + C.LAST_Y]) / 4096.0 + middle * feed.last_zoom
 		if not feed.has_level_lists: now += feed.camera; last += feed.last_camera
 		# the shape stands where the visible part of the picture is
 		var off := Vector2(q.box.get_center()) + Vector2(q.box.size.x % 2, q.box.size.y % 2) * 0.5 - Vector2(s[o + C.W], s[o + C.H]) * 0.5
@@ -248,7 +249,7 @@ func _covers(s: PackedInt32Array, o: int, feed: HdFeed) -> bool:
 
 # Which block stood there a moment ago?
 func _near(s: PackedInt32Array, o: int, feed: HdFeed, far: float) -> String:
-	var p := Vector2(s[o + C.X], s[o + C.Y]) / 4096.0 + Vector2(s[o + C.BOX_W], s[o + C.BOX_H]) * 0.5
+	var p := Vector2(s[o + C.X], s[o + C.Y]) / 4096.0 + Vector2(s[o + C.BOX_W], s[o + C.BOX_H]) * 0.5 * feed.zoom
 	if not feed.has_level_lists: p += feed.camera
 	var best := ""; var d := far
 	for c: Vector2i in _gone:

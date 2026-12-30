@@ -144,7 +144,9 @@ struct Link {                                 // the clock of the packets with o
     uint32_t out = 0, in = 0, stamp = 0;
     Micros stamp_at = 0, heard = 0, sent = 0;
     double rtt = 0, all[16] = {};
+    double fast[4] = {}, least = 0;           // the shortest way there and back, of a second each and of the last four
     int count = 0;
+    Micros fast_at = 0;
 };
 struct Guest {                                // host: one other PC. Its number is that of its place in the hub
     bool on = false;
@@ -328,6 +330,13 @@ bool take_head(Reader &r, Link &l, Micros at, bool *newest) {
             memcpy(v, l.all, sizeof v);
             std::nth_element(v, v + n / 2, v + n);
             l.rtt = v[n / 2];
+            if (!l.fast_at) for (double &f : l.fast) f = v[n / 2];
+            if (!l.fast_at || at - l.fast_at > 1000000) {
+                for (int i = 3; i > 0; i--) l.fast[i] = l.fast[i - 1];
+                l.fast[0] = std::max(rtt, 0.0), l.fast_at = at;
+            }
+            l.fast[0] = std::min(l.fast[0], std::max(rtt, 0.0));
+            l.least = std::min(std::min(l.fast[0], l.fast[1]), std::min(l.fast[2], l.fast[3]));
         }
     }
     return true;
@@ -1389,7 +1398,9 @@ double transit() { return sVisit.link.rtt / 2 / PERIOD; }
 double host_clock(Micros at) {                // the step that the host plays at this moment
     double best = -1e18;
     for (int i = 0; i < std::min(sVisit.clocks, 48); i++) best = std::max(best, sVisit.clock[i]);         // the fastest packet tells the truth
-    return best + transit() + (double) at / PERIOD;
+    // and so its way is half of the shortest one there and back. It was half of the usual one: when a wireless line was slow for a third of a
+    // second, the clock jumped ahead by that and back again, and the picture jerked although the ping was good (reports of 30 Dec)
+    return best + sVisit.link.least / 2 / PERIOD + (double) at / PERIOD;
 }
 // The host is gone before this PC was in the game. Another one keeps it now: the code leads to him, or the list to somebody else
 void look_again() {                           // with the lock, on the game's thread
@@ -1564,8 +1575,9 @@ int follow(int64_t now) {
             const double lead = std::min(std::max(transit() + 2.0 - HOST_BACK, 0.0), 6.0);
             const double due_us = ((double) next - lead - (host_clock(us) - (double) us / PERIOD)) * PERIOD;
             const int64_t off = counts((Micros) due_us) - ahead_step_time(next);
-            if (llabs(off) > sRate / 20) ahead_shift_clock(off);
-            else if (next != v.closed + 1) ahead_shift_clock(clamp64(off / 16, -sRate / 6000, sRate / 6000));
+            const int64_t most = llabs(off) > sRate / 50 ? sRate / 1200 : sRate / 6000;      // of a step: 1 %, and 5 % when it is far away. Nobody sees either
+            if (llabs(off) > sRate / 6) ahead_shift_clock(off);
+            else if (next != v.closed + 1) ahead_shift_clock(clamp64(off / 16, -most, most));
         }
         v.closed = next - 1;
     }

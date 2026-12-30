@@ -211,8 +211,8 @@ func _pictures(feed, done: Dictionary) -> void:
 		if imported_only and w[0] == "coin": continue  # Hybrid owns the exact sprite and tile masks
 		if w[1] < 0: extra.append([i, k]); continue
 		var half := Vector2(s[k + 11], s[k + 12]) * 0.5
-		var now := Vector2(s[k + 5], s[k + 6]) / 4096.0 + half
-		var last := Vector2(s[k + 7], s[k + 8]) / 4096.0 + half
+		var now: Vector2 = Vector2(s[k + 5], s[k + 6]) / 4096.0 + half * feed.zoom      # sizes are those on the DS screen, places those in the level: see HdSprites
+		var last: Vector2 = Vector2(s[k + 7], s[k + 8]) / 4096.0 + half * feed.last_zoom
 		if not feed.has_level_lists: now += feed.camera; last += feed.last_camera
 		var grow := 1.0; var roll := 0.0; var right := flags & 16 != 0
 		if flags & 32 and not flags & 8:                 # upside down is half a turn of the mirrored picture
@@ -220,7 +220,8 @@ func _pictures(feed, done: Dictionary) -> void:
 		if flags & 8:                                    # turned or scaled: the matrix goes from the screen to the picture
 			var x := Vector2(s[k + 17], s[k + 19]) / 256.0; var y := Vector2(s[k + 18], s[k + 20]) / 256.0
 			var det := x.x * y.y - x.y * y.x
-			grow = 1.0 / maxf(sqrt(absf(det)), 0.05)
+			grow = feed.zoom / maxf(sqrt(absf(det)), 0.05)      # farther back the game makes the picture smaller, and our camera does it again
+			if feed.zoom != 1.0 and absf(grow - 1.0) < 0.02: grow = 1.0      # the matrix counts in 1/256
 			right = det < 0.0
 			roll = atan2(x.y, -x.x if right else x.x)       # against the clock, a whole turn
 		# from the middle of the picture to the object's place (feet), y up

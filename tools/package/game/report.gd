@@ -160,6 +160,49 @@ func _process(delta: float) -> void:
 	if delta > 0.4 and frames > 120:
 		sink.add("one picture took %d ms" % int(delta * 1000.0))
 	_does_it_run(delta)
+	_how_online_runs(delta)
+
+
+## "It jerks although the ping is good" (reports of 30 Dec): once a minute the log says what the connection did. halts: how often the game stood
+## for more than three steps, stalls: how often it had to wait for another PC, corrections: how often a step was played again.
+const ONLINE_EVERY := 60.0
+var _online_for := 0.0
+var _halt := 0.0
+var _halts := 0
+var _online_steps := 0
+var _online_before := {}
+func _how_online_runs(delta: float) -> void:
+	if not is_instance_valid(_player) or _player.paused or _player.core == null or not _player.core.has_method(&"net_status"): return
+	_halt = _halt + minf(delta, 0.5) if _player.steps_done == _online_steps else 0.0
+	if _halt > 0.05 and _halt - delta <= 0.05: _halts += 1
+	_online_steps = _player.steps_done
+	_online_for += delta
+	if _online_for < ONLINE_EVERY: return
+	_online_for = 0.0
+	var line := online_line(JSON.parse_string(_player.core.net_status()), _online_before, _halts)
+	_halts = 0
+	if line != "": sink.add(line)
+
+
+## status: what net_status() says, before: the counters of the last time, filled in here. "" = this is no online game
+static func online_line(status: Variant, before: Dictionary, halts: int) -> String:
+	if not status is Dictionary: return ""
+	var out := PackedStringArray()
+	var now := {}
+	if status.get("game") is Dictionary:
+		var g: Dictionary = status.game
+		for k: String in ["stalls", "corrections", "repairs"]:
+			now[k] = int(g.get(k, 0))
+			out.append("%s %d" % [k, maxi(0, now[k] - int(before.get(k, 0)))])
+		out.append("guesses up to %d" % int(g.get("back", 0)))
+		for p: Dictionary in g.get("players", []):
+			if int(p.get("place", 0)) != int(g.get("own", 0)) and not p.get("gone", false): out.append("PC %d ping %.0f ms, loss %.1f %%, ahead %.1f" % [int(p.get("place", 0)) + 1, p.get("ping", 0.0), 100.0 * p.get("loss", 0.0), p.get("ahead", 0.0)])
+	if status.get("visit") is Dictionary:
+		if status.visit.get("role", "") == "guest": out.append("visiting, ping %d ms, %d steps in store" % [int(status.visit.get("ping", 0)), int(status.visit.get("behind", 0))])
+		for v: Dictionary in status.visit.get("visitors", []): out.append("visitor ping %d ms" % int(v.get("ping", 0)))
+	before.clear()
+	before.merge(now)
+	return "online: halts %d, %s" % [halts, ", ".join(out)] if not out.is_empty() else ""
 
 
 ## A game that stands although nobody paused it: "it froze" is hard to find without this.
