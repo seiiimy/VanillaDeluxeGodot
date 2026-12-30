@@ -22,6 +22,7 @@ uniform float grain_colour = 0.10;
 uniform float rough = 0.85;
 uniform float gloss = 0.3;
 uniform float shade_edge = 0.35;  // darker towards the sides
+uniform float border = 0.55;      // the last dots before the outline, as on the DS. The sun stands on the left: without it only the right side of a piece had an edge
 uniform float shade_grass = 0.6;  // shadow below the grass
 uniform float cracks = 0.0;
 
@@ -108,6 +109,7 @@ void fragment() {
 	c = mix(c, deep.rgb, under * 0.45);
 	c = mix(c, deep.rgb * 0.9, shade_grass * exp(-COLOR.r * 128.0 / 7.0));
 	c = mix(c, deep.rgb, shade_edge * (1.0 - smoothstep(0.0, 0.5, COLOR.g)));
+	c = mix(c, deep.rgb * 0.8, border * (1.0 - smoothstep(0.04, 0.24, COLOR.g)));
 	c *= mix(1.0, 0.35, COLOR.b);
 	ALBEDO = c;
 	ROUGHNESS = rough;
