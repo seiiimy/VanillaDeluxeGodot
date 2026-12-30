@@ -467,6 +467,18 @@ static void read_camera(WideSide *side) {
         c->right = imin(c->right, imax(steady(1, view->mPrevRightTarget[slot], fresh), gViewLeft[slot] + gViewWidth[slot]));
         const s32 inverse = 0x1000000 / zoom;
         room[0] = imax(0, MUL_FIXED12_ROUNDED(c->x - c->left, inverse)), room[1] = imax(0, MUL_FIXED12_ROUNDED(c->right - c->x - gViewWidth[slot], inverse));
+        // A stop can leave less than a wide picture needs, although the room goes on behind it. In the last room of 1-4 the picture went past the wall
+        // at its end then, where nothing is (report of 30 Dec). What is missing comes from inside the room first, from both sides alike if both have it.
+        const s32 missing = (imin(wide_wanted - 256, 240) << 12) - room[0] - room[1];
+        const s32 more[2] = {MUL_FIXED12_ROUNDED(c->left - gSlotRectLeftRightFixed[slot][0], inverse), MUL_FIXED12_ROUNDED(gSlotRectLeftRightFixed[slot][1] - c->right, inverse)};
+        if (missing > 0 && (more[0] > 0 || more[1] > 0)) {
+            s32 l = imin(more[0], missing / 2);
+            const s32 r = imin(more[1], missing - l);
+            l = imin(more[0], missing - r);
+            room[0] += l, room[1] += r;
+            c->left = l == more[0] ? gSlotRectLeftRightFixed[slot][0] : c->left - MUL_FIXED12_ROUNDED(l, zoom);
+            c->right = r == more[1] ? gSlotRectLeftRightFixed[slot][1] : c->right + MUL_FIXED12_ROUNDED(r, zoom);
+        }
     }
     // The level's map is a ring of 512 pixels: when the camera goes back (up to 1.5 times) the wide view has to stop there
     const s32 most = imax(0, 496 * 0x1000 / zoom - 256) << 12;
