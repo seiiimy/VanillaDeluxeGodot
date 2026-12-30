@@ -11,6 +11,7 @@ class_name RomVersions
 const OTHERS := {"A2DC": "iQue, China", "A2DJ": "Japan"}
 const UNTRIED := ["A2DJ"]               # made ready without such a game at hand: the player is told so, and asked to report what is wrong
 const LIST := "res://data/ds_names.json"
+const FILES := 1957                      # of the USA version, without the parts of the program
 const MARK := 0x1f8                      # in the header, free in every DS game: "VDX1" and the place of the list
 ## Tables of the first program part, see RomStore.OV0_TABLES. They keep their distances in every version, so the first one leads to all.
 const TABLE_FIRST := "unt_hd"
@@ -120,6 +121,27 @@ static func is_whole(path: String) -> bool:
 			if KINDS.message[k] != "" and not _has_file(pack, k): return false
 		return true
 	return false
+
+
+## How many files of the USA version this game does not have, by name. A translation has them all. A mod that brings its own levels has thrown some
+## away and put others in their places: the port asks for them by number, and the game ends without a word (report of 29 Dec: 139 were gone).
+static func missing(rom: PackedByteArray) -> int:
+	var from := NdsRom.new()
+	var list = JSON.parse_string(FileAccess.get_file_as_string(LIST))
+	if from.open(rom) != "" or not list is Dictionary: return 0
+	var there := {}
+	for p: String in from._paths: there[number(p)] = true
+	return list.files.filter(func(n: Variant) -> bool: return not there.has(int(n))).size()
+
+
+## The kept game has as many files as the USA version. Up to 1.0.94 a mod with others could be kept, too.
+static func fits(path: String) -> bool:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null or f.get_length() < 0x200: return false
+	f.seek(0x4c)
+	var rows := f.get_32() / 8
+	f.seek(0x54)
+	return rows == FILES + f.get_32() / 32
 
 
 ## Made by to_usa().

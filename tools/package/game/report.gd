@@ -218,10 +218,19 @@ func _node_added(node: Node) -> void:
 	if not node is CorePlayer:
 		return
 	_player = node
-	node.started.connect(func() -> void: sink.add("game started"))
+	node.started.connect(func() -> void:
+		sink.add("game started")
+		# How far it came, when it ends without a word soon after
+		for t: float in [2.0, 6.0, 15.0, 40.0, 120.0]: get_tree().create_timer(t).timeout.connect(_how_it_goes.bind(node.get_instance_id(), t)))
 	node.stopped.connect(func(reason: String) -> void: sink.add("game did not start: " + reason))
 	node.crashed.connect(_crashed.bind(node))
 	node.tree_exiting.connect(func() -> void: sink.add("game closed after %d steps" % node.steps_done))
+
+
+func _how_it_goes(id: int, seconds: float) -> void:
+	var node := instance_from_id(id) as CorePlayer
+	if node == null or not is_instance_valid(node): return
+	sink.add("%d s in the game: step %d, %d pictures a second, %d MB free" % [seconds, node.steps_done, Engine.get_frames_per_second(), OS.get_memory_info().get("available", 0) >> 20])
 
 
 func _crashed(reason: String, node: CorePlayer) -> void:

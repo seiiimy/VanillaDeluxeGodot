@@ -65,6 +65,7 @@ static func check_bytes(bytes: PackedByteArray, name: String) -> Dictionary:
 	h.start(HashingContext.HASH_SHA1)
 	h.update(bytes)
 	if h.finish().hex_encode() != SHA1:
+		if RomVersions.missing(bytes) > 8: return _bad("rom.mod", [name])
 		# A translation or a mod: what it moved is found by its name, like in the other versions
 		var r := RomVersions.to_usa(bytes)
 		keep_notes(r.notes)
@@ -130,8 +131,10 @@ static func take(bytes: PackedByteArray) -> String:
 
 ## The kept copy was made by an older version that did not find all of it: it is made once more from itself. False: ask the player.
 static func mend() -> bool:
-	if not FileAccess.file_exists(keep_path) or RomVersions.is_whole(keep_path): return false
-	var r := RomVersions.to_usa(FileAccess.get_file_as_bytes(keep_path))
+	if not FileAccess.file_exists(keep_path) or RomVersions.is_whole(keep_path) and RomVersions.fits(keep_path): return false
+	var kept := FileAccess.get_file_as_bytes(keep_path)
+	if RomVersions.missing(kept) > 8: return false
+	var r := RomVersions.to_usa(kept)
 	keep_notes(r.notes)
 	return r.ok and take(r.bytes) == "" and remembered()
 
@@ -158,4 +161,4 @@ static func icon() -> Image:
 
 ## True when the next start can go on without asking.
 static func remembered() -> bool:
-	return FileAccess.file_exists(keep_path) and RomStore.is_ready() and RomVersions.is_whole(keep_path)
+	return FileAccess.file_exists(keep_path) and RomStore.is_ready() and RomVersions.is_whole(keep_path) and RomVersions.fits(keep_path)

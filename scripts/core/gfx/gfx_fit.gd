@@ -80,8 +80,15 @@ func rest() -> void:
 	_began = _last
 
 
+## Built-in graphics with a quality that the player chose: it stays, unless a picture takes far too long, several times in a row. On an Intel UHD 620
+## with Medium the game ended twice right after its start (29 Dec). It never goes as far as Classic then.
+static func only_when_hopeless() -> bool: return not CoreOptions.fits_itself() and (GfxStart.is_small(GfxStart.card()) or test_small)
+static var test_small := false
+
+
 func watch(viewport: Viewport, resolution_only := false) -> String:
-	if not CoreOptions.fits_itself():
+	var hopeless := only_when_hopeless()
+	if not CoreOptions.fits_itself() and not hopeless:
 		stop()
 		return ""
 	if _measured != viewport:
@@ -110,7 +117,12 @@ func watch(viewport: Viewport, resolution_only := false) -> String:
 	var middle := _times[_times.size() / (10 if strong_card() else 2)]
 	_times.clear()
 	var share := CoreOptions.deluxe_share()
-	_slow = _slow + 1 if middle > SLOW else 0
+	_slow = _slow + 1 if middle > (FAR_TOO_SLOW if hopeless else SLOW) else 0
+	if hopeless:
+		if _slow < 3: return ""
+		_slow = 0
+		rest()
+		return _easier(middle, resolution_only) if CoreOptions.deluxe_quality() > 0 or share > LEAST else ""
 	_easy = _easy + 1 if middle < EASY and share < _most else 0
 	if _easy >= TIMES_EASY:                         # sharper again. Nothing to tell
 		_easy = 0

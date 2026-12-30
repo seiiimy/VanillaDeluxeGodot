@@ -558,6 +558,7 @@ int main(int argc, char **argv) {
         if (log) {
             fprintf(log, "%d %d", step, kind);
             for (int i = 0; i < COOP_HASH_PARTS; i++) fprintf(log, " %08x", (unsigned) coop_hash_part(i));
+            fprintf(log, " %08x", (unsigned) state_checksum());      // what online co-op compares, net_ahead.cpp
             fputs("\n", log);
         }
         if (cameraLog && wide_frame() && (wide_frame()->flags & WIDE_LEVEL)) {

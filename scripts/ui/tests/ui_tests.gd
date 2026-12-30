@@ -892,6 +892,16 @@ func _rom_versions() -> void:
 	var j := RomCheck.check_bytes(other, "japan.nds")
 	ok(j.ok and j.get("from") == "A2DJ" and j.from in RomVersions.UNTRIED and j.bytes.size() == r.bytes.size(), "the Japanese version is taken the same way, and the player hears that it is new")
 	eq(RomVersions.number("/ARCHIVE/menu/title/JPN/vs.bmg"), RomVersions.number("/ARCHIVE/menu/title/USA/vs.bmg"), "its folders have the name of its region")
+	eq(RomVersions.missing(bytes), 0, "the game has all its files")
+	var mod := bytes.duplicate()         # some files have other names now, as in a mod with levels of its own
+	var from := mod.decode_u32(0x40); var gone := 0
+	for i in range(from + 64, from + mod.decode_u32(0x44) - 12):
+		if mod.slice(i, i + 9).get_string_from_ascii() == "staffroll": mod[i] = 88; gone += 1
+	ok(gone > 100 and RomVersions.missing(mod) == gone, "%d files are missed" % gone)
+	var refused := RomCheck.check_bytes(mod, "mod.nds")
+	ok(not refused.ok and refused.key == "rom.mod" and refused.bytes.is_empty(), "a mod with other files is not started, with words")
+	var few := bytes.duplicate(); few[few.size() - 1] ^= 1
+	eq(RomCheck.check_bytes(few, "translated.nds").key, "rom.changed", "one that only has other contents can still be tried")
 	other[0x0f] = 80                     # A2DP
 	ok(not RomCheck.check_bytes(other, "europe.nds").ok, "the European one is not")
 	other[0x0f] = 67
@@ -910,7 +920,10 @@ func _rom_versions() -> void:
 	eq(order, PackedInt32Array([0, 1, 2, 4, 3, 5]), "texts and fonts are known by their kind")
 	var folder := UiSettings.path.get_base_dir()
 	FileAccess.open(folder + "/whole.nds", FileAccess.WRITE).store_buffer(r.bytes)
-	ok(RomVersions.is_whole(folder + "/whole.nds"), "a complete one is complete")
+	ok(RomVersions.is_whole(folder + "/whole.nds") and RomVersions.fits(folder + "/whole.nds"), "a complete one is complete")
+	var short: PackedByteArray = bytes.duplicate(); short.encode_u32(0x4c, short.decode_u32(0x4c) + 1061 * 8)
+	FileAccess.open(folder + "/kept.nds", FileAccess.WRITE).store_buffer(short)
+	ok(RomVersions.fits(OS.get_environment("VD_ROM")) and not RomVersions.fits(folder + "/kept.nds"), "a mod that an older version kept is asked about again")
 	var broken: PackedByteArray = r.bytes.duplicate()
 	for i in broken.decode_u32(places):
 		if broken.decode_u32(places + 4 + i * 12) == 1:

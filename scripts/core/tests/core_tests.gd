@@ -626,6 +626,12 @@ func test_options() -> void:
 	check(CoreOptions.graphics() == CoreOptions.Graphics.CLASSIC and not CoreOptions.fits_itself(), "nothing helps: Classic, and who switches back is left alone")
 	CoreOptions.reset()
 	check(GfxFit.values_for(RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, "forward_plus", 16 << 30) == {}, "a real card starts with High")
+	CoreOptions.set_deluxe_quality(1)
+	GfxFit.test_small = true
+	check(not CoreOptions.fits_itself() and GfxFit.only_when_hopeless(), "a quality chosen on built-in graphics is watched, but only for what cannot run")
+	CoreOptions.let_it_fit()
+	check(not GfxFit.only_when_hopeless(), "and not twice")
+	GfxFit.test_small = false
 	for old: Array in [[RenderingDevice.DEVICE_TYPE_OTHER, "gl_compatibility", 16], [RenderingDevice.DEVICE_TYPE_CPU, "forward_plus", 16], [RenderingDevice.DEVICE_TYPE_DISCRETE_GPU, "forward_plus", 4]]:
 		check(GfxFit.values_for(old[0], old[1], old[2] << 30).get("graphics") == CoreOptions.Graphics.CLASSIC, "no Vulkan, no card or little memory: Classic")
 	check(CoreOptions.graphics() == CoreOptions.Graphics.CLASSIC, "a new player starts with Classic")
