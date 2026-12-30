@@ -57,11 +57,11 @@ const PAINT_FAR := {"sabaku": NOON, "sabaku3": NOON, "sabaku4": NOON, "sabaku5":
 const VIEWS := {"": {"eye": Vector3(-3870, -43, 0), "lens": 20.0, "rate": Vector2(1.0, 1.0), "shift": 0.112},
 	"Toride": {"top": 6000.0, "wall": [-423.0, 428.0, -709.0], "quiet": Color(0.60, 0.64, 0.78, 0.45)}, "Obake": {"top": 320.0, "wall": [-3291.0, 2992.0, -709.0]}, "Obake_Soto": {"top": 900.0},
 	"Siro": {"top": 1150.0, "without": ["mado_hikari", "mado_light"]}, "Siro_2": {"top": 900.0}, "Tika": {"top": 200.0}, "Tika_2": {"top": 1200.0}, "Tika_3": {"top": 200.0}, "Suityu": {"top": 780.0},
-	"Mori": {"top": 850.0}, "Mori_2": {"top": 900.0}, "Kaigan_2": {"top": 1560.0}, "Kaigan": {"eye": Vector3(-3310, -43, 0)}, "Isiyama_3": {"top": 2400.0}, "Nohara": {"eye": Vector3(-3870, 118, 0), "shift": 0.36, "meadow": Color("7f9a40")}}
+	"Mori": {"top": 850.0}, "Mori_2": {"top": 900.0}, "Kaigan_2": {"top": 1560.0}, "Kaigan": {"eye": Vector3(-3310, -43, 0)}, "Isiyama_3": {"top": 2400.0}, "Nohara": {"eye": Vector3(-3520, 118, 0), "shift": 0.36, "meadow": Color("7f9a40")}}
 
 ## 1-1 of the DS begins before Peach's castle, with round hills behind it. The hills are in a view of the Wii U game, too, the castle is on its world map:
 ## [where it stands in that view, how large]
-const CASTLE := [Vector3(-3600, 170, -2700), 1.45]
+const CASTLE := [Vector3(-3250, 170, -2700), 1.45]
 
 var _example: RefCounted
 var _far: Distance

@@ -398,7 +398,7 @@ func _pose(r: Dictionary) -> bool:
 				if from == "wiiu" and not r.wings and _step - int(r.get("dance", -99)) <= DANCE:
 					r.clip = "dance"
 					r.phase = (_step - int(r.dance)) / float(DANCE)
-					r.faces = true
+					r.faces = false          # to the front, as on the DS (report of 30 Dec: they danced sideways)
 		"boo":
 			figure = "balloon_teresa"; tall = 21.0
 			r.up = -tall * 0.5

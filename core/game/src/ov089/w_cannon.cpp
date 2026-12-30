@@ -287,9 +287,9 @@ BOOL WCannon::AdvanceLaunchPlayerState() {
                 SetCurrentFunc(&gWCannonAfterLaunchFuncEntry);
                 SetFlatItemIndexAndEntryIdFromId(1);
                 if (GetSlotCharacter(mCarriedSlot) == 0) {
-                    StartSoundId(SE_PLY_WDOKAN_SHOT, &mPos);
+                    coop_voice_start(mCarriedSlot, SE_PLY_WDOKAN_SHOT, &mPos);  // PORT: coop, a Toad has a voice of his own
                 } else {
-                    StartSoundId(SE_PLY_WDOKAN_SHOT_L, &mPos);
+                    coop_voice_start(mCarriedSlot, SE_PLY_WDOKAN_SHOT_L, &mPos);  // PORT: coop
                 }
                 Vector nodeDirection = ComputeVectorDifference(mLaunchNodePos, mCarryPos);
                 nodeDirection.Normalize();

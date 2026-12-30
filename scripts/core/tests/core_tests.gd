@@ -601,6 +601,15 @@ func test_options() -> void:
 		check(read.load(override) == OK and read.get_value("rendering", "rendering_device/driver.windows") == "d3d12" and read.get_value("rendering", "viewport/hdr_2d") == true \
 			and read.get_value("display", "window/hdr/request_hdr_output") == true and read.has_section_key("rendering", "renderer/rendering_method") == (method == GfxStart.SMALL), "HDR: what the engine reads at its start, %s" % method)
 		check(GfxStart._remove_generated(override), "and it is taken away again")
+	for method: String in [GfxStart.FULL, GfxStart.SMALL]:
+		FileAccess.open(override, FileAccess.WRITE).store_string(GfxStart.text_for(method, false, true))
+		var plain := ConfigFile.new()
+		check(plain.load(override) == OK and plain.get_value("rendering", "rendering_device/driver.windows") == "d3d12" and not plain.has_section("display") and not plain.has_section_key("rendering", "viewport/hdr_2d") \
+			and plain.has_section_key("rendering", "renderer/rendering_method") == (method == GfxStart.SMALL), "Direct3D 12 without HDR, %s" % method)
+		check(GfxStart._remove_generated(override), "and back to Vulkan")
+	check(GfxStart.text_for(GfxStart.FULL, true, true) == GfxStart.text_for(GfxStart.FULL, true), "HDR has it already")
+	check(GfxStart.driver_stopped("the program stopped: error c0000005 in amdvlk64.dll at +12f0, reads 8") and not GfxStart.driver_stopped("the program stopped: error c0000005 in ntdll.dll at +12f0"), "and whether the program crashed inside of it")
+	check(GfxStart.driver_stopped("  269.26  ERROR: Vulkan device was lost. This could be due to a driver issue") and not GfxStart.driver_stopped("456.66  page MainMenu"), "the log says whether the driver stopped")
 	GfxHdr.test_screen = 1
 	check(not GfxHdr.should_ask(), "an ordinary screen: nothing is asked")
 	GfxHdr.test_screen = 2
@@ -1421,6 +1430,10 @@ func test_no_jump_when_the_picture_changes() -> void:
 	var Actors := preload("res://scripts/core/hd/wii/actors.gd")
 	check(Actors.came_from(Vector2(100, -50), Vector2(101, -50), Vector2(94, -34)) == Vector2(100, -50), "from where it stood")
 	check(Actors.danced(22, 5) == 0 and Actors.danced(21, 5) == 3 and Actors.danced(41, 15) == 6, "a Koopa dances also when its first picture was left out")
+	var MapGround := preload("res://scripts/core/hd/wii/wiiu_map_ground.gd")
+	check([Color("e83018"), Color("f08010"), Color("b850d0"), Color("30a860"), Color("f8f0d8")].map(func(c: Color) -> String: return MapGround.colour_name(c)) == ["", "orange", "purple", "green", "none"], "the colours of the mushrooms on the map")
+	var Red := preload("res://scripts/core/hd/render/hd_map_block.gd")
+	check(Red.reddened(Color("f0c000")).h < 0.02 and Red.reddened(Color("ffffff")) == Color("ffffff"), "the block of the map is red, its question mark stays white")
 	check(Actors.danced(21, 22) == -1 and Actors.danced(22, 99) == -1 and Actors.danced(7, 6) == -1, "but only once, and not while he walks")
 	check(Actors.came_from(Vector2(400, -50), Vector2(101, -50), Vector2(100, -50)) == Vector2(100, -50), "but not across the level")
 

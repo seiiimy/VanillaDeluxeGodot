@@ -425,11 +425,17 @@ func _build_title() -> void:
 		d.zoom = 1.0 + 0.035 * sin(maxf(t, 0.0) * 3.2)
 		d.text(UiText.t("title.press"), Vector2(260, 32), 0.6, MenuDraw.WHITE2, 1, 1, 520)
 		d.zoom = 1.0).live = true
-	if RomStore.is_ready() and MenuDraw.skin != "wiiu" and K.pieces() == K.TITLE_OBJS:      # another logo brings its own
+	if RomStore.is_ready() and MenuDraw.skin != "wiiu":
+		_p(Rect2(V.x / 2.0 - 500, 150, 1000, 260), 0, "", func(d: MenuDraw):
+			if not MenuLogo.broken: return
+			d.text("NEW", Vector2(500, 40 - _drop()), 1.0, MenuDraw.GOLD, 1, 1)
+			d.text("SUPER MARIO BROS.", Vector2(500, 150 - _drop()), 1.7, MenuDraw.WHITE2, 1, 1, 1000)).live = true
+	if RomStore.is_ready() and MenuDraw.skin != "wiiu" and K.pieces() == K.TITLE_OBJS and not MenuLogo.broken:      # another logo brings its own
 		_p(Rect2((V.x + MenuLogo.AREA.size.x * LOGO) / 2.0 + 8.0, 62 + 98 * LOGO, 40, 24), 0, "", func(d: MenuDraw):
 			d.snap = false
 			d.text("TM", Vector2(0, 12 - _drop()), 0.3, MenuDraw.WHITE2, 0, 1)).live = true
 	_p(Rect2(V.x / 2.0 - 300, 640, 600, 30), 0, "", func(d: MenuDraw): d.text(UiText.t("title.by"), Vector2(300, 15), 0.36, MenuDraw.GOLD, 1, 1))
+	_p(Rect2(V.x - 220, 14 - y0(), 200, 24), 0, "", func(d: MenuDraw): d.text(NewVersion.here().get_slice(" ", 0), Vector2(200, 12), 0.3, MenuDraw.WHITE2, 2, 1))      # so that everybody can say which one he has
 	_p(Rect2(V.x / 2.0 - 200, 676, 400, 24), 0, "", func(d: MenuDraw): d.text("\u00a92006 Nintendo", Vector2(200, 12), 0.28, MenuDraw.WHITE2, 1, 1))
 	if GfxNative.nvidia_folder() != "":           # NVIDIA's licence asks for this where a program with their DLSS starts
 		_p(Rect2(V.x - 440, 676, 420, 24), 0, "", func(d: MenuDraw): d.text("NVIDIA RTX\u2122  |  uses the NVIDIA DLSS SDK", Vector2(420, 12), 0.22, MenuDraw.WHITE2, 2, 1))
@@ -442,6 +448,9 @@ func _place_logo() -> void:
 		var c := _logo[i]
 		c.visible = on
 		if not on:
+			continue
+		if MenuLogo.broken and MenuDraw.skin != "wiiu":      # _build_title writes it
+			c.visible = false
 			continue
 		if MenuDraw.skin == "wiiu":            # the logo of that game, falling the same way
 			c.visible = i == 1
@@ -1058,6 +1067,7 @@ func _all_rows(c: int) -> Array[Dictionary]:
 	match CATS[c][0]:
 		"video":
 			add_row.call("look", [UiStyles.title(UiStyles.now())], true, func(): app.push(StyleScreen.make()))
+			add_row.call("viewkey", t.call(["opt.viewkey.0", "opt.viewkey.1"]))
 			var deluxe := UiSettings.num("graphics") == 1
 			var only := "" if deluxe else UiText.t("opt.only.3d")                # why these rows are grey
 			var own_scenery := deluxe and UiStyles.now() == UiStyles.DELUXE        # the Wii U style has its own
@@ -1087,6 +1097,8 @@ func _all_rows(c: int) -> Array[Dictionary]:
 			if HdRtx.possible():
 				add_row.call("rays", t.call(["off", "opt.rays.1", "opt.rays.2", "opt.rays.3"]), deluxe, Callable(), only if only != "" else UiText.t("opt.ready.soon") if GfxReady.waiting() else "")
 			if CoreOptions.hdr() or GfxHdr.on_screen(): add_row.call("hdr", t.call(["off", "on"]), true, Callable(), "" if CoreOptions.hdr() == GfxHdr.started() else UiText.t("opt.hdr.next"))
+			if CoreOptions.d3d12() or GfxCard.name().contains("AMD") and not GfxStart.is_small():      # with HDR it is Direct3D 12 anyway
+				add_row.call("driver", ["Vulkan", "Direct3D 12"], not CoreOptions.hdr(), Callable(), "" if CoreOptions.hdr() or CoreOptions.d3d12() == GfxStart.uses_d3d12() else UiText.t("opt.hdr.next"))
 			add_row.call("dots", t.call(["opt.dots.0", "opt.dots.1"]), deluxe, Callable(), only)
 			if UiSettings.classic_looks():
 				add_row.call("classic", t.call(["opt.classic.0", "opt.classic.1", "opt.classic.2", "opt.classic.3"]))

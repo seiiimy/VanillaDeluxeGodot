@@ -349,7 +349,7 @@ static func worn(data: Data, ds: RefCounted) -> Data:
 	var size := Vector3(b.size.x / a.size.z, b.size.y / a.size.y, b.size.z / a.size.x)
 	for s in data.surfaces:
 		for i in s.pos.size():
-			s.pos[i] = b.get_center() + (turn * (s.pos[i] - a.get_center())) * size
+			s.pos[i] = b.get_center() + Vector3(-0.3, -1.3, 0.0) + (turn * (s.pos[i] - a.get_center())) * size * Vector3(0.95, 0.92, 0.80)      # behind the shoulders: the arms of the Wii U figure are thicker, and went through its rim
 			if i < s.nrm.size(): s.nrm[i] = (turn * s.nrm[i] / size).normalized()
 		s.bones.fill(0); s.weights.fill(0); s.bone = 0
 		for i in s.weights.size() / 4: s.weights[i * 4] = 255

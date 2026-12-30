@@ -53,9 +53,10 @@ static func _remove_generated(path: String) -> bool:
 
 
 ## What the engine has to read at its start. "" = the project's own way.
-static func text_for(method: String, hdr: bool) -> String:
+static func text_for(method: String, hdr: bool, d3d12 := false) -> String:
 	var lines := "renderer/rendering_method=\"mobile\"\n" if method == SMALL else ""
-	if hdr: lines += "rendering_device/driver.windows=\"d3d12\"\nviewport/hdr_2d=true\n"
+	if hdr or d3d12: lines += "rendering_device/driver.windows=\"d3d12\"\n"
+	if hdr: lines += "viewport/hdr_2d=true\n"
 	return "" if lines == "" else MADE + "[rendering]\n\n" + lines + ("\n[display]\n\nwindow/hdr/request_hdr_output=true\n" if hdr else "")
 
 
@@ -66,8 +67,8 @@ static func settle() -> void:
 	if DisplayServer.get_name() == "headless" or now not in [SMALL, FULL]:
 		return
 	var wanted := SMALL if is_small() else FULL
-	var fits := wanted == now and CoreOptions.hdr() == GfxHdr.started()
-	var text := text_for(wanted, CoreOptions.hdr())
+	var fits := wanted == now and CoreOptions.hdr() == GfxHdr.started() and (CoreOptions.hdr() or CoreOptions.d3d12() == uses_d3d12())
+	var text := text_for(wanted, CoreOptions.hdr(), CoreOptions.d3d12())
 	if text == "":                       # the project's own way: another graphics card is in the PC now, or HDR was switched off
 		_changed = _remove_generated(path) and not fits
 		return
@@ -79,6 +80,17 @@ static func settle() -> void:
 		return
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	_changed = f != null and f.store_string(text) and not fits
+
+
+## This start draws with it.
+static func uses_d3d12() -> bool: return RenderingServer.get_current_rendering_driver_name() == "d3d12"
+
+
+## Did the session with this log end because the graphics driver stopped? Several AMD cards lose their Vulkan device, even in the menu, and each time the
+## game was gone (reports of 25 to 30 Dec). Direct3D 12 goes another way through the driver.
+static func driver_stopped(log: String) -> bool:
+	return "Vulkan device was lost" in log or "Report from VK_EXT_device_fault" in log or VULKAN_DRIVERS.any(func(n: String) -> bool: return " in " + n in log)
+const VULKAN_DRIVERS := ["amdvlk64", "nvoglv64", "igvk64", "vulkan-1"]      # core/ext/fault.cpp names the file in which the program crashed
 
 
 static func would_help() -> bool:

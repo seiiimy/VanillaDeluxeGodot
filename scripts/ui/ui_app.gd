@@ -144,6 +144,7 @@ func _begin() -> void:
 	var kept := get_node_or_null("/root/VdReport")
 	if kept and kept.unclean:
 		toast(UiText.t("bug.last"))
+		driver_stopped = driver_stopped or kept.get("driver_stopped") == true
 	if GfxCard.none(): toast(UiText.t("card.none"), 15.0)
 
 
@@ -317,11 +318,18 @@ func _prepare_deluxe() -> void:
 
 
 var _greeted := false
+var driver_stopped := false          # the last session ended because of the graphics driver
 
 ## In the main menu, once Deluxe is wanted: one line about what was chosen for this PC, and the faster way to draw as an offer.
 ## True while it asks. Deluxe is prepared only after the answer: a program that is still making shaders cannot end in
 ## time, is ended by force (package/report.gd), and then would not start again.
 func _greet() -> bool:
+	if driver_stopped and not _greeted and not CoreOptions.d3d12() and not CoreOptions.hdr():
+		_greeted = true
+		push(AskScreen.choose(UiText.t("opt.driver.ask"), [
+			[UiText.t("yes"), Color8(70, 180, 40), func(): UiSettings.put("driver", 1); GfxStart.again(get_tree())],
+			[UiText.t("no"), Color8(90, 90, 100), _prepare_deluxe]], 0))
+		return true
 	if UiSettings.num("graphics") != 1:       # Classic runs well everywhere: nothing to say before Deluxe is wanted
 		return false
 	var line := GfxFit.greeting()
@@ -529,10 +537,14 @@ func join_room(code: String) -> void:
 	else: go.call()
 
 
+var _style_before := -1
+
 ## The next style, with the key. In a running level only the picture changes, nothing stops.
 func switch_graphics() -> void:
 	if UiStyles.chosen() < 0 or top() is StyleScreen or top() is FirstStart: return
-	choose_style(UiStyles.next(UiStyles.now()))
+	var was := UiStyles.now()
+	choose_style(UiStyles.other(was, _style_before) if UiSettings.num("viewkey") == 1 else UiStyles.next(was))
+	_style_before = was
 	UiSound.play("cursor")
 	toast(UiText.t("style") + ": " + UiStyles.title(UiStyles.now()))
 
@@ -620,12 +632,14 @@ func report_bug() -> void:
 	if top() is ReportScreen or top() is MarkScreen:
 		return
 	var here := where_now()
+	var paused := _before_menu != null and stack.any(func(s: UiScreen) -> bool: return s is PauseScreen)
+	var menu: Image = BugReport.picture(get_viewport()) if paused else null      # the menu itself can be what is wrong
 	var shot := _before_menu if _before_menu and stack.any(func(s: UiScreen) -> bool: return s is PauseScreen) else BugReport.picture(get_viewport())
 	if view.game and stack.is_empty():
 		view.game.set_paused(true)
 		view.mouse_down = false
 	UiSound.play("pause")
-	push(ReportScreen.make(shot, here))
+	push(ReportScreen.make(shot, here, menu))
 
 
 ## Where the player is, in one line for a bug report.
@@ -988,7 +1002,7 @@ func pick_file(kind: String, done: Callable) -> void:
 # --- Rest ---------------------------------------------------------------------------------------
 
 func _setting_changed(key: String) -> void:
-	if key == "hdr" and GfxStart.would_help() and not game_running():
+	if key in ["hdr", "driver"] and GfxStart.would_help() and not game_running():
 		push(AskScreen.choose(UiText.t("opt.hdr.next"), [[tr("Restart Now"), Color8(70, 180, 40), func(): GfxStart.again(get_tree())], [tr("Later"), Color8(40, 120, 220), Callable()]], 1))
 	if key in UiSettings.CHEATS:
 		if view.game: view.game.set_cheats(UiSettings.cheats())

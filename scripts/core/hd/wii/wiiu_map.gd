@@ -264,6 +264,33 @@ static func thing(pack: Dictionary, n: String, light: Dictionary) -> Dictionary:
 	return pack.ready[key]
 
 
+## The same thing with its red in another colour: the DS has orange, purple and green mushrooms beside the red ones, the map of the Wii U game only those
+const TINTS := {"orange": 0.075, "purple": 0.82, "green": 0.38}
+static func tinted(pack: Dictionary, n: String, colour: String) -> String:
+	var name := n + "_" + colour
+	if pack.things.has(name): return name
+	var parts := []
+	for p: Dictionary in pack.things[n]:
+		var q := p.duplicate()
+		var had: Dictionary = pack.pictures.get(p.picture, {})
+		if not had.is_empty():
+			var key: String = str(p.picture) + "_" + colour
+			if not pack.pictures.has(key):
+				var img := Image.create_from_data(had.w, had.h, had.get("mips", false), had.format, had.data)
+				if not img.is_compressed() or img.decompress() == OK:
+					img.clear_mipmaps(); img.convert(Image.FORMAT_RGBA8)
+					for y in img.get_height():
+						for x in img.get_width():
+							var c := img.get_pixel(x, y)
+							if c.s > 0.35 and (c.h < 0.06 or c.h > 0.93): img.set_pixel(x, y, Color.from_hsv(TINTS[colour], c.s * (0.8 if colour != "orange" else 1.0), minf(c.v * 1.05, 1.0), c.a))
+					img.generate_mipmaps()
+					pack.pictures[key] = {"w": img.get_width(), "h": img.get_height(), "mips": true, "format": Image.FORMAT_RGBA8, "data": img.get_data()}
+			if pack.pictures.has(key): q.picture = key
+		parts.append(q)
+	pack.things[name] = parts
+	return name
+
+
 ## Trees, rocks and flowers: always the same ones for a world. Nothing may cover a path, a mark, a house or another thing.
 static func _scatter(node: Node3D, pack: Dictionary, table: Dictionary, ground: Ground, spots: Array, shade: Image) -> void:
 	var luck := RandomNumberGenerator.new()
@@ -282,8 +309,9 @@ static func _scatter(node: Node3D, pack: Dictionary, table: Dictionary, ground: 
 	for t: Array in ground.plants:                                  # first those that the DS map has, each in its own place
 		var n: String = table.get("plants", {}).get(t[0], "")
 		if not pack.things.has(n): continue
+		if t.size() > 3 and t[3] != "": n = tinted(pack, n, t[3])
 		var box: Vector3 = thing(pack, n, pack.light).size
-		var size: float = maxf(t[2], 12.0) / box.y
+		var size: float = maxf(t[2], 9.0) / box.y
 		var p: Vector2 = t[1]; var half := box.x * 0.5 * size
 		taken.append(Vector3(p.x, p.y, half * 0.8))
 		keep.append(Rect2(p.x - half, p.y - t[2] * 0.8, half * 2.0, t[2] * 0.8))

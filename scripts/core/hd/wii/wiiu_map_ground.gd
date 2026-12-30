@@ -103,10 +103,38 @@ func _find_plants(all: Array, kind: String) -> void:
 				again = true
 		found = rest
 	for b in found:
-		if b.size.y < 14.0 or b.size.y > 90.0 or b.size.x > 70.0 or b.size.x < 6.0 or b.position.y > 34.0: continue
+		if b.size.y < (7.0 if kind == "tree" and number == 0 else 14.0) or b.size.y > 90.0 or b.size.x > 70.0 or b.size.x < 6.0 or b.position.y > 34.0: continue      # World 1 has mushrooms of 9 dots, too (report of 30 Dec)
 		var p := Vector2(b.get_center().x, b.get_center().z + minf(b.size.z * 0.5, 6.0))
 		if plants.any(func(q: Array) -> bool: return (q[1] as Vector2).distance_to(p) < 9.0): continue
-		plants.append([kind, p, b.size.y])
+		plants.append([kind, p, b.size.y, _colour_in(all, b) if kind == "tree" and number == 0 else ""])
+
+
+## The colour of a mushroom of the DS map: what most of the strong colours in its pictures are. "" = red
+static func _colour_in(all: Array, box: AABB) -> String:
+	var votes := {"": 0, "orange": 0, "purple": 0, "green": 0}
+	for s: Dictionary in all:
+		if s.image == null: continue
+		var img: Image = s.image
+		if img.is_compressed(): continue
+		for t in range(0, s.verts.size() - 2, 3):
+			if not box.grow(0.5).has_point((s.verts[t] + s.verts[t + 1] + s.verts[t + 2]) / 3.0): continue
+			for i in 7:
+				for j in 7 - i:
+					var u: Vector2 = s.uvs[t] + (s.uvs[t + 1] - s.uvs[t]) * (i / 6.0) + (s.uvs[t + 2] - s.uvs[t]) * (j / 6.0)
+					var c := img.get_pixel(clampi(int(fposmod(u.x, 1.0) * img.get_width()), 0, img.get_width() - 1), clampi(int(fposmod(u.y, 1.0) * img.get_height()), 0, img.get_height() - 1))
+					var kind := colour_name(c)
+					if kind != "none": votes[kind] += 1
+	var best := ""
+	for k: String in votes: if votes[k] > votes[best]: best = k
+	return best
+
+
+static func colour_name(c: Color) -> String:
+	if c.a < 0.5 or c.s < 0.35 or c.v < 0.3: return "none"
+	if c.h > 0.72 and c.h < 0.95: return "purple"
+	if c.h > 0.25 and c.h < 0.55: return "green"
+	if c.h > 0.045 and c.h < 0.12 and c.s > 0.75: return "orange"
+	return "" if c.h <= 0.045 or c.h >= 0.95 else "none"
 
 
 ## Cannon, ghost house and warp pipes are part of the DS ground: known by their pictures and sizes.

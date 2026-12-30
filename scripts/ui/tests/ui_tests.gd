@@ -917,6 +917,12 @@ func _rom_versions() -> void:
 	eq(r.bytes.decode_u32(places), 47, "three archives, 42 pictures and the pieces of the title logo are found in the program, and it says which state made it")
 	# The pieces of the title logo, out of the program: in this version they are those that were measured
 	var kit := preload("res://scripts/port/menu/menu_kit.gd")
+	var logo_kept: Dictionary = RomStore.files.duplicate()
+	ok(not MenuLogo.in_stripes(kit._objs_image(range(6, kit.pieces().size()))), "the logo of the game is whole")
+	var stripes := Image.create_empty(64, 32, false, Image.FORMAT_RGBA8)
+	for y in 32: for x in 64: if x % 8 < 3: stripes.set_pixel(x, y, Color.WHITE)
+	ok(MenuLogo.in_stripes(stripes) and not MenuLogo.in_stripes(Image.create_empty(64, 32, false, Image.FORMAT_RGBA8)), "one in stripes is found, and nothing is no logo")
+	RomStore.files = logo_kept
 	eq(RomVersions.logo_objs(usa), kit.TITLE_OBJS, "the pieces of the title logo")
 	eq(RomVersions.logo_objs(got), kit.TITLE_OBJS, "also in the new order")
 	var pieces := RomVersions.logo(usa)
@@ -2894,6 +2900,8 @@ func _menu_flow() -> void:
 		typed.pressed = false
 		send(typed)
 	eq((app.top() as ReportScreen).text, "w a!", "letters that also move Mario are text here")
+	eq([ReportScreen.worded("lag", 3), ReportScreen.worded("lag", 0), ReportScreen.worded("", 1)], ["[slow] lag", "lag", "[picture]"], "the kind of a report goes before its words")
+	eq([UiStyles.other(UiStyles.DELUXE, UiStyles.NEW_UI), UiStyles.other(UiStyles.DELUXE, -1), UiStyles.other(UiStyles.DELUXE, UiStyles.DELUXE)], [UiStyles.NEW_UI, UiStyles.ORIGINAL, UiStyles.ORIGINAL], "the style key goes between two")
 	key(KEY_BACKSPACE)
 	key(KEY_ENTER)
 	ok(app.top() is PauseScreen, "Enter sends it and goes back")
@@ -3440,8 +3448,19 @@ func _online_paste() -> void:
 ## The option pages show a few rows, and all with the last one.
 func _options_few() -> void:
 	if app == null: await _make(Vector2i(1280, 720))
-	# A screen in HDR mode: the game asks once, in a 3D style only
+	# The graphics driver stopped last time: asked in every style, once, and a No changes nothing
 	var style_before := UiStyles.now()
+	CoreOptions.reset()
+	UiStyles.use(UiStyles.ORIGINAL)
+	app._greeted = false; app.driver_stopped = true
+	_open("game")
+	app._greet()
+	if ok(app.top() is AskScreen and app.top().text == UiText.t("opt.driver.ask"), "the driver stopped: Direct3D 12 is offered"):
+		_check_screen(app.top(), "driver question")
+		app.top().accept(app.top().items[1])
+	ok(not CoreOptions.d3d12() and app._greeted, "No is kept")
+	app.driver_stopped = false
+	# A screen in HDR mode: the game asks once, in a 3D style only
 	GfxHdr.test_screen = 2
 	CoreOptions.reset()
 	app._greeted = false

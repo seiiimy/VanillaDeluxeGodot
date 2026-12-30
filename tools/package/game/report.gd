@@ -12,6 +12,7 @@ const LOG := FOLDER + "log.txt"
 const BEFORE := FOLDER + "log-before.txt"
 const OPEN := FOLDER + "running.txt"
 const SENT := FOLDER + "crash_sent.txt"
+const FAULT := FOLDER + "fault.txt"       # written by core/ext/fault.cpp when the program itself crashes
 const CORE_LOG := "user://core/core.log"
 const LOG_MAX := 256 * 1024
 const KEEP := 10
@@ -69,11 +70,13 @@ var title: String = ProjectSettings.get_setting("application/config/name", "")
 var slow_frames := 0
 var frames := 0
 var unclean := false          # the session before did not end normally
+var driver_stopped := false   # because the graphics driver stopped, see GfxStart
 var sink := Sink.new()
 var _player: CorePlayer
 var _steps := 0
 var _stands := 0.0            # seconds
 var _told := false
+var _fault := ""              # what the program could still write down when it crashed
 
 
 func _enter_tree() -> void:
@@ -87,7 +90,14 @@ func _enter_tree() -> void:
 	if FileAccess.file_exists(LOG):
 		DirAccess.rename_absolute(LOG, BEFORE)
 	if unclean:
-		_write_note("The game did not close normally the last time.", "log of that session:\n" + _tail(BEFORE))
+		_fault = FileAccess.get_file_as_string(FAULT) if FileAccess.file_exists(FAULT) else ""
+		driver_stopped = GfxStart.driver_stopped(FileAccess.get_file_as_string(BEFORE) + _fault)
+		_write_note("The game did not close normally the last time.", (_fault + "\n\n" if _fault != "" else "") + "log of that session:\n" + _tail(BEFORE))
+	DirAccess.remove_absolute(FAULT)
+	if CoreNative.available() and ClassDB.class_exists(&"NsmbScreen"):      # asking loads the library
+		var where := ProjectSettings.globalize_path(FAULT).to_wchar_buffer()
+		where.append_array([0, 0])
+		ClassDB.instantiate(&"NsmbScreen").watch_faults(where)
 	var mark := FileAccess.open(OPEN, FileAccess.WRITE)
 	if mark:
 		mark.close()
@@ -191,7 +201,7 @@ func facts() -> PackedStringArray:
 func for_report() -> String:
 	var out := "\n".join(facts()) + "\n%d drawn frames, %d slow\n\nlog:\n%s\n\ngame log:\n%s" % [frames, slow_frames, _tail(LOG), _tail(CORE_LOG)]
 	if unclean:
-		out += "\n\nthe session before did not end normally:\n" + _tail(BEFORE)
+		out += "\n\nthe session before did not end normally:\n" + (_clean(_fault) + "\n" if _fault != "" else "") + _tail(BEFORE)
 	if FileAccess.file_exists(FOLDER + "rom.txt"):       # another version of the DS game: what was found in it
 		out += "\n\nDS game:\n" + _tail(FOLDER + "rom.txt")
 	out += _new_notes()
