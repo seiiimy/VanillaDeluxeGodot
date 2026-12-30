@@ -519,21 +519,23 @@ static void fill_beside(u16 *map, const WideCamera *c, s32 left, s32 right) {
     };
     const auto solid = [](s32 x, s32 y) { return wide_in_wall((x + 8) << 12, -((y + 8) << 12)); };
     // A wall only one column thick at the edge shows its face to the room there (the start of 8-2): repeated, the background looked through between
-    // the copies. Behind such a face comes the inside of the ground: the solid tile that is found most often in the eight columns at that edge
-    const auto inside = [&](BOOL before) -> s32 {
-        static s32 sFor[2] = {-1, -1}, sAt[2], sTile[2];
-        const s32 course = (s32) gCurrentFlatItemIndex, edge = before ? from : to - 16;
-        if (sFor[before] == course && sAt[before] == edge) return sTile[before];
+    // the copies. Behind such a face comes the inside of the ground: the solid tile that is found most often in the eight columns at that edge. top: the
+    // one that is found most often where the ground ends above, with its grass
+    const auto drawn = [&](s32 value) { return value > 0 && value < 0x800 && !pipe(value) && gBg2ScreenEntryTable[value << 2] != blank[0]; };  // the game draws pipes with its blocks
+    const auto inside = [&](BOOL before, BOOL top) -> s32 {
+        static s32 sFor[4] = {-1, -1, -1, -1}, sAt[4], sTile[4];
+        const s32 course = (s32) gCurrentFlatItemIndex, edge = before ? from : to - 16, which = (before ? 1 : 0) + (top ? 2 : 0);
+        if (sFor[which] == course && sAt[which] == edge) return sTile[which];
         static u16 count[0x800];
         s32 best = -1;
         for (s32 i = 0; i < 0x800; i++) count[i] = 0;
         for (s32 row = imax(0, y0 - 0x200) & ~15; row < imin(0x1000, y0 + 0x300); row += 16)
             for (s32 k = 0; k < 8; k++) {
                 const s32 x = before ? edge + k * 16 : edge - k * 16, value = level_tile(x, row);
-                if (value <= 0 || value >= 0x800 || pipe(value) || !solid(x, row) || !solid(x + (before ? 16 : -16), row)) continue;
+                if (!drawn(value) || !solid(x, row) || !solid(x + (before ? 16 : -16), row) || !drawn(level_tile(x + (before ? 16 : -16), row)) || (top && (row < 16 || solid(x, row - 16)))) continue;
                 if (++count[value] > (best < 0 ? 0 : count[best])) best = value;
             }
-        sFor[before] = course, sAt[before] = edge, sTile[before] = best;
+        sFor[which] = course, sAt[which] = edge, sTile[which] = best;
         return best;
     };
     for (s32 y = y0 & ~15; y < y0 + (gViewHeight[slot] >> 12); y += 16)
@@ -544,8 +546,10 @@ static void fill_beside(u16 *map, const WideCamera *c, s32 left, s32 right) {
             s32 row = y;
             while (row > y - 5 * 16 && row >= y0 - 16 && pipe(level_tile(last, row))) row -= 16;
             const BOOL wall = row >= 0 && solid(last, row) && !pipe(level_tile(last, row));
-            const BOOL thick = wall && solid(next, row);
-            const s32 source = (far & 1) != 0 && thick ? next : last, filling = wall && !thick ? inside(before) : -1;
+            // Beside a pipe the wall was drawn in every second column only: 2-3 and 3-3 began with strips of ground that stood alone (report of 30 Dec)
+            const BOOL thick = wall && solid(next, row) && drawn(level_tile(next, row));
+            const BOOL top = wall && !thick && row >= 16 && !solid(last, row - 16);
+            const s32 source = (far & 1) != 0 && thick ? next : last, filling = !wall || thick ? -1 : inside(before, top);
             const u16 *whole = filling > 0 ? &gBg2ScreenEntryTable[filling << 2] : NULL;
             for (s32 k = 0; k < 4; k++)
                 *at(x + (k & 1) * 8, y + (k >> 1) * 8) = whole != NULL ? whole[k] : wall ? *at(source + (k & 1) * 8, row + (k >> 1) * 8) : blank[0];
