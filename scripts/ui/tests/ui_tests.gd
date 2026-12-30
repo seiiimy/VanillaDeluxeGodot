@@ -3810,6 +3810,19 @@ func _wiiu_flow() -> void:
 	await _wiiu_wait()
 	ok(app.top() is AskScreen and WiiUFiles.root() == "", "files that cannot be read are not kept")
 	key(KEY_ENTER)
+	# The letters of the menus lie in a folder with the name of the region (issue 55: with a European copy the style could not be chosen)
+	var letters := "US/font/redpro_MessageFontOutline_42.szs"
+	for at: String in ["EU/font", "EU/English/font", "JP/font"]:
+		var copy := base + "/region_" + at.replace("/", "_")
+		DirAccess.make_dir_recursive_absolute(copy + "/" + WiiUFiles.ACTORS)
+		DirAccess.make_dir_recursive_absolute(copy + "/content/" + at)
+		put.call(copy + "/" + WiiUFiles.ACTORS + "/MarioMdl.szs", "Yaz0xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx")
+		put.call(copy + "/content/" + at + "/" + letters.get_file(), "Yaz0")
+		eq(WiiUFiles._where(WiiUFiles._source(copy), letters), copy + "/content/" + at + "/" + letters.get_file(), "letters in " + at)
+		eq(WiiUFiles._where({"zip": "a.zip", "names": {(at + "/" + letters.get_file()).to_lower(): "x/content/" + at}}, letters), "x/content/" + at, "in a zip, too: " + at)
+	var part := WiiUFiles._source(base + "/region_EU_font")
+	ok(not letters in WiiUFiles.lacks(part) and "Common/layout/Common.szs" in WiiUFiles.lacks(part) and "Common/course_res_pack/1-1.szs" in WiiUFiles.lacks(part), "what a copy does not have is known: %s" % WiiUFiles.lacks(part))
+	ok(letters in WiiUFiles.lacks(WiiUFiles._source(base + "/game")), "letters that are nowhere are missing")
 	# Files that 1.0.4 read: the style works, and the game asks for them once more, one time
 	var old := base + "/old"
 	for d in [WiiUFiles.ACTORS, "menu", "scenery"]: DirAccess.make_dir_recursive_absolute(old + "/" + d)

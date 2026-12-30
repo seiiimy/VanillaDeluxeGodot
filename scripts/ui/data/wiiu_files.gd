@@ -25,6 +25,7 @@ const MAPS := "res://scripts/core/hd/wii/wiiu_map_pack.gd"         # the world m
 const MENU := "res://scripts/core/hd/wii/wiiu_menu_pack.gd"
 const LIBRARY := "res://scripts/core/hd/wii/library.gd"
 const ZIP := "res://scripts/core/hd/wii/big_zip.gd"
+const REGION := "US/"
 const LOCKED := ["app", "h3", "tmd", "tik", "wud", "wux", "wua", "wuhb", "nsp", "xci"]
 const SEARCH := 4000                      # folders to look into at most
 
@@ -65,7 +66,9 @@ static func _run(path: String) -> void:
 	var r := _import(path.replace("\\", "/").trim_suffix("/"))
 	if r.key not in ["cancelled", "space"]: _clear(PART)      # else the next try goes on where this one ended
 	r.text = words(r)
-	if r.get("quiet", false): r.text += " The sounds of the new power-ups were not among them (content/CAFE/sound), so these keep the DS sounds."
+	if not r.get("style", true): r.text = "Your files were read, but the Wii U style cannot be used with them. %s" % (
+		"These parts of the game are not there: %s. Please choose a complete copy." % _some(r.lacks) if not r.lacks.is_empty() else "Its menus or levels could not be read. Please send a report with F1.")
+	elif r.get("quiet", false): r.text += " The sounds of the new power-ups were not among them (content/CAFE/sound), so these keep the DS sounds."
 	_result = r
 	_share = 1.0
 
@@ -138,6 +141,8 @@ static func _import(path: String) -> Dictionary:
 	if DirAccess.rename_absolute(PART, COPY) != OK or not _note(COPY): return _answer("space")
 	var out := _count(good, COPY)
 	out.quiet = not FileAccess.file_exists(COPY.path_join("suit_sounds.bin"))
+	out.style = has_style()
+	if not out.style: out.lacks = lacks(from)
 	return out
 
 
@@ -242,11 +247,50 @@ static func style_files() -> Array[String]:
 	return out
 
 
-## The full name of a file below content/, "" when this copy of the game does not have it.
+## The full name of a file below content/, "" when this copy of the game does not have it. The letters lie in a folder with the name of the region:
+## US here, another one in a European or Japanese copy. Without them only the menus were missing, but then the style could not be chosen (issue 55).
 static func _where(from: Dictionary, rel: String) -> String:
-	if from.zip != "": return from.names.get(rel.to_lower(), "")
-	var at: String = from.root.path_join("content").path_join(rel)
-	return at if FileAccess.file_exists(at) else ""
+	var at := ""
+	if from.zip != "": at = from.names.get(rel.to_lower(), "")
+	else:
+		at = from.root.path_join("content").path_join(rel)
+		if not FileAccess.file_exists(at): at = ""
+	if at == "" and rel.begins_with(REGION): at = _in_region(from, rel.trim_prefix(REGION))
+	return at
+
+
+static func _in_region(from: Dictionary, below: String) -> String:
+	if from.zip != "":
+		var names: Array = from.names.keys()
+		names.sort()
+		for part: String in [below, below.get_file()]:       # the same place in another region, then the same name anywhere
+			for n: String in names: if n.ends_with("/" + part.to_lower()): return from.names[n]
+		return ""
+	var top: String = from.root.path_join("content")
+	var next := [top]
+	for depth in 3:                         # content/EU/font, content/EU/English/font
+		var deeper := []
+		for d: String in next:
+			for n in DirAccess.get_directories_at(d):
+				var here := d.path_join(n)
+				if FileAccess.file_exists(here.path_join(below)): return here.path_join(below)
+				if here != top.path_join("Common") and here != top.path_join("CAFE"): deeper.append(here)
+		next = deeper
+	return ""
+
+
+## What the Wii U style needs and this copy of the game does not have: files below content/. Asked after reading, when the style still cannot be used.
+static func lacks(from: Dictionary) -> PackedStringArray:
+	var out := PackedStringArray()
+	if ResourceLoader.exists(MENU):
+		var c: Dictionary = (load(MENU) as GDScript).get_script_constant_map()
+		for f: String in c.PICTURES.keys() + c.FONTS.values(): if not f in c.EXTRA and _where(from, f) == "": out.append(f)
+	if ResourceLoader.exists(STYLE):
+		var c: Dictionary = (load(STYLE) as GDScript).get_script_constant_map()
+		for at: Array in c.GROUND.values():
+			var f := LEVELS.trim_prefix("content/").path_join("%s.szs" % at[0])
+			if not f in out and _where(from, f) == "": out.append(f)
+	return out
 
 
 ## Can the Wii U style be used? Files that were read before 1.0.4 have to be chosen once more.
