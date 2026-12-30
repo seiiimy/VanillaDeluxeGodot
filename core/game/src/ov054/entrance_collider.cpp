@@ -3,6 +3,7 @@
 #include "timing.h"
 #include "main/sound_ids.h"
 #include "func_step.h"
+#include "coop.h"  // PORT: coop
 
 // Values of mStep, mTimerKind and mConditionKind, and frames mTimer counts for each timer kind.
 #define ENTRANCE_COLLIDER_STEP_WAIT_CONTACT 0
@@ -145,6 +146,17 @@ BOOL EntranceCollider::AdvanceContactThenStartEntrance() {
                 }
                 if (mTimer == 1) {
                     StartEntrance(mContactPlayer);
+                }
+            }
+            // PORT: coop, a camera each. It let one player through and was used up, so the other one stood at the end of the room for good (2-3)
+            if (mStep != ENTRANCE_COLLIDER_STEP_WAIT_CONTACT && mTimer == 0 && mContactPlayer != NULL && coop_campaign() && coop_own_cameras()) {
+                const s32 besideX = mContactPlayer->mPos.x - mPos.x - mColliderRect[0], besideY = mContactPlayer->mPos.y - mPos.y - mColliderRect[1];
+                const s32 mostX = mColliderRect[2] + 0x30000, mostY = mColliderRect[3] + 0x30000;
+                if (besideX > mostX || besideX < -mostX || besideY > mostY || besideY < -mostY) {  // he has arrived over there
+                    mStep = ENTRANCE_COLLIDER_STEP_WAIT_CONTACT;
+                    mTimerKind = ENTRANCE_COLLIDER_TIMER_KIND_NONE;
+                    mContactPlayer = NULL;
+                    mGroupMask = mGroupMask | 4;
                 }
             }
         }
