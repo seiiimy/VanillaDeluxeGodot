@@ -914,7 +914,7 @@ func _rom_versions() -> void:
 	eq(RomStore._level_tables(got), RomStore._level_tables(usa), "the tables of level pictures say the same")
 	eq(got.get_font(), usa.get_font(), "the font is found")
 	var places: int = r.bytes.decode_u32(RomVersions.MARK + 4)
-	eq(r.bytes.decode_u32(places), 45, "three archives and 42 pictures of the program are found")
+	eq(r.bytes.decode_u32(places), 46, "three archives and 42 pictures of the program are found, and it says which state made it")
 	other.resize(0x1000000)
 	ok(not RomCheck.check_bytes(other, "cut.nds").ok, "a cut off one is not taken")
 	# Texts and fonts in a folder with any name, and a font that is called otherwise
@@ -937,6 +937,49 @@ func _rom_versions() -> void:
 			broken.encode_u32(row, 0); broken.encode_u32(row + 4, 0)
 	FileAccess.open(folder + "/broken.nds", FileAccess.WRITE).store_buffer(broken)
 	ok(not RomVersions.is_whole(folder + "/broken.nds"), "one without its font is not")
+	_rom_archives(bytes, folder)
+
+
+## The archives of the minigames call the folder of their region US, not USA. In the Japanese version 25 of their pictures were not found: cards and
+## numbers of wrong tiles (reports of 30 Dec, GitHub #34). A copy that 1.0.95 has made repairs itself.
+func _rom_archives(usa: PackedByteArray, folder: String) -> void:
+	var archives := func(rom: PackedByteArray) -> Array:
+		var fat := rom.decode_u32(0x48)
+		return range(rom.decode_u32(0x4c) / 8).map(func(i: int) -> int: return rom.decode_u32(fat + i * 8)).filter(func(a: int) -> bool: return rom.slice(a, a + 4).get_string_from_ascii() == "NARC")
+	var japan := usa.duplicate(); var renamed := 0
+	for a: int in archives.call(japan):
+		var names: int = a + 16 + japan.decode_u32(a + 20)
+		var at := japan.find(0x82, names)
+		while at >= 0 and at < names + japan.decode_u32(names + 4):
+			if japan[at + 1] == 85 and japan[at + 2] == 83: japan[at + 1] = 74; japan[at + 2] = 80; renamed += 1
+			at = japan.find(0x82, at + 1)
+	ok(renamed > 10, "%d archives have a folder JP" % renamed)
+	japan[0x0f] = 74
+	var r := RomCheck.check_bytes(japan, "japan.nds")
+	ok(r.ok and not "is not there" in FileAccess.get_file_as_string(RomCheck.notes_path), "nothing is missing in its archives")
+	var was := RomVersions.restored(r.bytes)
+	was[0x0f] = 74
+	ok(was == japan, "the game as it was can be made again from the copy")
+	ok(RomVersions.restored(usa).is_empty() and RomVersions.restored(PackedByteArray()).is_empty(), "nothing is done with one that was not made")
+	var old: PackedByteArray = r.bytes.duplicate()
+	var places := old.decode_u32(RomVersions.MARK + 4)
+	eq(old.decode_u32(places + 4), RomVersions.MADE_ROW, "the state is in the first row")
+	old.encode_u32(places + 8, 1)
+	var keep := RomCheck.keep_path
+	RomCheck.keep_path = folder + "/old.nds"
+	FileAccess.open(RomCheck.keep_path, FileAccess.WRITE).store_buffer(old)
+	ok(RomVersions.is_whole(RomCheck.keep_path) and not RomCheck.mend(), "an older copy with all pictures stays as it is")
+	for i in old.decode_u32(0x4c) / 8:   # it wrote them behind the game, one picture of each is empty
+		var row := old.decode_u32(0x48) + i * 8; var a := old.decode_u32(row)
+		if old.slice(a, a + 4).get_string_from_ascii() != "NARC": continue
+		var pack := old.slice(a, old.decode_u32(row + 4))
+		pack.encode_u32(32, pack.decode_u32(28))
+		old.encode_u32(row, old.size()); old.encode_u32(row + 4, old.size() + pack.size()); old.append_array(pack)
+	FileAccess.open(RomCheck.keep_path, FileAccess.WRITE).store_buffer(old)
+	ok(not RomVersions.is_whole(RomCheck.keep_path), "one with empty pictures does not")
+	ok(RomCheck.mend(), "it repairs itself")
+	ok(FileAccess.get_file_as_bytes(RomCheck.keep_path) == r.bytes, "and is the same as a new one")
+	RomCheck.keep_path = keep
 
 
 ## Every word is there in Chinese, too, with the same places for numbers and names, and long lines are broken between the signs.
@@ -2715,6 +2758,26 @@ func _touch_flow() -> void:
 	UiSettings.put("layout", 0)
 	await extra(7)
 	eq(UiSettings.num("touch"), 3, "and from there the button leads to the large lower screen")
+	# The snowball rolls on the lower screen: that one stays below, and the mouse reaches it
+	game.d.minigame = 347
+	game.swapped = true
+	for layout: int in [0, 1, 2, 3, 4]:
+		UiSettings.put("layout", layout)
+		await frames(3)
+		ok(app.view.bottom.texture == game.main_picture() and app.view.top.texture == game.sub_picture(), "the screens are where they are on the DS, layout %d" % layout)
+		game.touches.clear()
+		var low: Rect2 = app.view.place.sub
+		click(low.get_center(), false)
+		await frames(3)
+		eq(game.touches.size(), 1, "a touch arrives there")
+		var done := InputEventMouseButton.new()
+		done.button_index = MOUSE_BUTTON_LEFT
+		done.position = low.get_center()
+		send(done)
+		await frames(2)
+	UiSettings.put("layout", 0)
+	UiSettings.put("touch", 0)
+	game.swapped = false
 	game.d.erase("minigame")
 
 

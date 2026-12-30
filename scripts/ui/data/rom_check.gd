@@ -134,7 +134,8 @@ static func mend() -> bool:
 	if not FileAccess.file_exists(keep_path) or RomVersions.is_whole(keep_path) and RomVersions.fits(keep_path): return false
 	var kept := FileAccess.get_file_as_bytes(keep_path)
 	if RomVersions.missing(kept) > 8: return false
-	var r := RomVersions.to_usa(kept)
+	var before := RomVersions.restored(kept)      # what to_usa() has sorted once cannot be sorted again
+	var r := RomVersions.to_usa(before if before.size() else kept)
 	keep_notes(r.notes)
 	return r.ok and take(r.bytes) == "" and remembered()
 

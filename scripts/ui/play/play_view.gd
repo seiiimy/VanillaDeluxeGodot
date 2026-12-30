@@ -253,6 +253,11 @@ func touch_now() -> int:
 	return chosen if chosen > 0 else 2 if across() else 3
 
 
+## One Screen and the large picture follow the action: it is in the upper place, whichever screen of the DS it is on. Not where the stylus is
+## used. The snowball of the first minigame rolls on the lower screen: it was shown above, and no touch reached it (report of 30 Dec).
+func follows() -> bool: return UiSettings.num("layout") in [0, 3, BOTH_WIDE] and st.sub != "touch"
+
+
 ## The picture that matters more gets more room.
 func sub_first() -> bool:
 	return st.sub == "touch"
@@ -367,7 +372,7 @@ func arrange() -> void:
 	if game:
 		game.need_pictures(not own)
 		game.whole_dots(UiStyles.is_wide())
-		var swapped := layout in [1, 2] and not game.main_on_top()
+		var swapped := not follows() and not game.main_on_top()
 		var room := size if layout == 0 and (over_it or not wants_sub()) else Vector2.ZERO
 		if place.has("room"): room = place.room
 		elif both_wide and size.x >= size.y * 2.0 and st.scene in ["level", "map"] and not wants_sub(): room = Vector2(size.y * 16.0 / 9.0, size.y)
@@ -551,8 +556,7 @@ func refresh() -> void:
 	if ev.has("scene"):
 		if not peek_wide or not can_peek_wide(): peek = false; peek_wide = false      # who plays on in the wide DS picture keeps it in the next place
 		hud.picking = -1
-	# One Screen and the large picture follow the action. The other two keep the screens where they are on a DS.
-	var follow := UiSettings.num("layout") in [0, 3, BOTH_WIDE] or game.main_on_top()
+	var follow := follows() or game.main_on_top()
 	if place.has("strip") and card(): follow = game.main_on_top()      # it does not change sides when the game prepares the level
 	top.texture = game.main_picture() if follow else game.sub_picture()
 	bottom.texture = game.sub_picture() if follow else game.main_picture()
@@ -571,7 +575,7 @@ func refresh() -> void:
 	if wants_sub() or UiSettings.num("layout") != 0:
 		over.queue_redraw()
 	if UiEgg.walters or walters.visible:
-		walters.visible = UiEgg.walters and not own and (UiSettings.num("layout") in [0, 3, BOTH_WIDE] or game.main_on_top())
+		walters.visible = UiEgg.walters and not own and (follows() or game.main_on_top())
 		walters.queue_redraw()
 
 
@@ -598,7 +602,7 @@ func tap(p: Vector2i, who := 0) -> void:
 ## x, y and whose touch it is.
 func _touch(delta: float) -> Vector3i:
 	const NONE := Vector3i(-1, -1, 0)
-	if UiSettings.num("layout") in [0, 3, BOTH_WIDE] and game and not game.main_on_top():
+	if follows() and game and not game.main_on_top():
 		_taps.clear()
 		return NONE    # the action is on the lower screen, where the original has nothing to touch
 	if not _taps.is_empty():

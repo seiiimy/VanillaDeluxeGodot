@@ -13,6 +13,8 @@ const UNTRIED := ["A2DJ"]               # made ready without such a game at hand
 const LIST := "res://data/ds_names.json"
 const FILES := 1957                      # of the USA version, without the parts of the program
 const MARK := 0x1f8                      # in the header, free in every DS game: "VDX1" and the place of the list
+const MADE := 2                          # which state of to_usa() made a file, in row MADE_ROW of the list. 2: with the pictures of the minigames (1.0.96)
+const MADE_ROW := 1000                   # the core looks for its rows by number and passes over this one
 ## Tables of the first program part, see RomStore.OV0_TABLES. They keep their distances in every version, so the first one leads to all.
 const TABLE_FIRST := "unt_hd"
 const TABLE_ROWS := 76
@@ -85,7 +87,7 @@ static func to_usa(rom: PackedByteArray) -> Dictionary:
 	if not (inside.has(0) and inside.has(1) and inside.has(2)): return out
 	for i in KINDS.message.size():       # without its texts and fonts the game does not start
 		if KINDS.message[i] != "" and not _has_file(inside[1], i): notes.append("no text or font for file %d" % i); return out
-	var rows := PackedInt32Array([inside.size()])
+	var rows := PackedInt32Array([inside.size() + 1, MADE_ROW, MADE, 0])
 	for n: int in inside: rows.append_array(PackedInt32Array([n, put.call(inside[n]), inside[n].size()]))
 	var places: int = put.call(rows.to_byte_array())
 	var names := _name_table(paths, first)
@@ -112,6 +114,9 @@ static func is_whole(path: String) -> bool:
 	var count := f.get_32()
 	if count > 64: return false
 	var rows := f.get_buffer(count * 12)
+	var made := 1
+	for i in rows.size() / 12: if rows.decode_u32(i * 12) == MADE_ROW: made = rows.decode_u32(i * 12 + 4)
+	if made < 2 and _has_empty_pictures(f): return false
 	for i in rows.size() / 12:
 		if rows.decode_u32(i * 12) != 1: continue
 		f.seek(rows.decode_u32(i * 12 + 4))
@@ -121,6 +126,57 @@ static func is_whole(path: String) -> bool:
 			if KINDS.message[k] != "" and not _has_file(pack, k): return false
 		return true
 	return false
+
+
+# A file in one of the archives of the minigames is empty: up to 1.0.95 their folder of the region was not found.
+static func _has_empty_pictures(f: FileAccess) -> bool:
+	f.seek(0x48)
+	var fat := f.get_32()
+	var list = JSON.parse_string(FileAccess.get_file_as_string(LIST))
+	if not list is Dictionary: return false
+	for i in list.files.size():
+		if not list.packs.has(str(int(list.files[i]))): continue
+		f.seek(fat + (int(list.first) + i) * 8)
+		var a := f.get_32(); var b := f.get_32()
+		f.seek(a)
+		if b - a < 32 or f.get_buffer(4).get_string_from_ascii() != "NARC": continue
+		f.seek(a + 24)
+		var count := f.get_16()
+		f.seek(a + 28)
+		for k in mini(count, 200): if f.get_32() == f.get_32(): return true
+	return false
+
+
+## The game as it was before to_usa(): that only writes behind it and into its header. What it wrote over there follows from the order in which every DS
+## game is put together: program, its table of parts, second program, names, places. Empty when something does not fit.
+static func restored(kept: PackedByteArray) -> PackedByteArray:
+	if not is_made(kept): return PackedByteArray()
+	var rom := kept.duplicate()
+	var whole := 0x20000 << rom[0x14]
+	if whole > 0 and rom.size() > whole: rom.resize(whole)
+	var u := func(o: int) -> int: return rom.decode_u32(o) if o >= 0 and o + 4 <= rom.size() else -1
+	var second: int = u.call(0x30) + u.call(0x3c); var program: int = u.call(0x20) + u.call(0x2c)
+	for names: int in [(second + 3) & ~3, (second + 511) & ~511]:
+		if names + 8 > rom.size(): continue
+		var folders := rom.decode_u16(names + 6); var first := rom.decode_u16(names + 4)
+		if folders == 0 or folders > 4096 or u.call(names) != folders * 8 or first == 0: continue
+		var end := names; var files := 0
+		for k in folders:
+			var o: int = names + u.call(names + k * 8); var id := rom.decode_u16(names + k * 8 + 4)
+			while o < rom.size() and rom[o] != 0:
+				if rom[o] & 128 == 0: id += 1
+				o += 1 + (rom[o] & 127) + (2 if rom[o] & 128 else 0)
+			end = maxi(end, o + 1); files = maxi(files, id)
+		for places: int in [(end + 3) & ~3, (end + 511) & ~511]:
+			if places + files * 8 > rom.size(): continue
+			var good := files > first
+			for k in files: if u.call(places + k * 8) > u.call(places + k * 8 + 4) or u.call(places + k * 8 + 4) > rom.size() or u.call(places + k * 8) < program: good = false; break
+			if not good: continue
+			for parts: int in [program, program + 12, (program + 3) & ~3, (program + 15) & ~3, (program + 511) & ~511, (program + 12 + 511) & ~511]:
+				if range(first).all(func(k: int) -> bool: return u.call(parts + k * 32) == k and u.call(parts + k * 32 + 24) < first):
+					for v in [[0x40, names], [0x44, end - names], [0x48, places], [0x4c, files * 8], [0x50, parts], [0x54, first * 32], [MARK, 0], [MARK + 4, 0]]: rom.encode_u32(v[0], v[1])
+					return rom
+	return PackedByteArray()
 
 
 ## How many files of the USA version this game does not have, by name. A translation has them all. A mod that brings its own levels has thrown some
@@ -166,14 +222,16 @@ static func number(path: String) -> int:
 	return h
 
 
+const REGIONS := ["USA", "US"]          # the archives of the minigames call it US: up to 1.0.95 their pictures were not found in the Japanese version
 ## The numbers this file would have if one of its folders were the region of the USA version.
 static func _elsewhere(path: String) -> PackedInt64Array:
 	var out := PackedInt64Array()
 	var parts := path.trim_prefix("/").split("/")
 	for i in parts.size() - 1:
-		var other := parts.duplicate()
-		other[i] = "USA"
-		out.append(number("/".join(other)))
+		for region: String in REGIONS:
+			var other := parts.duplicate()
+			other[i] = region
+			out.append(number("/".join(other)))
 	return out
 
 
