@@ -37,7 +37,8 @@ const MODELS := {
 	"l_dead_head_n": {"pack": ["LuigiMdl"], "what": "the same, no cap", "class": "SlotPlayer", "find": ["LH_model"], "bone": "face_1", "face": "dead", "bare": 1, "seen": 1},
 	"mario_cap": {"pack": ["MarioMdl"], "what": "Mario's cap by itself (goal, big jumps)", "class": "CapModel", "find": ["MC_model"], "seen": 1},
 	"luigi_cap": {"pack": ["LuigiMdl"], "what": "Luigi's cap by itself", "class": "CapModel", "find": ["LC_model"], "seen": 1},
-	"mario_shell": {"what": "blue shell on the player", "class": "ShellModel", "solo": 1, "rounded": 1, "none": "no shell suit. The model of the DS with a round shape", "find": [], "seen": 1},
+	"mario_shell": {"what": "blue shell on the player", "class": "ShellModel", "solo": 1, "rounded": 1, "pack": ["nokonokoA"], "find": ["nokonoko_shell"], "worn": 1, "picture": {"mat_nokonoko_shell": "nokonoko_shell.1>2f6fff"},
+		"none": "no shell suit in the Wii U game: the shell of its Koopas in blue, put where the DS has its own. Without the files the model of the DS with a round shape", "seen": 1},
 	"obj_warp": {"what": "light column when a level is left", "class": "SlotPlayer", "none": "an effect, made by the renderer"},
 
 	# ---------------------------------------------------------------- walking enemies

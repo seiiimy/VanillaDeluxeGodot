@@ -53,10 +53,11 @@ const PAINT_FAR := {"sabaku": NOON, "sabaku3": NOON, "sabaku4": NOON, "sabaku5":
 ## the beginning, and how far the horizon is shifted, was measured in 1-1 of the running Wii U game (two places of the level and the title).
 ## top: so far up something is painted, measured from the place where the camera begins. wall: left end, right end and depth of the back wall
 ## of a room. quiet: colour that lies over it, and how much of its own goes: the ground of a tower has the same green as its wall. Levels of the DS can be higher and wider than that: then the camera moves less over there (Distance.look).
+## Kaigan: farther left its first rock is cut off straight (3-4 and 3-1, report of 30 Dec)
 const VIEWS := {"": {"eye": Vector3(-3870, -43, 0), "lens": 20.0, "rate": Vector2(1.0, 1.0), "shift": 0.112},
 	"Toride": {"top": 6000.0, "wall": [-423.0, 428.0, -709.0], "quiet": Color(0.60, 0.64, 0.78, 0.45)}, "Obake": {"top": 320.0, "wall": [-3291.0, 2992.0, -709.0]}, "Obake_Soto": {"top": 900.0},
 	"Siro": {"top": 1150.0, "without": ["mado_hikari", "mado_light"]}, "Siro_2": {"top": 900.0}, "Tika": {"top": 200.0}, "Tika_2": {"top": 1200.0}, "Tika_3": {"top": 200.0}, "Suityu": {"top": 780.0},
-	"Mori": {"top": 850.0}, "Mori_2": {"top": 900.0}, "Kaigan_2": {"top": 1560.0}, "Isiyama_3": {"top": 2400.0}, "Nohara": {"eye": Vector3(-3870, 118, 0), "shift": 0.36, "meadow": Color("7f9a40")}}
+	"Mori": {"top": 850.0}, "Mori_2": {"top": 900.0}, "Kaigan_2": {"top": 1560.0}, "Kaigan": {"eye": Vector3(-3310, -43, 0)}, "Isiyama_3": {"top": 2400.0}, "Nohara": {"eye": Vector3(-3870, 118, 0), "shift": 0.36, "meadow": Color("7f9a40")}}
 
 ## 1-1 of the DS begins before Peach's castle, with round hills behind it. The hills are in a view of the Wii U game, too, the castle is on its world map:
 ## [where it stands in that view, how large]
@@ -132,6 +133,7 @@ func open(from: HdCourse, style := "N_wiiu") -> void:
 	_ground_again()
 	_build_slabs()
 	things = HdThings.new()
+	things.reach = 4.0
 	add_child(things)
 	things.build(course.cells, look, shapes)
 	_build_rest(func(c: Vector2i) -> bool: return _solid.has(c) or _slabs.has(c))      # else the stones of the DS stand behind ours and show at the side
@@ -193,6 +195,9 @@ func _zone_of(camera: Vector3) -> Rect2:
 
 ## The hewn blocks of the DS are golden in World 1, white in the bonus houses, grey in the sea. Those of the Wii U game are always grey: they get the
 ## tone of the picture that lies there. kind -> [average, light parts]
+## The walls beside the rooms of the Toads are white stones nobody sees on the DS. Here they are as golden as the floor (report of 30 Dec).
+const FLOOR := 257
+
 func _tones(kinds: Array) -> Dictionary:
 	var out := {}
 	if course.pictures == null or course.blocks != "": return out      # there the game puts other colours over the picture
@@ -202,7 +207,7 @@ func _tones(kinds: Array) -> Dictionary:
 		for id in look.get_at("tiles", {}).get(kind, []):
 			if not here.has(int(id)): continue
 			var img := Image.create_empty(16, 16, false, Image.FORMAT_RGBA8)
-			if not course.pictures.paint(int(id), img, Vector2i.ZERO): continue
+			if not course.pictures.paint(FLOOR if int(id) == HdCourse.STONE and course.tileset.begins_with("kinoko") else int(id), img, Vector2i.ZERO): continue
 			var all := []
 			for i in 256: if img.get_pixel(i & 15, i >> 4).a > 0.5: all.append(img.get_pixel(i & 15, i >> 4))
 			if all.size() < 200: continue

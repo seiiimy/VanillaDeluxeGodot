@@ -274,18 +274,30 @@ func _build_pipes(cells: Dictionary) -> void:
 		while goes_on.call(c + along * n): n += 1
 		var low: int = cells[c + along * (n - 1)]
 		var torn := [torn_up.has(cells[c]) or n > 1 and torn_down.has(cells[c]), torn_down.has(low) or n > 1 and torn_up.has(low)]
-		var node := _pipe(c, along, n, first.has(cells[c]), last.has(low), tone, torn)
+		var into := Vector2.ZERO
+		if along == Vector2i.RIGHT and reach > 0.0: into = Vector2(reach if meets(cells, c, along, ids) else 0.0, reach if meets(cells, c + along * (n - 1), -along, ids) else 0.0)
+		var node := _pipe(c, along, n, first.has(cells[c]), last.has(low), tone, torn, into)
 		var across := Vector2i.RIGHT if along == Vector2i.DOWN else Vector2i.DOWN
 		for i in n:
 			_built[c + along * i] = node
 			_built[c + along * i + across] = node
 
 
+## So far a lying pipe goes into the ground beside it. The rock of the Wii U game is rounded and begins a little farther in: there was a gap (3-3,
+## report of 30 Dec)
+var reach := 0.0
+
+## Is there ground where the pipe ends? c: its last tile, along: into the pipe
+static func meets(cells: Dictionary, c: Vector2i, along: Vector2i, pipes: Dictionary) -> bool:
+	return range(2).all(func(i: int) -> bool: return cells.get(c - along + Vector2i(0, i), 0) != 0 and not pipes.has(cells.get(c - along + Vector2i(0, i), 0)))
+
+
 # cell: upper left tile of the pipe. mouth_a: thick end at the start, mouth_b: at the end. torn: the same two ends are broken off.
-func _pipe(cell: Vector2i, along: Vector2i, count: int, mouth_a: bool, mouth_b: bool, tone := "", torn := [false, false]) -> Node3D:
-	var node := pipe_of(count * CELL, [0 if mouth_a else 2 if torn[0] else 1, 0 if mouth_b else 2 if torn[1] else 1], tone)
+func _pipe(cell: Vector2i, along: Vector2i, count: int, mouth_a: bool, mouth_b: bool, tone := "", torn := [false, false], into := Vector2.ZERO) -> Node3D:
+	into *= Vector2(float(not mouth_a and not torn[0]), float(not mouth_b and not torn[1]))
+	var node := pipe_of(count * CELL + into.x + into.y, [0 if mouth_a else 2 if torn[0] else 1, 0 if mouth_b else 2 if torn[1] else 1], tone)
 	var middle := 8.0 if tone == "small" else 16.0
-	node.transform = Transform3D(Basis() if along == Vector2i.DOWN else Basis(Vector3.BACK, PI / 2), Vector3(cell.x * CELL, -cell.y * CELL, 0) + (Vector3(middle, 0, 0) if along == Vector2i.DOWN else Vector3(0, -middle, 0))) * node.transform
+	node.transform = Transform3D(Basis() if along == Vector2i.DOWN else Basis(Vector3.BACK, PI / 2), Vector3(cell.x * CELL, -cell.y * CELL, 0) + (Vector3(middle, 0, 0) if along == Vector2i.DOWN else Vector3(-into.x, -middle, 0))) * node.transform
 	add_child(node)
 	return node
 

@@ -1483,6 +1483,8 @@ func test_joints_of_blocks() -> void:
 	var Things := preload("res://scripts/core/hd/world/hd_things.gd")
 	check(Things.joints([Vector2i(3, 4), Vector2i(4, 4), Vector2i(3, 5), Vector2i(4, 5), Vector2i(4, 6), Vector2i(9, 9)]) == [Vector2i(4, 5)], "only where four blocks meet there is a hole to be filled")
 	check(Things.joints([Vector2i(3, 4), Vector2i(4, 4), Vector2i(4, 5)]).is_empty(), "one of them is broken: nothing stays")
+	var beside := {Vector2i(5, 5): 300, Vector2i(6, 5): 256, Vector2i(6, 6): 256, Vector2i(4, 5): 256}
+	check(Things.meets(beside, Vector2i(5, 5), Vector2i.LEFT, {300: Vector2i.RIGHT}) and not Things.meets(beside, Vector2i(5, 5), Vector2i.RIGHT, {300: Vector2i.RIGHT}), "a lying pipe goes into the ground, but only where there is some beside both of its tiles")
 	var Pipes := preload("res://scripts/core/hd/world/hd_loose_pipes.gd")
 	check(Pipes.below(Vector2(1136, -3056)) == Vector2i(70, 191) and Pipes.below(Vector2(1136, -3055)) == Vector2i(70, 191), "the tile below the end of a pipe")
 
