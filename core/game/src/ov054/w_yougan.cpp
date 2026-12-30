@@ -434,6 +434,7 @@ s32 WYougan::TryInitOnCreate() {
     bg3Scroll.mY = gVerticalScrolls[currentSlot].mBg3Scroll;
     mPos.x = bg3Scroll.mX + (mPos.x - mainScroll.mX);
     mPos.y = -(bg3Scroll.mY - (mPos.y + mainScroll.mY));
+    if (coop_own_cameras()) mPos.y = -(-mPos.y & ~0xfff);  // PORT: coop, the part of a dot is another one for a player who is not shown
     SetCurrentFunc(&WYougan::AdvanceLaunchFromOwner);
     return 1;
 }

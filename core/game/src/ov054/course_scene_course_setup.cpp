@@ -252,6 +252,9 @@ void CourseScene::InitCourseSetup() {
         reg_GX_POWCNT |= 0x8000;
         gSlotFlags[gCurrentSlot] &= ~1;
     }
+    // PORT: coop. For the others, too: a Star Coin asks for player 1 in which direction it leaves, and the PC of player 2 did not know
+    for (s32 i = 0; coop_campaign() && i < PLAYER_SLOTS; i++)
+        if (gSlotEntries[i] != NULL) gSlotFlags[i] = (gSlotFlags[i] & ~1) | (gSlotEntries[i]->mFlags & 1);
     mSubScreen.InitSubScreen();
     u16 paletteColor = 0;
     GXS_LoadBGPltt(&paletteColor, 0, 2);
