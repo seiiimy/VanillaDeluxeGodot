@@ -42,7 +42,7 @@ func step(feed: HdFeed, world: HdWorld) -> Array:
 			out.append(id)
 			var by := Basis.from_scale(Vector3.ONE * float(SIZE.get(name, 1.0)))
 			while _nodes.has(id) and _nodes[id][3]: id += 0x1000000      # one object with several of them
-			_show(id, mesh, now * Transform3D(by, Vector3.ZERO), _place(f, i * 24 + 12) * Transform3D(by, Vector3.ZERO))
+			_show(id, mesh, pressed(now, feed.piece_offset(false)) * Transform3D(by, Vector3.ZERO), pressed(_place(f, i * 24 + 12), feed.piece_offset(true)) * Transform3D(by, Vector3.ZERO))
 			_nodes[id][5] = FRONT.get(name, 1.0)
 	for id: int in _nodes.keys():
 		_nodes[id][0].visible = _nodes[id][3]
@@ -108,13 +108,19 @@ func _gate(side: float) -> ArrayMesh:
 
 
 func show_moment(feed: HdFeed, t: float) -> void:
-	var move := feed.piece_offset(false)
 	for id: int in _nodes:
 		var n: Array = _nodes[id]
 		if not n[3]: continue
 		var at: Transform3D = (n[2] as Transform3D).interpolate_with(n[1], t)
-		at.origin += feed.moves.get(id, Vector3.ZERO) + Vector3(move.x, move.y, n[5])
+		at.origin += feed.moves.get(id, Vector3.ZERO) + Vector3(0.0, 0.0, n[5])
 		n[0].transform = at
+
+
+## Where it stands in the scene. The game has the gates 160 dots behind the player, only to sort them: like everything else they are pressed together
+## (HdFeed.depth). With the bare number they stood 112 dots before the wall and slid over it when the camera moved (2-3, report of 30 Dec)
+static func pressed(at: Transform3D, offset: Vector3) -> Transform3D:
+	at.origin = Vector3(at.origin.x + offset.x, at.origin.y + offset.y, HdFeed.depth(at.origin.z + offset.z + HdFeed.PLAY_Z))
+	return at
 
 
 static func _place(f: PackedFloat32Array, o: int) -> Transform3D:

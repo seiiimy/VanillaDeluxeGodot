@@ -290,19 +290,27 @@ func set_corrections(steer: Dictionary, partner: Dictionary) -> void:
 		if p.move.length_squared() > 0.0001:
 			moves[id] = Vector3(p.move.x, p.move.y, 0.0)
 			_spots.append([Vector2(p.place.x - p.move.x, p.place.y - p.move.y), moves[id]])
-	for id: int in behind_nets(objects): moves[id] = moves.get(id, Vector3.ZERO) + Vector3(0.0, 0.0, BEHIND_NET)
+	for i in range(0, objects.size() - Obj.SIZE + 1, Obj.SIZE):      # players: HdRow
+		if objects[i + Obj.KIND] in NET_THINGS and objects[i + Obj.Z] < 0: moves[objects[i]] = moves.get(objects[i], Vector3.ZERO) + Vector3(0.0, 0.0, BEHIND_NET)
 
 
 ## Who climbs on the far side of a net: Koopas, sparks and the player. depth() leaves too little between them and those on this side, and the net stood
 ## behind both (3-Tower, reports of 29 Dec).
 const BEHIND_NET := -13.0
 const NET_THINGS := [0x60, 0x6e]      # core/game/include/autoload_2/process_kinds.h
-const NET_CLIPS := [0x71, 0x72, 0x73, 0x74]      # of the player, slot_player_value_tables.h
+const NET_CLIPS := [0x70, 0x71, 0x72, 0x73, 0x74]      # of the player, slot_player_value_tables.h
 
-static func behind_nets(all: PackedInt32Array) -> Array:
+var net_at := Callable()       # level pixels, y down -> is there a net? Set by HdScene
+
+## Which side the player is on: after a gate has turned with him his depth is 0 like before, only he looks the other way, 0 = at us (3-Castle, report of
+## 30 Dec). He stays on that side when he jumps off, until he is past the edge of the net.
+static func behind_nets(all: PackedInt32Array, net := Callable()) -> Array:
 	var out := []
 	for i in range(0, all.size() - 35, 36):
-		if all[i + 7] < 0 and (all[i + 1] in NET_THINGS or all[i + 1] == 0x15 and all[i + 31] in NET_CLIPS): out.append(all[i])
+		var climbs: bool = all[i + 1] == PLAYER and all[i + 31] in NET_CLIPS
+		if all[i + 7] >= 0 and not (climbs and absi(all[i + 14]) < 0x2000): continue
+		var at := Vector2(all[i + 5], all[i + 6]) / 4096.0
+		if climbs or all[i + 1] in NET_THINGS or all[i + 1] == PLAYER and net.is_valid() and [2.0, 14.0, 26.0].any(func(up: float) -> bool: return net.call(at - Vector2(0.0, up))): out.append(all[i])
 	return out
 
 

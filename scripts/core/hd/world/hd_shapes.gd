@@ -17,6 +17,10 @@ func _init(theme: HdTheme) -> void:
 	reef = HdReef.new(self)
 
 
+## What lies behind the place where four blocks of a kind meet. null = these have no cut corners
+func joint(_name: String) -> ArrayMesh: return null
+
+
 func mesh(name: String) -> ArrayMesh:
 	if "@" in name and not _made.has(name):  # a pipe in another colour, "pipe_body@red"
 		_tone = "_" + name.get_slice("@", 1)

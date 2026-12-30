@@ -127,7 +127,7 @@ func open(from: HdCourse, style := "N_wiiu") -> void:
 	_paint = PAINT.get(place, [])
 	_others = HdProps.not_ground(course.behaviour, course.tileset, look)
 	_values = _soil()
-	course.cells = _with_sides(is_ground)
+	_take_sides(is_ground)
 	for c: Vector2i in course.cells: _learn(c)
 	_ground_again()
 	_build_slabs()
@@ -564,6 +564,28 @@ class Shapes extends HdShapes:
 		part.convert(Image.FORMAT_RGBA8)
 		part.resize(1, 1, Image.INTERPOLATE_TRILINEAR)
 		return Color(part.get_pixel(0, 0), 1.0)
+
+	## The bricks of the Wii U game have cut corners. A small plate behind the place where four of them meet, in the colour of their joints
+	func joint(name: String) -> ArrayMesh:
+		if name != "brick" or tiles == null or tiles.texture(0) == null: return null
+		if _made.has("brick joint"): return _made["brick joint"]
+		var img: Image = tiles.texture(0).get_image()
+		if img == null or img.is_compressed() and img.decompress() != OK: return null
+		var spot: Rect2 = tiles.spot(BLOCKS[name])
+		var part := Rect2i(Rect2(spot.position * Vector2(img.get_size()), spot.size * Vector2(img.get_size())))
+		var best := 9.0; var at := part.get_center()
+		for y in range(part.position.y + part.size.y / 4, part.end.y - part.size.y / 4):
+			for x in range(part.position.x + part.size.x / 4, part.end.x - part.size.x / 4):
+				var c := img.get_pixel(x, y)
+				if c.a > 0.95 and c.get_luminance() < best: best = c.get_luminance(); at = Vector2i(x, y)
+		var m := _box(BLOCKS[name], paint_of(name), [[Vector3(-3, 3, 7.6), Vector3(6, 0, 0), Vector3(0, -6, 0), Vector3.BACK]])
+		var a := m.surface_get_arrays(0); var uv: PackedVector2Array = a[Mesh.ARRAY_TEX_UV]
+		uv.fill((Vector2(at) + Vector2.ONE * 0.5) / Vector2(img.get_size())); a[Mesh.ARRAY_TEX_UV] = uv
+		var out := ArrayMesh.new()
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		out.surface_set_material(0, m.surface_get_material(0))
+		_made["brick joint"] = out
+		return out
 
 	const WHOLE := [[Vector3(-8, 8, 8), Vector3(16, 0, 0), Vector3(0, -16, 0), Vector3.BACK]]
 	const LOW := [[Vector3(-8, 8, 8), Vector3(8, 0, 0), Vector3(0, -8, 0), Vector3.BACK], [Vector3(0, 8, 8), Vector3(8, 0, 0), Vector3(0, -8, 0), Vector3.BACK]]      # two small stones, half as high as a tile

@@ -74,6 +74,7 @@ func _ready() -> void:
 	test_corrections()
 	test_fire_clothes()
 	test_walk()
+	test_joints_of_blocks()
 	test_ice_of_other_files()
 	test_mirrored_pictures()
 	test_slopes_of_the_newer_games()
@@ -1401,6 +1402,19 @@ func test_exact_places_and_nets() -> void:
 		o[0] = row[0]; o[1] = row[1]; o[7] = row[2]; o[31] = row[3]
 		all.append_array(o)
 	check(HdFeed.behind_nets(all) == [1, 3], "Koopas and the player on the far side, nobody else")
+	all[3 * 36 + 5] = 1364 * 4096; all[3 * 36 + 6] = 2250 * 4096
+	check(HdFeed.behind_nets(all, func(p: Vector2) -> bool: return p == Vector2(1364, 2248)) == [1, 3, 4], "and who jumps off it on that side")
+	check(HdFeed.behind_nets(all, func(_p: Vector2) -> bool: return false) == [1, 3], "but not where no net is, for example in a door")
+	all[2 * 36 + 7] = 0; all[2 * 36 + 14] = 0
+	check(HdFeed.behind_nets(all) == [1, 3], "a gate has turned with the player: his depth is 0, and he looks at us")
+	var there := HdFeed.new(); there.objects = all
+	var row: Dictionary = HdRow.behind(there)
+	check(row.keys() == [3] and absf(row[3].y + row[3].z - HdRow.WIRE) < 0.001 and row[3].x == 1.0, "he is one layer right behind the wire, Koopas are moved: %s" % row)
+	all[2 * 36 + 14] = -32768
+	check(HdFeed.behind_nets(all) == [1], "on this side of the net he looks away")
+	var inner := func(c: Vector2i) -> bool: return Rect2i(73, 142, 12, 4).has_point(c)
+	check(HdProps.gate_of(Vector2i(80, 144), inner) == Rect2i(73, 142, 12, 4) and HdProps.gate_of(Vector2i(73, 142), inner) == Rect2i(73, 142, 12, 4), "every tile in the frame of a gate finds the same frame")
+	check(not HdProps.turns(0) and not HdProps.turns(0x8000) and HdProps.turns(0x4000) and HdProps.turns(-0x1000), "closed on both sides, and turning in between")
 
 
 func test_no_jump_when_the_picture_changes() -> void:
@@ -1432,6 +1446,10 @@ func test_goal_and_shapes() -> void:
 	var Goal := preload("res://scripts/core/hd/world/hd_flat_things.gd")
 	check(not Goal.rises(-352.0, 304 * 4096) and not Goal.rises(-352.0, -304 * 4096), "the flag on the castle waits 48 dots lower and is not shown")
 	check(Goal.rises(-351.0, -304 * 4096) and Goal.rises(-304.0, 304 * 4096), "as soon as it moves it is there")
+	var gate := Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(864.0, -864.0, 96.0))      # as the game has it: 160 dots behind the player, only to sort it
+	var level: Transform3D = Goal.pressed(gate, Vector3(0.0, 0.0, -HdFeed.PLAY_Z)); var seen: Transform3D = Goal.pressed(Transform3D(gate.basis, Vector3(64.0, 32.0, 96.0 - 1024.0)), Vector3(800.0, -896.0, 1024.0 - HdFeed.PLAY_Z))
+	check(absf(level.origin.z - HdFeed.depth(96.0)) < 0.001 and level.origin.z < 5.0 and level.origin.z > -2.0, "a turning gate stands at the wall, not 96 dots before it: %.2f" % level.origin.z)
+	check(seen.origin.distance_to(level.origin) < 0.001 and level.basis.is_equal_approx(gate.basis), "the same place whether the game gives it in the level or as its camera sees it")
 	var Shapes := preload("res://scripts/core/hd/wii/wiiu_shapes.gd")
 	var three := [[Vector3(0, 0, 0), Vector3.BACK, Vector2(0, 0)], [Vector3(10, 0, 0), Vector3.BACK, Vector2(1, 0)], [Vector3(0, 10, 0), Vector3.BACK, Vector2(0, 1)]]
 	var low: Array = Shapes._cut(three, 5.0, -1.0, 1); var high: Array = Shapes._cut(three, 5.0, 1.0, 1)
@@ -1451,11 +1469,22 @@ func test_open_sides_of_narrow_rooms() -> void:
 	var all := w._with_sides(ground)
 	check(all.has(Vector2i(-1, 2)) and all.has(Vector2i(16, 2)) and all.has(Vector2i(23, 11)), "a tower room without walls gets some at both sides")
 	check(not all.has(Vector2i(5, 5)) and c.cells.size() == 2, "nothing is changed inside of it")
+	w._take_sides(ground)
+	check(c.cells.size() > 2 and c.all_around({Vector2i(-1, 2): 0, Vector2i(16, 2): 0, Vector2i(3, 9): 0}) == {Vector2i(3, 9): 0}, "and the game, which has nothing there, does not take the walls away again")
+	c.fill = {}
 	c.tileset = "kaigan"; c.cells = {Vector2i(15, 10): 272, Vector2i(15, 11): 256}
 	all = w._with_sides(ground)
 	check(not all.has(Vector2i(-1, 8)) and w._open_air.has(Vector2i(-1, 8)), "at the sea its sides stay open")
 	check(all.get(Vector2i(-1, 10), 0) == HdWorld.SHORE and all.get(Vector2i(-1, 11), 0) == HdWorld.EARTH, "and the same land lies at the other side: %s" % [all.get(Vector2i(-1, 10), 0)])
 	w.free()
+
+
+func test_joints_of_blocks() -> void:
+	var Things := preload("res://scripts/core/hd/world/hd_things.gd")
+	check(Things.joints([Vector2i(3, 4), Vector2i(4, 4), Vector2i(3, 5), Vector2i(4, 5), Vector2i(4, 6), Vector2i(9, 9)]) == [Vector2i(4, 5)], "only where four blocks meet there is a hole to be filled")
+	check(Things.joints([Vector2i(3, 4), Vector2i(4, 4), Vector2i(4, 5)]).is_empty(), "one of them is broken: nothing stays")
+	var Pipes := preload("res://scripts/core/hd/world/hd_loose_pipes.gd")
+	check(Pipes.below(Vector2(1136, -3056)) == Vector2i(70, 191) and Pipes.below(Vector2(1136, -3055)) == Vector2i(70, 191), "the tile below the end of a pipe")
 
 
 func test_walk() -> void:

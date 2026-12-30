@@ -97,6 +97,7 @@ func _enter_tree() -> void:
 	for line in facts():
 		sink.add(line)
 	get_tree().node_added.connect(_node_added)
+	CoreOptions.changed().connect(_setting_changed)
 	get_window().title = "%s %s" % [title, version]
 
 
@@ -225,6 +226,12 @@ func _node_added(node: Node) -> void:
 	node.stopped.connect(func(reason: String) -> void: sink.add("game did not start: " + reason))
 	node.crashed.connect(_crashed.bind(node))
 	node.tree_exiting.connect(func() -> void: sink.add("game closed after %d steps" % node.steps_done))
+
+
+## A game that ended "when adjusting deluxe mode settings" did not say which one (30 Dec). This is written before anybody acts on it. No folders, and no sliders of the sound
+const NOT_TOLD: Array[String] = ["rom_path", "volume", "music", "effects"]
+func _setting_changed(key: String) -> void:
+	if CoreOptions.DEFAULTS.has(key) and not key in NOT_TOLD: sink.add("setting %s: %s" % [key, CoreOptions._read(key)])
 
 
 func _how_it_goes(id: int, seconds: float) -> void:

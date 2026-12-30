@@ -301,6 +301,15 @@ const STONES := {"toride": [[[258, 259]], [[260, 261], [276, 277]], [[256], [272
 	"toride_boss": [[[432, 433]], [[464]]]}
 var _open_air := {}              # beside a narrow room: here its edge is open, so no ground goes on
 
+## For a style that draws from the map itself. The game has nothing at the sides: its empty tiles took the walls away again in the first step (3-Castle,
+## report of 30 Dec)
+func _take_sides(is_ground: Callable) -> void:
+	var own := course.cells
+	course.cells = _with_sides(is_ground)
+	for c: Vector2i in course.cells:
+		if not own.has(c): course.fill[c] = course.cells[c]
+
+
 func _with_sides(is_ground: Callable) -> Dictionary:
 	_open_air.clear()
 	var narrow := course.views.filter(func(z: Rect2i) -> bool: return z.size.x < WIDEST_ZONE)

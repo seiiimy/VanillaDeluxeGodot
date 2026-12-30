@@ -125,6 +125,7 @@ func open(cells: Dictionary, theme: HdTheme, tileset: String, from: HdPictures, 
 	look = theme
 	pictures = from
 	_tiles = cells
+	gates.clear()
 	_kind = kinds_of(tileset, behaviour)
 	_build(cells.keys())
 
@@ -189,7 +190,9 @@ func _build(cells: Array) -> void:
 			m.mesh = _meshes[material].build()
 			m.material_override = look.material(material)
 			node.add_child(m)
-		for key: Array in _copies: node.add_child(StyleWorld.many(_stamps[key[1]] if key[1] is String else _block(key[1], key[2], key[3]), look.material(key[0]), _copies[key][0], _copies[key][1], true))
+		for key: Array in _copies:
+			node.add_child(StyleWorld.many(_stamps[key[1]] if key[1] is String else _block(key[1], key[2], key[3]), look.material(key[0]), _copies[key][0], _copies[key][1], true))
+			if key[3] is Rect2i: gates[key[3]] = node.get_child(-1)
 		add_child(node)
 		for c: Vector2i in group: _thing[c] = node
 
@@ -234,8 +237,8 @@ func _box(x: float, y: float, w: float, h: float, z: float, deep: float, r: floa
 
 
 ## One more copy of the mesh name, see _stamps.
-func _put(name: String, material: String, at: Transform3D, c := Color.WHITE) -> void:
-	var key := [material, name, 0.0, 0]
+func _put(name: String, material: String, at: Transform3D, c := Color.WHITE, part: Variant = 0) -> void:
+	var key := [material, name, 0.0, part]
 	if not _copies.has(key): _copies[key] = [[], []]
 	_copies[key][0].append(at)
 	_copies[key][1].append(c)
@@ -887,6 +890,39 @@ func _pole(group: Dictionary, box: Rect2i) -> void:
 			_ball(o.x, o.y + 3, -3, Vector3(5.6, 5.0, 5.6), Color("#e02a24"), 18)
 
 
+var gates := {}      # Rect2i in tiles -> the wire inside of the frame
+
+## The frame around a tile inside of it
+static func gate_of(c: Vector2i, inner: Callable) -> Rect2i:
+	var from := c; var to := c
+	while inner.call(from + Vector2i.LEFT): from.x -= 1
+	while inner.call(from + Vector2i.UP): from.y -= 1
+	while inner.call(to + Vector2i.RIGHT): to.x += 1
+	while inner.call(to + Vector2i.DOWN): to.y += 1
+	return Rect2i(from, to - from + Vector2i.ONE)
+
+
+const GATES := [0x2f, 0x30]      # KaitenWaku, KaitenAmi
+
+## While a gate turns there is a hole behind it. The DS leaves the wire of the fence in there: one saw it twice (3-Castle, report of 30 Dec). Not for
+## good, because far away the gate itself is not there yet.
+func turn_gates(feed: HdFeed) -> void:
+	if gates.is_empty(): return
+	var open := {}
+	for row in feed.object_count():
+		if feed.object(row, HdFeed.Obj.KIND) in GATES and turns(feed.object(row, HdFeed.Obj.ROT_Y)):
+			open[Vector2i(feed.object(row, HdFeed.Obj.X) >> 16, feed.object(row, HdFeed.Obj.Y) >> 16)] = true
+	for r: Rect2i in gates:
+		if is_instance_valid(gates[r]): gates[r].visible = not open.keys().any(func(c: Vector2i) -> bool: return r.has_point(c))
+
+
+static func turns(angle: int) -> bool: return absf(sin(angle / 65536.0 * TAU)) > 0.05
+
+
+## Can one climb there? place: level pixels, y down
+func is_net(place: Vector2) -> bool: return _kind.get(_tiles.get(Vector2i((place / CELL).floor()), -1), "") == "fence"
+
+
 # Wire fence to climb on, in a steel frame, with gates in it.
 func _fence(group: Dictionary, box: Rect2i) -> void:
 	if not _stamps.has("wire"):
@@ -906,8 +942,8 @@ func _fence(group: Dictionary, box: Rect2i) -> void:
 	for c: Vector2i in group:
 		var o := Vector2((c - box.position) * CELL)
 		var v := int(values.get(group[c], 0)) & 0xff
-		if v < 0xb or group[c] >= 800: _put("wire", "iron", Transform3D(Basis.IDENTITY, Vector3(o.x + 8, -o.y - 8, -7)), Color("#a8b0be"))
 		var inner := v >= 0xb
+		if not inner or group[c] >= 800: _put("wire", "iron", Transform3D(Basis.IDENTITY, Vector3(o.x + 8, -o.y - 8, -7)), Color("#a8b0be"), gate_of(c, func(q: Vector2i) -> bool: return int(values.get(group.get(q, 0), 0)) & 0xff >= 0xb and group.has(q)) if inner else 0)
 		var thick := 2.6 if inner else 5.0
 		var tone := Color("#dfe6f2") if inner else Color("#aeb8c8")
 		for side in SIDES.get(v, ""):

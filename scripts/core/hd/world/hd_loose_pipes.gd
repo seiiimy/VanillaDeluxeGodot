@@ -137,6 +137,7 @@ func _lay(feed: HdFeed, id: int, line: PackedVector2Array) -> void:
 	var laid: Array[Transform3D] = []
 	var move := feed.piece_offset(false)
 	var body := (length - HdShapes.PIPE_MOUTH) / count
+	var into := 3.0 if _of.things._pipe_ids().has(_of.course.cells.get(below(line[0] + Vector2(move.x, move.y)), 0)) else 0.0      # on a block it stood out in front of it (3-Castle, report of 30 Dec)
 	for i in count + 1:                           # each hangs from its upper end
 		var high := length if i == 0 else length - HdShapes.PIPE_MOUTH - (i - 1) * body
 		var long := HdShapes.PIPE_MOUTH if i == 0 else body
@@ -146,7 +147,7 @@ func _lay(feed: HdFeed, id: int, line: PackedVector2Array) -> void:
 		var turn := way.angle() - PI / 2.0
 		var bent := absf(_along(line, high - long * 0.2).angle_to_point(top) - low.angle_to_point(top))
 		var grow := 1.0 if absf(turn) < 0.001 and bent < 0.001 else 1.0 + 0.9      # on the outside of the bend there would be gaps
-		var stretch := Vector3(1, 1, 1) if i == 0 else Vector3(1, long * grow + (3.0 if i == count else 0.0), 1)      # the last one reaches into the pipe below
+		var stretch := Vector3(1, 1, 1) if i == 0 else Vector3(1, long * grow + (into if i == count else 0.0), 1)      # the last one reaches into the pipe below
 		laid.append(Transform3D(Basis(Vector3.BACK, turn) * Basis.from_scale(stretch), Vector3(top.x + move.x, top.y + move.y, 0)))
 	if feed.step != c.step:
 		c.last = c.now if c.now.size() == laid.size() and feed.step - c.step < 4 else laid
@@ -154,6 +155,10 @@ func _lay(feed: HdFeed, id: int, line: PackedVector2Array) -> void:
 	c.now = laid
 	c.length = length
 	c.seen = true
+
+
+## The tile under the lower end of a pipe: its left half, for the middle lies between two of them
+static func below(end: Vector2) -> Vector2i: return Vector2i(floori((end.x - 4.0) / 16.0), floori((-end.y + 4.0) / 16.0))
 
 
 static func _along(line: PackedVector2Array, far: float) -> Vector2:

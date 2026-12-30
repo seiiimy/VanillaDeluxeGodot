@@ -11,6 +11,7 @@ var _parts := {}      # tile id -> [thing, column, row] for things of more than 
 var _cells := {}      # cell -> kind
 var _nodes := {}      # kind -> MultiMeshInstance3D
 var _changed := {}    # kinds to build again
+var _joints: MultiMeshInstance3D
 var _built := {}      # cell -> node of a pipe or a thing of several tiles
 var _tiles := {}      # the map this was built from
 
@@ -23,6 +24,7 @@ func build(cells: Dictionary, theme: HdTheme, from: HdShapes) -> void:
 	_parts.clear()
 	_cells.clear()
 	_nodes.clear()
+	_joints = null
 	var kinds: Dictionary = theme.get_at("tiles", {})
 	for kind in kinds:
 		for id in kinds[kind]: kind_of[int(id)] = kind
@@ -123,7 +125,33 @@ func _refresh() -> void:
 		mm.instance_count = list.size()
 		for i in list.size():
 			mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, centre(list[i])))
+		_fill_joints(kind, list)
 	_changed.clear()
+
+
+## Blocks with cut corners leave a hole where four of them meet (3-Castle, report of 30 Dec). HdShapes.joint() has what lies behind it.
+func _fill_joints(kind: String, list: Array) -> void:
+	var mesh := shapes.joint(kind)
+	if mesh == null: return
+	if _joints == null:
+		_joints = MultiMeshInstance3D.new()
+		_joints.multimesh = MultiMesh.new()
+		_joints.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		_joints.multimesh.mesh = mesh
+		_joints.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_joints)
+	var at := joints(list)
+	_joints.multimesh.instance_count = at.size()
+	for i in at.size(): _joints.multimesh.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(at[i].x * CELL, -at[i].y * CELL, 0)))
+
+
+## The corners that belong to four blocks: the cell to the lower right of each
+static func joints(cells: Array) -> Array[Vector2i]:
+	var there := {}; var out: Array[Vector2i] = []
+	for c: Vector2i in cells: there[c] = true
+	for c: Vector2i in cells:
+		if there.has(c + Vector2i.LEFT) and there.has(c + Vector2i.UP) and there.has(c - Vector2i.ONE): out.append(c)
+	return out
 
 
 static func centre(c: Vector2i) -> Vector3:

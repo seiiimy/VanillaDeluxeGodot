@@ -552,6 +552,8 @@ func step(core: RefCounted) -> void:
 	for id: int in loose_pipes.step(feed, world): pieces.hidden_objects[id] = true
 	for id: int in slabs.step(feed, world): pieces.hidden_objects[id] = true
 	for id: int in flat_things.step(feed, world): pieces.hidden_objects[id] = true
+	feed.net_at = world.props.is_net if world and world.props else Callable()
+	if world and world.props: world.props.turn_gates(feed)
 	for id: int in bending.step(feed, world): pieces.hidden_objects[id] = true
 	for id: int in soft_clouds.step(feed, world): pieces.hidden_objects[id] = true
 	var better := func(n: String) -> bool: return actors != null and actors.library.source_of(n) != "ds"

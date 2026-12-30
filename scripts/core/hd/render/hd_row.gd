@@ -8,9 +8,22 @@ const LAYER := 1.7
 const FIRST := 3.4           # the layers lie around the middle of a figure, before the soft shadows on the ground
 
 
-## object -> what the shaders need, only of players who overlap. Empty for one player.
-static func of(feed: HdFeed) -> Dictionary:
+## Players on the far side of a net are one thin layer right behind its wire. Moved back as they are, half of them still came through it, and farther
+## back is the wall (3-Castle, report of 30 Dec)
+const WIRE := -9.3            # hd_props.gd lays it at -7
+
+static func behind(feed: HdFeed) -> Dictionary:
 	var out := {}
+	for i in range(0, feed.objects.size() - HdFeed.Obj.SIZE + 1, HdFeed.Obj.SIZE):
+		if feed.objects[i + HdFeed.Obj.KIND] != HdFeed.PLAYER or HdFeed.behind_nets(feed.objects.slice(i, i + HdFeed.Obj.SIZE), feed.net_at).is_empty(): continue
+		var stands := HdStage.FRONT + HdFeed.depth(feed.objects[i + HdFeed.Obj.Z] / 4096.0)
+		out[feed.objects[i + HdFeed.Obj.ID]] = Vector4(1.0, stands, WIRE - stands, 0.0)
+	return out
+
+
+## object -> what the shaders need, only of players who overlap or are behind a net.
+static func of(feed: HdFeed) -> Dictionary:
+	var out := behind(feed)
 	var who: PackedInt32Array = feed.lists.get("coop_who", PackedInt32Array())
 	if who.size() < 8: return out
 	var m: PackedInt32Array = feed.lists.get("d3_model", PackedInt32Array())
@@ -24,7 +37,7 @@ static func of(feed: HdFeed) -> Dictionary:
 	for a: int in at:
 		for b: int in at:
 			var d: Vector3 = (at[a] - at[b]).abs()
-			if a != b and d.x < NEAR.x and d.y < NEAR.y:
+			if a != b and d.x < NEAR.x and d.y < NEAR.y and not (out.has(a) and out[a].z < -FIRST * 2.0):
 				out[a] = Vector4(1.0, middle(feed, at[a].z), FIRST - number[a] * LAYER, 0.0)
 				break
 	return out
