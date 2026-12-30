@@ -8,6 +8,7 @@ uniform sampler2D line : filter_linear_mipmap, repeat_enable;
 uniform sampler2D map : filter_linear, repeat_disable;
 uniform sampler2D number : filter_nearest, repeat_disable;
 uniform sampler2D state : filter_nearest, repeat_disable;
+uniform sampler2D kinds : filter_nearest, repeat_disable;      // of each path: colour, and what it is made of: 0 plain, 0.5 boards, 1 stones
 uniform sampler2D shade : filter_linear, repeat_disable;
 uniform vec2 from;
 uniform vec2 size;
@@ -24,6 +25,30 @@ uniform float tiles = 0.0;             // the paths on clouds are rows of colour
 varying vec3 at;
 
 void vertex() { at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+
+float luck(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+// Boards lie across a path, each a little different. rgb, a: is there one?
+vec4 boards(vec3 colour, float along, float d, float soft) {
+	float n = along * 8.0;
+	float own = luck(vec2(floor(n), 3.0));
+	float f = fract(n);
+	float on = smoothstep(0.06 - soft, 0.10 + soft, f) * smoothstep(0.97 + soft, 0.93 - soft, f) * smoothstep(8.4 + own * 1.6 + 0.4, 8.4 + own * 1.6 - 0.4, d);
+	return vec4(colour * (0.86 + 0.30 * own) * mix(1.22, 0.84, f), on);
+}
+
+// Round stones of different size, close together
+vec4 stones(vec3 colour, vec2 p, float d) {
+	p /= 5.2;
+	float first = 9.0; float second = 9.0; float own = 0.0;
+	for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+		vec2 c = floor(p) + vec2(float(x), float(y));
+		float r = length(c + 0.5 + 0.62 * (vec2(luck(c), luck(c + 7.3)) - 0.5) - p);
+		if (r < first) { second = first; first = r; own = luck(c + 2.1); } else second = min(second, r);
+	}
+	float gap = smoothstep(0.05, 0.22, second - first);
+	return vec4(colour * (0.78 + 0.5 * own) * mix(0.42, 1.12 - 0.35 * first, gap), smoothstep(9.2, 8.4, d + own * 0.8));
+}
 
 void fragment() {
 	vec2 uv = (at.xz - from) / size;
@@ -51,7 +76,12 @@ void fragment() {
 		float a = t.a * (1.0 - smoothstep(11.5, 13.0, d));
 		float rim = smoothstep(0.25, 0.6, l) * step(4.5, d);
 		vec3 there = mix(t.rgb, mix(c, t.rgb, 0.5) * 0.8 + edge * way * 0.28, rim);
-		c = mix(c, there, a * mix(mix(closed, 0.85, rim), 1.0, open));
+		vec4 made = textureLod(kinds, vec2((textureLod(number, uv, 0.0).a * 255.0 + 0.5) / 64.0, 0.5), 0.0);
+		if (made.a > 0.25) {
+			vec4 b = made.a > 0.75 ? stones(made.rgb, at.xz, d) : boards(made.rgb, p.x, d, clamp(dot_size * 0.12, 0.0, 0.05));
+			c = mix(c, c * 0.62, smoothstep(12.0, 8.0, d) * 0.6);          // they lie in the ground
+			c = mix(c, b.rgb, b.a * mix(max(closed, 0.45), 1.0, open));
+		} else c = mix(c, there, a * mix(mix(closed, 0.85, rim), 1.0, open));
 		}
 	}
 	c *= mix(dark, vec3(1.0), textureLod(shade, uv, 0.0).r);

@@ -11,6 +11,7 @@ extends RefCounted
 
 const Anim := preload("res://scripts/port/nitro_anim.gd")
 const Model := preload("res://scripts/port/nitro_model.gd")
+const Blocks := preload("wiiu_map_blocks.gd")
 
 const CELL := 4.0                            # DS pixels
 const FROM := Vector2(-1040.0, -272.0)
@@ -24,6 +25,8 @@ const LIFT := 2.5                            # the DS has its paths this much ab
 
 var number := 0
 var high := PackedFloat32Array()             # height of the DS ground per cell, NONE outside
+var looks := {}                              # name of a path -> [colour, kind]: 0 plain, 1 boards, 2 stones, as its picture on the DS is
+var blocks := Blocks.new()
 var paths := []                              # [name, PackedVector2Array], as Mario walks them
 var circles := []                            # [middle, radius]: the start and the places where paths meet
 var layers := []                             # [height, field] with field: 1 inside, 0 outside, soft between
@@ -53,11 +56,15 @@ func read(n: int) -> bool:
 		var bone: String = m.bones[s.bones[0]].name
 		if bone.begins_with("move"):
 			drawn[bone] = true
+			if s.image != null and _flat_area(s.verts) < 20000.0 and _flat_area(s.verts) > looks.get(bone, [0, 0, 0.0])[2]: looks[bone] = path_look(s.image) + [_flat_area(s.verts)]
 			_circle(s.verts)
 			continue
 		if bone.begins_with("water") or bone == "barrel" or s.get("alpha", 1.0) < 1.0: continue
+		blocks.take(n, s)
 		if not _building(s) and _flat_area(s.verts) >= 3000.0: _lay(s.verts)
 		if number == 0 and s.image != null and s.image.get_size() == Vector2i(128, 32): _find_plants([s], "bush")
+	blocks.finish()
+	for p: Array in blocks.places: buildings.append((p[0] as Rect2).grow(3.0))
 	var tree := Model.new()
 	tree.name_override = {"@alpha": 1, "@texmtx": 1}
 	var trees := RomStore.get_file("/map/w%d_tree.nsbmd" % (n + 1))
@@ -135,6 +142,33 @@ static func colour_name(c: Color) -> String:
 	if c.h > 0.25 and c.h < 0.55: return "green"
 	if c.h > 0.045 and c.h < 0.12 and c.s > 0.75: return "orange"
 	return "" if c.h <= 0.045 or c.h >= 0.95 else "none"
+
+
+## Colour and kind of a path: the upper part of its picture is a straight piece. Boards and stones have dark gaps, plain ground has none.
+static func path_look(img: Image) -> Array:
+	var sum := Vector3.ZERO; var lights := PackedFloat32Array()
+	for y in range(1, img.get_height() / 4):
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			if c.a > 0.9: sum += Vector3(c.r, c.g, c.b); lights.append(c.get_luminance())
+	if lights.is_empty(): return [Color.WHITE, 0]
+	sum /= lights.size()
+	var middle := 0.0; var away := 0.0
+	for l in lights: middle += l / lights.size()
+	for l in lights: away += absf(l - middle) / lights.size()
+	var columns := PackedFloat32Array()
+	for x in img.get_width():
+		var l := 0.0; var n := 0
+		for y in range(img.get_height() / 16, img.get_height() * 3 / 16):
+			var c := img.get_pixel(x, y)
+			if c.a > 0.9: l += c.get_luminance(); n += 1
+		if n: columns.append(l / n)
+	var across := 0.0
+	for l in columns: across += absf(l - middle) / columns.size()
+	var c := Color(sum.x, sum.y, sum.z)
+	if c.h < 0.05 and c.v < 0.56: return [c, 1]                    # the dark red ones of World 2 and 5
+	if across / maxf(middle, 0.05) < 0.06 or away / maxf(middle, 0.05) < 0.165 or (c.s < 0.15 and c.v > 0.78): return [c, 0]
+	return [c, 2 if c.s > 0.3 and c.s < 0.45 else 1]
 
 
 ## Cannon, ghost house and warp pipes are part of the DS ground: known by their pictures and sizes.
@@ -228,7 +262,7 @@ func _go_on() -> void:
 func build(table: Dictionary) -> void:
 	_draw_paths()
 	for l: Dictionary in table.layers:
-		var f := _field(l.above, l.get("calm", 0.0))
+		var f := _field(l.above, l.get("calm", 0.0), table.get("ponds", false))
 		var y: float = l.y + LIFT
 		layers.append([y, f])
 		var loops := _loops(f)
@@ -250,7 +284,7 @@ func path_distance(p: Vector2) -> float:
 
 
 # Land where the DS has land. Holes in it are closed: in the Wii U style the paths run over them on the ground.
-func _field(above: float, calm: float) -> PackedFloat32Array:
+func _field(above: float, calm: float, ponds := false) -> PackedFloat32Array:
 	var w := SIZE.x; var h := SIZE.y
 	var land := PackedByteArray()
 	land.resize(w * h)
@@ -262,7 +296,11 @@ func _field(above: float, calm: float) -> PackedFloat32Array:
 	if above > 10.0:                    # on top of the land nothing is closed
 		next.clear()
 		outside.fill(1)
-	var tight := _wider(land, 4)          # a gap of less than 9 cells is no way out: cracks in the shore are closed, too
+	if ponds and above <= 10.0:           # wide holes in the land stay open: the DS has water in them, with boards across it
+		var middle := _wider(land, 3)
+		for y in range(12, h - 12):
+			for x in range(1, w - 1): if middle[y * w + x] == 0: next.append(y * w + x)
+	var tight := _wider(land, 4 if not ponds else 1)          # a gap of less than 9 cells is no way out: cracks in the shore are closed, too
 	while next.size():
 		var i := next[-1]
 		next.resize(next.size() - 1)
@@ -273,12 +311,13 @@ func _field(above: float, calm: float) -> PackedFloat32Array:
 		if x < w - 1: next.append(i + 1)
 		if i >= w: next.append(i - w)
 		if i < (h - 1) * w: next.append(i + w)
-	if above <= 10.0: outside = _wider(outside, 4)
+	if above <= 10.0: outside = _wider(outside, 4 if not ponds else 1)
 	for i in w * h:
 		if land[i] == 0 and outside[i] == 0: land[i] = 255
 	var img := Image.create_from_data(w, h, false, Image.FORMAT_L8, land)
 	img.convert(Image.FORMAT_RF)
-	img.resize(w / 3, h / 3, Image.INTERPOLATE_TRILINEAR)
+	var soft := 3 if not ponds else 2
+	img.resize(w / soft, h / soft, Image.INTERPOLATE_TRILINEAR)
 	img.resize(w, h, Image.INTERPOLATE_CUBIC)
 	var f := img.get_data().to_float32_array()
 	for y in h:
@@ -294,7 +333,7 @@ func _field(above: float, calm: float) -> PackedFloat32Array:
 				var i := y * w + x
 				if f[i] > 0.95: continue
 				var d := path_distance(FROM + Vector2(x + 0.5, y + 0.5) * CELL)
-				if d < REACH - 1.0 and _on(Vector2i(x, y), above): f[i] = maxf(f[i], 1.25 - d / 16.0)
+				if d < REACH - 1.0 and _on(Vector2i(x, y), above): f[i] = maxf(f[i], 1.25 - d / (16.0 if not ponds else 11.0))
 	return f
 
 

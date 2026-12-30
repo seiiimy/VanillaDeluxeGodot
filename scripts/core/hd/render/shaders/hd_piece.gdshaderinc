@@ -108,7 +108,7 @@ void shade(inout vec3 albedo, inout float alpha, vec2 uv, vec4 color) {
 	vec4 t = wrap.z > 0.5 ? smooth_picture(uv) : vec4(1.0);
 	albedo = mix(t.rgb * color.rgb, to_linear(flash.rgb), flash.a);
 	alpha = t.a * color.a;
-	if (sand > 0.5) albedo = mix(vec3(0.50, 0.105, 0.026), vec3(0.93, 0.56, 0.22), smoothstep(0.03, 0.62, dot(albedo, vec3(0.3, 0.55, 0.15))));
+	if (sand > 0.5) albedo = mix(vec3(0.30, 0.050, 0.014), vec3(0.88, 0.37, 0.18), smoothstep(0.05, 0.80, dot(albedo, vec3(0.3, 0.55, 0.15))));
 	if (soft > 0.5) {
 		float s = pow(1.0 - 0.62 * clamp(uv.x * float(textureSize(picture, 0).x) * 16.0 / 255.0, 0.0, 1.0), 2.2);
 		albedo *= vec3(s, pow(s, 1.12), pow(s, 1.14));

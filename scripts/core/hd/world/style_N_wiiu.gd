@@ -36,7 +36,9 @@ const RED_EARTH := [["7d5526", "a8502b"], ["e6d3a3", "f4c08a"]]
 const STONE := [["8a4a1c", "a3a7c2"], ["f0d98a", "c3d0c6"]]
 const RUIN := [["9aa32a", "9a7cc8"], ["62a01e", "9274c0"], ["1f7a45", "bfa862"], ["c9d2bb", "dccd96"]]
 const MEADOW := [["47c41a", "54e01c"], ["bda26a", "e89c44"], ["6b5058", "8a5236"]]      # the light grass and the orange earth of World 1
-const PAINT := {"nohara": MEADOW, "toride": PURPLE, "toride_boss": PURPLE, "yakata": STONE, "yakata2": STONE, "yakata_boss": [["8a4a1c", "5fa488"], ["f0d98a", "d6d49a"]], "sabaku": RED_EARTH, "sabaku2": RED_EARTH, "kaigan3": SAND_ROCK, "sabaku_boss": RUIN, "kazan": [["a8a27a", "6f5c4c"], ["4f8f80", "3f3532"]], "dokansoto": [["8a4a1c", "b08c30"], ["f0d98a", "e6cf6a"]]}
+const SLATE := [["4fa8c8", "6d7cae"]]      # 1-2: slate with a pale edge, not ice
+const REEF := [["6f8f7c", "443462"], ["c8e4f0", "c9b48c"], ["2a6fd0", "2a6fd0"]]      # the dark rock below the sea
+const PAINT := {"nohara": MEADOW, "chika": SLATE, "suichu": REEF, "toride": PURPLE, "toride_boss": PURPLE, "yakata": STONE, "yakata2": STONE, "yakata_boss": [["8a4a1c", "5fa488"], ["f0d98a", "d6d49a"]], "sabaku": RED_EARTH, "sabaku2": RED_EARTH, "kaigan3": SAND_ROCK, "sabaku_boss": RUIN, "kazan": [["a8a27a", "6f5c4c"], ["4f8f80", "3f3532"]], "dokansoto": [["8a4a1c", "b08c30"], ["f0d98a", "e6cf6a"]]}
 const HALL := [["47423b", "2b3a86"], ["8a2a12", "26337a"], ["d8d2cc", "7d92d8"]]
 const DAY := [["1c56a8", "58b0e8"], ["6a78a4", "d4ecf8"], ["4a2a5e", "63aebd"]]      # the forest of World 5 lies in the sun
 const ROCKS := [["8d97a3", "a8967f"], ["4f9be0", "2fa597"]]
@@ -160,7 +162,7 @@ func _open_distance(files: String) -> void:
 	for word in places(course):
 		if word.begins_with("back_"): n = DISTANCE.get(word.trim_prefix("back_"), "")
 	if n == "": n = DISTANCE.get(course.tileset, "")
-	if _back_is("chika3") or _back_is("toride"): n = ""
+	if _back_is("chika3") or _back_is("chika") or _back_is("toride") or _back_is("toride_boss"): n = ""      # heaps of rock, pillars and fires as on the DS: the Wii U game has only plain walls there
 	if n == "": return
 	if course.back == 52: n = "Sabaku"
 	if course.back == 8: n = DISTANCE.nohara_W1_1
@@ -256,7 +258,7 @@ func theme(style: String) -> HdTheme:
 				if item.shape == "block_wall": item.merge({"seed": 7, "wide": [16, 16], "high": [8, 8], "depth": 1.4}, true)
 	if _back_is("toride"):
 		for layer: Dictionary in t.list("background"): _dark_arches(layer)
-	if _back_is("chika3"):
+	if _back_is("chika3") or _back_is("chika"):
 		for layer: Dictionary in t.list("background"): layer.items = layer.items.filter(func(i: Dictionary) -> bool: return not i.shape in ["light", "glow", "lantern", "lamp"])
 	return t
 
