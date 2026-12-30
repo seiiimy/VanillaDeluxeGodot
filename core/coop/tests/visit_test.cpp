@@ -14,6 +14,8 @@
 //   --deluxe             the mode with more power-ups
 //   --rollback N         after every step: back N steps and again. The complete memory must be the same
 //   --log FILE           state_checksum() after every step
+//   --tap STEP X Y       touches the lower screen there for 8 steps, on the map: another world. More than once is possible. Then nobody walks on the map
+//   --listen             makes the sound, too, and says which map is silent for 5 seconds
 //   --join STEP FILE     at this step writes the last description, all buttons since then and the complete state into FILE
 //   --replay FILE        a PC that joins: starts from the description in FILE, plays the buttons hidden and compares the state
 //   --shots EVERY PREFIX pictures, upper screen first
@@ -49,14 +51,19 @@
 #include "state.h"
 
 struct Pads { uint32_t pad[4]; };
+struct Tap { int step, x, y; };
 static uint32_t sRandom = 12345;
 static uint32_t rnd(uint32_t n) { sRandom = sRandom * 1664525 + 1013904223; return (sRandom >> 8) % n; }
 
+static std::vector<Tap> sTaps;
+static const Tap *sTap;
+
 static void step(const Pads &p) {            // as the program does it, core/ext/host/host_ahead.cpp
     visit_input(p.pad);
-    if (!coop_campaign()) return hw_step(p.pad[0] & 0x3fffff, -1, -1);
+    if (!coop_campaign()) return hw_step(p.pad[0] & 0x3fffff, sTap ? sTap->x : -1, sTap ? sTap->y : -1);
     CoopPad c[4];
     for (int i = 0; i < 4; i++) c[i] = {(uint16_t) (p.pad[i] & 0x7fff), -1, -1};
+    if (sTap) c[0].touch_x = (int16_t) sTap->x, c[0].touch_y = (int16_t) sTap->y;
     coop_step(c);
 }
 
@@ -123,7 +130,7 @@ static Pads buttons(int n, int open) {         // by the turns of the game: a re
     static int here[4], leave[4], come[4];
     if (state_scene() == 9) {                 // the map: on to the next level
         const int t = n - sSince;
-        if (t > 200) for (int i = 0; i < 4; i++) p.pad[i] = t % 120 < 5 ? PADB_A : t % 240 / 8 == 8 ? PADB_RIGHT : t % 960 / 8 == 50 ? PADB_UP : t % 960 / 8 == 80 ? PADB_DOWN : 0;
+        if (t > 200 && sTaps.empty()) for (int i = 0; i < 4; i++) p.pad[i] = t % 120 < 5 ? PADB_A : t % 240 / 8 == 8 ? PADB_RIGHT : t % 960 / 8 == 50 ? PADB_UP : t % 960 / 8 == 80 ? PADB_DOWN : 0;
     } else if (state_scene() == 3) {
         for (int i = 0; i < 4; i++) {
             if (!i && sFight[0]) { p.pad[0] = fighter(n); continue; }
@@ -345,6 +352,8 @@ int main(int argc, char **argv) {
         if (a == "--steps") steps = atoi(next());
         else if (a == "--open") open = atoi(next());
         else if (a == "--come") sSeed = strtoul(next(), nullptr, 0), sRandom = sSeed;
+        else if (a == "--tap") { Tap t; t.step = atoi(next()), t.x = atoi(next()), t.y = atoi(next()); sTaps.push_back(t); }
+        else if (a == "--listen") snd_muted = 0;
         else if (a == "--rivals") sRivals = true;
         else if (a == "--partners") sPartners = true;
         else if (a == "--gone") sGone = atoi(next());
@@ -408,6 +417,7 @@ int main(int argc, char **argv) {
     if (back) state_open(back + 2);
     std::vector<Pads> since, kept;            // buttons since the last start; the last ones for the way back
     std::vector<uint32_t> saves;
+    std::vector<const Tap *> tapped;          // and the touches
     int restarts = 0, bad = 0, levels = 0, visits = 0, wins[3] = {}, fought = -1;
     double restart_ms = 0, worst_ms = 0;
     uint32_t was = 0;
@@ -430,7 +440,7 @@ int main(int argc, char **argv) {
                 if (const int why = size ? visit_check(start, (int) size) : 0) printf("step %d: its own description is refused: %d\n", n, why), bad++;
                 if (FILE *f = size ? fopen(startsPath.c_str(), "ab") : nullptr) fwrite(&size, 4, 1, f), fwrite(start, 1, size, f), fclose(f);
             }
-            since.clear(), kept.clear(), saves.clear();
+            since.clear(), kept.clear(), saves.clear(), tapped.clear();
             if (verbose) printf("step %d: starts anew, %.1f ms, open %d\n", n, t, visit_on);
         }
         const Pads p = buttons(n, open);
@@ -450,15 +460,27 @@ int main(int argc, char **argv) {
             visits += (p.pad[i] & VISIT_HERE) && !(was & bit);
             was = (p.pad[i] & VISIT_HERE) ? was | bit : was & ~bit;
         }
-        if (back) saves.push_back(state_save()), kept.push_back(p);
+        sTap = nullptr;
+        for (auto &t : sTaps) if (n >= t.step && n < t.step + 8) sTap = &t;
+        if (back) saves.push_back(state_save()), kept.push_back(p), tapped.push_back(sTap);
         step(p);
+        if (!snd_muted) {
+            static int quiet, heard;
+            static int16_t part[4096];
+            long long power = 0;
+            for (int m; (m = snd_ready() < 2048 ? snd_ready() : 2048) > 0;) { snd_mix(part, m); for (int i = 0; i < m * 2; i++) power += abs(part[i]); }
+            quiet = power != 0 || state_scene() != 9 ? 0 : quiet + 1, heard += power != 0;
+            if (quiet == 300) printf("step %d: the map is silent\n", n), bad++;
+            if (n == steps - 1) printf("sound in %d of %d steps\n", heard, steps);
+        }
         since.push_back(p);
-        if (back && (int) kept.size() > back) kept.erase(kept.begin()), saves.erase(saves.begin());
+        if (back && (int) kept.size() > back) kept.erase(kept.begin()), saves.erase(saves.begin()), tapped.erase(tapped.begin());
         if (back && (int) kept.size() == back && !core_wants_restart()) {
             const uint64_t want = state_hash();
             if (state_load(saves[0])) return fprintf(stderr, "state_load failed at step %d\n", n), 1;
             for (int k = 0; k < back; k++) {
                 if (k) saves[(size_t) k] = state_save();
+                sTap = tapped[(size_t) k];
                 step(kept[(size_t) k]);
             }
             if (state_hash() != want && bad++ < 5) printf("step %d: another state after going back %d steps\n", n, back);

@@ -55,6 +55,7 @@ int visit_begin(const void *start, int size);              // a PC that joins: a
 // ---- hooks
 int visit_takes_scene(int kind, uint32_t param);           // sys_start.cpp: a scene is about to be created. Does not return when the game starts anew
 int visit_fills(int *kind, uint32_t *param);               // the first scene after that. 1 = done
+int visit_anew(void);                                      // the scene that is created now is that first one: nothing the scene before it had loaded is there
 int visit_waits(void);                                     // core_restart: it is ours
 void visit_boot(void);
 int visit_map_again(void);                                 // the map waits for buttons: 1 = it goes away now and comes back open

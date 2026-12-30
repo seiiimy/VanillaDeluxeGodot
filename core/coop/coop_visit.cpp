@@ -86,6 +86,7 @@ int visit_keeps;
 static VisitStart sStart;
 static s32 sWaits;                   // the game starts anew from sStart
 static s32 sFills;                   // its first scene is still to come
+static s32 sAnew;                    // it is created now
 static s32 sStarted;                 // this game began from sStart
 static s32 sStarts;
 static u32 sOpen, sHere, sRival, sLead;  // the bits of this step
@@ -124,7 +125,7 @@ int visit_fight(int *tries, int *ended) {
 void visit_reset(void) {             // the console starts: hw_boot. A restart fills in what goes on
     visit_on = 0;
     sOpen = sHere = sRival = sLead = 0;
-    sFills = sStarted = 0;
+    sFills = sStarted = sAnew = 0;
     sFought = sEnded = 0;
     for (s32 i = 0; i < PLACES; i++) sTries[i] = 0, sSafe[i] = 0, sLeft[i] = 0;
 }
@@ -482,6 +483,7 @@ int visit_begin(const void *start, int size) {
 int visit_fills(int *kind, uint32_t *param) {
     if (!sFills) return 0;
     sFills = 0;
+    sAnew = 1;
     const VisitStart &d = sStart;
     static_cast<SlotSaveBlock &>(gSaveCache) = d.mFileData;
     gSaveCache.mSlotIndexBlock.mVersionTag = SLOT_INDEX_BLOCK_VERSION_TAG;
@@ -523,6 +525,12 @@ int visit_fills(int *kind, uint32_t *param) {
     *kind = d.mScene, *param = d.mParam;
     if (visit_looks != NULL) visit_looks(1);
     return 1;
+}
+
+int visit_anew(void) {
+    const s32 is = sAnew;
+    sAnew = 0;
+    return is;
 }
 
 int visit_map_again(void) {

@@ -63,6 +63,7 @@
 #include "angle.h"
 #include "sequence_archive_slot_control.h"
 #include "main/sound_ids.h"
+#include "visit.h"  // PORT: open games
 
 enum {
     HANDLER_ADVANCE_MENU_STATE,
@@ -1646,12 +1647,16 @@ s32 WorldMapScene::TryInitOnCreate() {
     gCameraObject = (CameraPose *) CreateChildOrNullIfEndRequested(PROCESS_KIND_WORLD_MAP_CAMERA, this, 0, 0);
     gWorldMap = (WorldMap *) CreateWithStartValues(PROCESS_KIND_WORLD_MAP, worldIndex, NULL, NULL, NULL, NULL);
     CreateChildOrNullIfEndRequested(PROCESS_KIND_NODE_MARKER_PROCESS, this, 0, 0);
-    if (creationFlagBit == 0) {
+    // PORT: open games. From one map to the next the music of all worlds is still loaded, but not when the console started anew in between: no
+    // world had music after a change (reports of 30 Dec)
+    const BOOL isAnew = visit_anew();
+    if (creationFlagBit == 0 || isAnew) {
         SetSoundCharacterIndex(gCharacterIndex);
         ResetHeapLoadSeqListAndGroupZero(gWorldMapSeqIds);
     } else {
         gScaleWave.StartWave(2);
     }
+    if (creationFlagBit != 0 && isAnew) gScaleWave.StartWave(2);
     if (gCurrentNodes != NULL) {
         SetStuckWatchMode(gCurrentNodes[gSaveCache.mCourseIndex].mFlatItemIndex);
     }
