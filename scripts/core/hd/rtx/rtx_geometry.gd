@@ -181,7 +181,7 @@ func new_step() -> void:
 
 
 func _find(n: Node, into: Dictionary, figure: bool, only_seen := false) -> void:
-	if only_seen and n is Node3D and not n.visible: return
+	if only_seen and n is Node3D and not n.visible or n.has_meta("no_rays"): return
 	if n is MeshInstance3D or n is MultiMeshInstance3D:
 		var m: Mesh = n.mesh if n is MeshInstance3D else (n.multimesh.mesh if n.multimesh else null)
 		if m is ArrayMesh and not n is HdPieces and m.get_surface_count() and (figure or _look(_material(n, m, 0)) != ""):

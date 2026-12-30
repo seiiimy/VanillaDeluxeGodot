@@ -1316,12 +1316,14 @@ func test_stand_ins() -> void:
 	for x: Array in [["frame_square", Vector2(48, 48)], ["frame_rect", Vector2(64, 32)], ["frame_tri", Vector2(45.5, 40.5)], ["rope_end", Vector2(15, 15)], ["pulley", Vector2(14, 14)], ["snow_lump", Vector2(28, 13)]]:
 		var box: AABB = shapes.mesh(x[0]).get_aabb()
 		check(absf(box.size.x - x[1].x) < 2.5 and absf(box.size.y - x[1].y) < 2.5, "%s is as large as on the DS: %s" % [x[0], box.size])
-	var Ropes := preload("res://scripts/core/hd/world/hd_ropes.gd")
+	var Ropes := preload("res://scripts/core/hd/world/hd_bending.gd")
 	var rows := {10.0: Vector2(-104, -100), 58.0: Vector2(-124, -120), 106.0: Vector2(-104, -100)}      # lowest and highest dot at three places
 	var got: Array = Ropes.points_of([10.0, 58.0, 106.0], rows)
 	check(got[0] == 10.0 and got[1] == 106.0 and got[2].size() == Ropes.POINTS, "a rope from end to end")
 	check(is_equal_approx(got[2][0], -102.0) and is_equal_approx(got[2][-1], -102.0) and absf(Array(got[2]).min() + 121.8) < 0.5, "it hangs through in the middle: %s" % Array(got[2]).min())
-	for n: String in ["ends", "base", "heights"]: check(("uniform float " + n) in Ropes.BEND, "the shader knows " + n)
+	var edge: Array = Ropes.points_of([10.0, 58.0, 106.0], rows, 1.0)
+	check(is_equal_approx(edge[2][0], -100.0) and edge[3] == -124.0, "of snow the upper edge counts, and how far down it goes")
+	for n: String in ["ends", "base", "heights", "bottom", "deep"]: check(("uniform float " + n) in Ropes.BEND, "the shader knows " + n)
 	check(("heights[%d]" % Ropes.POINTS) in Ropes.BEND, "as many heights as the shader has")
 
 
