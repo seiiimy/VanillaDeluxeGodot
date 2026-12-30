@@ -70,7 +70,7 @@ func _process(delta: float) -> void:
 	now += delta
 	if st and st.reserve > 0: _kinds[1] = st.reserve_kind
 	if visible and (how != "none" or room.has_area()) and st:
-		var sig := [UiStyles.now(), UiSettings.num("hudshow"), menu_here, st.page if menu_here else 0, room, friend.duplicate(), how, area, gap, taken, counters, picking, UiNav.picture_kind(), st.scene, st.sub, st.panel, st.wallpaper, st.world, st.node, st.lives, st.coins, st.score, st.time, st.star_coins.duplicate(),
+		var sig := [UiStyles.now(), UiSettings.num("hudshow"), UiSettings.values.get("hudgone", {}).hash(), menu_here, st.page if menu_here else 0, room, friend.duplicate(), how, area, gap, taken, counters, picking, UiNav.picture_kind(), st.scene, st.sub, st.panel, st.wallpaper, st.world, st.node, st.lives, st.coins, st.score, st.time, st.star_coins.duplicate(),
 			st.star_total, st.battle, st.progress, st.checkpoint, st.character, st.reserve, st.reserve_kind, st.reserve_ready, st.crew, st.look, st.alive, st.challenge, st.bonus, st.worlds.duplicate()]
 		if sig != _drawn or _moves():
 			_drawn = sig
@@ -99,6 +99,13 @@ func hidden() -> bool:
 	return UiSettings.num("hudshow") == 2 and st.scene == "level" and st.battle.is_empty() and not menu_here and picking < 0
 
 
+## The player does not want to see this part in this style. A match against each other shows all it needs.
+static func gone(id: String) -> bool:
+	return id in UiSettings.values.get("hudgone", {}).get(UiStyles.IDS[clampi(UiStyles.now(), 0, UiStyles.IDS.size() - 1)], [])
+
+
+const NOWHERE := Vector2(-100000, -100000)       # a part that is not shown is drawn there
+
 ## How far the player has moved a part, in screen pixels, and never out of the picture. box: where it stands by itself, in screen pixels.
 func moved(id: String, box: Rect2) -> Vector2:
 	var style: Dictionary = UiSettings.values.get("hudmove", {}).get(UiStyles.IDS[clampi(UiStyles.now(), 0, UiStyles.IDS.size() - 1)], {})
@@ -106,6 +113,7 @@ func moved(id: String, box: Rect2) -> Vector2:
 	if style.has(id) and st.battle.is_empty() and how != "side":
 		by = Vector2(style[id][0], style[id][1]) * area.size.y
 		by = by.clamp((area.position - box.position).min(Vector2.ZERO), (area.end - box.end).max(Vector2.ZERO)).round()
+	if gone(id) and not measure and st.battle.is_empty(): return NOWHERE
 	parts[id] = Rect2(box.position + by, box.size)
 	return by
 

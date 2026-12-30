@@ -91,6 +91,7 @@ func open(rom: PackedByteArray) -> void:
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("shaders/hybrid_mix.gdshader")
 	mat.set_shader_parameter("models", models.get_texture())
+	mat.set_shader_parameter("linear_2d", is_inside_tree() and get_viewport().use_hdr_2d)      # see hd_screen.gdshaderinc
 	display.material = mat
 	add_child(display)
 

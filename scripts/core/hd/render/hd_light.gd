@@ -178,9 +178,28 @@ func _choose() -> void:
 	_choose_air()
 
 
+## With HDR the picture holds amounts of light: what is laid over it has to know that. Known only in the window: a level is made ready outside.
+func _enter_tree() -> void:
+	if linear != _is_linear(): _choose_air()
+	else: _to_screen()
+
+
+var linear := false             # Viewport.use_hdr_2d of the window it is shown in
+func _is_linear() -> bool: return get_viewport().use_hdr_2d if is_inside_tree() else (Engine.get_main_loop() as SceneTree).root.use_hdr_2d
+
+
+func _to_screen() -> void:
+	linear = _is_linear()
+	var m := _over.material as ShaderMaterial
+	m.shader = preload("shaders/hd_air_hdr.gdshader") if linear else preload("shaders/hd_air.gdshader")
+	for one: ShaderMaterial in [m, _finish.material as ShaderMaterial]:
+		if one: one.set_shader_parameter("linear_2d", linear)
+
+
 func _choose_air() -> void:
+	_to_screen()
 	if get_parent() is SubViewport: return               # the hidden world of HdTiles
-	air = HdAir.make(_theme, environment, picture_size())
+	air = HdAir.make(_theme, environment, picture_size(), linear)
 	environment.adjustment_enabled = air != null and air.table != null
 	environment.adjustment_color_correction = air.table if air else null
 	if air:

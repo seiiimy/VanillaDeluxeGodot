@@ -58,7 +58,7 @@ func _ready() -> void:
 	for t in [_texts, _settings, _rom_icon, _rom_files, _rom_versions, _chinese, _spanish, _fixed_pictures, _wide_both, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen, _new_version]:
 		part = t.get_method()
 		t.call()
-	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _online_who, _clothes, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _four_players, _hud_together, _hybrid_portraits, _hybrid_fonts, _hybrid_counters, _hybrid_reserves, _hybrid_objects, _hybrid_render_resolution, _hybrid_course_bar, _consoles, _versus_here, _microphone, _styles_flow, _own_cameras, _stop_menu, _one_menu, _states, _pause_shapes, _quick_flow, _join_flow, _updater, _own_toads]:
+	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _online_who, _clothes, _display_parts, _controls_still, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _four_players, _hud_together, _hybrid_portraits, _hybrid_fonts, _hybrid_counters, _hybrid_reserves, _hybrid_objects, _hybrid_render_resolution, _hybrid_course_bar, _consoles, _versus_here, _microphone, _styles_flow, _own_cameras, _stop_menu, _one_menu, _states, _pause_shapes, _quick_flow, _join_flow, _updater, _own_toads]:
 		part = t.get_method()
 		if OS.get_environment("VD_ONLY") == "" or part in OS.get_environment("VD_ONLY").split(",") or OS.get_environment("VD_ONLY").begins_with("-") and not part in OS.get_environment("VD_ONLY").trim_prefix("-").split(","):
 			await t.call()
@@ -3504,6 +3504,81 @@ func _online_who() -> void:
 
 
 ## Options, Game, Clothes: six colours, the figures beside them, and nothing but cloth changes.
+## The list of the buttons stands still under the pointer, as that of the options (HOPETOONS, 29 Dec).
+func _controls_still() -> void:
+	_fake_input()
+	await _make(Vector2i(1920, 1080))
+	_open("remap")
+	var m := _menu()
+	await frames(1)
+	var c := m.controls_page
+	var count: int = c.rows().size()
+	var seen := MenuControls.ROWS
+	ok(count > seen + 3, "a long list")
+	var line := func(i: int) -> Vector2: return Vector2(m.V.x - m.M - MenuControls.LIST_W + 60.0, MenuControls.BAND + 22 + i * MenuControls.ROW + MenuControls.ROW / 2.0 + m.y0()) * m.k
+	for i in [0, 6, 5, 6, 2, 6]:
+		mouse_to(line.call(i))
+		await frames(1)
+		eq([m._top_row(count, seen, 3), m.row], [0, i], "the pointer on line %d chooses it, the list stays" % i)
+	var wheel := InputEventMouseButton.new()
+	wheel.button_index = MOUSE_BUTTON_WHEEL_DOWN
+	wheel.pressed = true
+	for i in 2: send(wheel)
+	eq([m._top_row(count, seen, 3), m.row], [2, 8], "the wheel moves the list, the line under the pointer is chosen")
+	key(KEY_DOWN)
+	eq([m._top_row(count, seen, 3), m.row], [clampi(6, 0, count - seen), 9], "with keys it follows the chosen row")
+
+
+## Parts of the display can be hidden, and the name of the course is there in every style.
+func _display_parts() -> void:
+	await _make(Vector2i(1920, 1080))
+	UiSettings.values.hudgone = UiSettings.DEFAULTS.hudgone.duplicate(true)
+	UiSettings.values.hudmove = {}
+	for style in [UiStyles.WIDE, UiStyles.NEW_UI, UiStyles.HYBRID, UiStyles.DELUXE, UiStyles.WIIU]:
+		UiStyles.use(style)
+		if UiStyles.now() != style: continue
+		app.show_only(HudMoveScreen.new())
+		var h := app.top() as HudMoveScreen
+		await frames(2)
+		var id: String = UiStyles.IDS[style]
+		ok((h.item("name").rect as Rect2).has_area(), "%s: the name of the course is there" % id)
+		eq(HudView.gone("name"), style == UiStyles.WIIU, "%s: shown at first, but not where that game has none" % id)
+		h.focus_id("coins")
+		eq(h._last, "coins", "%s: the coins are chosen" % id)
+		var hud := HudView.new()
+		hud.st = h._hud.st; hud.counters = true; hud.how = "over"
+		hud.size = Vector2(1920, 1080); hud.area = Rect2(Vector2.ZERO, hud.size)
+		hud.measure = style == UiStyles.WIDE                      # a recorder has no pictures of the DS
+		hud.draw_with(MenuDraw.recorder(1.0))
+		var lives: Rect2 = hud.parts.lives
+		ok(hud.parts.has("coins"), "%s: there are coins" % id)
+		key(KEY_C)
+		ok(HudView.gone("coins") and not HudView.gone("lives"), "%s: one press hides them, and only them" % id)
+		hud.measure = false
+		eq(hud.moved("coins", Rect2(10, 10, 20, 20)), HudView.NOWHERE, "%s: they are drawn nowhere" % id)
+		hud.measure = style == UiStyles.WIDE
+		hud.draw_with(MenuDraw.recorder(1.0))
+		eq(hud.parts.lives, lives, "%s: the others stay where they are" % id)
+		ok((h.item("coins").rect as Rect2).has_area(), "%s: here they can still be chosen" % id)
+		UiSettings.save_file()
+		UiSettings.values.hudgone = {}
+		UiSettings.load_file()
+		ok("coins" in UiSettings.values.hudgone.get(id, []), "%s: it is kept" % id)
+		click((h.item("hide").rect as Rect2).get_center() * h.k)
+		ok(not HudView.gone("coins"), "%s: the button shows them again" % id)
+		h._reset()
+		eq(HudView.gone("name"), style == UiStyles.WIIU, "%s: all as at first" % id)
+		hud.free()
+		for v in [Vector2i(1280, 720), Vector2i(1024, 768), Vector2i(3440, 1440)]:
+			port.size = v
+			await frames(1)
+			for b: String in ["again", "hide", "done"]:
+				var q: Rect2 = h.item(b).rect
+				ok(q.position.x >= 0.0 and q.end.x <= h.V.x, "%s %s: the button %s is in the picture" % [id, v, b])
+		port.size = Vector2i(1920, 1080)
+		await frames(1)
+
+
 func _clothes() -> void:
 	await _make(Vector2i(1920, 1080))
 	for l: Array in OwnColours.KEYS:

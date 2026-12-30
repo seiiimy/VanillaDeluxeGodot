@@ -610,6 +610,18 @@ func test_options() -> void:
 	check(not GfxHdr.should_ask(), "and only once")
 	CoreOptions.reset()
 	GfxHdr.test_screen = -1
+	# What is laid over the picture knows whether that holds colours or amounts of light, also when it was made ready outside of the window (30 Dec: grey caves)
+	for hdr in [false, true, false]:
+		var window := SubViewport.new()
+		window.use_hdr_2d = hdr
+		var inside := Node3D.new()
+		window.add_child(inside)
+		add_child(window)
+		var light := HdLight.new()
+		inside.add_child(light)
+		var m := light._over.material as ShaderMaterial
+		check(light.linear == hdr and m.get_shader_parameter("linear_2d") == hdr and m.shader.resource_path.ends_with("hd_air_hdr.gdshader") == hdr, "over the picture with HDR %s: %s" % [hdr, m.shader.resource_path.get_file()])
+		window.free()
 	var fit := GfxFit.new()
 	CoreOptions.reset()
 	check(fit._easier(20.0) == "Deluxe Quality is now Medium, for a smooth picture." and CoreOptions.deluxe_quality() == 1, "a little too slow: one quality less")

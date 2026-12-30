@@ -1,5 +1,6 @@
 shader_type canvas_item;
 render_mode unshaded, blend_disabled;
+#include "res://scripts/core/hd/render/shaders/hd_screen.gdshaderinc"
 uniform sampler2D models : filter_linear, repeat_disable;
 uniform sampler2D under : filter_nearest, repeat_disable;
 // The models lie on clear black. At an edge the dot holds their colour times how much of it they cover, and that product then got the
@@ -12,5 +13,5 @@ void fragment() {
 	vec4 u = texture(under, UV);
 	vec4 m = texture(models, UV);
 	vec3 own = m.a > 0.004 ? on(clamp(off(m.rgb) / m.a, vec3(0.0), vec3(1.0))) : m.rgb;
-	COLOR = vec4(clamp(bg.rgb + (own - u.rgb) * (m.a * u.a), vec3(0.0), vec3(1.0)),1.0);
+	COLOR = vec4(lit(clamp(seen(bg.rgb) + (own - u.rgb) * (m.a * u.a), vec3(0.0), vec3(1.0)), vec3(0.0)), 1.0);      // only TEXTURE is read as light
 }

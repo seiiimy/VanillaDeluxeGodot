@@ -175,6 +175,10 @@ static func level(d: MenuDraw, v: Vector2, hud: HudView) -> void:
 		put(d, "hud_coin", Vector2(x + 76, y + row + 3), Vector2(40, 40), BLACK)
 		put(d, "hud_coin", Vector2(x + 76, y + row), Vector2(40, 40))
 		say(d, "number", "%02d" % st.coins, Vector2(x + 99, y + row + 4), Vector2(36.8, 42.0) * 0.9, GOLDEN)
+	if st.has_course() and st.battle.is_empty():
+		var below := 212.0 if hud.counters else 162.0
+		hud.part(d, "name", Rect2(x + 54, y + below - 16, 190, 32))
+		say(d, "bare", hud.level_name(), Vector2(x + 58, y + below), NUMBER * 0.62, PLAIN, 0, 1.2, 240.0)
 	if side and st.crew.size() > 2: y -= 42.0
 	var right := v.x - W                                            # the right side keeps its distance to the right edge
 	if hud.counters and st.battle.is_empty():

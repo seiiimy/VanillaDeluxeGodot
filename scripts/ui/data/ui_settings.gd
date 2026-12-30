@@ -30,6 +30,7 @@ const DEFAULTS := {
 	"file": 0, "who": 0,      # last file, last choice (0 Mario, 1 Luigi, 2 to 4: so many players, 5: two with a camera each)
 	"hudsize": 1,       # coins, lives and time during a level: 0 small, 1 as large as before, 2 large
 	"hudshow": 0,       # 0 all of it, 1 without the way through the course, 2 nothing
+	"hudgone": {"wiiu": ["name"]},      # what of the display is not shown: style -> parts, see HudView.gone. The Wii U game has no name of the course
 	"hudmove": {},      # where the player has put parts of the display: style -> part -> [x, y], in heights of the picture. See HudView.part
 	"split": 0,         # two views on one PC: 0 side by side, 1 one above the other
 	"mic": 0,           # 1: the microphone is used in minigames that are played by blowing
@@ -92,6 +93,9 @@ static func load_file() -> void:
 						var at = one.get(n)
 						if at is Array and at.size() == 2 and (at[0] is float or at[0] is int) and (at[1] is float or at[1] is int): good[n] = [clampf(at[0], -4.0, 4.0), clampf(at[1], -1.0, 1.0)]
 					if not good.is_empty(): values.hudmove[id] = good
+			if v.get("hudgone") is Dictionary:
+				for id: String in UiStyles.IDS:
+					if v.hudgone.get(id) is Array: values.hudgone[id] = HudView.PARTS.filter(func(n: String) -> bool: return n in v.hudgone[id])
 			if v.get("micname") is String:
 				values.micname = v.micname
 			if v.get("nick") is String:

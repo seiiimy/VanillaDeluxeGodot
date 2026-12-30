@@ -1,5 +1,6 @@
 shader_type canvas_item;
 // Last step over the finished picture: light shafts, model railway blur, colours. One full screen rectangle.
+#include "res://scripts/core/hd/render/shaders/hd_screen.gdshaderinc"
 uniform sampler2D screen : hint_screen_texture, repeat_disable, filter_linear_mipmap;
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform float contrast = 1.0;
@@ -18,7 +19,8 @@ uniform float tilt_band = 0.2;
 
 void fragment() {
 	vec2 uv = SCREEN_UV;
-	vec3 c = textureLod(screen, uv, 0.0).rgb;
+	vec3 was = textureLod(screen, uv, 0.0).rgb;
+	vec3 c = seen(was);
 	float aspect = SCREEN_PIXEL_SIZE.y / SCREEN_PIXEL_SIZE.x;
 	if (tilt > 0.0) {
 		float r = tilt * smoothstep(tilt_band, tilt_band + 0.35, abs(uv.y - tilt_middle));
@@ -28,7 +30,7 @@ void fragment() {
 			for (int i = 0; i < 20; i++) {
 				float a = float(i) * 2.399963;
 				float d = sqrt((float(i) + 0.5) / 20.0) * r;
-				sum += textureLod(screen, uv + vec2(cos(a) / aspect, sin(a)) * d, lod).rgb;
+				sum += seen(textureLod(screen, uv + vec2(cos(a) / aspect, sin(a)) * d, lod).rgb);
 			}
 			c = sum / 21.0;
 		}
@@ -39,7 +41,7 @@ void fragment() {
 		float sum = 0.0;
 		float weight = 1.0;
 		for (int i = 0; i < 28; i++) {
-			vec3 s = textureLod(screen, clamp(p, vec2(0.0), vec2(1.0)), 3.0).rgb;
+			vec3 s = seen(textureLod(screen, clamp(p, vec2(0.0), vec2(1.0)), 3.0).rgb);
 			sum += smoothstep(shaft_from, shaft_from + 0.25, dot(s, vec3(0.3, 0.55, 0.15))) * weight;
 			weight *= 0.955;
 			p += step_uv;
@@ -57,5 +59,5 @@ void fragment() {
 	c += low * (1.0 - smoothstep(0.0, 0.6, l)) * 0.35 + high * smoothstep(0.4, 1.0, l) * 0.35;
 	vec2 v = (uv - 0.5) * vec2(1.0, 0.85);
 	c *= 1.0 - vignette * smoothstep(0.25, 0.75, length(v));
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(lit(c, was), 1.0);
 }

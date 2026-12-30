@@ -29,19 +29,19 @@ var _soft := false
 signal fitted                   # `over` is another texture now
 
 
-## size: of the picture as it is now.
-static func make(theme: HdTheme, e: Environment, size: Vector2i) -> HdAir:
+## size: of the picture as it is now. linear: it is shown with HDR, see HdLight.linear.
+static func make(theme: HdTheme, e: Environment, size: Vector2i, linear := false) -> HdAir:
 	if not allowed or RenderingServer.get_rendering_device() == null: return null
 	if e.tonemap_mode != Environment.TONE_MAPPER_LINEAR or e.tonemap_exposure != 1.0: return null
 	var d: Dictionary = theme.get_at("materials.finish", {}) if theme else {}
 	if d.has("shader") or float(d.get("tilt", 0.0)) > 0.0: return null      # a finish of its own
 	var air := HdAir.new()
-	air._open(d, e)
+	air._open(d, e, linear)
 	air.fit(size)
 	return air
 
 
-func _open(d: Dictionary, e: Environment) -> void:
+func _open(d: Dictionary, e: Environment, linear: bool) -> void:
 	effect_callback_type = EFFECT_CALLBACK_TYPE_POST_TRANSPARENT
 	_rd = RenderingServer.get_rendering_device()
 	var num := func(k: String, otherwise: float) -> float: return float(d.get(k, otherwise))
@@ -52,7 +52,7 @@ func _open(d: Dictionary, e: Environment) -> void:
 	var low: Color = tint.call("shadows")
 	var high: Color = tint.call("highlights")
 	var grade := [num.call("contrast", 1.0), num.call("saturation", 1.0), num.call("exposure", 1.0), num.call("vignette", 0.0), low.r, low.g, low.b, 0.0, high.r, high.g, high.b, 0.0]
-	if d.size() > 0 and [grade[0], grade[1], grade[2]] != [1.0, 1.0, 1.0] or low != Color(0, 0, 0, 0) or high != Color(0, 0, 0, 0): _make_table(PackedFloat32Array(grade))
+	if d.size() > 0 and [grade[0], grade[1], grade[2]] != [1.0, 1.0, 1.0] or low != Color(0, 0, 0, 0) or high != Color(0, 0, 0, 0): _make_table(PackedFloat32Array(grade.slice(0, 7) + [1.0 if linear else 0.0] + grade.slice(8)))
 	var glow := e.glow_intensity if e.glow_enabled else 0.0
 	_shafts = num.call("shafts", 0.0) > 0.0
 	_soft = _shafts or glow > 0.0 or grade[3] > 0.0

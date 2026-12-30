@@ -272,7 +272,7 @@ func _side() -> void:
 	var x: float = m.V.x - m.M - LIST_W
 	var list := rows()
 	m.row = clampi(m.row, 0, list.size() - 1)
-	var top := clampi(m.row - 3, 0, maxi(0, list.size() - ROWS))
+	var top: int = m._top_row(list.size(), ROWS, 3)
 	for i in mini(ROWS, list.size()):
 		var n := top + i
 		var id: String = list[n]

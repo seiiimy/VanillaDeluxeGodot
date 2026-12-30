@@ -2,11 +2,13 @@ class_name HudMoveScreen
 extends UiScreen
 ## The parts of the display can be put anywhere (wish of HOPETOONS): over a picture of the chosen style one sees the display as it is in a
 ## level. Choose a part, take it with OK, move it, put it down with OK. The mouse simply drags it. Every style keeps its own places.
+## A part can be hidden, too (his second wish): here it stays, dark and with a cross, so that it can be found again.
 
 const STEP := 8.0               # units per press, and per step while the button is held
 const NAMES := {"lives": "hudmove.lives", "stars": "hudmove.stars", "coins": "hudmove.coins", "time": "hudmove.time", "score": "hudmove.score", "name": "hudmove.name", "item": "hudmove.item", "road": "hudmove.road"}
 
 var held := ""                  # the part that is being moved
+var _last := ""                 # the part chosen last: the button in the middle hides this one
 var _before := []               # its place when it was taken, for Back
 var _grab := Vector2.INF        # mouse: where it was taken, in screen pixels
 var _hud := HudView.new()
@@ -21,6 +23,10 @@ class Spot extends UiItem:
 		var taken: bool = of.held == id
 		var r := Rect2(Vector2.ZERO, rect.size)
 		d.fill(r, 8.0, [[0.0, Color(0, 0.05, 0.2, 0.28 if focused else 0.10)], [1.0, Color(0, 0.05, 0.2, 0.28 if focused else 0.10)]])
+		if HudView.gone(id):
+			d.fill(r, 8.0, [[0.0, Color(0, 0.02, 0.08, 0.72)], [1.0, Color(0, 0.02, 0.08, 0.72)]])
+			var m := r.get_center()
+			for s: float in [-1.0, 1.0]: d.poly([m + Vector2(-11, -8 * s), m + Vector2(-8, -11 * s), m + Vector2(11, 8 * s), m + Vector2(8, 11 * s)], Color8(255, 120, 100))
 		d.line(r, 8.0, 3.5 if focused else 1.5, Color8(120, 255, 90) if taken else MenuDraw.YELLOW if focused else Color(1, 1, 1, 0.7), Color8(120, 255, 90) if taken else MenuDraw.YELLOW if focused else Color(1, 1, 1, 0.7))
 	func pose(_focused: bool, _since: float, _now: float) -> Vector3: return Vector3(0, 0, 1)
 
@@ -48,12 +54,13 @@ func build() -> void:
 		add(i)
 	var again := UiItem.make("again", UiText.t("hudmove.reset"), Color8(200, 90, 40), _reset)
 	var done := UiItem.make("done", UiText.t("hudmove.done"), Color8(70, 180, 40), func() -> void: app.pop())
-	add(again); add(done)
+	add(again); add(UiItem.make("hide", "", Color8(60, 100, 200), func() -> void: _hide(_last))); add(done)
+	_last = HudView.PARTS[0]
 	_words()
 
 
 func _words() -> void:
-	prompts = [["updown", "hudmove.move"], ["accept", "hudmove.put"], ["back", "cancel"]] if held != "" else [["updown", "select"], ["accept", "hudmove.take"], ["back", "back"]]
+	prompts = [["updown", "hudmove.move"], ["accept", "hudmove.put"], ["back", "cancel"]] if held != "" else [["updown", "select"], ["accept", "hudmove.take"], ["alt", "hudmove.show" if HudView.gone(_last) else "hudmove.hide"], ["back", "back"]]
 
 
 func _exit_tree() -> void: _hud.free()
@@ -82,8 +89,8 @@ func place() -> void:
 		if i.id in HudView.PARTS:
 			var r: Rect2 = _hud.parts.get(i.id, Rect2())
 			i.rect = Rect2(r.position / k, r.size / k).grow(4.0) if r.has_area() else Rect2()
-	item("again").rect = Rect2(V.x / 2.0 - 250.0, V.y / 2.0 - 6.0, 240, 54)
-	item("done").rect = Rect2(V.x / 2.0 + 10.0, V.y / 2.0 - 6.0, 240, 54)
+	for n in 3: item(["again", "hide", "done"][n]).rect = Rect2(V.x / 2.0 - 390.0 + n * 265.0, V.y / 2.0 - 6.0, 250, 54)
+	item("hide").label = UiText.t("hudmove.show" if HudView.gone(_last) else "hudmove.hide") + ": " + UiText.t(NAMES[_last])
 
 
 func paint(d: MenuDraw) -> void:
@@ -116,6 +123,25 @@ func _take(n: String) -> void:
 	_again()
 
 
+## Not shown in a level any more, or again.
+func _hide(n: String) -> void:
+	if not NAMES.has(n) or not UiSettings.values.has("hudgone"): return
+	var id: String = UiStyles.IDS[UiStyles.now()]
+	var list: Array = (UiSettings.values.hudgone.get(id, []) as Array).duplicate()
+	if n in list: list.erase(n)
+	else: list.append(n)
+	UiSettings.values.hudgone[id] = list
+	UiSettings.save_file()
+	_again()
+
+
+func set_focus(n: int, sound := true) -> void:
+	var was := _last
+	super(n, sound)
+	if focused() and NAMES.has(focused().id): _last = focused().id
+	if was != _last: _again()
+
+
 func _put_down() -> void:
 	held = ""
 	_grab = Vector2.INF
@@ -144,6 +170,7 @@ func _again() -> void:
 
 func _reset() -> void:
 	UiSettings.values.hudmove.erase(UiStyles.IDS[UiStyles.now()])
+	UiSettings.values.hudgone[UiStyles.IDS[UiStyles.now()]] = ["name"] if UiStyles.now() == UiStyles.WIIU else []
 	held = ""
 	UiSettings.save_file()
 	_again()
@@ -151,6 +178,10 @@ func _reset() -> void:
 
 func nav(a: StringName, again := false) -> void:
 	var way: Vector2 = {&"left": Vector2.LEFT, &"right": Vector2.RIGHT, &"up": Vector2.UP, &"down": Vector2.DOWN}.get(a, Vector2.ZERO)
+	if a == &"alt" and held == "":
+		UiSound.play("decide")
+		_hide(_last)
+		return
 	if held == "" or way == Vector2.ZERO:
 		super(a, again)
 		return

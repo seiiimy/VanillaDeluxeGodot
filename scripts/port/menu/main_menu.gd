@@ -1221,21 +1221,25 @@ func _draw_panel(d: MenuDraw, w: float, count: int, top: int) -> void:
 
 ## The first row that is seen. With keys and controllers the chosen row stays near the middle. With the mouse the list stands still under the
 ## pointer, else it ran away as soon as the pointer moved (video of 28 Dec): only the wheel and the two arrows move it.
-func _top_row(count: int) -> int:
+func _top_row(count: int, seen := ROWS, before := 2) -> int:
 	_rows_there = count
-	if _held < 0: return clampi(row - 2, 0, maxi(0, count - ROWS))
-	_held = clampi(_held, 0, maxi(0, count - ROWS))
-	if row < _held or row >= _held + ROWS: _held = clampi(row - 2, 0, maxi(0, count - ROWS))
+	_rows_seen = seen
+	_rows_before = before
+	if _held < 0: return clampi(row - before, 0, maxi(0, count - seen))
+	_held = clampi(_held, 0, maxi(0, count - seen))
+	if row < _held or row >= _held + seen: _held = clampi(row - before, 0, maxi(0, count - seen))
 	return _held
 
 
 var _held := -1             # first row, while the mouse is used. -1: it follows the chosen row
 var _rows_there := 0
+var _rows_seen := ROWS      # of them on the screen, and how many of those before the chosen one: the page of the buttons shows more
+var _rows_before := 2
 
 
 func _roll(by: int) -> void:
-	var top := _top_row(_rows_there)
-	var to := clampi(top + by, 0, maxi(0, _rows_there - ROWS))
+	var top := _top_row(_rows_there, _rows_seen, _rows_before)
+	var to := clampi(top + by, 0, maxi(0, _rows_there - _rows_seen))
 	if to == top: return
 	row += to - top                # the line under the pointer
 	_held = to
@@ -1301,7 +1305,7 @@ func _row_back(d: MenuDraw, on: bool, enabled: bool, w: float) -> void:
 
 
 func _click_row(r: Dictionary, n: int, x: float, w: float) -> void:
-	_held = _top_row(_rows_there)
+	_held = _top_row(_rows_there, _rows_seen, _rows_before)
 	row = n
 	if r.act.is_valid() or r.words.size() < 2:
 		_use_row(r, 0)
@@ -1504,7 +1508,7 @@ func _go(s: int, new_sel := -1) -> void:
 
 func _hover(i: int) -> void:
 	if state in [S.OPTIONS, S.REMAP, S.SOUND, S.LOOK, S.CLOTHES]:
-		_held = _top_row(_rows_there)
+		_held = _top_row(_rows_there, _rows_seen, _rows_before)
 		if i != row:
 			row = i
 			_moved()
@@ -1726,7 +1730,7 @@ func mouse_down(px: Vector2) -> void:
 
 
 func mouse_wheel(d: int) -> void:
-	if state in [S.OPTIONS, S.SOUND] and _rows_there > ROWS: _roll(d)
+	if (state in [S.OPTIONS, S.SOUND] or (state == S.REMAP and controls_page.tab != MenuControls.Tab.PLAYERS)) and _rows_there > _rows_seen: _roll(d)
 	elif state in [S.OPTIONS, S.REMAP, S.SOUND, S.LOOK, S.CLOTHES, S.GAME]:
 		nav(&"down" if d > 0 else &"up")
 

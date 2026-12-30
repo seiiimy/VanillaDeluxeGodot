@@ -25,7 +25,7 @@ void fragment() {
 ## The lower screen over the wide picture (style Original Widescreen). Its brick wall is taken away where `clear` is 1: what lies on
 ## it stays, dot by dot. The wall is known from the ROM. `light`: how bright the game shows the screen right now.
 const OVER := "shader_type canvas_item;
-uniform sampler2D wall : filter_nearest;
+uniform sampler2D wall : source_color, filter_nearest;
 uniform float zoom = 1.0;
 uniform float clear = 0.0;
 uniform float light = 1.0;

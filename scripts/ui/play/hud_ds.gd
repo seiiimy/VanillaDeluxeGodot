@@ -45,6 +45,7 @@ static func level(d: MenuDraw, area: Rect2, p: float, hud: HudView) -> void:
 	if st.battle.is_empty(): _stars(d, right + Vector2(-14.0, SECOND + 9.0) * p + hud.moved("stars", Rect2(right + Vector2(-68, SECOND) * p, Vector2(56, 18) * p)), p, hud)
 	else: _battle(d, right + Vector2(-14.0, 9.0) * p, p, st)
 	if st.has_course() and hud.road(): _road(d, Vector2(left.x + 13.0 * p, area.end.y - 20.0 * p) + hud.moved("road", Rect2(left.x + 7.0 * p, area.end.y - 32.0 * p, 124.0 * p, 28.0 * p)), p, hud)
+	if st.has_course() and st.battle.is_empty(): _name(d, area, p, hud)
 	var middle := Vector2(area.get_center().x, area.position.y + 19.0 * p)
 	var n := maxi(1, st.crew.size())
 	var step := 36.0
@@ -57,6 +58,19 @@ static func level(d: MenuDraw, area: Rect2, p: float, hud: HudView) -> void:
 	if n == 1 and not who.is_empty() and int(who[0].get("power", 0)) == MEGA: middle = right + Vector2(-26.0, 66.0) * p       # his bar is up there in the middle
 	middle += hud.moved("item", Rect2(middle - Vector2(18.0 + (n - 1) * step / 2.0, 18.0) * p, Vector2(36.0 + (n - 1) * step, 36.0) * p))
 	for i in n: _item(d, middle + Vector2((i - (n - 1) / 2.0) * step * p, 0), p, hud, i, step / 36.0)
+
+
+## World and course, small below the lives: the lower screen of the DS says it, and that is not seen here.
+static func _name(d: MenuDraw, area: Rect2, p: float, hud: HudView) -> void:
+	var was := [d.origin, d.k]
+	var word := hud.level_name()
+	d.k = p * 192.0 / MenuDraw.H
+	MenuDraw._k = d.k
+	var at := Vector2(13.0, SECOND + 25.0) * p
+	d.origin = area.position + hud.moved("name", Rect2(area.position + at - Vector2(2.0, 6.0) * p, Vector2(MenuDraw.text_w(word, 0.46) * d.k + 4.0 * p, 12.0 * p)))
+	d.text(word, at / d.k, 0.46, MenuDraw.WHITE2, 0, 1)
+	d.origin = was[0]
+	d.k = was[1]
 
 
 ## Both screens are shown, and the lower one of the DS has a place for one item only: a ring for each player in the free part of the window.
