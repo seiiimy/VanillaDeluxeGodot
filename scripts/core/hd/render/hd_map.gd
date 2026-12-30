@@ -38,6 +38,7 @@ class Pieces extends HdPieces:
 	var trees := {}     # texture key -> it is a tree
 	var skip := {}      # pieces that are drawn as real plants -> the faces of them that are none (fences, flowers), as numbers of corners
 	var again := false  # look at the whole list again
+	var above_clouds := false     # World 7
 	var unseen := {}    # translucent batches the DS never shows, see _find_unseen
 	var instead := Callable()   # a DS model by name: true when something else is drawn for it, see HdMap.choose_wiiu
 	var _names := PackedStringArray()
@@ -62,11 +63,11 @@ class Pieces extends HdPieces:
 		for v in b[o + HdFeed.Batch.VERTICES]:
 			var at := b[o] + v * 12
 			var z := place.decode_float(at + 8)
-			if z > -90.0: return false
-			var p := Vector3(place.decode_float(at), 0, z)
+			if z > -90.0 and not above_clouds: return false
+			var p := Vector3(place.decode_float(at), place.decode_float(at + 4), z)
 			low = low.min(p)
 			high = high.max(p)
-		return HdMapBack.hides(low, high)
+		return HdMapBack.hides(low, high) or above_clouds and HdMapBack.is_sheet_below(low, high)
 
 	func _material(l: Dictionary, b: PackedInt32Array, o: int, _turn := 0) -> ShaderMaterial:
 		var t := b[o + HdFeed.Batch.TEXTURE]
@@ -334,6 +335,7 @@ func step(feed: HdFeed) -> void:
 		if _names.contains("\tw"): number = int(_names.get_slice("\tw", 1).left(1)) - 1   # the model says which map it is
 	if number != _number and number >= 0 and number < 8:
 		_number = number
+		pieces.above_clouds = number == 6
 		keep.forget()
 		ends.forget()
 		for name in _plants: _plants[name].queue_free()

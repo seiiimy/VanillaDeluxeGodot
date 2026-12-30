@@ -15,15 +15,20 @@ const PLACES := [
 	{"sky": ["#b8c890", "#3f7c68", "#123c3c"], "floor": "#2a6a34", "rows": [["leaves", 64, -172, 26, [46, 64], []], ["leaves", 58, -146, 8, [30, 40], []]]},
 	{"sky": ["#ffdccc", "#b4a4d4", "#4a6cb8"], "floor": "#c4d2f0", "rows": [["ice_dome", 104, -186, 0, [66, 74], ["#4fa8e0", "#d4e0f8"]], ["pine", 66, -160, -4, [44, 74], ["#2f7f94", "#c4d2f0"]], ["ridge", 512, -134, 6, [512, 50], ["#d4def6", "#94acdc"]]]},
 	{"sky": ["#ffe6b0", "#a8c4ac", "#3f8488"], "floor": "#9c9484", "deep": "#3a8f80", "foot": "#a09c70", "rows": [["needle", 74, -190, -6, [40, 84], ["#6c625c", "#a89884"]], ["needle", 52, -152, -6, [24, 46], ["#787068", "#b0a08c"]], ["ridge", 512, -164, 14, [512, 60], ["#8c8470", "#7c7464"]], ["ridge", 512, -136, 10, [512, 60], ["#7c7464", "#6c6456"]]]},
-	{"sky": ["#ffe8d0", "#d8b4d4", "#6c94dc"], "floor": "#e8ecfa", "low": -60, "rows": [["dome", 88, -196, -30, [56, 76], ["#3cb8a0", "#38a098", "#f4e8b0"]], ["cloud", 90, -176, -8, [190, 86], []], ["cloud", 110, -150, -26, [210, 80], []]]},
+	{"sky": ["#dcefff", "#9cc4f8", "#5a8ae0"], "floor": "#7ea6e6", "deep": "#4f7cd0", "foot": "#8fb8f0", "low": -74, "clouds": ["#86a8dc", "#ffffff"], "rows": [["dome", 88, -196, -30, [56, 76], ["#3cb8a0", "#38a098", "#f4e8b0"]], ["cloud", 90, -176, -8, [190, 86], []], ["cloud", 110, -150, -26, [210, 80], []], ["cloud", 190, -70, -58, [170, 40], []], ["cloud", 230, 40, -62, [190, 40], []]]},
 	{"sky": ["#f08c60", "#8c3c70", "#2c1848"], "floor": "#5c4c58", "rows": [["needle", 60, -190, -8, [34, 92], ["#4c3058", "#7c4c70"]], ["needle", 46, -154, -8, [20, 50], ["#3c2844", "#64405f"]], ["ridge", 512, -166, 14, [512, 60], ["#4c3448", "#3c2838"]], ["ridge", 512, -136, 10, [512, 60], ["#443440", "#382a34"]]]}]
 
 var _look: HdTheme
+var _clouds := []           # their dark and their light side
 var _shapes: HdShapes
 
 
 static func hides(low: Vector3, high: Vector3) -> bool:  # the painted stripes far behind
 	return high.x - low.x >= 590.0 and high.z <= -90.0
+
+
+## The sheet of clouds deep below World 7: blue on the DS, dirty in our light. The depth of build() is seen instead.
+static func is_sheet_below(low: Vector3, high: Vector3) -> bool: return high.x - low.x > 1500.0 and high.y < -70.0 and high.y - low.y < 1.0
 
 
 func build(number: int, look: HdTheme, shapes: HdShapes) -> void:
@@ -50,6 +55,7 @@ func build(number: int, look: HdTheme, shapes: HdShapes) -> void:
 		for x in [LEFT * 2.0, RIGHT * 2.0]: deep.vert(Vector3(x, -75.0, r[0]), Vector3.UP, Vector2.ZERO, r[1])
 	deep.grid(0, 4, 2)
 	_add(deep.build(), _plain())
+	_clouds = d.get("clouds", ["#b08cb8", "#fff4e4"])
 	for n in d.rows.size(): _row(d.rows[n], n, Color(d.sky[0]))
 
 
@@ -91,7 +97,7 @@ func _row(r: Array, n: int, air: Color) -> void:
 	for v in made.values(): if v is Node: v.free()          # only its copies are in the scene. Left over it breaks the program's end
 
 
-# Heap of soft balls, light above and violet below, w wide and h high.
+# Heap of soft balls, light above and dark below, w wide and h high.
 func _puff(w: float, h: float, seed: int, air: Color, haze: float) -> ArrayMesh:
 	var m := HdMesh.new()
 	for i in 13:
@@ -101,7 +107,7 @@ func _puff(w: float, h: float, seed: int, air: Color, haze: float) -> ArrayMesh:
 		m.add_blob(Vector3(r * 1.25, r, 4.0), 24)
 	for i in m.v.size():
 		var light := smoothstep(-0.7, 0.75, m.n[i].y * 0.75 + m.v[i].y / h * 0.6)
-		m.col[i] = Color("#b08cb8").lerp(Color("#fff4e4"), light).lerp(air, haze * 0.6)
+		m.col[i] = Color(_clouds[0]).lerp(Color(_clouds[1]), light).lerp(air, haze * 0.6)
 	return m.build()
 
 
