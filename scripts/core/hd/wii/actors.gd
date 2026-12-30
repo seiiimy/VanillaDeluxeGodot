@@ -531,7 +531,8 @@ func _place(r: Dictionary, t: float) -> void:
 	var c: Character = r.character
 	if c == null or not r.seen: return
 	var p: Vector3 = r.last_place.lerp(r.place, t)
-	var want := (52.0 if r.right else -52.0) if r.faces else 0.0
+	var aside := 28.0 if r.name == "boo" else 52.0      # its face is flat on a ball: farther round only the mouth was left at the edge (report of 30 Dec)
+	var want := (aside if r.right else -aside) if r.faces else 0.0
 	if is_nan(r.yaw): r.yaw = want
 	r.yaw = move_toward(r.yaw, want, 110.0 / TURN_STEPS * get_process_delta_time() * 60.0)
 	var yaw: float = deg_to_rad(r.yaw)

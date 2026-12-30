@@ -510,6 +510,22 @@ static void let_go_on(void) {
         if (GetObjectBySlot(i) != NULL) GetObjectBySlot(i)->mPaused = 0;
 }
 
+// Those who are left of this player, or below him, come to him. FALSE: there is nobody who could, or it is the picture of the one who leads
+static BOOL fetch_those_behind(SlotPlayer *p, BOOL beside) {
+    BOOL any = FALSE;
+    for (s32 i = 0; i < coop_players; i++) {
+        SlotPlayer *q = GetObjectBySlot(i);
+        if (i == p->mOwnerSlot || q == NULL || !visit_joins(i) || !coop_player_plays(q)) continue;
+        if (visit_leads(i) || q->mActionsBlocked || (beside ? q->mPos.x >= p->mPos.x : q->mPos.y >= p->mPos.y)) return FALSE;
+        any = TRUE;
+    }
+    for (s32 i = 0; any && i < coop_players; i++) {
+        SlotPlayer *q = GetObjectBySlot(i);
+        if (i != p->mOwnerSlot && q != NULL && visit_joins(i) && coop_player_plays(q)) q->SetActionFunc(&SlotPlayer::AdvanceCoopReturn, 0);
+    }
+    return any;
+}
+
 // After a player's turn. Shared camera: one who stays outside the picture floats back to the others.
 void coop_after_player(void *player) {
     SlotPlayer *p = (SlotPlayer *) player;
@@ -566,6 +582,8 @@ void coop_after_player(void *player) {
     sState[slot].away = out ? sState[slot].away + 1 : 0;
     if (sState[slot].away < (coop_rules.alone ? AWAY_LIMIT / 2 : AWAY_LIMIT)) return;
     sState[slot].away = 0;
+    // As in the newer games the one who is behind comes in his bubble, not the one who ran or climbed ahead (report of 30 Dec)
+    if ((x > gViewWidth[slot] + beside || y < -48 * PIXEL) && fetch_those_behind(p, x > gViewWidth[slot] + beside)) return;
     p->SetActionFunc(&SlotPlayer::AdvanceCoopReturn, 0);
 }
 

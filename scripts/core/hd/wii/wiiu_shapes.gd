@@ -144,9 +144,9 @@ static func goal(part: String) -> ArrayMesh:
 	return _made[part]
 
 
-static func _pole(by: Dictionary, all: Dictionary, from: float, to: float, size: float, below := 0.0) -> void:
+static func _pole(by: Dictionary, all: Dictionary, from: float, to: float, size: float, below := 0.0, z := 0.0) -> void:
 	for p: Array in all.get("goal_flag", []):
-		if p[0] == "mat_goal_pole": _take(by, p, Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(0, -from * size, 0)), Vector2(-below, (to - from) * size))
+		if p[0] == "mat_goal_pole": _take(by, p, Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(0, -from * size, z)), Vector2(-below, (to - from) * size))
 
 
 ## The cloth of the goal pole ("flag", "flag_red"), as the DS model of it lies. Or the flag that goes up on the castle, who = see FLAGS
@@ -154,7 +154,7 @@ static func flag(name: String, who := 0) -> ArrayMesh:
 	var key := name if name != "flag_win" else str(who)
 	if not _made.has("cloth " + key):
 		var all := _read("goal_set"); var by := {}; var win := name == "flag_win"
-		if win: _pole(by, all, 22.0, 80.0, 0.85, 15.0)      # below: down behind the battlements. It ended above them, in the air (report of 30 Dec)
+		if win: _pole(by, all, 22.0, 80.0, 0.85, 15.0, -BACK)      # on the roof, the battlements of the front hide its foot. below: down behind the battlements. It ended above them, in the air (report of 30 Dec)
 		var turn := Basis(Vector3(0, 0, 0.85), Vector3(0, 0.85, 0), Vector3(-0.85, 0, 0)) if win else Basis.from_scale(Vector3(1.0, 1.25, 1.28))
 		for p: Array in all.get("goal_flag_player" if win else "goal_flag", []):
 			if p[0] == "mat_goal_pole": continue
@@ -162,7 +162,7 @@ static func flag(name: String, who := 0) -> ArrayMesh:
 			q[0] = "cloth " + key
 			q[1] = _flags.get(key)
 			q[6] = [0, 0]
-			_take(by, q, Transform3D(turn, Vector3(0, -22.0 * 0.85, 0) if win else Vector3(0, 1.5 - 49.75 * 1.25, 0)))
+			_take(by, q, Transform3D(turn, Vector3(0, -22.0 * 0.85, -BACK) if win else Vector3(0, 1.5 - 49.75 * 1.25, 0)))
 		_made["cloth " + key] = _mesh(by)
 		if _paints.has("cloth " + key):
 			_paints["cloth " + key].set_shader_parameter("cloth", Color(Color.html(FLAGS[key][1]), 1.0))
