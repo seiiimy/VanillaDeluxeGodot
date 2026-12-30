@@ -39,6 +39,7 @@ var net_strength := 1.0       # Redrawn: 0 = like Smooth
 var max_scale := 12           # largest size the redrawn pictures are kept at: less memory when smaller
 var glides := true            # distant backgrounds between the pixels, see _glide. false: from dot to dot as on the DS
 var hide_counters := false    # without the game's coins and time
+var duel := false             # and in Mario vs. Luigi without the faces below them
 var texture := Texture2DRD.new()
 var size := Vector2i.ZERO
 var rd: RenderingDevice
@@ -530,7 +531,7 @@ func _draw_sprites(t: float, k: float, origin: float, snap: Vector2, cam: Vector
 			var atlas = _pic[4]
 			_sets.sprite = _uniforms("sprite", [[0, _block], [1, atlas.out if atlas.scale > 0 else atlas.src, LINEAR], [2, atlas.src, LINEAR]])
 		var pixels := 1.0 if dots else (-1.0 if look == Look.REDRAWN else 0.0)
-		var pc := PackedFloat32Array([2.0 / size.x, 2.0 / size.y, k, t, cam.x, cam.y, zoom, origin, snap.x, snap.y, 0, 0, _head[12], _head[13], pixels, 1.0 if hide_counters else 0.0, middle]).to_byte_array()
+		var pc := PackedFloat32Array([2.0 / size.x, 2.0 / size.y, k, t, cam.x, cam.y, zoom, origin, snap.x, snap.y, 0, 0, _head[12], _head[13], pixels, (40.0 if duel else 24.0) if hide_counters else 0.0, middle]).to_byte_array()
 		pc.encode_s32(40, _head[10] >> 2); pc.encode_s32(44, pick)
 		var l := rd.draw_list_begin(_sprites[pick].fb, RenderingDevice.DRAW_CLEAR_ALL, [Color(0, 0, 0, 0)])
 		rd.draw_list_bind_render_pipeline(l, _pipe.sprite)

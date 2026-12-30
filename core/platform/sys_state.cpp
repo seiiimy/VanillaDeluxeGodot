@@ -301,6 +301,13 @@ extern "C" const char *hw_state_json(void) {
     n += write_panel(text + n, sizeof text - n);
     if (gLinkSessionKind != 0 && gCurrentKind == 3)  // Mario vs. Luigi: own Big Stars, those of the other one, how many win
         n += snprintf(text + n, sizeof text - n, "\"battle\":[%d,%d,%d],", (s32) GetCollectedCoinCount(own), (s32) GetCollectedCoinCount(1 - own), GetGoalCount());
+    if (gLinkSessionKind != 0 && gCurrentKind == 3) {
+        // Tries of both, 99 = without end. And their places on the line of the lower screen, that of the Big Star, and those that lie around: 4096 = its end, -1 = none
+        n += snprintf(text + n, sizeof text - n, "\"tries\":[%d,%d],\"track\":[%d,%d,%d", GetSlotLivesRemaining(own), GetSlotLivesRemaining(1 - own),
+                      gSlotProgress[own], gSlotProgress[1 - own], gProgressMarkerPresent != 0 ? (s32) gProgressMarkerValue : -1);
+        for (s32 i = 0; i < (s32) gProgressMarkerCount && i < 12; i++) n += snprintf(text + n, sizeof text - n, ",%d", (s32) gProgressMarkerValues[i]);
+        n += snprintf(text + n, sizeof text - n, "],");
+    }
     if (gCurrentKind == 3) n += write_mushrooms(text + n, sizeof text - n);
     // Everybody who is in the level. look: 0 = one of the brothers, 1 = Yellow Toad, 2 = Blue Toad (as hw_paint)
     const u32 many = coop_players > 2 ? coop_players : 2;

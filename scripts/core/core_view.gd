@@ -21,6 +21,7 @@ var _textures: Array[ImageTexture] = [null, null]
 var hybrid_rom := PackedByteArray()
 var _clean: ClassicView         # made when first needed
 var hosted := false             # the UI shows the pictures, this control stays hidden
+var duel := false               # Mario vs. Luigi: its signs at the top are others
 var window := Vector2.ZERO
 var pixels := Vector2.ZERO
 var _touch := Vector2i(-1, -1)
@@ -93,6 +94,7 @@ func _show_clean(core: RefCounted, lists: Dictionary) -> void:
 				_clean.size = rect.size
 			if look > 0 or hybrid: to = rect.size if hosted else (rect.size * get_viewport().get_final_transform().get_scale()).round()
 			_clean.whole_dots = whole_dots
+			_clean.duel = duel
 			_clean.fine = 1 if whole_dots else ceili(rect.size.y / DS.y - 0.01)
 			if to.x >= 1.0 and to.y >= 1.0:
 				if hybrid: block = _clean.hybrid_step(core, lists, block, Vector2i(to))

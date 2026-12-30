@@ -28,6 +28,8 @@ var together := 1              # co-op: so many play, on all PCs
 var crew: Array[Dictionary] = []
 var reserve := 0               # 0 none, 1 mushroom, 2 fire flower, 3 shell, 4 mini, 5 mega
 var battle: Array = []         # Mario vs. Luigi: own Big Stars, those of the other one, how many win
+var tries: Array[int] = []     # and how many tries each has left, empty = without end
+var track: Array[float] = []   # and where they are, 0 to 1: the own player, the other one, the Big Star (-1: there is none), Big Stars that lie around
 var reserve_kind := 0          # Deluxe mode, which flower: 0 fire, 1 ice, 2 propeller, 3 acorn
 var reserve_ready := false     # extra: a touch would use the item now
 var done: Array[int] = [0, 0, 0, 0, 0, 0, 0, 0]      # of each world: 1 every course, 2 every Star Coin, 4 every path
@@ -78,6 +80,14 @@ func update(d: Dictionary) -> Array[String]:
 	var players = d.get("players")
 	if d.has("open") and players is Array: players = players.filter(func(q: Variant) -> bool: return not (q is Dictionary and q.get("away", false)))      # an open game has four places
 	battle = d.battle if d.get("battle") is Array and d.battle.size() == 3 else []
+	tries.clear()
+	if not battle.is_empty() and d.get("tries") is Array and d.tries.size() == 2 and int(d.tries[0]) < 99: tries.assign([int(d.tries[0]), int(d.tries[1])])
+	var places: Array = d.track if not battle.is_empty() and d.get("track") is Array and d.track.size() > 2 else []
+	var kept: Array[float] = track.duplicate()
+	track.clear()
+	for i in places.size():        # who is not on the course right now keeps his last place
+		var at := float(places[i]) / 4096.0
+		track.append(minf(at, 1.0) if at >= 0.0 else -1.0 if i > 1 else kept[i] if kept.size() > i else 0.0)
 	var before := crew
 	var waited := waits
 	crew = []

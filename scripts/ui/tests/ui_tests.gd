@@ -1186,6 +1186,13 @@ func _state() -> void:
 	d.players[0].reserve = 0
 	eq(s.update(d), ["item_used"] as Array[String], "item used")
 	eq(s.update(d), [] as Array[String], "nothing changed")
+	# Mario vs. Luigi: tries and the line of the lower screen (GitHub #56)
+	s.update(d.merged({"battle": [3, 7, 10], "tries": [2, 3], "track": [1024, 2048, -1, 4096]}))
+	eq([Array(s.tries), Array(s.track)], [[2, 3], [0.25, 0.5, -1.0, 1.0]], "tries and places of both, no Big Star, one that lies around")
+	s.update(d.merged({"battle": [3, 7, 10], "tries": [99, 99], "track": [-1, 9000, 0]}))
+	eq([Array(s.tries), Array(s.track)], [[], [0.25, 1.0, 0.0]], "tries without end are not shown, and who is off the course keeps his place")
+	s.update(d.merged({"tries": [2, 3], "track": [1, 2, 3]}))
+	ok(s.tries.is_empty() and s.track.is_empty(), "nothing of it in a course")
 
 
 func _nav_repeat() -> void:
@@ -2349,6 +2356,21 @@ func _wallpapers() -> void:
 	game.d.battle = [0, 0, 5]
 	await frames(3)
 	eq(app.view.side_paper(), -1, "a match of Mario vs. Luigi has no wallpaper, as on the DS")
+	# What the display of the match shows, in the styles with pictures of their own and in the one with those of the DS (GitHub #56)
+	game.d.merge({"battle": [3, 1, 5], "tries": [2, 4], "track": [1024, 2048, 3072, 512], "coins": 5}, true)
+	for style: int in [UiStyles.NEW_UI, UiStyles.DELUXE]:
+		app.choose_style(style)
+		await frames(3)
+		var h: HudView = app.view.hud
+		var rec := MenuDraw.recorder(1.0)
+		h.draw_with(rec)
+		var words := rec.texts.map(func(e: Dictionary) -> String: return str(e.text))
+		ok("x02" in words and "x04" in words, "both have their tries, style %d: %s" % [style, words])
+		ok(not "x05" in words, "the coins are counted by the game's own sign, style %d" % style)
+	app.choose_style(UiStyles.NEW_UI)
+	if RomStore.is_ready():
+		eq([MenuDsParts.image("duelroad").get_size(), MenuDsParts.image("duelroad").get_used_rect().size.x > 200], [Vector2i(224, 16), true], "the line of the original")
+		for n in ["duel0", "duel1", "bigstar"]: ok(MenuDsParts.image(n).get_used_rect().get_area() > 100, "the original's picture " + n)
 
 
 ## A made-up microphone. The real one is never opened in tests.

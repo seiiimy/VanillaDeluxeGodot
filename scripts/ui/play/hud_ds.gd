@@ -39,13 +39,13 @@ static func level(d: MenuDraw, area: Rect2, p: float, hud: HudView) -> void:
 	var st := hud.st
 	var left := area.position
 	var right := Vector2(area.end.x, area.position.y)
+	if not st.battle.is_empty(): return _duel(d, area, p, hud)
 	if hud.counters: counters(d, area, p, st, hud)
 	var many := _face_step(area, p, st.crew.size()) * maxi(0, st.crew.size() - 1)
 	_lives(d, left + Vector2(13, SECOND) * p + hud.moved("lives", Rect2(left + Vector2(11, SECOND) * p, Vector2(49 + many, 18) * p)), p, hud, _face_step(area, p, st.crew.size()))
-	if st.battle.is_empty(): _stars(d, right + Vector2(-14.0, SECOND + 9.0) * p + hud.moved("stars", Rect2(right + Vector2(-68, SECOND) * p, Vector2(56, 18) * p)), p, hud)
-	else: _battle(d, right + Vector2(-14.0, 9.0) * p, p, st)
+	_stars(d, right + Vector2(-14.0, SECOND + 9.0) * p + hud.moved("stars", Rect2(right + Vector2(-68, SECOND) * p, Vector2(56, 18) * p)), p, hud)
 	if st.has_course() and hud.road(): _road(d, Vector2(left.x + 13.0 * p, area.end.y - 20.0 * p) + hud.moved("road", Rect2(left.x + 7.0 * p, area.end.y - 32.0 * p, 124.0 * p, 28.0 * p)), p, hud)
-	if st.has_course() and st.battle.is_empty(): _name(d, area, p, hud)
+	if st.has_course(): _name(d, area, p, hud)
 	var middle := Vector2(area.get_center().x, area.position.y + 19.0 * p)
 	var n := maxi(1, st.crew.size())
 	var step := 36.0
@@ -131,11 +131,38 @@ static func _stars(d: MenuDraw, at: Vector2, p: float, hud: HudView) -> void:
 		if g > 0.0: MenuDsParts.put(d, "star", spot, whole(p * HALF) * g)
 
 
-static func _battle(d: MenuDraw, at: Vector2, p: float, st: GameState) -> void:
-	for who in 2:
-		var y := who * 19.0
-		_face(d, st.character ^ who, at + Vector2(-36.0, y + 1.0) * p - Vector2(12.0, 12.0) * whole(p * FACE), whole(p * FACE))
-		MenuDsParts.number(d, int(st.battle[who]), 1, at + Vector2(-18.0, y - 8.0) * p, p)
+## Mario vs. Luigi. As on the DS: Mario's Big Stars and tries on the left, Luigi's on the right. How many coins there are the game says itself in the
+## middle, so the ring with the item hangs on the right. Below: the line of the lower screen with both of them and the Big Star.
+static func _duel(d: MenuDraw, area: Rect2, p: float, hud: HudView) -> void:
+	var st := hud.st
+	var right := Vector2(area.end.x, area.position.y)
+	if hud.counters:                      # else the picture is the one of the DS and has them
+		for figure in 2:
+			var who := st.character ^ figure     # 0 the own player
+			var goal := 2 if int(st.battle[who]) > 9 else 1
+			var at := area.position if figure == 0 else right - Vector2(72.0, 0) * p
+			MenuDsParts.put(d, "bigstar", at + Vector2(21.0, 8.0) * p, whole(p * HALF))
+			MenuDsParts.put(d, "times", at + Vector2(26.0, 0) * p, p)
+			MenuDsParts.number(d, int(st.battle[who]), goal, at + Vector2(42.0, 0) * p, p)
+			_face(d, figure, at + Vector2(21.0, SECOND + 10.0) * p - Vector2(12.0, 12.0) * whole(p * FACE), whole(p * FACE))
+			if st.tries.is_empty(): continue
+			MenuDsParts.put(d, "times", at + Vector2(26.0, SECOND + 1.0) * p, p)
+			MenuDsParts.number(d, st.tries[who], 1 if st.tries[who] < 10 else 2, at + Vector2(42.0, SECOND + 1.0) * p, p)
+	if hud.road() and st.track.size() > 2: _duel_road(d, Vector2(area.position.x + 13.0 * p, area.end.y - 28.0 * p), p, hud)
+	_item(d, area.end - Vector2(26.0, 26.0) * p, p, hud, 0)
+
+
+static func _duel_road(d: MenuDraw, at: Vector2, p: float, hud: HudView) -> void:
+	const LONG := 209.0                   # of the line, sub_screen_panel.cpp
+	var st := hud.st
+	var q := whole(p * HALF)
+	MenuDsParts.put(d, "duelroad", at, q)
+	for i in range(st.track.size() - 1, 1, -1):
+		if st.track[i] >= 0.0: MenuDsParts.put(d, "bigstar", at + Vector2(8.0 + LONG * st.track[i], 8.0) * q, q)
+	for who in [1, 0]:
+		if who == 0 and not st.alive and fmod(hud.now, 8 * HudView.FRAME) < 4 * HudView.FRAME: continue
+		var figure: int = st.character ^ who
+		MenuDsParts.put(d, "duel%d" % figure, at + Vector2(8.0 + LONG * st.track[who], -9.0 if figure == 0 else 25.0) * q, q)
 
 
 ## The road of the course with the face on it, half as large as on the lower screen.

@@ -244,19 +244,20 @@ func _level(d: MenuDraw, v: Vector2) -> void:
 	var y := top_row
 	var small := how == "side" and st.crew.size() > 2          # beside a 4:3 picture the number stands below them
 	var step := 30.0 if small else 36.0
-	part(d, "lives", Rect2(EDGE, y - 20.0, 126.0 + step * maxi(0, st.crew.size() - 1), 78.0 if small else 40.0))
-	for i in maxi(1, st.crew.size()):          # one supply of lives for all
-		_draw_face_of(d, i, Vector2(EDGE + (16 if small else 22) + i * step, y - _pop(life_at) * 7.0), 30 if small else 38, _dim(i))
-	if small: y += 38.0
-	_hud_text(d, "x%02d" % st.lives, Vector2(EDGE + (2.0 if small else 52.0 + step * maxi(0, st.crew.size() - 1)), y), 0.5, MenuDraw.WHITE2, 0, 0.0, "number")
-	if counters:
+	if st.battle.is_empty():
+		part(d, "lives", Rect2(EDGE, y - 20.0, 126.0 + step * maxi(0, st.crew.size() - 1), 78.0 if small else 40.0))
+		for i in maxi(1, st.crew.size()):          # one supply of lives for all
+			_draw_face_of(d, i, Vector2(EDGE + (16 if small else 22) + i * step, y - _pop(life_at) * 7.0), 30 if small else 38, _dim(i))
+		if small: y += 38.0
+		_hud_text(d, "x%02d" % st.lives, Vector2(EDGE + (2.0 if small else 52.0 + step * maxi(0, st.crew.size() - 1)), y), 0.5, MenuDraw.WHITE2, 0, 0.0, "number")
+	if counters and st.battle.is_empty():
 		y += HYBRID_COIN_GAP if compact else 46.0
 		part(d, "coins", Rect2(EDGE, y - 20.0, 126, 40))
 		_counter_icon(d, "im_coin_01", "hud_coin", Vector2(EDGE + 22, y - _pop(coin_at) * 7.0), 36)
 		_hud_text(d, "x%02d" % st.coins, Vector2(EDGE + 52, y), 0.5, MenuDraw.WHITE2, 0, 0.0, "number")
 	d.origin = area.position
 	if not st.battle.is_empty():
-		y = _battle(d, y + 50.0)
+		y = _battle(d, y)
 	elif _stars() > 0:
 		y += 48.0
 		part(d, "stars", Rect2(EDGE, y - 20.0, 132, 40))
@@ -285,6 +286,7 @@ func _level(d: MenuDraw, v: Vector2) -> void:
 	if st.has_course() and road():
 		part(d, "road", Rect2(EDGE, v.y - EDGE - 44.0, 150 if how == "side" else 230, 44))
 		_course(d, Rect2(EDGE, v.y - EDGE - 62, 150 if how == "side" else 230, 62))
+	elif not st.battle.is_empty(): duel_course(d, v)
 	elif not compact and st.battle.is_empty() and not st.has_course():
 		d.text(level_name(), Vector2(EDGE, v.y - EDGE - 14), 0.36, MenuDraw.WHITE2, 0, 1, SIDE - EDGE - 10 if how == "side" else 300.0)
 	d.origin = area.position
@@ -355,7 +357,22 @@ func _items(d: MenuDraw, at: Vector2) -> void:
 	for i in n: _box(d, at - (Vector2(36.0 + (n - 1 - i) * 92.0, -30.0) if how == "over" else Vector2(46.0, (n - 1 - i) * 114.0)), i, 0.74 if how == "over" else 0.8)
 
 
-## Mario vs. Luigi: who has how many Big Stars, a row of places for each.
+## Mario vs. Luigi: where both of them and the Big Star are, as on the line of the lower screen (GitHub #56). The own player above it, the other one below.
+func duel_course(d: MenuDraw, v: Vector2) -> void:
+	if st.track.size() < 3 or not road(): return
+	var long := 150.0 if how == "side" else 260.0
+	var road_at := Rect2(EDGE + 4.0, v.y - EDGE - 38.0, long - 8.0, 10.0)
+	d.soft(road_at.grow(3), 8, 8, Color(0, 0, 0, 0.45))
+	d.rrect(road_at.grow(2.5), 7.5, MenuDraw.LINE)
+	d.fill(road_at, 5, [[0.0, Color8(74, 88, 134)], [1.0, Color8(104, 120, 170)]])
+	var place := func(part: float) -> float: return road_at.position.x + 5.0 + (road_at.size.x - 10.0) * part
+	for i in range(st.track.size() - 1, 1, -1):
+		if st.track[i] >= 0.0: d.icon("im_star_02", Vector2(place.call(st.track[i]), road_at.get_center().y - 1.0), 30 if i == 2 else 24)
+	_draw_face(d, st.character ^ 1, 0, Vector2(place.call(st.track[1]), road_at.get_center().y + 20.0), 26)
+	if st.alive or fmod(now, 8 * FRAME) >= 4 * FRAME: _draw_face(d, st.character, st.look, Vector2(place.call(st.track[0]), road_at.get_center().y - 21.0), 28)
+
+
+## Mario vs. Luigi: who has how many Big Stars, a row of places for each, and how many tries.
 func _battle(d: MenuDraw, y: float) -> float:
 	var goal := clampi(int(st.battle[2]), 1, 10)
 	var here := y
@@ -365,6 +382,7 @@ func _battle(d: MenuDraw, y: float) -> float:
 		for i in goal:
 			var got: bool = i < int(st.battle[who])
 			d.icon("im_star_02", Vector2(EDGE + 64 + i * (38 if goal <= 5 else 28), here), 34 if goal <= 5 else 26, Color.WHITE if got else Color(0.1, 0.12, 0.25, 0.55))
+		if not st.tries.is_empty(): _hud_text(d, "x%02d" % st.tries[who], Vector2(EDGE + 64 + goal * (38 if goal <= 5 else 28) - 6.0, here), 0.4, MenuDraw.WHITE2, 0, 0.0, "number")
 	return here  # Last baseline: Hybrid places its reserves below both players.
 
 

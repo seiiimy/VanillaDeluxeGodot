@@ -12,6 +12,7 @@ const LOW := "/uiStudio/UI_O_1P_game_in_d_ncg.bin"
 const COLOURS := "/uiStudio/UI_O_1P_game_in_o_ud_ncl.bin"
 const BACK := ["/uiStudio/d_2d_UI_O_1P_game_in_b_d_ncg.bin", "/uiStudio/d_2d_UI_O_1P_game_in_b_d_ncl.bin"]
 const COURSES := ["/uiStudio/d_2d_UI_O_1P_coursemap_d_nsc.bin", "/uiStudio/d_2d_UI_O_1P_coursemap_obake_d_nsc.bin", "/uiStudio/d_2d_UI_O_1P_coursemap_boss_d_nsc.bin"]
+const DUEL := ["/uiStudio/UI_O_2P_game_in_d_ncg.bin", "/uiStudio/d_2d_UI_O_2P_game_in_o_ud_ncl.bin", "/uiStudio/d_2d_UI_O_2P_game_in_b_d_ncg.bin", "/uiStudio/d_2d_UI_O_2P_game_in_b_d_ncl.bin", "/uiStudio/d_2d_UI_O_2P_game_in_VSmap_d_nsc.bin"]
 const COURSE := Rect2i(16, 60, 224, 30)      # the road with the castle at its end, on the lower screen
 const ROAD := [20.0, 212.0]                  # where it begins, and its length: 212 dots for a whole course (sub_screen_panel.cpp)
 
@@ -28,6 +29,10 @@ const SPRITES := {
 	"flag": [[0x81f380e0, 0x11e8]],
 	"score": [[0x8003400b, 0x66], [0x4023000b, 0x6e]],
 	"world": [[0x400700f7, 0x105e], [0x41e700f7, 0x1062], [0x400800f8, 0x105e], [0x41e800f8, 0x1062]]}
+## The lower screen of Mario vs. Luigi: each of the two with his arrow, and the Big Star (core/game/src/ov052)
+const DUELISTS := {"duel0": [[0x41f80000, 0x1000], [0x41f400e8, 0x7004], [0x000480e8, 0x7008], [0x01f440f8, 0x700a], [0x000400f8, 0x700c]],
+	"duel1": [[0x41f40000, 0x700d], [0x00048000, 0x7011], [0x01f44010, 0x7013], [0x00040010, 0x7015], [0x61f800f0, 0x1000]],
+	"bigstar": [[0x81f000f0, 0x5016]]}
 ## Which course it is, behind "W 1-". The number is the game's own for the kind of course.
 const NODES := {1: 0x601a, 2: 0x601e, 3: 0x6022, 4: 0x6026, 5: 0x602a, 6: 0x602e, 7: 0x6032, 8: 0x6036, 9: 0x61dc, 10: 0x61e0, 11: 0x61e4,
 	12: 0x804e, 13: 0x8016, 14: 0x805a, 15: 0x8042, 16: 0x8052, 21: 0x8016, 22: 0x803a}
@@ -78,9 +83,9 @@ static func colour(v: int) -> Color:
 
 
 ## One sprite into a picture. Tiles follow each other, 16 colours.
-static func _stamp(img: Image, sheet: String, at: Vector2i, size: Vector2i, tile: int, row: int, across := false, down := false) -> void:
+static func _stamp(img: Image, sheet: String, at: Vector2i, size: Vector2i, tile: int, row: int, across := false, down := false, colours := COLOURS) -> void:
 	var g := _file(sheet)
-	var p := _file(COLOURS)
+	var p := _file(colours)
 	for y in size.y:
 		for x in size.x:
 			var o := (tile + y / 8 * (size.x / 8) + x / 8) * 32 + y % 8 * 4 + x % 8 / 2
@@ -92,7 +97,7 @@ static func _stamp(img: Image, sheet: String, at: Vector2i, size: Vector2i, tile
 
 
 ## A list of the game: [picture, its middle point].
-static func _list(list: Array, sheet := LOW) -> Array:
+static func _list(list: Array, sheet := LOW, colours := COLOURS) -> Array:
 	var all := Rect2i()
 	var parts := []
 	for e: Array in list:
@@ -105,7 +110,7 @@ static func _list(list: Array, sheet := LOW) -> Array:
 		all = r if parts.size() == 1 else all.merge(r)
 	var img := Image.create_empty(maxi(1, all.size.x), maxi(1, all.size.y), false, Image.FORMAT_RGBA8)
 	parts.reverse()
-	for q: Array in parts: _stamp(img, sheet, q[0].position - all.position, q[0].size, q[1], q[2], q[3], q[4])
+	for q: Array in parts: _stamp(img, sheet, q[0].position - all.position, q[0].size, q[1], q[2], q[3], q[4], colours)
 	return [img, -all.position]
 
 
@@ -142,6 +147,9 @@ static func _make(name: String) -> Array:
 	if name.begins_with("course"): return _course(name.trim_prefix("course").to_int())
 	match name:
 		"coin": return _one(UP, 44, Vector2i(16, 16), 3)
+		"duelroad":                                      # its line, without the grey field behind it
+			var all := MenuWall.compose(DUEL[2], DUEL[3], DUEL[4], true)
+			return [all.get_region(Rect2i(16, 40, 224, 16)), Vector2i.ZERO] if all else [null, Vector2i.ZERO]
 		"times": return _one(UP, 40, Vector2i(16, 16), 0)
 		"clock": return _one(UP, 48, Vector2i(16, 16), 6)
 		"castle":
@@ -156,6 +164,7 @@ static func _make(name: String) -> Array:
 				for x in full.get_width():
 					if full.get_pixel(x, y).a > 0.0: img.set_pixel(x, y, HOLE)
 			return [img, Vector2i(16, 16)]
+	if DUELISTS.has(name): return _list(DUELISTS[name], DUEL[0], DUEL[1])
 	return _list(SPRITES[name]) if SPRITES.has(name) else [null, Vector2i.ZERO]
 
 

@@ -10,6 +10,8 @@ const WIDE_PLAIN := 8          # and no layers this time
 const BATCHES := 128           # place of ClassicHead.batch_count: pieces of the 3D picture
 const DS := Vector2i(256, 192)
 const COUNTERS := [Rect2i(0, 0, 96, 24), Rect2i(160, 0, 96, 24)]   # where the game writes coins and time
+const DUEL := [Rect2i(0, 0, 96, 40), Rect2i(160, 0, 96, 40)]       # Mario vs. Luigi: Big Stars, and a face for each try below them
+var duel := false
 
 var draws := 0                 # pictures drawn so far, for tests
 var whole_dots := false        # nothing moves between the dots of the DS
@@ -94,11 +96,12 @@ func show_parts(core: Object, block: PackedByteArray, look: int, to: Vector2i, d
 	_draw.hybrid = _hybrid_this
 	_draw.hybrid_cells = hybrid.tile_mask if _hybrid_this else PackedInt32Array()
 	_draw.hide_counters = hide
+	_draw.duel = duel
 	_draw.glides = not whole_dots
 	if look == ClassicDraw.Look.PIXELS:
 		if hide and not ds_picture.is_empty():     # there the sides' way of drawing goes on
 			var image := Image.create_from_data(DS.x, DS.y, false, Image.FORMAT_RGBA8, ds_picture)
-			for r: Rect2i in COUNTERS: image.fill_rect(r, Color(0, 0, 0, 0))
+			for r: Rect2i in DUEL if duel else COUNTERS: image.fill_rect(r, Color(0, 0, 0, 0))
 			ds_picture = image.get_data()
 		_draw.use_exact(PackedByteArray() if _hybrid_this else ds_picture)
 	var watched := look == ClassicDraw.Look.REDRAWN and CoreOptions.classic_fits()

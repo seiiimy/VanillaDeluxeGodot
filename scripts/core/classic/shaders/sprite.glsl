@@ -36,7 +36,7 @@ void main() {
 	vec2 now = vec2(I(4), I(5)) / 4096., before = vec2(I(6), I(7)) / 4096., at = mix(before, now, p.t);
 	bool screen = (flags & 1u) != 0u;
 	// Coins and time of the game, when the player's own counters stand at the borders of the wide picture
-	if (p.no_counters > 0. && screen && now.y + float(I(9)) <= 24. && abs(now.x + float(I(8)) * .5 - 128.) > 32.) { gl_Position = vec4(2, 2, 0, 1); return; }
+	if (p.no_counters > 0. && screen && now.y + float(I(9)) <= p.no_counters && abs(now.x + float(I(8)) * .5 - 128.) > 32.) { gl_Position = vec4(2, 2, 0, 1); return; }
 	at = screen ? at : (at - p.cam) / p.zoom;
 	at.x += screen ? p.middle : p.origin;  // the menu, "Mario Clear" and the like hang on the middle of the wide picture, also at the end of a zone
 	vec2 box = vec2(I(8), I(9)), size = vec2(I(2), I(3));  // the box is on the screen: when the camera zooms, the DS has already made the sprite smaller

@@ -147,19 +147,20 @@ static func level(d: MenuDraw, v: Vector2, hud: HudView) -> void:
 	var x := -30.0 if side else 0.0                                 # beside a 4:3 picture there is less room
 	var y := hud.taken / d.k if not hud.counters and not side else 0.0
 	var both := 0.0
-	hud.part(d, "lives", Rect2(x + 46, y + 32, 140 + 44.0 * maxi(0, st.crew.size() - 1), 62))
-	if st.crew.is_empty(): _face(d, st.character, Vector2(x + 76, y + 61 - hud._pop(hud.life_at) * 7.0), st.look)
-	elif side and st.crew.size() > 2:                               # there the number stands below them
-		for i in st.crew.size(): _face(d, st.crew[i].character, Vector2(x + 72 + i * 30.0, y + 58 - hud._pop(hud.life_at) * 7.0), st.crew[i].look, 0.62, hud._dim(i))
-		both = -30.0
-		y += 42.0
-	else:
-		both = 44.0 * (st.crew.size() - 1)                          # one supply of lives for all
-		for i in st.crew.size(): _face(d, st.crew[i].character, Vector2(x + 76 + i * 44.0, y + 61 - hud._pop(hud.life_at) * 7.0), st.crew[i].look, 1.0, hud._dim(i))
-	say(d, "title", "\u00d7", Vector2(x + 93 + both, y + 67), NUMBER)
-	say(d, "number", "%02d" % st.lives, Vector2(x + 114 + both, y + 67), NUMBER)
+	if st.battle.is_empty():
+		hud.part(d, "lives", Rect2(x + 46, y + 32, 140 + 44.0 * maxi(0, st.crew.size() - 1), 62))
+		if st.crew.is_empty(): _face(d, st.character, Vector2(x + 76, y + 61 - hud._pop(hud.life_at) * 7.0), st.look)
+		elif side and st.crew.size() > 2:                               # there the number stands below them
+			for i in st.crew.size(): _face(d, st.crew[i].character, Vector2(x + 72 + i * 30.0, y + 58 - hud._pop(hud.life_at) * 7.0), st.crew[i].look, 0.62, hud._dim(i))
+			both = -30.0
+			y += 42.0
+		else:
+			both = 44.0 * (st.crew.size() - 1)                          # one supply of lives for all
+			for i in st.crew.size(): _face(d, st.crew[i].character, Vector2(x + 76 + i * 44.0, y + 61 - hud._pop(hud.life_at) * 7.0), st.crew[i].look, 1.0, hud._dim(i))
+		say(d, "title", "\u00d7", Vector2(x + 93 + both, y + 67), NUMBER)
+		say(d, "number", "%02d" % st.lives, Vector2(x + 114 + both, y + 67), NUMBER)
 	d.origin = hud.area.position
-	if not st.battle.is_empty(): hud._battle(d, y + 120.0)
+	if not st.battle.is_empty(): hud._battle(d, y + 61.0); hud.duel_course(d, v)
 	elif hud._stars() > 0:
 		hud.part(d, "stars", Rect2(x + 52, y + 96, 142, 50))
 		for i in 3:
@@ -169,8 +170,8 @@ static func level(d: MenuDraw, v: Vector2, hud: HudView) -> void:
 			var g := float(st.panel[i]) / 4096.0 if not st.panel.is_empty() else hud._star_scale(i)
 			put(d, "im_collectionCoin_01", at + Vector2(0, 3), Vector2(44, 44) * g, BLACK)
 			put(d, "im_collectionCoin_01", at, Vector2(44, 44) * g)
-	if hud.counters:
-		var row := 173.0 if st.battle.is_empty() else 222.0
+	if hud.counters and st.battle.is_empty():         # there the game says itself how many coins there are
+		var row := 173.0
 		hud.part(d, "coins", Rect2(x + 54, y + row - 22, 106, 46))
 		put(d, "hud_coin", Vector2(x + 76, y + row + 3), Vector2(40, 40), BLACK)
 		put(d, "hud_coin", Vector2(x + 76, y + row), Vector2(40, 40))

@@ -280,6 +280,7 @@ func collect() -> void:
 	_seen = player.steps_done
 	var core := player.core
 	_state = core.get_state()
+	player.view.duel = _state.has("battle")
 	if _versus:                     # Back on the first page leads to the title of the DS: that is our menu
 		_page = _page or int(_state.get("kind", 0)) == 6
 		if _page and int(_state.get("kind", 0)) == 4:
