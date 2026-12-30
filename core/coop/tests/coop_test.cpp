@@ -11,6 +11,8 @@
 //   --no-carry         rule: nobody can be picked up
 //   --mash SEED        all players press random buttons in levels. --spin: also R
 //   --own-camera, --contact 0|1|2, --separate, --alone     rules of the campaign, see coop.h
+//   --ice N              player 1 freezes the first enemy, runs into the ice with Y held, keeps it for N steps and lets go. 0: touches it without Y.
+//                        Prints where the ice is. Player 2 waits. For 1-1
 //   --who N              who they are, CoopRules.who: two bits for each player, how many figures further than usual
 //   --steps N          stops after N steps (default 600)
 //   --shots EVERY PREFIX, --shot STEP FILE     pictures, upper screen first
@@ -207,6 +209,41 @@ static unsigned mash(int player, int step) {
     return pad;
 }
 
+static int sIce = -1;
+static void ice_pads(int step, CoopPad &pad) {
+    static int frozenAt, got;
+    if (step < 2) frozenAt = got = -1;
+    if (sScene.kind != 3) return;
+    static StateObject o[512];
+    int32_t rows[600];
+    const int n = deluxe_list(rows, 200), many = state_objects(o, 512);
+    int ice = -1;
+    for (int i = 0; i < n; i++) if (rows[i * 3] == 2) ice = rows[i * 3 + 1];
+    int px = 0, py = 0;
+    for (int i = 0; i < many; i++) if (o[i].kind == 21) { px = o[i].x >> 12, py = o[i].y >> 12; break; }       // the first player
+    int ix = 0, iy = 0;
+    for (int i = 0; i < many; i++) if (ice >= 0 && (int) o[i].id == ice) ix = o[i].x >> 12, iy = o[i].y >> 12;
+    static int begun, was;
+    if (step < 2 || sScene.start != was) begun = step, was = sScene.start;
+    const int t = step - begun;
+    if (t == 30) deluxe_wear(0, 1);
+    if (t < 60) return;
+    if (t % 60 == 0 && frozenAt < 0) printf("  step %d t %d he %d %d rows %d objects %d power %d\n", step, t, px, py, n, many, deluxe_power(0));
+    if (ice < 0 && frozenAt < 0) { pad.buttons = PADB_RIGHT | (t % 30 < 3 ? PADB_Y : 0); return; }
+    if (frozenAt < 0) frozenAt = step, printf("ice at step %d: he %d, ice %d %d\n", step, px, ix, iy);
+    const int since = step - frozenAt;
+    if (got < 0 && ice >= 0 && abs(ix - px) < 24 && sIce > 0) got = step;
+    if (got < 0) pad.buttons = since > 40 ? PADB_RIGHT | (sIce > 0 ? PADB_Y : 0) : 0;
+    else if (step - got < sIce) pad.buttons = PADB_Y | (step - got > 25 ? PADB_RIGHT : 0) | (step - got > 40 && step - got < 60 ? PADB_A : 0);
+    if (since % 6 == 0 && since < 420) {
+        int alive = 0;
+        for (int i = 0; i < many; i++) alive += o[i].kind >= 0x53 && o[i].kind <= 0x55;
+        printf("  %3d he %d %d, ice %s", since, px, py, ice < 0 ? "gone" : "");
+        if (ice >= 0) printf("%d %d", ix, iy);
+        printf(", buttons %x, Goombas %d\n", pad.buttons, alive);
+    }
+}
+
 static void pads_for(int step, CoopPad *pads) {
     for (int p = 0; p < COOP_MAX_PLAYERS; p++) {
         pads[p] = {0, -1, -1};
@@ -300,7 +337,7 @@ static void watch_extras(int step) {
     int32_t row[64 * 3];
     for (int i = 0, n = deluxe_list(row, 64); i < n; i++) {
         const int what = row[i * 3] - 1, id = row[i * 3 + 1];
-        if (what < 0) continue;
+        if (what < 0 || what > 1) continue;      // moves and sounds stand in the list, too
         bool known = false;
         for (int k = 0; k < 64; k++) known |= seen[what][k] == id;
         if (known) continue;
@@ -386,6 +423,7 @@ int main(int argc, char **argv) {
         else if (a == "--mash") sMash = strtoul(next(), nullptr, 0);
         else if (a == "--grab") sGrabSeed = strtoul(next(), nullptr, 0);
         else if (a == "--no-carry") r.no_carry = 1;
+        else if (a == "--ice") r.deluxe = 1, sWear = 1, sIce = atoi(next());
         else if (a == "--who") r.who = (int32_t) strtol(next(), nullptr, 0);  // CoopRules.who
         else if (a == "--deluxe") r.deluxe = 1, sWear = atoi(next());  // both wear this ExtraPower, put on again every 5 seconds
         else if (a == "--quiet") deluxe_quiet = toad_quiet = 1;  // like a PC with the original sounds and voices: the same game must come out
@@ -452,6 +490,7 @@ int main(int argc, char **argv) {
         if (sBalls) balls(step, session.players);
         CoopPad pads[COOP_MAX_PLAYERS];
         pads_for(step, pads);
+        if (sIce >= 0) ice_pads(step, pads[0]);
         if (back) {
             Kept k;
             k.save = state_save();

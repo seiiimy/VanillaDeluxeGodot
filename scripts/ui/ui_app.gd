@@ -914,8 +914,7 @@ func _peek() -> void:
 	if view.st.sub == "touch":
 		UiSettings.put("touch", view.touch_now() % 3 + 1)      # what it looks like now -> the next one
 	else:
-		view.peek = not view.peek
-		view.refresh()
+		view.next_peek()
 	UiSound.play("cursor")
 
 

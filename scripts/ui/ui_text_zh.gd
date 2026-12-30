@@ -336,7 +336,7 @@ const TABLE := {
 	"pause.leave": "上次保存之后的进度会丢失。离开游戏？",
 	# In the game
 	"hud.score": "得分", "hud.challenge": "挑战", "node.ghost": "鬼屋", "node.tower": "塔", "node.castle": "城堡",
-	"hud.item": "使用道具", "hud.worlds": "世界", "hud.map": "选择世界", "hud.point": "触摸", "hud.peek": "下屏", "hud.menu": "菜单", "hud.swap": "屏幕大小",
+	"hud.both": "两个屏幕", "hud.item": "使用道具", "hud.worlds": "世界", "hud.map": "选择世界", "hud.point": "触摸", "hud.peek": "下屏", "hud.menu": "菜单", "hud.swap": "屏幕大小",
 	"hud.own_menu": "请在这里再选择一次存档 %d。",
 	"stop.0": "继续", "stop.1": "返回地图", "stop.2": "选项", "stop.3": "退出",
 	"stop.map": "返回地图？", "stop.quit": "退出游戏？",

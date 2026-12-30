@@ -338,7 +338,7 @@ const TABLES := {"en": {
 	"pause.leave": "Progress since your last save will be lost. Leave the game?",
 	# In the game
 	"hud.score": "Score", "hud.challenge": "Challenge", "node.ghost": "Ghost House", "node.tower": "Tower", "node.castle": "Castle",
-	"hud.item": "Use Item", "hud.worlds": "Worlds", "hud.map": "Choose a world", "hud.point": "Touch", "hud.peek": "Bottom Screen", "hud.menu": "Menu", "hud.swap": "Screen Size",
+	"hud.both": "Both Screens", "hud.item": "Use Item", "hud.worlds": "Worlds", "hud.map": "Choose a world", "hud.point": "Touch", "hud.peek": "Bottom Screen", "hud.menu": "Menu", "hud.swap": "Screen Size",
 	"hud.own_menu": "Choose File %d once more here. Direct start is coming later.",
 	"stop.0": "Continue", "stop.1": "Return to Map", "stop.2": "Options", "stop.3": "Quit",
 	"stop.map": "Return to the map?", "stop.quit": "Quit the game?",

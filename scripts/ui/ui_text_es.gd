@@ -337,7 +337,7 @@ const TABLE := {
 	"pause.leave": "Se perderá lo hecho desde la última vez que guardaste. ¿Salir del juego?",
 	# In the game
 	"hud.score": "Puntos", "hud.challenge": "Desafío", "node.ghost": "Casa Encantada", "node.tower": "Torre", "node.castle": "Castillo",
-	"hud.item": "Usar objeto", "hud.worlds": "Mundos", "hud.map": "Elige un mundo", "hud.point": "Tocar", "hud.peek": "Pantalla inferior", "hud.menu": "Menú", "hud.swap": "Tamaño",
+	"hud.both": "Dos pantallas", "hud.item": "Usar objeto", "hud.worlds": "Mundos", "hud.map": "Elige un mundo", "hud.point": "Tocar", "hud.peek": "Pantalla inferior", "hud.menu": "Menú", "hud.swap": "Tamaño",
 	"hud.own_menu": "Elige aquí otra vez el archivo %d. El inicio directo llegará más adelante.",
 	"stop.0": "Continuar", "stop.1": "Volver al mapa", "stop.2": "Opciones", "stop.3": "Salir",
 	"stop.map": "¿Volver al mapa?", "stop.quit": "¿Salir del juego?",

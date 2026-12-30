@@ -85,6 +85,7 @@ var over := Control.new()          # pointer, on top of everything
 var help := Control.new()          # help bar, above the pictures
 var course_card := CourseCard.new()  # "World 1-1" before a level, in the 3D styles
 var peek := false                  # bottom screen shown on request
+var peek_wide := false             # in a 3D style: the DS picture alone and wide. The next press shows both screens, the one after that the 3D again
 var pointer := Vector2(128, 96)    # on the bottom screen, 256 x 192
 var pointer_seen := -9.0
 var pointer_down := false
@@ -181,7 +182,22 @@ func _init() -> void:
 
 ## True when the bottom picture must be visible in one-screen play.
 func wants_sub() -> bool:
-	return peek or st.sub in ["menu", "touch", "picture"]
+	return peek and not peek_wide or st.sub in ["menu", "touch", "picture"]
+
+
+## The 3D styles have a DS picture that is as wide as theirs, to compare or to play on with.
+func can_peek_wide() -> bool:
+	return game != null and UiStyles.now() in [UiStyles.WIIU, UiStyles.DELUXE] and st.scene in ["level", "map"] and st.sub not in ["touch", "picture", "menu"] and UiSettings.num("layout") == 0 \
+		and CoreOptions.classic_wide() and ClassicDraw.available() and game.consoles() < 2
+
+
+## The button for the DS picture was pressed.
+func next_peek() -> void:
+	if peek and peek_wide: peek_wide = false
+	else:
+		peek = not peek
+		peek_wide = peek and can_peek_wide()
+	refresh()
 
 
 ## Style Original Widescreen: the lower screen of the DS lies over the wide picture instead of beside it, wherever the game has a menu
@@ -444,6 +460,7 @@ func open(source: GameSource) -> void:
 	hud.st = st
 	hud.picking = -1
 	peek = false
+	peek_wide = false
 	many.open(source)
 	game.collect()
 	refresh()
@@ -500,7 +517,7 @@ func _nothing_new() -> bool:
 	if turn < 0 or _key == "" or many.visible or walters.visible or UiEgg.walters or lies_over() or wants_sub() or bottom.visible:
 		_was = []
 		return false
-	var now := [turn, size, peek, hud.picking, game.draws_itself(), game.main_size(), game.main_picture(), UiSettings.num("layout"), UiSettings.num("wall"), UiSettings.num("mic")]
+	var now := [turn, size, peek, peek_wide, hud.picking, game.draws_itself(), game.main_size(), game.main_picture(), UiSettings.num("layout"), UiSettings.num("wall"), UiSettings.num("mic")]
 	if now == _was: return true
 	_was = now
 	return false
@@ -532,7 +549,7 @@ func refresh() -> void:
 	# Messages in the words of the game. And beside the lower screen of the DS its upper one: the scene in 3D fills the window, it was black there
 	game.show_over(fixed, hud.menu_here and st.page[0] > 3 or st.scene in ["level", "map"] and (peek or UiSettings.num("layout") != 0))
 	if ev.has("scene"):
-		peek = false
+		if not peek_wide or not can_peek_wide(): peek = false; peek_wide = false      # who plays on in the wide DS picture keeps it in the next place
 		hud.picking = -1
 	# One Screen and the large picture follow the action. The other two keep the screens where they are on a DS.
 	var follow := UiSettings.num("layout") in [0, 3, BOTH_WIDE] or game.main_on_top()
@@ -547,7 +564,7 @@ func refresh() -> void:
 	if lies_over(): _look_below()
 	else: see = 0.0
 	if place.has("strip"): _look_at_strip()
-	var key := "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [across(), covered, card(), strip(), wall_behind(), lies_over(), game.draws_itself(), st.sub, st.mic, peek, size, game.main_size(), st.hud_in_picture, game.main_on_top(), side_paper(), st.crew.size()]
+	var key := "%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [across(), covered, card(), strip(), wall_behind(), lies_over(), game.draws_itself(), st.sub, st.mic, [peek, peek_wide], size, game.main_size(), st.hud_in_picture, game.main_on_top(), side_paper(), st.crew.size()]
 	if key != _key:
 		_key = key
 		arrange()
@@ -829,7 +846,7 @@ func foot() -> Array:
 	if st.sub == "touch" or (peek and st.scene in ["level", "map"]):
 		f.append(["touch", "hud.point"])
 	if peek or st.sub == "touch":
-		f.append(["peek", "back" if peek else "hud.swap"])
+		f.append(["peek", "hud.both" if peek and peek_wide else "back" if peek else "hud.swap"])
 	f.append(["menu", "hud.menu"])
 	return f
 
