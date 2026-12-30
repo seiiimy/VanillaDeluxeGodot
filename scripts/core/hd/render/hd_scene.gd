@@ -556,7 +556,8 @@ func step(core: RefCounted) -> void:
 	if world and world.props: world.props.turn_gates(feed)
 	for id: int in bending.step(feed, world): pieces.hidden_objects[id] = true
 	for id: int in soft_clouds.step(feed, world): pieces.hidden_objects[id] = true
-	var better := func(n: String) -> bool: return actors != null and actors.library.source_of(n) != "ds"
+	# only when it can be drawn: while a door of the player's files was still being read, neither that one nor ours was there, and one saw the DS model
+	var better := func(n: String) -> bool: return actors != null and actors.library.source_of(n) != "ds" and actors.library.is_ready(n)
 	pieces.hidden_models = doors.step(feed, world, better)
 	stand_ins.step(feed, world, better)
 	float_bubbles.step(feed)

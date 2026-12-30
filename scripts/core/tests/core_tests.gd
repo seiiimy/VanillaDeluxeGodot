@@ -1420,6 +1420,8 @@ func test_exact_places_and_nets() -> void:
 func test_no_jump_when_the_picture_changes() -> void:
 	var Actors := preload("res://scripts/core/hd/wii/actors.gd")
 	check(Actors.came_from(Vector2(100, -50), Vector2(101, -50), Vector2(94, -34)) == Vector2(100, -50), "from where it stood")
+	check(Actors.danced(22, 5) == 0 and Actors.danced(21, 5) == 3 and Actors.danced(41, 15) == 6, "a Koopa dances also when its first picture was left out")
+	check(Actors.danced(21, 22) == -1 and Actors.danced(22, 99) == -1 and Actors.danced(7, 6) == -1, "but only once, and not while he walks")
 	check(Actors.came_from(Vector2(400, -50), Vector2(101, -50), Vector2(100, -50)) == Vector2(100, -50), "but not across the level")
 
 

@@ -278,6 +278,11 @@ func _has_boo() -> bool:
 	return _boo_here == 1
 
 
+## Steps since a Koopa began to dance, -1 = he does not. n: his picture, before: the one he had. On a slow PC two steps are one picture, and the first of the
+## dance was never seen: he stood there looking at us with one foot in the air (1-1, report of 30 Dec).
+static func danced(n: int, before: int) -> int: return {22: 0, 21: 3, 41: 6}.get(n, -1) if before < 16 else -1
+
+
 ## Every picture has its feet at another place in it, and `last` is made of the corner of the picture before. When the picture changed, the figure
 ## came from somewhere else for one step: it flickered (the winged Koopa of 3-2 when it turns, reports of 29 Dec). was: where it really stood
 static func came_from(was: Vector2, now: Vector2, last: Vector2) -> Vector2: return was if was.distance_to(now) < 24.0 else last
@@ -388,7 +393,7 @@ func _pose(r: Dictionary) -> bool:
 				r.stands = from == "ds" and n in STANDS
 				if r.stands: r.phase = r.get("phase_now", r.phase)
 				# On two beats of the music the DS turns him to the front and back (pictures 22, 21, 41, 21, 22). The Wii U game has a movement of his for that
-				if n == 22 and int(r.get("picture", 99)) < 16 and _gone > 0: r.dance = _step; r.picture = 99
+				if danced(n, int(r.get("picture", 99))) >= 0 and _gone > 0: r.dance = _step - danced(n, int(r.get("picture", 99))); r.picture = 99
 				elif n < 16: r.dance = -99
 				if from == "wiiu" and not r.wings and _step - int(r.get("dance", -99)) <= DANCE:
 					r.clip = "dance"
