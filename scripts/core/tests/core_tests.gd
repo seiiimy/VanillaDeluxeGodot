@@ -78,6 +78,7 @@ func _ready() -> void:
 	test_mirrored_pictures()
 	test_slopes_of_the_newer_games()
 	test_slabs()
+	test_stand_ins()
 	test_map_trees()
 	test_exact_places_and_nets()
 	test_no_jump_when_the_picture_changes()
@@ -1302,6 +1303,26 @@ func test_rooms_turned_over() -> void:
 	w.turn(0.0, Vector3.ZERO)
 	check(a.position == Vector3(10, 0, 0), "and back")
 	w.free()
+
+
+## Things of the DS that are a flat picture and get a shape of their own: every name has one, and it is as large as the picture was.
+func test_stand_ins() -> void:
+	var StandIns := preload("res://scripts/core/hd/world/hd_stand_ins.gd")
+	var shapes := HdShapes.new(HdTheme.open(["base"]))
+	for n: String in StandIns.PARTS:
+		var mesh: ArrayMesh = shapes.mesh(StandIns.PARTS[n][0])
+		check(mesh != null and mesh.get_surface_count() > 0 and mesh.surface_get_material(0) != null, "%s has a shape" % n)
+		check(StandIns.NEAR.any(func(x: String) -> bool: return n.contains(x)) or n in ["head1", "new_head"], "%s is looked for" % n)      # these two only come together with new_body
+	for x: Array in [["frame_square", Vector2(48, 48)], ["frame_rect", Vector2(64, 32)], ["frame_tri", Vector2(45.5, 40.5)], ["rope_end", Vector2(15, 15)], ["pulley", Vector2(14, 14)], ["snow_lump", Vector2(28, 13)]]:
+		var box: AABB = shapes.mesh(x[0]).get_aabb()
+		check(absf(box.size.x - x[1].x) < 2.5 and absf(box.size.y - x[1].y) < 2.5, "%s is as large as on the DS: %s" % [x[0], box.size])
+	var Ropes := preload("res://scripts/core/hd/world/hd_ropes.gd")
+	var rows := {10.0: Vector2(-104, -100), 58.0: Vector2(-124, -120), 106.0: Vector2(-104, -100)}      # lowest and highest dot at three places
+	var got: Array = Ropes.points_of([10.0, 58.0, 106.0], rows)
+	check(got[0] == 10.0 and got[1] == 106.0 and got[2].size() == Ropes.POINTS, "a rope from end to end")
+	check(is_equal_approx(got[2][0], -102.0) and is_equal_approx(got[2][-1], -102.0) and absf(Array(got[2]).min() + 121.8) < 0.5, "it hangs through in the middle: %s" % Array(got[2]).min())
+	for n: String in ["ends", "base", "heights"]: check(("uniform float " + n) in Ropes.BEND, "the shader knows " + n)
+	check(("heights[%d]" % Ropes.POINTS) in Ropes.BEND, "as many heights as the shader has")
 
 
 ## Goombas and Koopas: 8 or 16 pictures of the DS, each shown for several steps, become an even walk.
