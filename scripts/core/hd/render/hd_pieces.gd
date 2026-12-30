@@ -11,7 +11,7 @@ const STAR := ["star_low", "star_mid", "star_high"]
 const VEILS := [0x11f, 0x12c]   # classes of the pictures that lie over the whole screen: snow, sparks of the castles, haze, clouds
 const PARTICLES := 3            # class of the effects: smoke, fire, sparks. They cover each other in the order of the list, like on the DS
 const FOG := 32                 # flag of a piece in the colour of the list d3_fog
-const FORWARD := {0xd5: 16.0, 3: 4.0, 0xec: -40.0}   # class -> how far to the front. The turning gates in pipes lie on the wall of bricks, not in it. Smoke is not cut off by the ground. The flag of the fort comes up behind it
+const FORWARD := {0xd5: 16.0, 3: 4.0, 0xec: -40.0, 0x12d: -40.0}   # class -> how far to the front. The turning gates in pipes lie on the wall of bricks, not in it. Smoke is not cut off by the ground. The large seaweed is 60 dots thick and stands behind everybody. The flag of the fort comes up behind it
 
 var hidden_objects := {}        # object id -> true: another module draws this object
 var hidden_models := {}         # row in d3_model -> true: the same for one model of an object that has several
