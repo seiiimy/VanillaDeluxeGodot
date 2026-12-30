@@ -80,6 +80,7 @@ func _show(id: int, mesh: Mesh, now: Transform3D, last: Transform3D) -> void:
 	if n[4] != mesh:
 		n[4] = mesh
 		n[0].mesh = mesh
+		HdTheme.carry(n[0])
 	n[1] = now
 	n[2] = last if last.origin.distance_to(now.origin) < 24.0 else now
 	n[3] = true

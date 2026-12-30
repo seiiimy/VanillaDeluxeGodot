@@ -78,7 +78,9 @@ func _put(feed: HdFeed, id: int, part: String, mesh: ArrayMesh, at: Transform3D)
 		add_child(node)
 		_nodes[k] = [node, at, at, feed.step, true]
 	var n: Array = _nodes[k]
-	n[0].mesh = mesh
+	if n[0].mesh != mesh:
+		n[0].mesh = mesh
+		HdTheme.carry(n[0])
 	if feed.step != n[3]:
 		n[2] = n[1] if feed.step - n[3] < 4 and n[1].origin.distance_to(at.origin) < 24.0 else at
 		n[3] = feed.step

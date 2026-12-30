@@ -21,6 +21,7 @@ uniform float edge_dark = 0.0;   // darker where the surface turns away
 uniform float haze = 0.0;        // 0..1 fades to the haze colour (far things)
 uniform vec4 haze_colour : source_color = vec4(0.7, 0.88, 1.0, 1.0);
 uniform float fill = 0.0;        // own light, keeps far things bright
+uniform bool carried = false;    // it moves: the pattern stays on it (HdTheme.carry)
 
 varying vec3 place;
 varying vec3 face;
@@ -30,7 +31,7 @@ void vertex() {
 	shine_at = VERTEX;
 	vec3 o = (MODEL_MATRIX * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
 	vec3 size = vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
-	place = VERTEX * size + fract(o * 0.0137) * 91.0;
+	place = VERTEX * size + (carried ? vec3(0.0) : fract(o * 0.0137) * 91.0);
 	face = NORMAL;
 	to_view = mat3(MODELVIEW_MATRIX);
 	to_view = mat3(normalize(to_view[0]), normalize(to_view[1]), normalize(to_view[2]));

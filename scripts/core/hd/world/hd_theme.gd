@@ -132,6 +132,25 @@ func material(name: String) -> Material:
 	return m
 
 
+## For what moves. The pattern of a surface comes from its place in the world, so that no two blocks are alike: it slid over the platforms while they
+## went up and down (1-5, report of 30 Dec). Here it stays on the thing.
+static func carry(node: Node) -> void:
+	if node is MeshInstance3D and node.mesh:
+		if node.material_override: node.material_override = _carried(node.material_override)
+		for i in node.mesh.get_surface_count(): node.set_surface_override_material(i, _carried(node.mesh.surface_get_material(i)))
+	for n in node.get_children(): carry(n)
+
+
+static func _carried(from: Material) -> Material:
+	if not from is ShaderMaterial or from.get_shader_parameter("carried") == true: return from
+	if not from.has_meta("carried"):
+		var m := from.duplicate() as ShaderMaterial
+		m.set_shader_parameter("carried", true)
+		m.next_pass = _carried(from.next_pass)
+		from.set_meta("carried", m)
+	return from.get_meta("carried")
+
+
 static func _styled(from: Shader) -> Shader:
 	if not _shared.has(from):
 		var s := Shader.new()

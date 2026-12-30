@@ -190,6 +190,7 @@ func _show(feed: HdFeed, row: int, id: int, p: PackedVector2Array) -> bool:
 		var pipe: Node3D = _of.things.pipe_of(length, [FIRST[kind], LAST[kind]], "small" if small else TONES[word >> 22 & 3])
 		pipe.transform = Transform3D(Basis(Vector3.BACK, PI / 2), Vector3(-length / 2.0, 0, 0)) * pipe.transform if lying else Transform3D(Basis(), Vector3(0, length / 2.0, 0)) * pipe.transform
 		n[0].add_child(pipe)
+		HdTheme.carry(pipe)
 	var move := feed.piece_offset(false)
 	var at := Transform3D(Basis(Vector3.BACK, turn) * Basis.from_scale(Vector3(1, 1, FLAT)), Vector3(middle.x + move.x, middle.y + move.y, FRONT))
 	if feed.step != n[3]:

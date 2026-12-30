@@ -138,6 +138,7 @@ func _place(feed: HdFeed, id: int, shape: Array, at: Transform3D) -> void:
 		n[5] = shape
 		if not _made.has(shape): _made[shape] = _boards(shape[0].x) if shape[1] == ["board"] else _wood(shape[0].x) if shape[1] == ["wood"] else _mesh(shape[0], shape[1])
 		n[0].mesh = _made[shape]
+		HdTheme.carry(n[0])
 		n[0].layers = HdLight.SCENERY
 	var move := feed.piece_offset(false)
 	at.origin += Vector3(move.x, move.y, 0)
