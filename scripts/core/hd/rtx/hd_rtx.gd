@@ -183,6 +183,8 @@ func _find_lamps() -> void:
 const SUN_TO := Vector3(-0.55, 0.62, 0.56)
 const SUN_MORE := 1.2
 const SKY_LESS := 0.62
+const HALL_HAZE := 0.46
+const HAZE := 0.55                # share of the engine's light on a surface that looks at the camera: with it far hills are as bright as without rays (measured in 1-1)
 static var test_sun := []         # x, y, z, sun, sky, to try others
 func _read_light() -> void:
 	var look: HdTheme = _world.look
@@ -192,6 +194,7 @@ func _read_light() -> void:
 	effect.sun_size = deg_to_rad(maxf(look.num("light.softness", 1.5), 0.5) * 0.5)
 	var ambient: Color = _kept.values.ambient_light_color.srgb_to_linear()
 	effect.hall = not look.get_at("outdoors", false)
+	effect.haze_light = HALL_HAZE if effect.hall else HAZE * (sun.light_energy * maxf(effect.sun_to.z, 0.0) + float(_kept.values.ambient_light_energy))
 	var t: Array = test_sun if test_sun.size() == 5 else [SUN_TO.x * signf(-effect.sun_to.x if effect.sun_to.x else 1.0), SUN_TO.y, SUN_TO.z, SUN_MORE, SKY_LESS]
 	if not effect.hall:
 		effect.sun_to = Vector3(t[0], t[1], t[2]).normalized()

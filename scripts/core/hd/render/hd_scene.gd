@@ -47,6 +47,7 @@ var doors := preload("res://scripts/core/hd/world/hd_doors.gd").new()           
 var stand_ins := preload("res://scripts/core/hd/world/hd_stand_ins.gd").new()            # the Blockhopper, the ? block with wings, the seesaw
 var flat_things := preload("res://scripts/core/hd/world/hd_flat_things.gd").new()      # flags of the goal, turning gates, balls of fire
 var slabs := preload("res://scripts/core/hd/world/hd_slabs.gd").new()                    # stone slabs that move, in towers and castles, and platforms
+var ropes := preload("res://scripts/core/hd/world/hd_ropes.gd").new()                    # ropes that sag
 var soft_clouds := preload("res://scripts/core/hd/world/hd_soft_clouds.gd").new()        # clouds one can walk on
 var float_bubbles := preload("res://scripts/core/hd/render/hd_float_bubbles.gd").new()   # around whoever floats back to the others
 var quality := HdLight.Quality.HIGH
@@ -91,6 +92,7 @@ func _init() -> void:
 	add_child(stand_ins)
 	add_child(slabs)
 	add_child(flat_things)
+	add_child(ropes)
 	add_child(soft_clouds)
 	add_child(float_bubbles)
 
@@ -501,6 +503,7 @@ func _choose_place(on_map: bool) -> void:
 	stand_ins.visible = not on_map
 	slabs.visible = not on_map
 	flat_things.visible = not on_map
+	ropes.visible = not on_map
 	soft_clouds.visible = not on_map
 	float_bubbles.visible = not on_map
 	if actors and "small" in actors: actors.small.scenery.visible = not on_map
@@ -549,6 +552,7 @@ func step(core: RefCounted) -> void:
 	for id: int in loose_pipes.step(feed, world): pieces.hidden_objects[id] = true
 	for id: int in slabs.step(feed, world): pieces.hidden_objects[id] = true
 	for id: int in flat_things.step(feed, world): pieces.hidden_objects[id] = true
+	for id: int in ropes.step(feed, world): pieces.hidden_objects[id] = true
 	for id: int in soft_clouds.step(feed, world): pieces.hidden_objects[id] = true
 	var better := func(n: String) -> bool: return actors != null and actors.library.source_of(n) != "ds"
 	pieces.hidden_models = doors.step(feed, world, better)
@@ -597,6 +601,7 @@ func show_moment(t: float, window: Vector2) -> void:
 	stand_ins.show_moment(feed, t)
 	slabs.show_moment(feed, t)
 	flat_things.show_moment(feed, t)
+	ropes.show_moment(feed, t)
 	soft_clouds.show_moment(feed, t)
 	float_bubbles.show_moment(feed, t)
 	if actors:

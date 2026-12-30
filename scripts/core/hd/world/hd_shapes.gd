@@ -239,6 +239,71 @@ func _frame(corners: Array, bar: float, cap: float) -> ArrayMesh:
 	return grey.build(yellow.build(red.build(null, look.material("pipe")), look.material("gold")), look.material("pole"))
 
 
+## The iron knob a rope is tied to, and the green wheel over which the rope of two platforms runs (its two white dots show how it turns).
+func _rope_end() -> ArrayMesh:
+	var m := HdMesh.new()
+	m.xf = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(0, 0, 8.5))      # in front of the rope
+	m.tint = Color("#3a3a4c")
+	m.add_lathe(PackedVector2Array([Vector2(6.7, 3.9), Vector2(7.3, 3.7), Vector2(7.7, 2.8), Vector2(7.7, -5.0)]), 32)
+	m.tint = Color("#8f939f")
+	m.add_lathe(PackedVector2Array([Vector2(3.6, 3.3), Vector2(4.7, 3.4), Vector2(5.2, 4.5), Vector2(6.1, 4.7), Vector2(6.8, 3.9)]), 32)
+	m.tint = Color("#d3d7e2")
+	m.add_lathe(PackedVector2Array([Vector2(0, 5.6), Vector2(2.6, 5.4), Vector2(3.8, 4.7), Vector2(4.3, 3.2)]), 28)
+	return m.build(null, look.material("used"))
+
+
+func _pulley() -> ArrayMesh:
+	var m := HdMesh.new()
+	m.xf = Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3.ZERO)
+	m.tint = Color("#0c9a34")
+	m.add_lathe(PackedVector2Array([Vector2(0, 2.6), Vector2(2.8, 2.6), Vector2(3.2, 3.2)]), 32)
+	m.tint = Color("#12e04c")
+	m.add_lathe(PackedVector2Array([Vector2(3.2, 3.2), Vector2(3.9, 4.2), Vector2(4.9, 4.4), Vector2(5.9, 3.8), Vector2(6.3, 3.0)]), 32)
+	m.tint = Color("#0a7a2a")
+	m.add_lathe(PackedVector2Array([Vector2(6.3, 3.0), Vector2(6.8, 2.8), Vector2(7.0, 2.2), Vector2(7.0, -3.0)]), 32)
+	m.tint = Color.WHITE
+	for s: float in [-1.0, 1.0]:
+		m.xf = Transform3D(Basis.IDENTITY, Vector3(0, 4.7 * s, 3.9))
+		m.add_blob(Vector3(1.5, 1.5, 1.0), 14)
+	return m.build(null, look.material("pipe"))
+
+
+## The branch of a fir that bends under somebody, and the snow that slips off it: in one lump, then as a heap on the ground. Snow far enough
+## back that whoever walks there stands in front of it.
+func _fir_right() -> ArrayMesh: return _branch([[Vector2(0, -0.6), 3.1, Vector2(17, -0.7), 2.5], [Vector2(15, -0.7), 2.4, Vector2(31, -0.2), 0.9], [Vector2(14, -1.6), 1.7, Vector2(22, -6.0), 0.9]])
+func _fir_left() -> ArrayMesh: return _branch([[Vector2(0, -0.6), 3.1, Vector2(-17, -0.7), 2.4], [Vector2(-15, -0.7), 2.3, Vector2(-35.5, 0.2), 0.8], [Vector2(-11, 0.4), 1.7, Vector2(-26, 4.4), 0.9]])
+
+func _branch(parts: Array) -> ArrayMesh:
+	var m := HdMesh.new()
+	for q: Array in parts:
+		var way: Vector2 = q[2] - q[0]
+		var half := way.length() / 2
+		var middle: Vector2 = (q[0] + q[2]) / 2
+		m.tint = HdProps.BARK
+		m.xf = Transform3D(Basis(Vector3.BACK, way.angle() - PI / 2), Vector3(middle.x, middle.y, -5.0))
+		m.add_lathe(PackedVector2Array([Vector2(0, half + q[3] * 0.7), Vector2(q[3] * 0.75, half + q[3] * 0.35), Vector2(q[3], half - 0.3), Vector2(q[1], -half)]), 16)
+		m.tint = Color("#f0dcd2")      # the pale marks of the bark
+		for i in 3:
+			var at := lerpf(-half * 0.7, half * 0.8, i / 2.0)
+			var r := lerpf(q[1], q[3], (at + half) / (half * 2)) * 0.98
+			var a := [0.5, -0.35, 0.15][i] as float
+			m.xf = Transform3D(Basis(Vector3.BACK, way.angle() - PI / 2), Vector3(middle.x, middle.y, -5.0)) * Transform3D(Basis(Vector3.UP, a), Vector3(sin(a) * r, at, cos(a) * r))
+			m.add_blob(Vector3(r * 0.42, 0.45, 0.2), 10)
+	return m.build(null, look.material("wood"))
+
+
+func _snow_lump() -> ArrayMesh: return _snow_of([[0.0, 8.0, 14.0, 6.0], [-6.5, 7.2, 8.0, 5.2], [6.0, 9.4, 7.5, 5.0]])
+func _snow_heap() -> ArrayMesh: return _snow_of([[0.0, 3.5, 23.5, 7.5], [-9.0, 7.0, 12.0, 7.0], [4.0, 10.0, 13.0, 8.0], [13.0, 5.5, 9.5, 6.5]])
+
+func _snow_of(balls: Array) -> ArrayMesh:
+	var m := HdMesh.new()
+	m.tint = Color("#f2f6ff")
+	for b: Array in balls:
+		m.xf = Transform3D(Basis.IDENTITY, Vector3(b[0], b[1], -5.0))
+		m.add_blob(Vector3(b[2], b[3], minf(b[3] * 0.95, 6.5)), 22, 0.04, int(b[0]))
+	return m.build(null, look.material("wild"))
+
+
 func _square(size: float, r: float) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	var h := size / 2 - r

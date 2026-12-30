@@ -26,7 +26,7 @@ var figure_light := 0.42        # soft light on characters, see rtx_trace.glsl
 var lamps := 0                  # how many shine now
 var lamp_rows := PackedByteArray()   # 12 numbers each, see set_lamps. Never the nodes: they can be gone when the picture is drawn
 var hall := false               # under a roof: light from everywhere instead of a sky
-var haze_light := 0.46          # GUESS: chosen by eye so that far hills are as bright as in the normal picture
+var haze_light := 0.46          # what lights the haze in front of far hills: as much as without rays, see hd_rtx.gd
 var busy := false                # drew the last picture
 
 var _rd: RenderingDevice

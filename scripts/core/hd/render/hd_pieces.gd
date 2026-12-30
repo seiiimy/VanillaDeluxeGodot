@@ -8,6 +8,7 @@ const SHADERS := [preload("shaders/hd_piece_solid.gdshader"), preload("shaders/h
 enum Kind { SOLID, CUTOUT, SOFT, SHADOW_MASK, SHADOW_DRAW }
 const TILE := 16.0
 const STAR := ["star_low", "star_mid", "star_high"]
+const VEILS := [0x11f, 0x12c]   # classes of the pictures that lie over the whole screen: snow, sparks of the castles, haze, clouds
 const PARTICLES := 3            # class of the effects: smoke, fire, sparks. They cover each other in the order of the list, like on the DS
 const FOG := 32                 # flag of a piece in the colour of the list d3_fog
 const FORWARD := {0xd5: 16.0, 3: 4.0, 0xec: -40.0}   # class -> how far to the front. The turning gates in pipes lie on the wall of bricks, not in it. Smoke is not cut off by the ground. The flag of the fort comes up behind it
@@ -240,7 +241,8 @@ func _material(l: Dictionary, b: PackedInt32Array, o: int, turn := 0) -> ShaderM
 	var paint: PackedInt32Array = l.get("d3_model", PackedInt32Array())
 	var soft := figure >= 0 and figure * 12 + 11 < paint.size() and paint[figure * 12 + 11] > 0 and t >= 0 and _plain.has(key)
 	var sand := b[o + HdFeed.Batch.OBJECT_KIND] == SAND and CoreOptions.deluxe_style().begins_with("N_wiiu")
-	var air := b[o + HdFeed.Batch.OBJECT_KIND] == PARTICLES
+	var of := b[o + HdFeed.Batch.OBJECT_KIND]
+	var air := of == PARTICLES or of >= VEILS[0] and of <= VEILS[1]
 	var name := [key, kind, wrap_s, wrap_t, lit, flash, turn, soft, sand, air]
 	if _materials.has(name):
 		return _materials[name]

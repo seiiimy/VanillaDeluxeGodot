@@ -127,12 +127,14 @@ vec3 sun_at(vec3 at, vec3 n, uint flags, uint mask) {
 	return s.sun.rgb * k;
 }
 // What stands where the game is played (figures, blocks, a fence) is far in front of the hills: its shadow would fall behind the ground, where
-// nobody sees it. So the scenery behind also gets it as a cloth would that hangs right behind the stage. 1 = no shadow.
-const float CLOTH = -20.0, CLOTH_REACH = 90.0;
+// nobody sees it. So the scenery close behind also gets it as a cloth would that hangs right behind the stage. 1 = no shadow. Hills far away do
+// not: a block does not darken a mountain.
+const float CLOTH = -20.0, CLOTH_REACH = 90.0, CLOSE = 110.0, NOT_CLOSE = 260.0;
 float stage_shadow(vec3 at, vec3 eye) {
 	if (s.extra.y != 0 || at.z > CLOTH - 6.0) return 1.0;
 	vec3 cloth = eye + (at - eye) * ((CLOTH - eye.z) / (at.z - eye.z));
-	return blocked(cloth, to_sun(), CLOTH_REACH, EVERYTHING) ? 0.0 : 1.0;
+	float far = smoothstep(CLOSE, NOT_CLOSE, -at.z);
+	return far < 1.0 && blocked(cloth, to_sun(), CLOTH_REACH, EVERYTHING) ? far : 1.0;
 }
 // Light that comes along a ray, with everything it touched on its way.
 vec3 follow(vec3 from, vec3 to, int bounces, uint mask, out float first) {
@@ -232,7 +234,7 @@ void main() {
 		}
 	}
 	// Air between here and there: the haze in the surface colour shines by itself, it is not lit like the thing behind it.
-	if (mine && parts[me.part].haze > 0.0) light = mix(light, vec3(s.more.z * s.sky_high.w), clamp(parts[me.part].haze * 1.35, 0.0, 1.0));
+	if (mine && parts[me.part].haze > 0.0) light = mix(light, vec3(s.more.z), clamp(parts[me.part].haze * 1.35, 0.0, 1.0));
 	// Players, enemies and items stay easy to see everywhere: part of their light is a soft neutral one from the front.
 	if ((flags & FIGURE) != 0u) light = light * 0.7 + s.more.w * (0.55 + 0.45 * dot(n, vec3(-0.42, 0.62, 0.66)));
 	light = min(light, vec3(12.0));
