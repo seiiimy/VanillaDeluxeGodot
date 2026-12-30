@@ -225,6 +225,13 @@ static func bar(d: MenuDraw, word: String, what: String, at: Vector2, left: bool
 static func map(d: MenuDraw, v: Vector2, hud: HudView) -> void:
 	var st := hud.st
 	say(d, "title", hud.level_name(), Vector2(50, 61), TITLE)
+	if hud.stars_on_map():
+		for i in 3:
+			var at := Vector2(75 + i * 47, 134)
+			put(d, "hud_star_off", at, Vector2(44.8, 44.8))
+			if not st.star_coins[i]: continue
+			put(d, "im_collectionCoin_01", at + Vector2(0, 3), Vector2(44, 44), BLACK)
+			put(d, "im_collectionCoin_01", at, Vector2(44, 44))
 	# the dark box with the lives, and in it the Star Coins the signs of the DS game take
 	var coins := st.star_total >= 0
 	var x := 124.0

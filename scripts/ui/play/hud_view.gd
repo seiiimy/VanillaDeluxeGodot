@@ -577,12 +577,20 @@ func _stars() -> int:
 	return 3 if st.knows("star_coins") and not st.bonus else 0
 
 
+## On the map: the Star Coins of the level he stands on, as the lower screen of the DS shows them. Not on signs, houses and the start.
+func stars_on_map() -> bool:
+	return _stars() > 0 and counters and picking < 0 and (st.node in range(1, 15) or st.node in [21, 22]) and not gone("stars")
+
+
 # --- World map ----------------------------------------------------------------------------------
 
 func _map(d: MenuDraw, v: Vector2) -> void:
 	var y := EDGE + 16.0
 	# With the level he stands on, as the DS writes it at the top. Where its picture is shown it does so itself
 	_hud_text(d, level_name() if counters and picking < 0 else UiText.t("mode.world") % st.world, Vector2(EDGE, y), 0.5, MenuDraw.ORANGE, 0, _room(d), "title")
+	if stars_on_map():
+		y += 44.0
+		for i in 3: d.icon("im_collectionCoin_01" if st.star_coins[i] else "im_collectionOff_00", Vector2(EDGE + 20 + i * 38, y), 33, Color.WHITE)
 	y += 48.0
 	_draw_face(d, st.character, st.look, Vector2(EDGE + 22, y), 38)
 	_hud_text(d, "x%02d" % st.lives, Vector2(EDGE + 52, y), 0.5, MenuDraw.WHITE2, 0, 0.0, "number")

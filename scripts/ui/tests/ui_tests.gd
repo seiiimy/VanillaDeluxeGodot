@@ -2608,8 +2608,25 @@ func _play_flow() -> void:
 func _map_flow() -> void:
 	await _make(Vector2i(1920, 1080), "map")
 	var h := app.view.hud
+	var st := app.view.st
+	var was := st.node
+	var own := h.counters
+	ok(not h.stars_on_map(), "not over the picture of the DS, that has its own")
+	h.counters = true
+	for n in range(0, 24):
+		st.node = n
+		eq(h.stars_on_map(), n in range(1, 15) or n in [21, 22], "Star Coins of the level on the map, place %d" % n)
+	st.node = 1
+	var on_map := MenuDraw.recorder(1.0)
+	h.draw_with(on_map)
+	st.bonus = true
+	ok(not h.stars_on_map(), "not in front of a Toad House")
+	st.bonus = false
+	st.node = was
+	h.counters = own
 	await extra(8)
 	eq(h.picking, 0, "the Touch button opens the world list")
+	ok(not h.stars_on_map(), "nor while a world is chosen")
 	var seen := game.inputs
 	await frames(5)
 	eq(game.inputs, seen, "the game gets no buttons while choosing")
