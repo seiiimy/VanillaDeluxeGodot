@@ -2,7 +2,7 @@
 
 By Seimy and Hero88go.
 
-New Super Mario Bros. DS as a PC program. You need Windows 10 or 11 (64-bit) and **your own ROM of the USA version, or of the Chinese one (iQue)** (`.nds`, a zip with it is fine). No game files are included. This is a free fan project. It will never be sold.
+New Super Mario Bros. DS as a PC program. You need Windows 10 or 11 (64-bit) and **your own ROM of the USA version, of the Chinese one (iQue) or of the Japanese one** (`.nds`, a zip with it is fine). No game files are included. This is a free fan project. It will never be sold.
 
 ## Start
 1. Unzip the whole folder anywhere, for example to your games folder. Do not start the game from inside the zip.
@@ -40,6 +40,10 @@ In Original and Original Widescreen, Esc (or Select on a controller) opens the m
 **Worlds on the map:** Q shows all worlds. The three small stars of each one stand for: every course finished, every Star Coin, every path open.
 
 The option pages show what most players look for. **More Options** at the end shows the rest: DLSS, ray tracing, screen settings and so on.
+
+## The Japanese version
+
+Taken since 1.0.95 in the same way as the Chinese one. We have no such game, so nobody has tried it with the real one yet: press F1 when something is wrong.
 
 ## The Chinese version (iQue)
 Choose its `.nds` file like the USA one. The game then shows its texts and pictures. We could only test it with files we made ourselves to be like it, not with a real one: if something is wrong, press F1 and tell us. Versions 1.0.4 and 1.0.5 could stop at the start with some of these files ("HaltWithRegisters"). 1.0.6 repairs that by itself. If it asks for your file, choose it once more. Online, both players need the same version of the DS game.

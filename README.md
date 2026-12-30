@@ -19,7 +19,7 @@ The game logic runs at the DS's 60 steps per second, the picture at any rate you
 Nothing from the game is included. You bring your own copy. **Free forever.**
 
 ## Play in 4 steps
-You need Windows 10 or 11 (64-bit) and **your own game file** (`.nds`, USA version or the Chinese one, iQue).
+You need Windows 10 or 11 (64-bit) and **your own game file** (`.nds`, USA version, the Chinese one, iQue, or the Japanese one, which is new and untested).
 
 1. **[Download the newest version](https://github.com/seiiimy/VanillaDeluxeGodot/releases/latest)**: under *Assets*, take the zip **without** `DLSS5` in its name.
 2. Right-click the zip, choose **Extract All**, then **Extract**.
