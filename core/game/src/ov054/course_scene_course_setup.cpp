@@ -73,6 +73,9 @@
 #include "ov000/camera_process.h"
 #include "main/main_oam_entries.h"
 
+// PORT: coop, all come in where player 1 does, so his entrance says how large the picture is, on every PC
+static s32 start_slot(void) { return coop_campaign() ? 0 : gCurrentSlot; }
+
 void CourseIntroScreen::LoadCourseFiles() {
     InitMainScreenVram();
     s32 paletteSet;
@@ -147,10 +150,10 @@ void SetupCourseEntries(u32 packedValue) {
             gStartEntrySetup.mTargetZoom = 0x1000;
         } else {
             gStartEntrySetup.mStartZoom = 0x800;
-            gStartEntrySetup.mTargetZoom = ComputeEntryZoom(gStartEntrySetup.mEntryIds[gCurrentSlot]);
+            gStartEntrySetup.mTargetZoom = ComputeEntryZoom(gStartEntrySetup.mEntryIds[start_slot()]);
         }
     } else {
-        s32 entryZoom = ComputeEntryZoom(gStartEntrySetup.mEntryIds[gCurrentSlot]);
+        s32 entryZoom = ComputeEntryZoom(gStartEntrySetup.mEntryIds[start_slot()]);
         gStartEntrySetup.mStartZoom = entryZoom;
         gStartEntrySetup.mTargetZoom = entryZoom;
     }
@@ -195,9 +198,9 @@ void CourseScene::InitCourseSetup() {
             }
             gStartEntrySetup.mEntryIds[1] = gCourseTables[0].mRecord->mSecondEntryId;
             gStartEntrySetup.mStartZoom = 0x800;
-            gStartEntrySetup.mTargetZoom = ComputeEntryZoom(gStartEntrySetup.mEntryIds[gCurrentSlot]);
+            gStartEntrySetup.mTargetZoom = ComputeEntryZoom(gStartEntrySetup.mEntryIds[start_slot()]);
         } else {
-            s32 entryZoom = ComputeEntryZoom(gStartEntrySetup.mEntryIds[gCurrentSlot]);
+            s32 entryZoom = ComputeEntryZoom(gStartEntrySetup.mEntryIds[start_slot()]);
             gStartEntrySetup.mStartZoom = entryZoom;
             gStartEntrySetup.mTargetZoom = entryZoom;
         }

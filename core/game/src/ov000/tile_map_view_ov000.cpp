@@ -5507,6 +5507,9 @@ void TileMapView::ResetBgWaves(s32 slot) {
     gLineScrollBufferIndex = 1;
 }
 
+// PORT: coop. Is it the picture of this player that is filled with tiles here, and does he hear it?
+static BOOL is_seen_here(s32 slot) { return !coop_campaign() || slot == (coop_own_cameras() ? gCurrentSlot : 0); }
+
 void TileMapView::MovePlayerToRegionPart(s32 slot) {
     SlotPlayer *player;
     WorldObject *firebar;
@@ -5517,8 +5520,10 @@ void TileMapView::MovePlayerToRegionPart(s32 slot) {
     u8 recordIndex;
     u8 partIndex;
 
-    mLeftFillSourceColumn = 0;
-    mRightFillSourceColumn = 0;
+    if (is_seen_here(slot)) {  // PORT: coop
+        mLeftFillSourceColumn = 0;
+        mRightFillSourceColumn = 0;
+    }
     player = GetObjectBySlot(slot);
     recordIndex = gRegionTransitionRecordNumber[slot] - 1;
     partIndex = gRegionPartNumber[slot] - 1;
@@ -5528,9 +5533,18 @@ void TileMapView::MovePlayerToRegionPart(s32 slot) {
     player->mPos.x += part->mDestinationPosX;
     newHorizontalPos = player->mPos.x;
     fillLeft = (part->mDestinationPosX >> 12) & 0xfff0;
-    mFilledLeft = fillLeft;
-    mFilledRight = fillLeft + 0x1d0;
+    if (is_seen_here(slot)) {  // PORT: coop
+        mFilledLeft = fillLeft;
+        mFilledRight = fillLeft + 0x1d0;
+    }
     playerPosX = playerPosX - newHorizontalPos;
+    if (coop_campaign() && !coop_own_cameras() && coop_players > 1) {  // PORT: coop, one picture: it is the middle of all that has arrived, so all go
+        player->mPos.x = newHorizontalPos + playerPosX;
+        playerPosX = (part->mExtendsLeft != 0 ? part->mBounds.mHorizontalMin : part->mBounds.mHorizontalMax) - part->mDestinationPosX;
+        coop_go_back(playerPosX);
+        gViewLeft[slot] += playerPosX & -0x10000;  // below it goes back once more
+        for (s32 i = 0; i < coop_players; i++) gRegionTransitionRecordNumber[i] = 0;
+    }
     firebar = (WorldObject *) FindNextObjectOfKind(PROCESS_KIND_FIREBAR1, NULL);
     if (firebar != NULL) {
         if (firebar->mPos.x == 0x878000) {
@@ -5588,8 +5602,10 @@ void TileMapView::UpdateActiveRegionPart(Vector *playerPos, u8 slot) {
         if (partMoveCount != 0) {
             gRegionMovePending[slot] = 1;
         } else {
-            mLeftFillSourceColumn = 0;
-            mRightFillSourceColumn = 0;
+            if (is_seen_here(slot)) {  // PORT: coop
+                mLeftFillSourceColumn = 0;
+                mRightFillSourceColumn = 0;
+            }
             gRegionTransitionRecordNumber[slot] = 0;
             gRegionPartNumber[slot] = 0;
         }
@@ -5616,6 +5632,11 @@ void TileMapView::UpdateActiveRegionPart(Vector *playerPos, u8 slot) {
             if (entry->mNegatedVerticalMax > negatedVerticalPos) {
                 if (entry->mIsPassed != 0) {
                     continue;
+                }
+                if (!is_seen_here(slot)) {  // PORT: coop, his picture is not the one that is filled here
+                    gRegionTransitionRecordNumber[slot] = recordIndex + 1;
+                    gRegionEntryPassCount[slot] = 0;
+                    return;
                 }
                 mRegionRecords[recordIndex].mParts[partIndex].mRowOffsetFromFilledTop =
                     (u16) ((u16) (negatedVerticalPos >> 12) & 0xfff0) - mFilledTop;
@@ -6855,7 +6876,10 @@ void TileMapView::ApplyPendingScreenChanges() {
         WriteBgScrollRegisters();
         gCourseSceneFlags |= COURSE_SCENE_FLAG_MIRROR_END;
     }
-    if (gRegionMovePending[slotIndex] != 0) {
+    if (coop_campaign()) {  // PORT: coop, whoever took a wrong way goes back, not only the one who is shown: else he did so on his own PC only
+        for (s32 slot = 0; slot < (coop_own_cameras() ? coop_players : 1); slot++)
+            if (gRegionMovePending[slot] != 0 && GetObjectBySlot(slot) != NULL) tileMapView->MovePlayerToRegionPart(slot);
+    } else if (gRegionMovePending[slotIndex] != 0) {
         tileMapView->MovePlayerToRegionPart(slotIndex);
     }
     if (gPaletteCycleMode != 0 && (u8) (gExecuteBlockedMask & 4) == 0 &&

@@ -156,6 +156,7 @@ int coop_in_rect(int rect);        // 1 = one of the players of this level is in
 int coop_others_play(int slot);   // 1 = another player is still in the level
 void coop_view_center(int slot);
 void coop_views_shared(void);
+void coop_go_back(int by);       // one picture: everybody in it and the picture itself that far to the left, in a corridor that repeats itself
 int coop_player_plays(void *player);    // alive and in control of the level's rules, not floating back
 void coop_show_floating(void *object);
 int coop_player_returns(void *player);  // floating back

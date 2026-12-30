@@ -397,6 +397,19 @@ static s32 glide(s32 goal) {
     return g.soft += (goal + g.beside - g.soft) / 3;
 }
 
+// In the castles where a wrong way leads back, the game moves its one player and the picture. With one picture for all, all of them belong to it: only
+// one of them went back, and the others stood outside.
+void coop_go_back(int by) {
+    const s32 left = gViewLeft[0] - 64 * PIXEL, right = gViewLeft[0] + gViewWidth[0] + 64 * PIXEL;
+    for (s32 i = 0; i < coop_players; i++) {
+        SlotPlayer *p = GetObjectBySlot(i);
+        if (p != NULL && p->mPos.x > left && p->mPos.x < right) p->mPos.x -= by;
+    }
+    sCamera.x -= by, sGlide.goal -= by, sGlide.soft -= by;
+    gViewLeft[0] -= by;
+    coop_views_shared();
+}
+
 void coop_view_center(int slot) {
     if (!coop_campaign()) return;
     if (slot == 0) coop_trip_step();
