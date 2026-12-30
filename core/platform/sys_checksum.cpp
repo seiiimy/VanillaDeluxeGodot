@@ -73,7 +73,10 @@ static u32 all_values(Values *v) {
     put_player(v, 0);
     put_player(v, 1);
     static StateObject objects[512];
-    s32 n = state_objects(objects, 512);
+    s32 n = state_objects(objects, 512), kept = 0;
+    // Snow, haze and clouds lie around the shown view, and how many of them there are depends on it, too: they do not count.
+    for (s32 i = 0; i < n; i++) if (objects[i].kind < KIND_FIRST_GRID || objects[i].kind > KIND_LAST_GRID) objects[kept++] = objects[i];
+    n = kept;
     put(v, "objects", n);
     line(v);
     for (s32 i = 0; i < n; i++) {
@@ -82,8 +85,7 @@ static u32 all_values(Values *v) {
         put(v, "kind", o->kind);
         // The banner of a round shows the character of the shown view at the start, and "win" or "lose" in another place at
         // the end: another one on each PC.
-        // Snow, haze and clouds lie around the shown view.
-        if (o->kind == KIND_ROUND_BANNER || (o->kind >= KIND_FIRST_GRID && o->kind <= KIND_LAST_GRID)) {
+        if (o->kind == KIND_ROUND_BANNER) {
             line(v);
             continue;
         }

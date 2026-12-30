@@ -825,7 +825,7 @@ extern "C" void wide_draw_pass(void) {  // hook: right before the game draws
         const u16 first = gMainFirstNextIndex, second = gMainSecondNextIndex;
         const s32 index = sNoted;
         sModel = NULL, sAnimation = -1, sAnimationFrame = 0;
-        if (owner->mKindNumber == PROCESS_KIND_KOOPA_JR && left + right != 0) koopa_jr_fly_on(owner);
+        if (owner->mKindNumber == PROCESS_KIND_KOOPA_JR) koopa_jr_fly_on(owner);  // also in a room no wider than the DS picture: its walls are shown beside it
         if (gCurrentKind == TITLE_SCENE) title_go_on(owner, sKept.runner);
         if (wide_only_lists && coop_campaign()) coop_show_floating(owner);
         if (wide_only_lists && level && left + right != 0 && (owner->mId & EARLY_ID) == 0)

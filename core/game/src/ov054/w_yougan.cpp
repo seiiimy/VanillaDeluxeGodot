@@ -1,4 +1,5 @@
 #include "ov054/w_yougan.h"
+#include "coop.h"  // PORT: coop
 #include "main/sound_requests.h"
 #include "ov010/slot_player.h"
 #include "ov010/slot_zoom.h"
@@ -67,6 +68,8 @@ static inline BOOL IsPlayerGiant(SlotPlayer *slotPlayer) {
 static inline BOOL IsInvincibleTimerRunning(SlotPlayer *slotPlayer) {
     return gInvincibleTimers[slotPlayer->mOwnerSlot] != 0;
 }
+
+extern s32 gEruptionSlot, gEruptionShift;  // PORT: coop, TileMapView::AdvanceEruptions
 
 Process *CreateWYougan(void) {
     return new WYougan;
@@ -418,13 +421,13 @@ BOOL WYougan::TryCreateModelsOrLocateTexture() {
 s32 WYougan::TryInitOnCreate() {
     PlaneVector mainScroll;
     PlaneVector bg3Scroll;
-    s32 currentSlot = gCurrentSlot;
+    s32 currentSlot = coop_own_cameras() ? gEruptionSlot : gCurrentSlot;  // PORT: coop
     if (TryCreateFittedHeap(0x40, gProcessHeap) == 0) {
         return 0;
     }
     CombineOrClearAllMaterialFlags(mWYouganNsbmd.mModelResource, 1, 0x80);
     CombineOrClearAllMaterialFlags(mWYouganNsbmd.mModelResource, 1, 0x400);
-    mViewSlot = FindNearestSlotObject(NULL, NULL)->mOwnerSlot;
+    mViewSlot = coop_own_cameras() ? gEruptionSlot : FindNearestSlotObject(NULL, NULL)->mOwnerSlot;  // PORT: coop
     mainScroll.mX = gHorizontalScrolls[currentSlot].mMainScroll;
     mainScroll.mY = gVerticalScrolls[currentSlot].mMainScroll;
     bg3Scroll.mX = gHorizontalScrolls[currentSlot].mBg3Scroll;
@@ -462,6 +465,7 @@ s32 WYougan::DrawObject() {
         if ((u16) (mHiddenMask & slotBit) == 0) {
             if (IsFuncEqual(&mCurrentFunc, &WYougan::AdvanceLaunchFromOwner)) {
                 scrolledPos.mX = mSlotPositions[i].mX - bg3Scroll.mX + mainScroll.mX;
+                if (coop_own_cameras()) scrolledPos.mX += gEruptionShift;  // PORT: coop, the volcano is there again every 256 dots
                 s32 k = mSlotPositions[i].mY;
                 scrolledPos.mY = -(mainScroll.mY - (k + bg3Scroll.mY));
                 AddMainOamEntriesScrolled(&gWYouganSlotEntry, scrolledPos.mX, scrolledPos.mY, mSlotDrawFlags[i], 0, 0,

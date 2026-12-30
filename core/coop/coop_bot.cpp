@@ -3,6 +3,7 @@
 #include "platform.h"
 #include "types.h"
 #include "autoload_2/object_lists.h"
+#include "autoload_2/process_kinds.h"
 #include "main/display_and_geometry_init.h"
 #include "main/process_lists.h"
 #include "main/save_blocks.h"
@@ -61,6 +62,7 @@ extern "C" uint32_t coop_bot(int player) {
     for (ObjectLink *link = gExecuteList.mUnk_00; link != NULL; link = link->mNextLink) {
         WorldObject *o = (WorldObject *) link->mOwner;
         if (o->mCategory != 2 || o->mKindNumber == 0x15 || o->mGroup != 2) continue;
+        if (o->mKindNumber >= PROCESS_KIND_QUAD_GRID_HAZE && o->mKindNumber <= PROCESS_KIND_QUAD_GRID_TCLOUD_B) continue;  // haze and clouds lie around the shown view: not for this player to jump over
         s32 dx = o->mPos.x - x, dy = o->mPos.y - y;
         if (dx > 0 && dx < 52 * PX && dy < 24 * PX && dy > -28 * PX) jump = TRUE;
     }

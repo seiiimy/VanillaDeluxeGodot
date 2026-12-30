@@ -934,6 +934,14 @@ void TileMapView::ResetSlot(Vector *position, s32 slot, BOOL isInitOnCreate) {
     if (slot == gCurrentSlot) {
         ResetBg1Layer(slot);
         ResetBg3Layer(slot);
+    } else if (coop_own_cameras()) {
+        // PORT: coop. Some of it belongs to the game and not to the picture: where the left edge of a room is, whether one can look aside, the
+        // height of the water. The friend had it on his own PC only, and his camera and what it wakes up were different ones (World 7)
+        const u16 bg1 = reg_G2_BG1CNT, bg3 = reg_G2_BG3CNT;
+        ResetBg1Layer(slot);
+        ResetBg3Layer(slot);
+        reg_G2_BG1CNT = bg1;
+        reg_G2_BG3CNT = bg3;
     }
     gDispcntLayerBits = gDisplayLayerMask;
     zeroVelocity.x = 0;

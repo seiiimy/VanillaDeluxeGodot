@@ -1391,7 +1391,7 @@ s32 TileMapView::ClampHorizontalScrollToBounds(ViewTransform *viewTransform, s32
     limitedFlagPointer = mHorizontalLimited;
     limitedFlagPointer = limitedFlagPointer + slotIndex;
     *limitedFlagPointer = FALSE;
-    WriteZoomedPoint(this, scroll, gVerticalScrolls[slotIndex].mMainScroll, &zoomedPoint, viewTransform);
+    WriteZoomedPoint(this, scroll, gVerticalScrolls[slotIndex].mMainScroll, &zoomedPoint, viewTransform, slotIndex);
     bound = gSlotLeftBounds[slotIndex];
     boundOverride = gLeftBoundOverrides[slotIndex];
     if (boundOverride != 0) {
@@ -1951,6 +1951,7 @@ void TileMapView::RefreshBg3ParallaxAndSwapHalves(s32 slotIndex) {
     if (tileMapView->mBg3Layers[slotIndex].mScreenIndex != 8) {
         return;
     }
+    if (slotIndex != gCurrentSlot && coop_own_cameras()) return;  // PORT: coop, not into the picture that is shown
     screenSecondHalf = BG3_SCR_U8() + 0x1000;
     backupSource = gSavedBg3ScreenBySlot[slotIndex];
     if (parallaxScroll > 0x100000) {
@@ -2092,8 +2093,10 @@ void TileMapView::RefreshBg3FromTopCopyHalves(s32 slotIndex) {
     }
 }
 
-void WriteZoomedPoint(void *tileMapView, s32 scrollX, s32 scrollY, Vector *zoomedPoint, ViewTransform *viewTransform) {
-    s32 currentSlot = gCurrentSlot;
+// PORT: coop. It took the size of the own picture, also for the camera of the other player: where only one of them is in a place that is seen
+// from farther away (1-3), his camera stood somewhere else on each PC, and what appears at its border, too
+void WriteZoomedPoint(void *tileMapView, s32 scrollX, s32 scrollY, Vector *zoomedPoint, ViewTransform *viewTransform, s32 slotIndex) {
+    s32 currentSlot = slotIndex;
     scrollX = scrollX - (viewTransform->mCenterX << 12);
     scrollY = scrollY - (viewTransform->mCenterY << 12);
     scrollX = ComputeFixed12ProductForZoom(gZoom[currentSlot], scrollX);
@@ -2833,6 +2836,39 @@ void TileMapView::CycleBg1FourTileImages() {
     }
 }
 
+// PORT: coop, a camera each. The volcano behind World 8 throws rocks that hurt. The game lets it do so with the pictures of the background it shows, over
+// the player it shows: with two pictures the rocks fell somewhere else on each PC. Here it does not depend on who is shown: the players take turns. The
+// times are those of gBg3SequenceFrameTables.
+s32 gEruptionSlot, gEruptionShift;
+void TileMapView::AdvanceEruptions() {
+    enum { FIRST = 30, AGAIN = 448 };
+    static s32 sSteps, sTurn;
+    if (!coop_own_cameras()) return;
+    BOOL here[2];
+    for (s32 i = 0; i < 2; i++) {
+        const u16 screen = mBg3Layers[i].mScreenIndex;
+        here[i] = GetObjectBySlot(i) != NULL && coop_player_plays(GetObjectBySlot(i)) && (screen == 15 || screen == 16);
+    }
+    if (gCourseFrames < 2 || (!here[0] && !here[1])) {
+        sSteps = 0;
+        return;
+    }
+    if (++sSteps % AGAIN != FIRST || (gCourseEndFlags & COURSE_END_SLOT_BITS) != 0) return;
+    sTurn ^= 1;
+    const s32 slot = here[sTurn] ? sTurn : sTurn ^ 1;
+    const BOOL first = mBg3Layers[slot].mScreenIndex == 15;
+    Vector point;
+    point.x = (first ? 0x2a000 : 0x38000) - (gHorizontalScrolls[slot].mBg3Scroll & 0xff000) + gHorizontalScrolls[slot].mMainScroll;
+    point.y = -((first ? 0x150000 : 0x148000) - (gVerticalScrolls[slot].mBg3Scroll & 0x1ff000) + gVerticalScrolls[slot].mMainScroll);
+    point.z = 0;
+    gEruptionSlot = slot;
+    gEruptionShift = (gHorizontalScrolls[gCurrentSlot].mBg3Scroll & ~0xfffff) - (gHorizontalScrolls[slot].mBg3Scroll & ~0xfffff);  // only for the picture
+    TryCreateWYouganWithSound(point, mRegionIndex[slot]);
+    point.x = point.x + 0x100000;
+    TryCreateWYouganWithSound(point, mRegionIndex[slot]);
+    if (gZoom[slot] == 0x1000 && mShake.mAmplitude == 0) StartShake();
+}
+
 void TileMapView::AdvanceBg3ImageSequence() {
     s32 currentSlot;
     u16 *sequenceTable;
@@ -2868,7 +2904,7 @@ void TileMapView::AdvanceBg3ImageSequence() {
         sequenceTable = gBg3SequenceImageTables[(sequencePosition >> 8) & 3];
     }
     imageId = sequenceTable[sequencePosition & 1];
-    if ((gCourseEndFlags & COURSE_END_SLOT_BITS) == 0 && mBg3Layers[currentSlot].mScreenIndex != 0x38 && imageId == 5) {
+    if ((gCourseEndFlags & COURSE_END_SLOT_BITS) == 0 && mBg3Layers[currentSlot].mScreenIndex != 0x38 && imageId == 5 && !coop_own_cameras()) {  // PORT: coop, else AdvanceEruptions
         Vector point;
 
         point.x = gHorizontalScrolls[currentSlot].mBg3Scroll;
@@ -2971,6 +3007,7 @@ void TileMapView::CycleThemeTileImages() {
     if (gMenuOpen != 0) {
         return;
     }
+    AdvanceEruptions();  // PORT: coop
     CopyBg2BlockImagesByTimerParity();
     CycleBg2HoldTileImages();
     CycleBg2QuarterTileImages();
@@ -5666,6 +5703,7 @@ void TileMapView::AddRegionPart(RegionPartBounds *bounds, s32 destinationPosX, u
     mRegionRecords[recordIndex].mParts[partIndex].mExtendsLeft = extendsLeft;
     ++mRegionRecords[recordIndex].mPartCount;
     gIsKeyScrollDisabled[gCurrentSlot] = 1;
+    if (coop_own_cameras()) gIsKeyScrollDisabled[0] = gIsKeyScrollDisabled[1] = 1;  // PORT: coop
 }
 
 void TileMapView::MoveReactiveObjectsToMirroredScroll(s32 slot) {
@@ -7429,7 +7467,9 @@ void TileMapView::ApplyRectsAndRefreshSlots() {
             RefreshViewCenter(&centerPos, i);
             RefreshViewMatrix(i);
             RefreshViewSize(i);
+            const u16 bg1 = reg_G2_BG1CNT, bg3 = reg_G2_BG3CNT;
             UpdateSlotScroll(&centerPos, &gSlotViewVelocity[i], i);
+            if (i != gCurrentSlot && coop_own_cameras()) reg_G2_BG1CNT = bg1, reg_G2_BG3CNT = bg3;  // PORT: coop, the picture that is shown is that of the other one
         }
         if (i == (u8) gCurrentSlot) {
             if (gLineScrollBufferIndex != 0) {

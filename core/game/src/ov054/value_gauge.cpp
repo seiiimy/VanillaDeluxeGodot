@@ -1,3 +1,5 @@
+#include "coop.h"  // PORT: coop
+#include "fixed_vector_math_3.h"
 #include "ov054/value_gauge.h"
 #include "ov010/slot_player.h"
 #include "fixed12.h"
@@ -62,6 +64,29 @@ inline ValueGaugeVoidNoArgFn ValueGauge::AdvanceRiseToSlotValueFunc() {
     return &ValueGauge::AdvanceRiseToSlotValue;
 }
 ProcessKind gValueGaugeRecord = {CreateValueGauge, 0xa0, 0x6};
+
+// PORT: coop. The bar of the Mega Mushroom is more than a picture: 1-Ups fall out of it when he shrinks again. Each console had it for its own player
+// only, so with two PCs those mushrooms were in the game of one of them, and the games no longer agreed (report 1543 of 29 Dec, 1-1). Now the one bar
+// goes through what it knows of every player, on every PC, and shows the own one. No objects more: an open game alone stays the original.
+struct GaugeOf {
+    s32 mDisplayedValue, mDrawnValue, mAnchorVisible, mAnchorOffsetY, mIconOffsetY, mIconMask, mLaunchedIcon, mTimer, mUnk_86, mUnk_87;
+    ValueGaugeVoidNoArgFn mStateFunc, mLaunchStateFunc;
+    ValueGaugeCreateFn mCreateFunc;
+};
+static GaugeOf sGauges[COOP_MAX_PLAYERS];
+static void keep_gauge(ValueGauge *g, s32 slot) {
+    GaugeOf &k = sGauges[slot];
+    k.mDisplayedValue = g->mDisplayedValue, k.mDrawnValue = g->mDrawnValue, k.mAnchorVisible = g->mAnchorVisible, k.mAnchorOffsetY = g->mAnchorOffsetY;
+    k.mIconOffsetY = g->mIconOffsetY, k.mIconMask = g->mIconMask, k.mLaunchedIcon = g->mLaunchedIcon, k.mTimer = g->mTimer, k.mUnk_86 = g->mUnk_86, k.mUnk_87 = g->mUnk_87;
+    k.mStateFunc = g->mStateFunc, k.mLaunchStateFunc = g->mLaunchStateFunc, k.mCreateFunc = g->mCreateFunc;
+}
+static void take_gauge(ValueGauge *g, s32 slot) {
+    const GaugeOf &k = sGauges[slot];
+    g->mDisplayedValue = k.mDisplayedValue, g->mDrawnValue = k.mDrawnValue, g->mAnchorVisible = k.mAnchorVisible, g->mAnchorOffsetY = k.mAnchorOffsetY;
+    g->mIconOffsetY = k.mIconOffsetY, g->mIconMask = k.mIconMask, g->mLaunchedIcon = k.mLaunchedIcon, g->mTimer = k.mTimer, g->mUnk_86 = k.mUnk_86, g->mUnk_87 = k.mUnk_87;
+    g->mStateFunc = k.mStateFunc, g->mLaunchStateFunc = k.mLaunchStateFunc, g->mCreateFunc = k.mCreateFunc;
+}
+static BOOL is_shown(void) { return !coop_campaign() || gCurrentSlot == coop_own; }
 OamSourceEntry *gGaugeCellEntriesPtr = gGaugeCellEntries;
 inline ValueGaugeVoidNoArgFn ValueGauge::AdvanceSlideOutFunc() {
     return &ValueGauge::AdvanceSlideOut;
@@ -98,10 +123,12 @@ s32 ValueGauge::TryInitOnCreate() {
     EnterLaunchStateByIndex(2);
     mIconMask = 0;
     mTimer = 0;
+    if (coop_campaign()) for (s32 i = 0; i < COOP_MAX_PLAYERS; i++) keep_gauge(this, i);  // PORT: coop
     return TRUE;
 }
 
 void ValueGauge::ResetCellTiles() {
+    if (!is_shown()) return;  // PORT: coop, there is one set of pictures
     OamSourceEntry *cellRecord = gGaugeCellEntriesPtr;
     OamSourceEntry *emptyRecord = gCellTileEntries[0];
     s32 cellIndex;
@@ -115,7 +142,7 @@ void ValueGauge::ResetCellTiles() {
 void ValueGauge::RefreshCellTiles() {
     s32 displayedValue = mDisplayedValue;
     u16 copiedLowField;
-    if (mDrawnValue == displayedValue) {
+    if (mDrawnValue == displayedValue || !is_shown()) {  // PORT: coop
         return;
     }
     OamSourceEntry *cellRecord = gGaugeCellEntriesPtr;
@@ -353,10 +380,11 @@ void ValueGauge::AdvanceLaunchIcons() {
     iconMask = mIconMask;
     if (iconMask != 0) {
         viewScaleVertical = gInverseZoomY;
-        currentSlot = gCurrentSlot;
+        currentSlot = coop_campaign() ? coop_view_of(gCurrentSlot) : gCurrentSlot;  // PORT: coop
         viewTop = gViewTop[currentSlot];
         viewLeft = gViewLeft[currentSlot];
         zoom = gZoom[currentSlot];
+        if (coop_campaign()) viewScaleVertical = FX_Div(0x1000, zoom);  // PORT: coop, that one belongs to the picture that is shown
         screenBaseVertical = -viewTop;
         screenBaseVertical += 0x8000 - MUL_FIXED12_ROUNDED(viewScaleVertical, 0x8000);
         for (s32 iconIndex = 0; iconIndex < 5; iconIndex++) {
@@ -380,6 +408,21 @@ void ValueGauge::AdvanceLaunchIcons() {
 
 s32 ValueGauge::AdvanceOnExecute() {
     if (gMenuOpen != 0) {
+        return TRUE;
+    }
+    if (coop_campaign()) {  // PORT: coop
+        const s32 shown = gCurrentSlot;
+        for (s32 i = 0; i < coop_players && i < COOP_MAX_PLAYERS; i++) {
+            if (GetObjectBySlot(i) == NULL) continue;
+            gCurrentSlot = i;
+            take_gauge(this, i);
+            if (mTimer > 0) mTimer = mTimer - 1;
+            if (mStateFunc != 0) (this->*mStateFunc)();
+            if (mLaunchStateFunc != 0) (this->*mLaunchStateFunc)();
+            keep_gauge(this, i);
+        }
+        gCurrentSlot = shown;
+        take_gauge(this, coop_own);
         return TRUE;
     }
     if (mTimer > 0) {

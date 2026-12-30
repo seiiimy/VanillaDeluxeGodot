@@ -1891,7 +1891,9 @@ extern "C" void koopa_jr_fly_on(Process *owner) {
     KoopaJr *jr = (KoopaJr *) owner;
     if (jr->mVisible != 0 || !IsFuncEntryEqual(jr->mCurrentFuncEntry, &gKoopaJrEndAfterTimerEntry)) return;
     jr->mVisible = 1;
-    for (s32 step = jr->mCurrentFuncStep == FUNC_STEP_ENTER ? 0x10 : jr->mFirstTimer; step <= 0x10; step++) {
+    // The game removes him after these 16 steps. At his own speed a part of him was still in a wide picture then (report of 28 Dec): he gets a little faster
+    const s32 steps = 0x11 - (jr->mCurrentFuncStep == FUNC_STEP_ENTER ? 0x10 : jr->mFirstTimer);
+    for (s32 step = 0; step < steps + steps * steps / 32; step++) {
         jr->AdvanceVelocityY();
         jr->mPos.x += jr->mVelocity.x;
         jr->mPos.y += jr->mVelocity.y;

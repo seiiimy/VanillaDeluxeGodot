@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "autoload_2/process_create_delete.h"
 #include "main/course_table.h"
 #include "main/second_startup_screen.h"
@@ -62,8 +63,13 @@ Process::Process() : mLinks(this) {
     Process *parent;
     KindTableRecord *kindRecord;
 
-    mId = gNextProcessId;
-    gNextProcessId++;
+    if (coop_own_cameras() && gPendingKindNumber >= PROCESS_KIND_QUAD_GRID_HAZE && gPendingKindNumber <= PROCESS_KIND_QUAD_GRID_TCLOUD_B) {
+        static s32 sNextViewId = 0x40000000;  // PORT: coop. Haze and clouds are made for the picture that is shown: with numbers of their own the
+        mId = sNextViewId++;                  // others keep the same ones on both PCs
+    } else {
+        mId = gNextProcessId;
+        gNextProcessId++;
+    }
     mCreationParam = gPendingCreationParam;
     mKindNumber = gPendingKindNumber;
     mCategory = gPendingCategory;

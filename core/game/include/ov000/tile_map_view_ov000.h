@@ -292,7 +292,7 @@ extern u16 gBg2TenImageIndices[];
 
 extern s32 gUnreadNegatedVerticalScroll[];
 
-void WriteZoomedPoint(void *tileMapView, s32 scrollX, s32 scrollY, Vector *zoomedPoint, ViewTransform *viewTransform);
+void WriteZoomedPoint(void *tileMapView, s32 scrollX, s32 scrollY, Vector *zoomedPoint, ViewTransform *viewTransform, s32 slotIndex);
 
 s32 ComputeNegatedViewBottomPlusOffset(void *tileMapView, s32 slotIndex);
 
@@ -712,6 +712,7 @@ public:
     void RefreshAlternateImage(void);
     void RefreshAlternateImagePair(void);
     void AdvanceBg3ImageSequence(void);
+    void AdvanceEruptions(void);  // PORT: coop, a camera each
     void CycleBg1FourTileImages(void);
     void CycleBg3ThreeTileImageSet(void);
     void CycleIndexEveryEightCalls(void);
