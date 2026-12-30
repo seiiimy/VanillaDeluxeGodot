@@ -66,6 +66,8 @@ void SetupCourseAndRequestObject(u32 objectId, s32 linkSessionKind, u8 groupInde
     SetSlotCharacter(1, secondSlotCharacter);
     SetSlotCharacter(2, firstSlotCharacter);  // PORT: coop, the same two figures again, in other colours
     SetSlotCharacter(3, secondSlotCharacter);
+    for (s32 i = 0; coop_campaign() && i < 4; i++)  // PORT: coop, who asked to be somebody else
+        if (coop_who[i] != 0) SetSlotCharacter(i, coop_wanted_body(i));
     SetSlotPower(0, slotPower);
     if (!coop_campaign()) SetSlotPower(1, slotPower);  // PORT: coop, the second player keeps his own
     *((u32 *) (&argumentFields)) = 0;

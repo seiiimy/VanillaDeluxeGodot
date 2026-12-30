@@ -38,6 +38,7 @@ struct Letter {
     uint32_t build = 0, rom = 0;
     std::string code;            // when he has the code of the game: he is a friend
     int players = 1;             // so many sit at his PC
+    int wants = -1;              // who his first player would like to be: 0 Mario, 1 Luigi, 2 Yellow Toad, 3 Blue Toad. -1: no wish
     std::string card;            // his addresses, card.h
 };
 enum class Verdict : uint8_t { Come = 0, Full, OtherVersion, NoWay };

@@ -208,7 +208,8 @@ void Room::tick(Micros now) {
         if (kind != 1) continue;
         RoomMember t;
         t.name = read_text(r, 32);
-        t.ready = r.u8() != 0;
+        const uint32_t says = r.u8();           // ready, then the wish for a figure plus one
+        t.ready = (says & 1) != 0, t.pick = std::min((int) (says >> 1 & 7), 4) - 1;
         t.build = r.u32();
         t.rom = r.u32();
         const bool from_host = r.u8() != 0;
@@ -226,11 +227,11 @@ void Room::tick(Micros now) {
         if (r.left()) t.wish = std::min(std::max((int) r.u8(), 1), (int) MAX_PLAYERS);       // other versions do not say it
         if (!from_host && r.left() >= 4) t.who = r.u32();
         if (from_host && r.left()) for (int &v : seats) v = (int) r.u8();
-        struct { bool here = false, ready = false; std::string name; } told[MAX_PLAYERS];     // the host knows everybody. Two friends may have no way
+        struct { bool here = false, ready = false; int pick = -1; std::string name; } told[MAX_PLAYERS];     // the host knows everybody. Two friends may have no way
         const bool all_told = from_host && r.left() > 0;                                      // to each other yet, or only at the same place
         for (int p = 1; p < MAX_PLAYERS && all_told; p++) {
             const uint32_t f = r.u8();
-            told[p].here = f & 1, told[p].ready = f & 2;
+            told[p].here = f & 1, told[p].ready = f & 2, told[p].pick = std::min((int) (f >> 2 & 7), 4) - 1;
             if (f & 1) told[p].name = read_text(r, SHORT_NAME);
         }
         uint32_t owner[MAX_PLAYERS] = {};
@@ -263,7 +264,7 @@ void Room::tick(Micros now) {
         for (int p = 1; p < MAX_PLAYERS && all_told && !started_; p++) {
             if (p == place_) continue;
             RoomMember &o = member_[p];
-            o.here = told[p].here, o.ready = told[p].ready;
+            o.here = told[p].here, o.ready = told[p].ready, o.pick = told[p].pick;
             if (o.here) o.heard = at;
             if (!o.here) o.name.clear();
             else if (o.name.empty()) o.name = told[p].name;               // his own word is the longer one
@@ -284,7 +285,7 @@ void Room::tick(Micros now) {
     Writer w(d, sizeof d);
     w.u8(1);
     write_text(w, name, 32);
-    w.u8(ready);
+    w.u8((ready ? 1u : 0u) | (uint32_t) (pick < 0 || pick > 3 ? 0 : pick + 1) << 1);
     w.u32(build);
     w.u32(rom);
     w.u8(place_ == 0);
@@ -309,7 +310,7 @@ void Room::tick(Micros now) {
     if (place_ == 0 && !w.bad && (int) sizeof d - w.at >= (MAX_PLAYERS - 1) * (3 + SHORT_NAME + 4)) {
         for (int p = 1; p < MAX_PLAYERS; p++) {
             const RoomMember &m = member_[p];
-            w.u8((m.here && m.seats ? 1u : 0u) | (m.ready ? 2u : 0u));
+            w.u8((m.here && m.seats ? 1u : 0u) | (m.ready ? 2u : 0u) | (uint32_t) (m.pick < 0 || m.pick > 3 ? 0 : m.pick + 1) << 2);
             if (m.here && m.seats) write_text(w, m.name, SHORT_NAME);
         }
         for (int p = 1; p < MAX_PLAYERS; p++) w.u32(member_[p].here ? member_[p].who : 0);

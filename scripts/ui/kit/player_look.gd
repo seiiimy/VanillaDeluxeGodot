@@ -17,6 +17,17 @@ const TOADS := ["im_toadIcon_01", "im_toadIcon_02"]
 static func of(player: int) -> int: return clampi(player - 1, 0, 2)
 
 
+## The figures by number, as the game counts them (coop_figure): 0 Mario, 1 Luigi, 2 Yellow Toad, 3 Blue Toad.
+const NAMES := ["name.mario", "name.luigi", "name.yellow", "name.blue"]
+static func figure_of(character: int, look: int) -> int: return look + 1 if look > 0 else character & 1
+static func character_of(figure: int) -> int: return figure if figure < 2 else figure & 1
+static func look_of(figure: int) -> int: return 0 if figure < 2 else figure - 1
+
+
+## Who the player of this PC likes to be: the one he chose the last time he played alone. Online he asks for that one and gets him when he is free.
+static func wish() -> int: return clampi(UiSettings.num("crew"), 0, 3)
+
+
 ## Whose bones and movements. first: the brother of player 1
 static func figure(player: int, first := 0) -> int: return first ^ (player & 1)
 

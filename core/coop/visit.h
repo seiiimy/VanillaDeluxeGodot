@@ -19,7 +19,10 @@ enum {
     VISIT_RIVAL = 1 << 25,       // he plays against the others
     VISIT_OPEN = 1 << 26,        // beside those of the PC that keeps the game: others may come. Without it the game is the original for one player
     VISIT_LEADS = 1 << 27,       // his progress counts: the flag, pipes, Star Coins, the common lives. Without it he is a guest in somebody's game
-    VISIT_BITS = VISIT_HERE | VISIT_RIVAL | VISIT_OPEN | VISIT_LEADS,
+    // Who he would like to be: so many figures further than the usual one of his place (Mario, Luigi, Yellow Toad, Blue Toad; coop_figure of coop.h).
+    // 0 = the usual one, so a game from before there were wishes is the same game
+    VISIT_WHO_SHIFT = 22, VISIT_WHO = 3 << VISIT_WHO_SHIFT,
+    VISIT_BITS = VISIT_HERE | VISIT_RIVAL | VISIT_OPEN | VISIT_LEADS | VISIT_WHO,
 };
 enum { VISIT_START_MOST = 1024, RIVAL_TRIES = 3 };
 
@@ -28,6 +31,9 @@ extern int visit_on;             // this game is open. Never changes within a sc
 // Before every step: the buttons of all players with the bits above.
 void visit_input(const uint32_t pad[4]);
 
+uint32_t visit_who_bits(int place, int figure);   // the bits for beside the buttons of this place: he would like to be this figure, -1 = no wish
+uint32_t visit_who_bits_of(int brother, int place, int figure);   // the same for a game that was begun with this brother, without looking at the game
+int visit_brother(void);         // the brother this game was begun with: 0 Mario, 1 Luigi
 int visit_here(int slot);        // somebody plays him. Always 1 when the game is not open
 int visit_nobody(int slot);      // an empty place while others play: enemies do not look at it
 int visit_guest(int slot);       // he is there, but his progress does not count: a visitor, friend or rival

@@ -58,7 +58,7 @@ func _ready() -> void:
 	for t in [_texts, _settings, _rom_icon, _rom_files, _rom_versions, _chinese, _spanish, _fixed_pictures, _wide_both, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen, _new_version]:
 		part = t.get_method()
 		t.call()
-	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _four_players, _hud_together, _hybrid_portraits, _hybrid_fonts, _hybrid_counters, _hybrid_reserves, _hybrid_objects, _hybrid_render_resolution, _hybrid_course_bar, _consoles, _versus_here, _microphone, _styles_flow, _own_cameras, _stop_menu, _one_menu, _states, _pause_shapes, _quick_flow, _join_flow, _updater, _own_toads]:
+	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _online_who, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _four_players, _hud_together, _hybrid_portraits, _hybrid_fonts, _hybrid_counters, _hybrid_reserves, _hybrid_objects, _hybrid_render_resolution, _hybrid_course_bar, _consoles, _versus_here, _microphone, _styles_flow, _own_cameras, _stop_menu, _one_menu, _states, _pause_shapes, _quick_flow, _join_flow, _updater, _own_toads]:
 		part = t.get_method()
 		if OS.get_environment("VD_ONLY") == "" or part in OS.get_environment("VD_ONLY").split(",") or OS.get_environment("VD_ONLY").begins_with("-") and not part in OS.get_environment("VD_ONLY").trim_prefix("-").split(","):
 			await t.call()
@@ -3426,6 +3426,63 @@ func _four_players() -> void:
 
 
 ## Minigames with several players at one PC: seats, who sits where, whose controller, and a match that goes on without one.
+## Co-op online: everybody chooses who he is. Nobody gets a figure that somebody else has, and the host's settings tell everybody.
+func _online_who() -> void:
+	_fake_input()
+	UiSettings.put("crew", 0)
+	var f := FakeDirect.new()
+	f.share = true
+	app.make_providers = func() -> Array[NetProvider]: return [f]
+	app.make_source = func(): game = FakeGame.new(); return game
+	var m := _open("online") as MainMenu
+	var o: MenuOnline = m.online
+	o.game = 1
+	o.board = ["nothing"]
+	o.clip = -1
+	pad(JOY_BUTTON_A)
+	f.text = "VD3JdkqWn2mVx7Qp4RtYb81LsZc6Ua"
+	f.opened()
+	f.members[0].seats = 1
+	f.members[0].id = "0"
+	f.settings = o._settings()
+	eq(f.ways.get("pick"), 0, "the room hears who he likes to be: the one he played alone the last time")
+	ok(not f.settings.has("who"), "nobody chose anything else: the settings are as they always were")
+	f.members.append({"id": "1", "name": "Anna", "ready": false, "host": false, "me": false, "way": "direct", "seats": 1, "pick": 0})
+	f.changed.emit()
+	eq(o.seated().map(func(q: Dictionary) -> int: return q.figure), [0, 1], "both like Mario: the host has him, the friend is Luigi, as before")
+	ok(not f.settings.has("who"), "and nothing is said")
+	pad(JOY_BUTTON_RIGHT_SHOULDER)
+	eq([f.ways.pick, UiSettings.num("crew"), o.seated().map(func(q: Dictionary) -> int: return q.figure)], [2, 2, [2, 0]], "next: Luigi belongs to the friend, so the Yellow Toad. And Mario is free for her")
+	eq(f.settings.get("who"), [[2], [0], [], []], "the settings say it, for each place")
+	await _room_check(m, "who yellow and Mario")
+	pad(JOY_BUTTON_RIGHT_SHOULDER)
+	eq([f.ways.pick, o.seated().map(func(q: Dictionary) -> int: return q.figure)], [3, [3, 0]], "Blue Toad")
+	pad(JOY_BUTTON_RIGHT_SHOULDER)
+	eq(f.ways.pick, 1, "Mario is taken now: Luigi")
+	pad(JOY_BUTTON_LEFT_SHOULDER)
+	eq(f.ways.pick, 3, "and back")
+	f.members[1].pick = 3
+	f.changed.emit()
+	eq(o.seated().map(func(q: Dictionary) -> int: return q.figure), [3, 0], "she asks for the same one: the host is first, she gets the first free one")
+	f.members[1].seats = 2
+	f.members[1].pick = 1
+	f.changed.emit()
+	eq([o.seated().map(func(q: Dictionary) -> int: return q.figure), f.settings.get("who")], [[3, 1, 0], [[3], [1, 0], [], []]], "two at her PC: the second one is whoever is free")
+	await _room_check(m, "who 1 + 2")
+	# A friend shows what the host has decided, also before she has worked it out herself
+	for q in f.members: q.me = not q.me; q.host = not q.me
+	f.settings = {"mode": "coop", "who": [[2], [3, 0], [], []]}
+	f.changed.emit()
+	eq(o.seated().map(func(q: Dictionary) -> int: return q.figure), [2, 3, 0], "the friend sees the host's word")
+	f.settings = {"mode": "versus"}
+	f.changed.emit()
+	f.ways.erase("pick")
+	pad(JOY_BUTTON_RIGHT_SHOULDER)
+	ok(not f.ways.has("pick") and not o.seated()[0].has("figure"), "Mario vs. Luigi has its own figures")
+	UiSettings.put("crew", 0)
+	f.leave()
+
+
 func _online_seats() -> void:
 	_fake_input()
 	fake.names = ["Xbox Controller", "Xbox Controller"]

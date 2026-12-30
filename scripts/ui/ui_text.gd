@@ -117,7 +117,7 @@ const TABLES := {"en": {
 	"online.out.friend": "No connection yet. Your friend's router is the difficult one. Your friend's game shows what helps. Does Windows' firewall allow Vanilla Deluxe on both PCs?",
 	"online.out.none": "No connection yet. Is the game open on both PCs, and allowed in Windows' firewall? If yes, one of you can",
 	"online.out.how": "switch on UPnP in the router, or forward UDP port %d to %s there, or use a phone's hotspot. Then make a new invitation.",
-	"online.free": "Free Place", "online.wait": "Waiting...", "online.you": "You", "online.start": "Start!", "online.not_ready": "Not Ready", "online.leave": "Leave",
+	"online.free": "Free Place", "online.wait": "Waiting...", "online.you": "You", "online.who": "Character", "online.start": "Start!", "online.not_ready": "Not Ready", "online.leave": "Leave",
 	"online.leave.sure": "Leave the room?", "online.came": "%s is here!", "online.left": "%s left",
 	"online.send": "Send this code to your friend. The game waits here.",
 	"online.all_ready": "Everyone is ready!", "online.host_starts": "Everyone is ready! The host starts the game.", "online.waits": "Waiting for %s", "online.press_ready": "Your friend is ready!",

@@ -44,6 +44,8 @@ typedef struct CoopRules {
     int32_t no_zoom;        // 1 = the shared camera never zooms out
     int32_t deluxe;         // 1 = the Deluxe mode with its power-ups, core/deluxe
     int32_t alone;          // 1 = as up to 1.0.5: who has the flag or goes into a pipe stops the others. For recordings of that time
+    int32_t who;            // 0 = Mario, Luigi, Yellow Toad, Blue Toad in this order. Else two bits for each player, the first one lowest: how many
+                            // figures further he is than usual (see coop_figure). An open game takes that from beside the buttons, visit.h
 } CoopRules;
 
 typedef struct CoopPad {
@@ -124,6 +126,17 @@ void *coop_zone_player(int which, int zone);  // things that know two players: 0
 extern int coop_toad_in_shell;      // the player that is drawn now lies inside his blue shell (coop_toad.cpp)
 void coop_toad_banner(void *tiles); // the banner of the goal was put into the memory of the sprites: with the name of a Toad if he took the flag
 extern int solo_look;               // the campaign alone: 0 = one of the brothers, 1 = Yellow Toad, 2 = Blue Toad (sys_start.cpp)
+// Who each player of the campaign is: 0 Mario, 1 Luigi, 2 Yellow Toad, 3 Blue Toad. Usually the first is the brother the game was begun with, the
+// second the other one, then the Toads. Everybody can ask for another one (coop_who_wish); nobody gets one that somebody else has.
+int coop_figure(int slot);
+int coop_usual_figure(int slot);    // without any wish
+int coop_look(int slot);            // 0 = one of the brothers, 1 = Yellow Toad, 2 = Blue Toad: what hw_paint wants
+int coop_wanted_body(int slot);     // whose body, movements and voice he gets when the next level begins: 0 Mario, 1 Luigi
+int coop_body(int slot);            // and the one he has now
+void coop_who_wish(int slot, int further, uint32_t here);   // he asks for the figure that is so many further than his usual one. here: bits of who plays
+void coop_who_reset(void);
+extern uint8_t coop_who[COOP_MAX_PLAYERS];    // 1 + figure, 0 = the usual one. Part of the game's memory
+extern uint8_t coop_who_asked[COOP_MAX_PLAYERS];
 extern int hw_paint;                // the 3D pictures: 1 = this is player 3, 2 = player 4 (core/hw/hw.h, coop_toad.cpp)
 int coop_zoom(int slot);                  // how far back the picture of all goes, 0x1000 = not at all
 void coop_view_exact(int slot, int *left, int *top);  // the corner of that picture with its fractions. The game cuts them off, and the picture trembles

@@ -46,6 +46,7 @@ func _who() -> void:
 	var names := ["name.mario", "name.luigi", "name.yellow", "name.blue"]
 	app.push(AskScreen.choose(UiText.t("menu.who"), range(4).map(func(i: int) -> Array: return [UiText.t(names[i]), PlayerLook.COLOURS[i], func() -> void:
 		CoreDsOptions.become(i)
+		UiSettings.put("crew", i)      # and he stays that one: the next time alone, and when others join
 		app.resume()]) + [[UiText.t("back"), Color8(90, 90, 100), Callable()]], 4))
 
 

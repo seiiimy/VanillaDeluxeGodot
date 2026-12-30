@@ -63,6 +63,7 @@ static func prepare(to: NetLink, name := "Player") -> void:
 	if space != "": to.command("visit space " + space)
 	if NetConfig.book() != "": to.command("visit book " + NetConfig.book())
 	to.command("visit name " + NetLink.clean(name))
+	to.command("visit wants %d" % PlayerLook.wish())
 	to.command("visit who " + str(kept().who))
 	to.command("visit upnp %d" % int(NetConfig.upnp()))
 	for server: String in NetConfig.stun(): to.command("visit stun " + server)
@@ -107,7 +108,10 @@ func others() -> Array[Dictionary]:
 func name_of(name: String, seat: int) -> String:
 	var second := name.length() > 2 and name[-2] == " " and name[-1] in "23"        # "Player 2": the second one at the same PC
 	if not (name.left(-2) if second else name) in NAMELESS: return MenuOnline.short(name)
-	return UiText.t(["name.mario", "name.luigi", "name.yellow", "name.blue"][PlayerLook.figure(seat, app.view.st.character ^ (app.view.st.me & 1)) if seat < 2 else clampi(seat, 0, 3)])
+	var figure: int = PlayerLook.figure(seat, app.view.st.character ^ (app.view.st.me & 1)) if seat < 2 else clampi(seat, 0, 3)
+	var who: Variant = app.view.st.keys.get("who")               # everybody can ask for another one than that of his place
+	if who is Array and who.size() == 4: figure = clampi(int(who[clampi(seat, 0, 3)]), 0, 3)
+	return UiText.t(PlayerLook.NAMES[figure])
 
 
 ## The name was changed: also in the game that runs.
@@ -234,7 +238,9 @@ func _look() -> void:
 	for e: Dictionary in seen.get("events", []):
 		if int(e.n) > _last:
 			_last = int(e.n)
-			_happened(e)
+			# Who gave no name is called what his figure is called, and that is known only a moment after he is in
+			if e.what in ["in", "rival"] and str(e.name) in NAMELESS and DisplayServer.get_name() != "headless": get_tree().create_timer(1.2).timeout.connect(_happened.bind(e))
+			else: _happened(e)
 	_had = _had or company()
 	_remember()
 	if role() == "host":

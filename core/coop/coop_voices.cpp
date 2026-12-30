@@ -6,6 +6,7 @@
 #include "sound_archive_item_loading.h"
 #include "main/sound_ids.h"
 #include "main/sound_requests.h"
+#include "main/frame_counter.h"
 #include "autoload_3/sound_player_state_and_kind_records.h"
 
 enum { MARIO = 47, LUIGI = 48, MARIO_COMMON = 51, LUIGI_COMMON = 52 };  // groups of the sound archive
@@ -44,7 +45,7 @@ static const struct { uint16_t mario, luigi; uint8_t voice; } kVoices[] = {
 enum { TOLD = 8, FRESH = 30 };
 static struct { u32 steps; s32 next; struct { s32 what; u32 step; } told[TOLD]; } sTold;
 
-static s32 toad_of(int slot) { return !coop_campaign() ? solo_look : slot >= 2 ? slot - 1 : 0; }   // as the picture has it, see SlotPlayer::Draw
+static s32 toad_of(int slot) { return !coop_campaign() ? solo_look : coop_look(slot); }   // as the picture has it, see SlotPlayer::Draw
 
 void coop_voice_step(void) { sTold.steps++; }
 
@@ -68,7 +69,7 @@ int coop_voice(int slot, uint32_t sound) {
 
 void coop_voice_start(int slot, uint32_t sound, const void *position) {
     const s32 kept = gSoundCharacterIndex;
-    if (coop_campaign()) gSoundCharacterIndex = slot & 1;
+    if (coop_campaign()) gSoundCharacterIndex = coop_who[slot & 3] != 0 ? GetSlotCharacter(slot) & 1 : slot & 1;      // the body he has in this level
     const BOOL own = coop_voice(slot, sound), bells = sound == SE_SYS_COURSE_IN;
     if (bells) coop_voice_tracks = BELLS_AND_VOICE, coop_voice_silent = own ? BELLS_AND_VOICE : 0;
     if (!own || bells) StartSoundId(sound, (Vector *) position);

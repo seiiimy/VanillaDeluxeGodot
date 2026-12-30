@@ -298,9 +298,10 @@ func collect() -> void:
 		if UiStyles.now() == UiStyles.HYBRID and int(_state.get("kind",0)) == CARD and i == (0 if _main_on_top else 1):
 			var slot := clampi(first_player(),0,3)
 			var who := clampi(int(_state.get("character",0)),0,1) ^ (slot & 1)
+			var toad := PlayerLook.of(slot)
 			for q: Dictionary in _state.get("players",[]):
-				if int(q.get("slot",-1)) == slot: who = clampi(int(q.get("character",who)),0,1)
-			var face := HudView.hybrid_face(who,PlayerLook.of(slot))
+				if int(q.get("slot",-1)) == slot: who = clampi(int(q.get("character",who)),0,1); toad = clampi(int(q.get("look",toad)),0,2)
+			var face := HudView.hybrid_face(who,toad)
 			var card := hybrid_card_image(img,face.get_image() if face else null)
 			if card:
 				if _hybrid_card: _hybrid_card.update(card)

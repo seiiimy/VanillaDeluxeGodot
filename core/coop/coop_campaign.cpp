@@ -89,6 +89,38 @@ int coop_touch(u32 player, void *record) {
     return 1;
 }
 
+// ---------------------------------------------------------------- who is who
+// The original knows Mario and Luigi. Players 3 and 4 are the Toads: the body of a brother with other shapes on it (coop_toad.cpp), chosen when
+// he is drawn. So a Toad can be anybody at any moment, and a brother from the next level on, when the bodies are made.
+u8 coop_who[COOP_MAX_PLAYERS], coop_who_asked[COOP_MAX_PLAYERS];
+void coop_who_reset(void) { for (s32 i = 0; i < COOP_MAX_PLAYERS; i++) coop_who[i] = 0, coop_who_asked[i] = 0; }
+static s32 in_line(s32 at) { return at < 2 ? (at ^ gCharacterIndex) & 1 : at; }     // the figures in their usual order
+int coop_usual_figure(int slot) { return in_line(slot & 3); }
+int coop_figure(int slot) {
+    if ((u32) slot >= COOP_MAX_PLAYERS) return 0;
+    return coop_campaign() && coop_who[slot] != 0 ? coop_who[slot] - 1 : in_line(slot);
+}
+int coop_look(int slot) { const s32 f = coop_figure(slot); return f < 2 ? 0 : f - 1; }
+int coop_wanted_body(int slot) {
+    const s32 f = coop_figure(slot);
+    return f < 2 ? f : (slot ^ gCharacterIndex) & 1;   // a Toad keeps the body of his place: as always the yellow one that of the first brother
+}
+int coop_body(int slot) { return (u32) slot < COOP_MAX_PLAYERS ? GetSlotCharacter(slot) & 1 : 0; }
+void coop_who_wish(int slot, int further, uint32_t here) {
+    if ((u32) slot >= COOP_MAX_PLAYERS) return;
+    coop_who_asked[slot] = further & 3;
+    const auto free = [&](s32 figure) {
+        for (s32 i = 0; i < COOP_MAX_PLAYERS; i++)
+            if (i != slot && (here >> i & 1) != 0 && coop_figure(i) == figure) return FALSE;
+        return TRUE;
+    };
+    s32 figure = in_line((slot + further) & 3);
+    if (!free(figure)) figure = in_line(slot);
+    for (s32 k = 0; k < COOP_MAX_PLAYERS && !free(figure); k++) figure = in_line(k);
+    // Nothing asked for and nothing in the way: nothing is noted, and everything is as it was before there were wishes
+    coop_who[slot] = figure == in_line(slot) && coop_who[slot] == 0 ? 0 : figure + 1;
+}
+
 void coop_level_start(u8 *mask, u8 *first, u8 *second) {
     coop_music_reset();
     coop_trip_reset();

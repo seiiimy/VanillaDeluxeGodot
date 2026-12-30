@@ -116,7 +116,7 @@ const TABLE := {
 	"online.out.friend": "还没有连接。朋友的路由器比较严格，朋友的游戏会显示解决方法。两台电脑的 Windows 防火墙都允许 Vanilla Deluxe 吗？",
 	"online.out.none": "还没有连接。两台电脑的游戏都开着，并且在 Windows 防火墙里允许了吗？如果是，其中一人可以",
 	"online.out.how": "在路由器里打开 UPnP，或把 UDP 端口 %d 转发到 %s，或使用手机热点。然后重新创建邀请。",
-	"online.free": "空位", "online.wait": "等待中……", "online.you": "你", "online.start": "开始！", "online.not_ready": "没准备好", "online.leave": "离开",
+	"online.free": "空位", "online.wait": "等待中……", "online.you": "你", "online.who": "角色", "online.start": "开始！", "online.not_ready": "没准备好", "online.leave": "离开",
 	"online.leave.sure": "离开房间？", "online.came": "%s 来了！", "online.left": "%s 离开了",
 	"online.send": "把这个代码发给朋友。游戏会在这里等待。",
 	"online.all_ready": "大家都准备好了！", "online.host_starts": "大家都准备好了！由房主开始游戏。", "online.waits": "正在等待 %s", "online.press_ready": "你的朋友准备好了！",

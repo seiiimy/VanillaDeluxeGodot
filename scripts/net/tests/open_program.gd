@@ -19,6 +19,7 @@ var luck := RandomNumberGenerator.new()
 var _toast := ""
 var _mark := 0
 var _bits := 0
+var _seen := ""
 
 
 func say(text: String) -> void: print("[%s %.1f] %s" % [name_now, Time.get_ticks_msec() / 1000.0, text])
@@ -147,6 +148,16 @@ func _do(w: PackedStringArray) -> void:
 		"closed": await until("no game runs", n, func() -> bool: return app.view.game == null)
 		"play": await _play(n)
 		"mode": check(app.mode_now == w[1] and app.view.game.player.core.get_lists().has("deluxe") == (w[1] == "deluxe"), "the mode is " + app.mode_now)
+		"like": UiSettings.put("crew", int(n))                     # who he likes to be: 0 Mario, 1 Luigi, 2 Yellow Toad, 3 Blue Toad
+		"who":                        # who SECONDS A B C D: who has which place, - = nobody, * = any
+			var is_so := func() -> bool:
+				var now := ["-", "-", "-", "-"]
+				for q: Variant in app.view.st.keys.get("players", []):
+					if q is Dictionary and not q.get("away", false): now[clampi(int(q.get("slot", 0)), 0, 3)] = str(PlayerLook.figure_of(int(q.get("character", 0)), int(q.get("look", 0))))
+				_seen = " ".join(now)
+				return app.view.st.scene == "level" and range(w.size() - 2).all(func(i: int) -> bool: return w[i + 2] in ["*", now[i]])
+			await until("who is who", n, is_so)
+			say("who: %s" % _seen)
 		"crew": check(app.view.st.together == int(n), "%d players are in the game" % app.view.st.together)
 		"menu":
 			app.open_menu()

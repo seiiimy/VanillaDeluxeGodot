@@ -51,7 +51,7 @@ void *memset(void *dst, int value, __SIZE_TYPE__ size);
 
 enum { SCENE_LEVEL = 3, SCENE_MAP = 9, SCENE_CARD = 13, PLACES = COOP_MAX_PLAYERS, PIXEL = 0x1000, HIT_SAFE = 90, HIT_SPEED = 0x1000, FLOATS_AWAY = 50, EVERYBODY = (1 << COOP_MAX_PLAYERS) - 1 };
 enum { MOST_SCORE = 99999999 };
-enum { START_MAGIC = 0x31545356, START_VERSION = 2 };       // "VST1"
+enum { START_MAGIC = 0x31545356, START_VERSION = 3 };       // "VST1"
 
 // Everything that counts when a scene begins and nothing of a level is left. Plain numbers, no addresses: visit_check looks at each of them.
 struct VisitStart {
@@ -73,6 +73,7 @@ struct VisitStart {
     u8 mTries[PLACES];
     s32 mLives[PLACES], mCoins[PLACES], mScore[PLACES], mPower[PLACES], mStored[PLACES];
     u32 mExtra[2 * PLACES + 1];      // Deluxe mode
+    u8 mWho[PLACES], mAsked[PLACES]; // coop_who and coop_who_asked: who is who
     SavedGameState mSaved;
     SlotSaveBlock mFileData;         // the file as the game would save it now
 };
@@ -139,6 +140,14 @@ static void outfit(s32 slot) {
     SetLivesRemaining(slot, visit_rival(slot) ? RIVAL_TRIES : 99);
 }
 
+uint32_t visit_who_bits_of(int brother, int place, int figure) {
+    if (figure < 0 || figure > 3 || (u32) place >= PLACES) return 0;
+    const s32 at = figure < 2 ? (figure ^ brother) & 1 : figure;       // where he stands in the usual order
+    return (u32) ((at - place) & 3) << VISIT_WHO_SHIFT;
+}
+uint32_t visit_who_bits(int place, int figure) { return visit_who_bits_of(gCharacterIndex & 1, place, figure); }
+int visit_brother(void) { return gCharacterIndex & 1; }
+
 void visit_input(const u32 pad[4]) {
     u32 here = 0, rival = 0, lead = 0;
     sOpen = 0;
@@ -151,6 +160,11 @@ void visit_input(const u32 pad[4]) {
     }
     const u32 came = here & ~sHere, gone = sHere & ~here;
     sHere = here, sRival = rival, sLead = lead;
+    // Who everybody would like to be: when he comes, and when he asks for somebody else. A Toad is one at once, a brother from the next level on
+    for (s32 i = 0; visit_on && i < PLACES; i++) {
+        const u32 asked = pad[i] >> VISIT_WHO_SHIFT & 3;
+        if ((here >> i & 1) != 0 && ((came >> i & 1) != 0 || asked != coop_who_asked[i])) coop_who_wish(i, asked, here);
+    }
     if (!visit_on || (came | gone) == 0) return;
     for (s32 i = 0; i < PLACES; i++) {
         SlotPlayer *p = gCurrentKind == SCENE_LEVEL ? GetObjectBySlot(i) : NULL;
@@ -342,6 +356,7 @@ static void describe(VisitStart *d, u32 kind, u32 param) {
         d->mPower[i] = GetSlotPower(i), d->mStored[i] = GetSlotStoredPower(i);
     }
     deluxe_keep(d->mExtra);
+    for (s32 i = 0; i < PLACES; i++) d->mWho[i] = coop_who[i], d->mAsked[i] = coop_who_asked[i];
     d->mSaved = gSavedGameState;
     d->mFileData = gSaveCache;
     // A file that was changed with a cheat device can hold anything. Others take only what visit_check allows, so such numbers are made right here
@@ -387,6 +402,7 @@ int visit_check(const void *start, int size) {
         if (d.mTries[i] > RIVAL_TRIES || d.mRepeat[i] > 16 || d.mLives[i] < 0 || d.mLives[i] > 99 || (u32) d.mCoins[i] > 99 || (u32) d.mScore[i] > MOST_SCORE) return 12;
         if ((u32) d.mPower[i] > 5 || (u32) d.mStored[i] > 5) return 13;
         if (d.mExtra[1 + i * 2] > 3 || d.mExtra[2 + i * 2] > 3) return 14;
+        if (d.mWho[i] > 4 || d.mAsked[i] > 3) return 28;
     }
     const SavedGameState &s = d.mSaved;
     if (s.mLivesRemaining > 99 || s.mCoinCount > 99 || (u32) s.mSlotPower > 5 || s.mSlotStoredPower > 5 || (s.mCourseIndex > 24 && s.mCourseIndex != 0xff) ||
@@ -445,6 +461,7 @@ void visit_boot(void) {
     session.rules.deluxe = d.mDeluxe;
     if (d.mPlayers > 1) coop_start(&session);
     deluxe_reset(d.mDeluxe);
+    for (s32 i = 0; i < PLACES; i++) coop_who[i] = d.mWho[i], coop_who_asked[i] = d.mAsked[i];
     sStart = d;
     visit_on = d.mOpen;
     sOpen = d.mOpen, sHere = d.mHere, sRival = d.mRival, sLead = d.mLead;

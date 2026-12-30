@@ -29,6 +29,9 @@
 //   --put-who N          ... this player instead of the host
 //   --entrance N         with --level: comes in here
 //   --host-holds B A E   the host presses these buttons (DS bits) from step A of the level to step E and does nothing else
+//   --who P F FROM       player P (1 to 4) asks to be figure F (0 Mario, 1 Luigi, 2 Yellow Toad, 3 Blue Toad) from step FROM on. More than once is possible
+//   --who-seed SEED      everybody asks for a random figure, and for another one every few hundred steps
+//                        Both print who everybody is whenever that changes: "who STEP: a b c d", - = not there
 //   --verbose
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -62,6 +65,9 @@ static std::vector<Visit> sVisits;
 static bool sMash, sHostMash, sRivals, sPartners;
 static uint32_t sSeed;
 static int sGone = 1 << 30;
+struct Wish { int player, figure, from; };
+static std::vector<Wish> sWishes;
+static uint32_t sWhoSeed;
 static int sScene = -1, sSince;
 
 // ---- --jr: a player who stays between two walls (DS pixels) and fights the thing of this kind, with luck. Says when it falls below its floor
@@ -138,6 +144,13 @@ static Pads buttons(int n, int open) {         // by the turns of the game: a re
     }
     for (int i = 1; i < 4; i++) p.pad[i] = visit_on && bits[i] ? p.pad[i] | bits[i] : 0;
     if (open >= 0) p.pad[0] |= VISIT_HERE | VISIT_LEADS | (n >= open ? (uint32_t) VISIT_OPEN : 0);
+    for (int i = 0; visit_on && i < 4; i++) {       // who each of them would like to be, as the program puts it beside his buttons
+        if (!(p.pad[i] & VISIT_HERE)) continue;
+        int figure = -1;
+        for (auto &w : sWishes) if (w.player == i && n >= w.from) figure = w.figure;
+        if (sWhoSeed) figure = (int) (((uint32_t) (n / (300 + 77 * i)) * 2654435761u + (uint32_t) i * 40503u + sWhoSeed * 97u) >> 13 & 3);
+        p.pad[i] |= visit_who_bits(i, figure);
+    }
     // --partners: everybody's progress counts, and player 1 can go, too. The first who is there keeps the game open
     if (sPartners && visit_on) {
         for (int i = 1; i < 4; i++) if (p.pad[i] & VISIT_HERE) p.pad[i] |= VISIT_LEADS | VISIT_OPEN;
@@ -335,6 +348,8 @@ int main(int argc, char **argv) {
         else if (a == "--rivals") sRivals = true;
         else if (a == "--partners") sPartners = true;
         else if (a == "--gone") sGone = atoi(next());
+        else if (a == "--who") { Wish w; w.player = atoi(next()) - 1, w.figure = atoi(next()), w.from = atoi(next()); sWishes.push_back(w); }
+        else if (a == "--who-seed") sWhoSeed = (uint32_t) atoi(next());
         else if (a == "--put-who") hw_place_slot = atoi(next()) - 1;
         else if (a == "--visit") {
             Visit v = {atoi(next()) - 1, 0, 0, 0};
@@ -419,6 +434,17 @@ int main(int argc, char **argv) {
             if (verbose) printf("step %d: starts anew, %.1f ms, open %d\n", n, t, visit_on);
         }
         const Pads p = buttons(n, open);
+        if (!sWishes.empty() || sWhoSeed) {
+            static int was[4] = {-2, -2, -2, -2};
+            int now[4];
+            bool other = false;
+            for (int i = 0; i < 4; i++) now[i] = visit_on && visit_here(i) ? coop_figure(i) * 4 + coop_wanted_body(i) * 2 + coop_body(i) : -1, other |= now[i] != was[i], was[i] = now[i];
+            if (other) {
+                printf("who %d:", n);
+                for (int i = 0; i < 4; i++) now[i] < 0 ? printf(" -") : printf(" %d%s", now[i] >> 2, (now[i] >> 1 & 1) != (now[i] & 1) ? "*" : "");      // *: his body comes with the next level
+                printf("\n");
+            }
+        }
         for (int i = 1; i < 4; i++) {
             const uint32_t bit = 1u << i;
             visits += (p.pad[i] & VISIT_HERE) && !(was & bit);

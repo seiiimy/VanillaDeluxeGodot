@@ -131,6 +131,8 @@ AheadConfig sConfig;
 std::atomic<int> sShown;                      // counts what the display should hear about at once
 uint8_t sGeneration;                          // counts the hosts of this game
 uint8_t sPlayers = 1;                         // at this PC, as wished
+int sWants[3] = {-1, -1, -1};                 // who the players of this PC would like to be: 0 Mario, 1 Luigi, 2 Yellow Toad, 3 Blue Toad, -1 no wish
+int sSentWants[3] = {-1, -1, -1};             // the same as the host of the game we are in knows it: he decides with it
 struct Event { int number, seat; std::string what, name; };
 std::deque<Event> sEvents;                    // for the small lines on the screen
 int sEventNumber;
@@ -152,6 +154,7 @@ struct Guest {                                // host: one other PC. Its number 
     std::string name = "Player";
     bool rival = false, leads = false;
     int count = 1;                            // players at his PC
+    int wants[3] = {-1, -1, -1};              // who his players would like to be, as sWants
     Micros since = 0;
     Link link;
     bool here = false, lost = false;          // connected; was connected
@@ -175,6 +178,7 @@ struct Host {                                 // the host's game, written by the
     bool rivals = false, partners = false;    // partners: a room of friends, everybody's progress counts
     bool runs = false;                        // the game is open (visit_on)
     int seat = 0, count = 1;                  // the own places
+    int brother = 0;                          // visit_brother() of the game, for the wishes of the others
     int starts = -1;
     int not_here = -1;                        // visit_starts() of a place that was closed for others: its record has a hole, they come in at the next one
     std::vector<uint8_t> start;
@@ -488,8 +492,9 @@ void take_from_guest(int peer, Reader &r, Micros at) {
     for (int i = 0; i < count; i++) {
         Stamp s = get_stamp(r, closed > 4096 ? closed - 4096 : 0, g.leads ? PAD : 0x7ff3u);      // a guest has no Start and no Select: the menus are the host's
         s.number = first + (uint32_t) i;
-        s.pad |= bits, s.held |= bits;       // that he is there is decided here
         if (s.player >= g.count) s.player = 0;
+        const uint32_t all = bits | (g.seat >= 0 && s.player < 3 ? visit_who_bits_of(sHost.brother, g.seat + s.player, g.wants[s.player]) : 0u);
+        s.pad |= all, s.held |= all;         // that he is there and who he would like to be is decided here
         in.push_back(s);
     }
     if (r.bad) return;
@@ -583,7 +588,9 @@ void hear_letter(const OpenList::Ask &a, Micros now) {
     g.id = sHost.next_id++;
     memcpy(g.shared, a.shared, 32), memcpy(g.who, who_mark, 16), memcpy(g.pass, pass_mark, 16);
     g.name = a.letter.name.empty() ? "Player" : a.letter.name;
-    g.rival = a.letter.rival, g.leads = leads, g.count = std::min(wish, free_seats()), g.old_seat = seat;
+    g.rival = a.letter.rival, g.leads = leads, g.count = std::min(wish, free_seats()), g.wants[0] = a.letter.wants;
+    // His old place first. Else the usual place of the figure he asks for: there he is that one from the first moment on, also with a brother's body
+    g.old_seat = seat >= 0 || a.letter.wants < 0 ? seat : a.letter.wants < 2 ? (a.letter.wants ^ sHost.brother) & 1 : a.letter.wants;
     g.since = now;
     uint8_t key[32];
     hash_key(key, a.shared, "play", nullptr, 0);
@@ -973,7 +980,7 @@ void ask_game(const uint8_t key[32], bool rival, Micros now) {
     Letter l;
     number_of(l.who, "who", "");
     if (sSeek.by_code) number_of(l.pass, "pass", sSeek.code);
-    l.name = sName, l.rival = rival, l.build = state_program_id(), l.rom = sRom, l.card = own_card(false), l.players = sPlayers;
+    l.name = sName, l.rival = rival, l.build = state_program_id(), l.rom = sRom, l.card = own_card(false), l.players = sPlayers, l.wants = sSentWants[0];
     if (sSeek.by_code) l.code = sSeek.code;
     Try t;
     memcpy(t.key, key, 32);
@@ -1223,6 +1230,7 @@ void take_start() {                           // host: the game has started anew
     uint8_t d[VISIT_START_MOST];
     uint32_t step = 0;
     sHost.starts = visit_starts();
+    sHost.brother = visit_brother();
     const int size = visit_started(d, sizeof d, &step);
     const int wrong = size > 0 ? visit_check(d, size) : 0;
     if (wrong) note("this game cannot be joined: number %d of its start is wrong", wrong);
@@ -1264,7 +1272,10 @@ void host_work(int64_t now) {                 // with the lock, before the sched
         g.seat = seat, g.old_seat = seat;
         g.live.clear(), g.stamps.clear();
         const uint32_t bits = VISIT_HERE | (g.rival ? (uint32_t) VISIT_RIVAL : 0u) | (g.leads ? (uint32_t) VISIT_LEADS : 0u);
-        for (int p = seat; p < seat + g.count; p++) tell(p, ahead_live_step() + 1, bits, bits, -1, -1, false);
+        for (int p = seat; p < seat + g.count; p++) {
+            const uint32_t all = bits | (p - seat < 3 ? visit_who_bits_of(sHost.brother, p, g.wants[p - seat]) : 0u);
+            tell(p, ahead_live_step() + 1, all, all, -1, -1, false);
+        }
         g.closed = 0;
         sHost.members++;
         note("a player is in the game, place %d", seat + 1);
@@ -1361,13 +1372,16 @@ void host_after(int64_t now, int did) {       // with the lock, after the schedu
 }
 
 // ---- the visitor
-uint32_t own_bits() {
-    if (sRole == Role::Host) return VISIT_HERE | VISIT_LEADS | (sHost.open > 0 ? (uint32_t) VISIT_OPEN : 0u);
+// Game thread. Who the players of this PC would like to be goes along while the game is open: before that these bits belong to start_options
+uint32_t own_bits(int player = 0) {
+    const uint32_t who = visit_on && player >= 0 && player < 3 && (sRole == Role::Host || (sRole == Role::Guest && sVisit.in))
+        ? visit_who_bits(visit_net_seat() + player, (sRole == Role::Guest ? sSentWants : sWants)[player]) : 0u;
+    if (sRole == Role::Host) return VISIT_HERE | VISIT_LEADS | (sHost.open > 0 ? (uint32_t) VISIT_OPEN : 0u) | who;
     if (sRole == Role::Off || sRole == Role::Seek) return visit_on ? (uint32_t) VISIT_HERE | VISIT_LEADS : 0u;      // closed, and the next scene is the original again
-    return sRole == Role::Guest && sVisit.in ? VISIT_HERE | (sVisit.rival ? (uint32_t) VISIT_RIVAL : 0u) | (sVisit.leads ? (uint32_t) VISIT_LEADS : 0u) : 0u;
+    return sRole == Role::Guest && sVisit.in ? VISIT_HERE | (sVisit.rival ? (uint32_t) VISIT_RIVAL : 0u) | (sVisit.leads ? (uint32_t) VISIT_LEADS : 0u) | who : 0u;
 }
 uint32_t held_after(uint32_t step, int player) {          // his own buttons after this step
-    uint32_t held = own_bits();
+    uint32_t held = own_bits(player);
     for (auto &s : sVisit.past) if (s.player == player && (int32_t) (s.step - step) <= 0) held = s.held;
     return held;
 }
@@ -1600,11 +1614,29 @@ int follow(int64_t now) {
 }  // namespace
 
 namespace net {
+bool who_of_room(const std::string &settings, int out[MAX_PLAYERS][3]) {
+    for (int p = 0; p < MAX_PLAYERS; p++) for (int i = 0; i < 3; i++) out[p][i] = -1;
+    size_t at = settings.find("\"who\":[");
+    if (at == std::string::npos) return false;
+    at += 7;
+    bool any = false;
+    for (int p = 0, i = 0, deep = 0; at < settings.size(); at++) {
+        const char c = settings[at];
+        if (c == '[') { deep++; i = 0; }
+        else if (c == ']') { if (--deep < 0) break; if (deep == 0) p++; }
+        else if (c >= '0' && c <= '3' && deep == 1 && p < MAX_PLAYERS && i < 3) out[p][i++] = c - '0', any = true;
+        else if (c != ',' && c != ' ' && c != '-' && !(c >= '0' && c <= '9') && c != '.') break;
+    }
+    return any;
+}
+
 void visit_from_room(Hub &hub, int own_place, const RoomPlayer player[MAX_PLAYERS], const std::string &settings, const std::vector<uint8_t> &word) {
     LARGE_INTEGER f;
     QueryPerformanceFrequency(&f);
     Hold hold;
     sRate = f.QuadPart;
+    int who[MAX_PLAYERS][3];
+    const bool chosen = who_of_room(settings, who);
     const std::string code = sCode;          // "use_code"
     close_network();
     sHub.swap(hub);
@@ -1619,12 +1651,14 @@ void visit_from_room(Hub &hub, int own_place, const RoomPlayer player[MAX_PLAYER
         sKeepsFile = true;
         become_host(1, false, true, code);
         sHost.count = sPlayers;
+        if (chosen) for (int i = 0; i < 3; i++) sWants[i] = who[0][i];       // the room has decided who everybody is: he asks for it beside his buttons
         int seat = sHost.count;
         for (int k = 1; k < MAX_PLAYERS; k++) {
             if (!player[k].here || player[k].seats < 1) continue;
             Guest &g = sGuest[k];
             g.on = g.leads = true;
             g.id = (uint8_t) k, g.name = clean_name(player[k].name).empty() ? "Player" : clean_name(player[k].name), g.count = player[k].seats, g.since = now;
+            for (int i = 0; i < 3; i++) g.wants[i] = chosen ? who[k][i] : -1;
             g.old_seat = seat;
             seat += g.count;
         }
@@ -1640,6 +1674,7 @@ void visit_from_room(Hub &hub, int own_place, const RoomPlayer player[MAX_PLAYER
         for (int k = 1; k < MAX_PLAYERS; k++)
             if (k != own_place && player[k].here) { Mate m; m.id = (uint8_t) k, m.peer = k, m.name = player[k].name, m.leads = true; sVisit.mates.push_back(m); }
         sVisit.id = (uint8_t) own_place;
+        for (int i = 0; i < 3; i++) sSentWants[i] = chosen ? who[own_place][i] : -1;
         sRole = Role::Guest;
         sLocal = false;
     }
@@ -1766,6 +1801,11 @@ int visit_net_command(const char *line) {
         sBlocked.clear();
         for (size_t at = 0; at + 32 <= rest.size(); at += 33) sBlocked.push_back(rest.substr(at, 32));
     } else if (word == "use_code") { if (sRole == Role::Off) sCode = is_code(rest) ? rest : ""; }
+    else if (word == "wants") {             // who the players of this PC would like to be: up to three numbers
+        int w[3] = {-1, -1, -1};
+        sscanf(rest.c_str(), "%d %d %d", &w[0], &w[1], &w[2]);
+        for (int i = 0; i < 3; i++) sWants[i] = std::min(std::max(w[i], -1), 3);
+    }
     else if (word == "open") {
         int who = 0, rivals = 0, partners = 0;
         sscanf(rest.c_str(), "%d %d %d", &who, &rivals, &partners);
@@ -1820,6 +1860,7 @@ int visit_net_command(const char *line) {
         sSeek = Seek();
         sSeek.since = now;
         sPlayers = 1;
+        memcpy(sSentWants, sWants, sizeof sSentWants);
         sRole = Role::Seek;
         if (word == "code") {
             sSeek.by_code = true, sSeek.code = rest.substr(0, 6);
@@ -1872,7 +1913,7 @@ bool visit_net_remote(void) { return sRole == Role::Guest || (sRole == Role::Hos
 int visit_net_keeps_file(void) { return sKeepsFile; }
 uint32_t visit_net_bits(int player) {
     Hold hold;
-    const uint32_t bits = own_bits();
+    const uint32_t bits = own_bits(player);
     return player == 0 || sRole == Role::Off ? bits : player < visit_net_seats() ? bits & ~(uint32_t) VISIT_OPEN : 0u;
 }
 int visit_net_seat(void) { return sRole == Role::Guest ? sVisit.in ? sVisit.seat : 1 : sHost.seat; }
@@ -1922,7 +1963,7 @@ int visit_net_work(int64_t now) {
         AheadStamp s;
         while (ahead_next_stamp(sTaken, &s)) sTaken = s.number;
         const uint32_t bits = own_bits();
-        for (int p = 0; p < sHost.count; p++) ahead_stamp((uint32_t) p, p ? bits & ~(uint32_t) VISIT_OPEN : bits, -1, -1, counts_now());
+        for (int p = 0; p < sHost.count; p++) ahead_stamp((uint32_t) (sHost.seat + p), p ? own_bits(p) & ~(uint32_t) VISIT_OPEN : bits, -1, -1, counts_now());
         return AHEAD_DID_RUN;
     }
     if (sRole == Role::Guest) {

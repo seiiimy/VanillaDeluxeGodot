@@ -32,7 +32,7 @@ BOOL filled(s32 letter, s32 x, s32 y) {           // y: line of the banner, capi
 }  // namespace
 
 extern "C" void coop_toad_banner(void *at) {
-    if (coop_campaign() ? gSharedSlotIndex < 2 : solo_look == 0) return;
+    if (coop_campaign() ? coop_look(gSharedSlotIndex) == 0 : solo_look == 0) return;
     static const s32 kPlace[4] = {FIRST, FIRST + 22, FIRST + 43, FIRST + 65};
     u8 *tiles = (u8 *) at;
     static u8 name[HIGH][NAME];

@@ -129,6 +129,10 @@ func set_ready(on: bool) -> void:
 	link.command("ready %d" % int(on))
 
 
+func set_pick(who: int) -> void:
+	link.command("pick %d" % clampi(who, -1, 3))
+
+
 func set_settings(values: Dictionary) -> void:
 	settings = values
 	link.command("settings " + JSON.stringify(values))
@@ -163,7 +167,7 @@ func poll() -> void:
 	for m: Dictionary in room.get("members", []):
 		if m.here:
 			now.append({"id": str(int(m.place)), "name": m.name, "ready": m.ready, "host": int(m.place) == 0,
-				"me": int(m.place) == int(room.place), "way": m.way, "seats": maxi(1, int(m.get("seats", 1)))})
+				"me": int(m.place) == int(room.place), "way": m.way, "seats": maxi(1, int(m.get("seats", 1))), "pick": int(m.get("pick", -1))})
 	if not _host and room.get("settings", "") != "":
 		var parsed: Variant = JSON.parse_string(room.settings)
 		if parsed is Dictionary:

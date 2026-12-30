@@ -163,6 +163,12 @@ func _settings() -> Dictionary:
 		if own_camera:
 			s.own_camera = true
 		s.file = SaveVault.file_text("deluxe" if deluxe else "vanilla", file)
+		var who := who_by_place(true)
+		var flat: Array = []
+		for l: Array in who: flat.append_array(l)
+		if flat != range(flat.size()):      # somebody chose: the room says who everybody is, for each of its four places
+			s.who = [[], [], [], []]
+			for i in who.size(): s.who[_place(i)] = who[i]
 		if deluxe:
 			s.files = "deluxe"
 			if UiSettings.num("powers") == 1: s.deluxe = true      # the new power-ups, for everybody in the room
@@ -176,6 +182,7 @@ func _changed() -> void:
 		page = Page.ROOM
 		_since = m.now
 		_names = _here()
+		p.set_pick(PlayerLook.wish())      # who he likes to be: the others see it, and the host decides with it
 		UiSound.play("open")
 		m._go(m.S.ONLINE)
 		return
@@ -190,6 +197,8 @@ func _changed() -> void:
 				UiSound.play("no")
 				m._say(UiText.t("online.left") % _names[id])
 		_names = here
+		# Somebody came, left or chose another figure: the host's settings say who everybody is, and travel with the start
+		if p.is_host() and p.state == NetProvider.State.IN_ROOM and game == 1 and p.settings.get("who", []) != _settings().get("who", []): p.set_settings(_settings())
 	_share_pads()
 	m._build()
 
@@ -402,6 +411,8 @@ func _room() -> void:
 		var who: Dictionary = all[i] if i < all.size() else {}
 		var x: float = m.V.x / 2.0 + [-472.0, 190.0][i]
 		m._p(Rect2(x, BAND - 8, 282, 302), 1 + i, "", _card.bind(i, who), _toggle if who.get("me", false) else Callable()).sig = ["card", i, who]
+		if who.get("me", false) and who.has("figure") and who.pad in ["", ConsolesView.owner_of(0)]:      # the arrows beside his figure
+			for s: int in [-1, 1]: m._p(Rect2(x + 141 + s * 112 - 24, BAND - 8 + 150 - 24, 48, 48), 4, "", func(_d: MenuDraw): pass, pick_step.bind(s)).sig = ["pick", i, s]
 		m._p(Rect2(x + 11, BAND + 302, 260, 48), 3, "", func(d: MenuDraw): d.info(short(who.get("name", UiText.t("online.free"))), Rect2(0, 0, 260, 48), 0.46, MenuDraw.WHITE2 if not who.is_empty() else MenuDraw.GREY)).sig = ["name", i, who.get("name", "")]
 		if who.is_empty():      # still waiting: three dots that rise one after the other
 			m._p(Rect2(x + 71, BAND + 100, 140, 60), 0, "", func(d: MenuDraw):
@@ -443,7 +454,8 @@ func _room() -> void:
 			d.text(words, Vector2(wide / 2.0, 20), 0.42, MenuDraw.GOLD, 1, 1, wide - 80.0)
 			for s: float in [-1.0, 1.0]: d.triangle(Vector2(wide / 2.0 + s * (w / 2.0 + 24.0), 20), 9, Vector2(0, s), MenuDraw.YELLOW), change_room.bind(1)).sig = ["choice", words]
 	m._note(_status())
-	m._hints = [["accept", "ok"]] + ([["sides", "online.here.short"]] if p.can_share() else []) + [["alt", "online.copy"]] + ([["alt2", "online.paste"]] if _free() and p.members.size() > 1 else []) + [["back", "online.leave"]]
+	var crowded := room_mode() == "coop" and _free() and p.members.size() > 1      # with the answer to paste there is no room for all of them
+	m._hints = ([] if crowded else [["accept", "ok"]]) + ([["tabs", "online.who"]] if room_mode() == "coop" else []) + ([["sides", "online.here.short"]] if p.can_share() and not crowded else []) + [["alt", "online.copy"]] + ([["alt2", "online.paste"]] if _free() and p.members.size() > 1 else []) + [["back", "online.leave"]]
 
 
 ## Who has which number: one Dictionary per player, that of his PC, with a name of his own and `pad`, the controller he has here.
@@ -458,7 +470,78 @@ func seated() -> Array[Dictionary]:
 				one.name = UiText.t("online.player") % [short(q.name), same[q.name]]
 			one.pad = ConsolesView.owner_of(n) if q.me and p.can_share() else ""
 			out.append(one)
+	if room_mode() == "coop":      # who each of them is
+		var flat: Array = []
+		for l: Array in who_by_place(false): flat.append_array(l)
+		for i in out.size(): out[i].figure = int(flat[i]) if i < flat.size() else i
 	return out
+
+
+## Who everybody in a co-op room is: for each PC, in the order of p.members, the figures of its players (0 Mario, 1 Luigi, 2 Yellow Toad, 3 Blue
+## Toad). Who asked for one gets it when nobody before him has it, the host first. Everybody else: the first one that is free, as it always was.
+## The host decides (decides = true); the others show what his settings say as soon as they have them.
+func who_by_place(decides: bool) -> Array:
+	var told: Variant = p.settings.get("who")
+	if not decides and not p.is_host() and told is Array and told.size() == 4:
+		var by: Array = range(p.members.size()).map(func(i: int) -> Variant: return told[_place(i)])
+		if range(by.size()).all(func(i: int) -> bool: return by[i] is Array and by[i].size() == int(p.members[i].get("seats", 1))):
+			return by.map(func(l: Array) -> Array: return l.map(func(v: Variant) -> int: return clampi(int(v), 0, 3)))
+	var out: Array = []
+	var taken := {}
+	for q in p.members:
+		var l: Array = []
+		l.resize(int(q.get("seats", 1)))
+		l.fill(-1)
+		var pick := int(q.get("pick", -1))
+		if pick >= 0 and pick <= 3 and not taken.has(pick):
+			l[0] = pick
+			taken[pick] = true
+		out.append(l)
+	for l: Array in out:
+		for i in l.size():
+			if l[i] >= 0: continue
+			for f in 4:
+				if not taken.has(f):
+					l[i] = f
+					taken[f] = true
+					break
+			if l[i] < 0: l[i] = 0
+	return out
+
+
+## Which of the four places of the room this PC has
+func _place(member: int) -> int:
+	var id := str(p.members[member].get("id", ""))
+	return clampi(int(id) if id.is_valid_int() else member, 0, 3)
+
+
+## The next figure that nobody else in the room has. Only in co-op: the other games have their own figures.
+func pick_step(step: int) -> void:
+	if room_mode() != "coop" or p.state != NetProvider.State.IN_ROOM: return
+	var mine := -1
+	var others := {}
+	var all := who_by_place(false)
+	for i in p.members.size():
+		if i >= all.size(): break
+		if p.members[i].me: mine = int(all[i][0])
+		for j in all[i].size():
+			if not p.members[i].me or j > 0: others[int(all[i][j])] = true
+	if mine < 0: return
+	for n in range(1, 4):
+		var f := posmod(mine + step * n, 4)
+		if others.has(f) and not _own_extra(all, f): continue
+		UiSettings.put("crew", f)
+		p.set_pick(f)
+		UiSound.play("cursor")
+		return
+	UiSound.play("no")
+
+
+## A second or third player at this PC has this figure only because nobody asked for it: the first one may take it.
+func _own_extra(all: Array, figure: int) -> bool:
+	for i in p.members.size():
+		if i < all.size() and p.members[i].me: return all[i].slice(1).has(figure)
+	return false
 
 
 ## Mario vs. Luigi is for two, co-op and the minigames for up to four.
@@ -492,7 +575,9 @@ func _card(d: MenuDraw, i: int, who: Dictionary) -> void:
 		d.text(UiText.t("online.wait"), Vector2(141, 210), 0.42, MenuDraw.WHITE2, 1, 1, 230)
 		return
 	var sign: bool = who.ready and not who.host        # he stands above it, not behind it
-	m._draw_character(d, i, Vector2(141, 214 if sign else 262), 0.23 if who.pad == "" and not sign else 0.185, false)
+	m._draw_character(d, int(who.get("figure", i)), Vector2(141, 214 if sign else 262), 0.23 if who.pad == "" and not sign else 0.185, false)
+	if who.me and who.has("figure") and who.pad in ["", ConsolesView.owner_of(0)]:      # the first player of this PC chooses who he is
+		for s: float in [-1.0, 1.0]: d.triangle(Vector2(141 + s * 112, 150), 11, Vector2(s, 0), MenuDraw.YELLOW)
 	if who.me:
 		d.text(UiText.t("online.you"), Vector2(256, 34), 0.34, MenuDraw.WHITE2, 2, 1)
 		if who.pad != "":
@@ -518,7 +603,7 @@ func _small_card(d: MenuDraw, i: int, who: Dictionary) -> void:
 	if not here:
 		d.text(UiText.t("online.wait"), Vector2(72, 116), 0.3, MenuDraw.WHITE2, 1, 1, 120)
 		return
-	if room_mode() == "coop": m._draw_character(d, i, Vector2(72, 138), 0.13 if who.pad == "" else 0.095, false)
+	if room_mode() == "coop": m._draw_character(d, int(who.get("figure", i)), Vector2(72, 138), 0.13 if who.pad == "" else 0.095, false)
 	else: d.icon(["im_star_02", "im_mameKinoko_02"][i - 2], Vector2(72, 92 if who.pad == "" else 108), 74 if who.pad == "" else 52)
 	d.text(short(who.name), Vector2(72, 154), 0.3, MenuDraw.WHITE2, 1, 1, 120)
 	if who.ready:
@@ -952,6 +1037,8 @@ func nav(a: StringName) -> void:
 				copy()
 			elif a == &"alt2" and _free():
 				answer()
+			elif a in [&"tab_prev", &"tab_next"]:
+				pick_step(1 if a == &"tab_next" else -1)
 			elif side:
 				seats(step)
 			elif step != 0:

@@ -13,6 +13,7 @@ struct RoomMember {                          // one PC
     bool here = false;
     std::string name;
     bool ready = false;
+    int pick = -1;                           // who its first player would like to be: 0 Mario, 1 Luigi, 2 Yellow Toad, 3 Blue Toad. -1: no wish
     uint32_t build = 0, rom = 0;             // rom: first 4 bytes of its SHA-1
     Micros heard = 0;
     std::vector<Address> addresses;
@@ -26,6 +27,7 @@ public:
     explicit Room(Hub &hub) : hub_(hub) {}
     std::string name = "Player";
     bool ready = false;
+    int pick = -1;                           // the own wish, as RoomMember.pick
     std::string settings;                    // text of the host, up to 900 bytes. For the others: what the host has
     uint32_t build = 0, rom = 0;
 

@@ -37,6 +37,13 @@ func set_ready(on: bool) -> void:
 	changed.emit()
 
 
+func set_pick(who: int) -> void:
+	ways["pick"] = who
+	if me().is_empty(): return
+	me().pick = who
+	changed.emit()
+
+
 func set_settings(values: Dictionary) -> void:
 	settings = values
 	changed.emit()

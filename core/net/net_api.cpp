@@ -296,6 +296,7 @@ static int command(const char *line) {
     } else if (word == "answer") {
         if (!sOwnRoom || !sRoom.take_answer(rest.c_str())) return fail(sOwnRoom ? sRoom.error.c_str() : "There is no room.");
     } else if (word == "ready") sRoom.ready = rest == "1";
+    else if (word == "pick") sRoom.pick = rest.empty() ? -1 : std::min(std::max(atoi(rest.c_str()), -1), 3);      // who the own first player would like to be
     else if (word == "seats") {
         if (!sOwnRoom) return fail("There is no room.");
         sRoom.wish = std::min(std::max(atoi(rest.c_str()), 1), (int) MAX_PLAYERS - 1);
@@ -381,8 +382,8 @@ const char *net_status_json(void) {
         for (int p = 0; p < MAX_PLAYERS; p++) {
             const RoomMember &m = sRoom.member(p);
             const bool own = p == sRoom.place();
-            add(o, "%s{\"place\":%d,\"here\":%s,\"ready\":%s,\"seats\":%d,\"way\":", p ? "," : "", p, own || m.here ? "true" : "false",
-                (own ? sRoom.ready : m.ready) ? "true" : "false", m.seats);
+            add(o, "%s{\"place\":%d,\"here\":%s,\"ready\":%s,\"seats\":%d,\"pick\":%d,\"way\":", p ? "," : "", p, own || m.here ? "true" : "false",
+                (own ? sRoom.ready : m.ready) ? "true" : "false", m.seats, own ? sRoom.pick : m.pick);
             add_text(o, sHub.up(p) ? "direct" : "");
             o += ",\"name\":";
             add_text(o, own ? sRoom.name : m.name);

@@ -32,6 +32,7 @@ uniform float light = 1.0;
 uniform float fade = 1.0;
 uniform float see = 1.0;
 uniform float from = 0.0;
+uniform float to = 192.0;
 varying vec4 tint;
 void vertex() { tint = COLOR; }
 bool bare(sampler2D t, ivec2 p) {
@@ -40,7 +41,7 @@ bool bare(sampler2D t, ivec2 p) {
 	return max(d.r, max(d.g, d.b)) < 0.035;
 }
 void fragment() {
-	vec2 at = vec2(UV.x * 256.0, from + UV.y * (192.0 - from));
+	vec2 at = vec2(UV.x * 256.0, from + UV.y * (to - from));
 	vec2 cell = floor(at) + 0.5;
 	vec2 far = at - cell;
 	float flat_part = 0.5 - 0.5 / zoom;
@@ -68,6 +69,7 @@ const CARD := 13              # scene number of the card before a level
 const HALVES := [[Rect2(0, 0, 256, 100), Vector2(0, 0)], [Rect2(0, 100, 256, 92), Vector2(256, 4)]]
 const STRIP := Vector2(512, 100)
 const PIPES := 36.0           # the page Select a Game without its head: only the pipes
+const PIPES_END := 4.0        # empty lines below its last pipe
 
 var game: GameSource
 var st := GameState.new()
@@ -91,6 +93,7 @@ var mouse_at := Vector2(-1, -1)    # on the bottom screen
 var place := {}
 var pipes := false                 # the lower screen shows Select a Game, see lies_over
 var first_line := 0.0              # of the lower screen that is shown
+var last_line := 192.0             # and the line after the last one
 var light := 1.0
 var see := 0.0
 var _dressed := false
@@ -211,12 +214,15 @@ func in_strip() -> bool: return place.has("strip") and st.sub in ["panel", "map"
 func over_place(at: Rect2) -> Array:
 	var dot := at.size.y / 192.0
 	if pipes:
-		var high := (192.0 - PIPES) * (HudDs.whole(dot * 0.487) if UiStyles.is_wide() else dot * 0.487)
-		var wide := high / (192.0 - PIPES) * 256.0
-		return [Rect2(at.end - Vector2(wide, high), Vector2(wide, high)), PIPES]
+		# Whole screen pixels for a dot make the pipes larger than 0.487 in most windows (3 for 2.7 at 1080 lines), and the top one then lay over the
+		# trademark sign and the shadow of the title (Seimy, 29 Dec). The lines below the last pipe are empty: without them all four sit lower.
+		var each := HudDs.whole(dot * 0.487) if UiStyles.is_wide() else dot * 0.487
+		var last := 192.0 - (PIPES_END if each > dot * 0.487 else 0.0)
+		var high := (last - PIPES) * each
+		return [Rect2(at.end - Vector2(256.0 * each, high), Vector2(256.0 * each, high)), PIPES, last]
 	var k := maxf(1.0, floorf(0.8 * dot)) if UiStyles.is_wide() else 0.8 * dot      # whole dots, not soft ones
 	var size := Vector2(256, 192) * k
-	return [Rect2((at.get_center() - size / 2.0).round(), size.round()), 0.0]
+	return [Rect2((at.get_center() - size / 2.0).round(), size.round()), 0.0, 192.0]
 
 
 ## Minigames in which something goes from one screen of the DS to the other: Mario jumps up into the upper one, a shot flies there, a ball rolls
@@ -335,10 +341,12 @@ func arrange() -> void:
 		if above and scaling == 0 and floorf(most) < most * 0.8: scaling = 1      # whole dots, when that does not make it much smaller
 		place = plan(size, sa, sb, 1 if above and layout >= 3 else 3 if both_wide else layout, scaling, touch_now(), wants_sub() and not over_it, sub_first())
 	first_line = 0.0
+	last_line = 192.0
 	if over_it:
 		var spot := over_place(place.main)
 		place.sub = spot[0]
 		first_line = spot[1]
+		last_line = spot[2]
 	own = game != null and game.draws_itself() and layout == 0 and not wants_sub()
 	if game:
 		game.need_pictures(not own)
@@ -396,6 +404,7 @@ func _dress(over_it: bool) -> void:
 		bottom.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		m.set_shader_parameter("zoom", maxf(1.0, bottom.size.x / 256.0))
 		m.set_shader_parameter("from", first_line)
+		m.set_shader_parameter("to", last_line)
 		m.set_shader_parameter("clear", 1.0 if pipes else 0.0)
 		m.set_shader_parameter("wall", MenuSkinDs.menu_wall())
 	veil.queue_redraw()
@@ -602,7 +611,7 @@ func to_sub(px: Vector2) -> Vector2:
 	var r: Rect2 = place.get("sub", Rect2())
 	if not r.has_area() or not r.has_point(px):
 		return Vector2(-1, -1)
-	return ((px - r.position) / r.size * Vector2(256, 192 - first_line) + Vector2(0, first_line)).clamp(Vector2.ZERO, Vector2(255, 191))
+	return ((px - r.position) / r.size * Vector2(256, last_line - first_line) + Vector2(0, first_line)).clamp(Vector2.ZERO, Vector2(255, 191))
 
 
 func _move_pointer(delta: float, input: bool) -> void:
@@ -849,7 +858,7 @@ func _draw_pointer() -> void:
 		return
 	var r: Rect2 = place.sub
 	var d := MenuDraw.on(over, UiScreen.scale_for(size))
-	var at := (r.position + (pointer - Vector2(0, first_line)) / Vector2(256, 192 - first_line) * r.size) / d.k
+	var at := (r.position + (pointer - Vector2(0, first_line)) / Vector2(256, last_line - first_line) * r.size) / d.k
 	d.snap = false
 	if pointer_down:
 		d.line(Rect2(at - Vector2(17, 17), Vector2(34, 34)), 17, 3.5, Color(1, 1, 1, 0.9), Color(1, 1, 1, 0.9))

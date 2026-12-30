@@ -67,6 +67,11 @@ static int prepare(const char *settings) {
             together.rules.camera = COOP_CAMERA_OWN;
             together.view = net_own_place();
         }
+        // Who everybody is, when somebody chose in the room: for each player how many figures further than usual (CoopRules.who)
+        int who[net::MAX_PLAYERS][3];
+        if (net::who_of_room(settings, who))
+            for (int p = 0, seat = 0; p < net::MAX_PLAYERS; p++)
+                for (int i = 0; i < 3 && who[p][i] >= 0 && seat < COOP_MAX_PLAYERS; i++, seat++) together.rules.who |= ((who[p][i] - seat) & 3) << (seat * 2);
         net::net_ahead_versus(false);
         if (core_start(0, 0, goes_on ? CORE_START_CONTINUE : CORE_START_NEW)) return 6;
         return coop_start(&together) ? 5 : 0;

@@ -17569,7 +17569,7 @@ void SlotPlayer::DrawModelWithViewFlag() {
 }
 
 void SlotPlayer::DrawModel(BOOL drawFlag) {
-    hw_paint = !coop_campaign() ? solo_look : mOwnerSlot >= 2 ? mOwnerSlot - 1 : 0;  // PORT: coop, players 3 and 4 have other colours
+    hw_paint = !coop_campaign() ? solo_look : coop_look(mOwnerSlot);  // PORT: coop, the Toads have other shapes and colours
     coop_toad_in_shell = mAnimationIndex == PLAYER_ANIMATION_SHELL_IN;  // PORT: a Toad
     if (mPaletteRow == 1) hw_paint |= deluxe_power(mOwnerSlot) << 2;  // PORT: Deluxe mode, cap and shirt of the suit in place of the fire suit
     mCharacterModel.Draw(&gScratchMatrix, &gDrawModelScale, mPaletteRow, drawFlag,

@@ -152,7 +152,7 @@ void start_options(uint32_t pad_bits) {
     const u32 wish = pad_bits >> 20 & 3;
     if (wish != 0 && sWishHeld == 0) sWish = wish, sWishFor = 0;
     sWishHeld = wish;
-    if ((pad_bits >> 22 & 1) != 0) sWho = 1 + (pad_bits >> 23 & 3), sWhoFor = 0;
+    if (!visit_on && (pad_bits >> 22 & 1) != 0) sWho = 1 + (pad_bits >> 23 & 3), sWhoFor = 0;       // in an open game these bits are VISIT_WHO
 }
 
 // What the pause menu of a level and the menu of the map offer at this moment, by the rules of the game: 1 = back to the map (only

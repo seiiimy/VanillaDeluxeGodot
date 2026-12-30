@@ -11,6 +11,7 @@
 //   --no-carry         rule: nobody can be picked up
 //   --mash SEED        all players press random buttons in levels. --spin: also R
 //   --own-camera, --contact 0|1|2, --separate, --alone     rules of the campaign, see coop.h
+//   --who N              who they are, CoopRules.who: two bits for each player, how many figures further than usual
 //   --steps N          stops after N steps (default 600)
 //   --shots EVERY PREFIX, --shot STEP FILE     pictures, upper screen first
 //   --camera W FILE    where the picture W DS pixels wide stands after every step
@@ -385,6 +386,7 @@ int main(int argc, char **argv) {
         else if (a == "--mash") sMash = strtoul(next(), nullptr, 0);
         else if (a == "--grab") sGrabSeed = strtoul(next(), nullptr, 0);
         else if (a == "--no-carry") r.no_carry = 1;
+        else if (a == "--who") r.who = (int32_t) strtol(next(), nullptr, 0);  // CoopRules.who
         else if (a == "--deluxe") r.deluxe = 1, sWear = atoi(next());  // both wear this ExtraPower, put on again every 5 seconds
         else if (a == "--quiet") deluxe_quiet = toad_quiet = 1;  // like a PC with the original sounds and voices: the same game must come out
         else if (a == "--flowers") r.deluxe = 1, sFlowers = true;  // picks up, swaps, stores, gets hurt, uses the box

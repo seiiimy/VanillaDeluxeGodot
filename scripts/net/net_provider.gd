@@ -65,6 +65,11 @@ func set_ready(_on: bool) -> void:
 	pass
 
 
+## OVERRIDE. Who the first player of this PC would like to be in the room: 0 Mario, 1 Luigi, 2 Yellow Toad, 3 Blue Toad. Members then have `pick`.
+func set_pick(_who: int) -> void:
+	pass
+
+
 ## OVERRIDE. Host only.
 func set_settings(_values: Dictionary) -> void:
 	pass

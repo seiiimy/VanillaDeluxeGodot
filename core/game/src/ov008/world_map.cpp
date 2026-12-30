@@ -1171,9 +1171,10 @@ s32 WorldMap::DrawObject() {
         }
         const s32 front = coop_campaign() ? visit_first() : 0;  // PORT: open games, player 1 can have left
         if (front == 0) {
-        hw_paint = coop_campaign() ? 0 : solo_look;  // PORT: a Toad
-        if (mCharacterModels[mCharacterIndex].mBodyRow[1] == 1) hw_paint |= deluxe_power(0) << 2;  // PORT: Deluxe mode, the suit he wears
-        mCharacterModels[mCharacterIndex].DrawWithMatrixAndScale(&drawMatrix, &mCharacterScale);
+        const s32 leader = coop_campaign() && coop_who[0] != 0 ? coop_wanted_body(0) : mCharacterIndex;  // PORT: coop, he asked to be somebody else
+        hw_paint = coop_campaign() ? coop_look(0) : solo_look;  // PORT: a Toad
+        if (mCharacterModels[leader].mBodyRow[1] == 1) hw_paint |= deluxe_power(0) << 2;  // PORT: Deluxe mode, the suit he wears
+        mCharacterModels[leader].DrawWithMatrixAndScale(&drawMatrix, &mCharacterScale);
         hw_paint = 0;
         }
         if (coop_campaign()) {  // PORT: coop, the partner stands behind his shoulder. Only a picture: the map knows one player
@@ -1184,11 +1185,12 @@ s32 WorldMap::DrawObject() {
                 const s32 at = i == front ? 0 : i == 0 ? front : i;
                 drawMatrix.mRows[3].x = leader.x + MUL_FIXED12_ROUNDED(kSide[at], drawMatrix.mRows[0].x) - MUL_FIXED12_ROUNDED(kBehind[at], drawMatrix.mRows[2].x);
                 drawMatrix.mRows[3].z = leader.z + MUL_FIXED12_ROUNDED(kSide[at], drawMatrix.mRows[0].z) - MUL_FIXED12_ROUNDED(kBehind[at], drawMatrix.mRows[2].z);
-                hw_paint = i > 1 ? i - 1 : 0;  // players 3 and 4 have other colours
+                hw_paint = coop_look(i);  // the Toads have other colours
                 // Small and tall figures are models of their own, each with its scale. Players 3 and 4 have the figures of 1 and 2
-                const s32 mine = gCharacterScaleByPower[sFigurePower[mCharacterIndex ^ (i & 1)]], first = gCharacterScaleByPower[sFigurePower[mCharacterIndex]];
+                const s32 body = coop_who[i] != 0 ? coop_wanted_body(i) : mCharacterIndex ^ (i & 1);
+                const s32 mine = gCharacterScaleByPower[sFigurePower[body]], first = gCharacterScaleByPower[sFigurePower[mCharacterIndex]];
                 Vector size((s32) ((s64) mCharacterScale.x * mine / first), (s32) ((s64) mCharacterScale.y * mine / first), (s32) ((s64) mCharacterScale.z * mine / first));
-                mCharacterModels[mCharacterIndex ^ (i & 1)].DrawWithMatrixAndScale(&drawMatrix, &size);
+                mCharacterModels[body].DrawWithMatrixAndScale(&drawMatrix, &size);
                 hw_paint = 0;
             }
         }

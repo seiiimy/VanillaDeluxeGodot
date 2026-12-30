@@ -305,6 +305,7 @@ extern "C" const char *hw_state_json(void) {
     // Everybody who is in the level. look: 0 = one of the brothers, 1 = Yellow Toad, 2 = Blue Toad (as hw_paint)
     const u32 many = coop_players > 2 ? coop_players : 2;
     n += snprintf(text + n, sizeof text - n, "\"may\":%u,\"saves\":%u,", start_menu_may(), start_menu_saves());  // for the menu of the interface
+    if (coop_campaign()) n += snprintf(text + n, sizeof text - n, "\"who\":[%d,%d,%d,%d],", coop_figure(0), coop_figure(1), coop_figure(2), coop_figure(3));      // on the map, too
     if (coop_campaign()) n += snprintf(text + n, sizeof text - n, "\"together\":%d,", visit_on ? visit_here(0) + visit_here(1) + visit_here(2) + visit_here(3) : coop_players);
     if (visit_on) {  // open game: the first player who leads, and the fight with a rival: his place or -1, his tries, how it ended
         int tries, ended, rival = visit_fight(&tries, &ended);
@@ -323,9 +324,10 @@ extern "C" const char *hw_state_json(void) {
         if (p == NULL) continue;
         n += snprintf(text + n, sizeof text - n, "%s{\"slot\":%u,\"x\":%d,\"y\":%d,\"power\":%d,\"reserve\":%u,\"character\":%u,\"box_kind\":%d,\"ready\":%s",
                       text[n - 1] == '[' ? "" : ",", i, p->mPos.x, p->mPos.y, p->mPower,
-                      GetSlotStoredPower(i), gLinkSessionKind != 0 ? gParticipantCharacterIndices[i] : gCharacterIndex ^ (i & 1), deluxe_box(i), box_ready(i) ? "true" : "false");
+                      GetSlotStoredPower(i), gLinkSessionKind != 0 ? gParticipantCharacterIndices[i] : coop_campaign() && coop_who[i & 3] != 0 ? GetSlotCharacter(i) & 1 : gCharacterIndex ^ (i & 1),
+                      deluxe_box(i), box_ready(i) ? "true" : "false");
         if (coop_campaign())
-            n += snprintf(text + n, sizeof text - n, ",\"look\":%u,\"facing\":%d,\"animation\":%d,\"plays\":%s,\"returns\":%s", i < 2 ? 0 : i - 1, p->mFacing, p->mAnimationIndex,
+            n += snprintf(text + n, sizeof text - n, ",\"look\":%u,\"facing\":%d,\"animation\":%d,\"plays\":%s,\"returns\":%s", (u32) coop_look(i), p->mFacing, p->mAnimationIndex,
                           coop_player_plays(p) ? "true" : "false", coop_player_returns(p) ? "true" : "false");
         if (visit_on && !visit_here(i)) n += snprintf(text + n, sizeof text - n, ",\"away\":true");
         n += snprintf(text + n, sizeof text - n, "}");
