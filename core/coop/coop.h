@@ -141,7 +141,7 @@ extern uint8_t coop_who_asked[COOP_MAX_PLAYERS];
 extern int hw_paint;                // the 3D pictures: 1 = this is player 3, 2 = player 4 (core/hw/hw.h, coop_toad.cpp)
 int coop_zoom(int slot);                  // how far back the picture of all goes, 0x1000 = not at all
 void coop_view_exact(int slot, int *left, int *top);  // the corner of that picture with its fractions. The game cuts them off, and the picture trembles
-int coop_touches(int slot);                // he is in contact with another player
+int coop_looks_ahead(int slot, int ahead);  // how far the picture looks ahead (tile_map_view_ov000.cpp)
 int coop_height_exact(int slot);           // 1 = its height is counted with fractions, too (tile_map_view_ov000.cpp)
 extern int coop_view_nudge[2];            // so much they were added to: the ground is drawn by registers of its own (display_and_geometry_init.cpp)
 int coop_view_of(int slot);         // whose view shows this player: with one picture for all the first one's

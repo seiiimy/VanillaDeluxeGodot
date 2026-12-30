@@ -1623,6 +1623,7 @@ void TileMapView::UpdateHorizontalScroll(ViewTransform *viewTransform, Vector *v
     } else if (offsetSum >= 0x80000) {
         offsetSum = 0x80000;
     }
+    offsetSum = coop_looks_ahead(slotIndex, offsetSum);  // PORT: coop
     scroll = position->x - (0x80000 - offsetSum);
     scroll = scroll + gHorizontalScrollOffset;
     if (offsetSum < 0) {
