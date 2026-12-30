@@ -349,6 +349,8 @@ const TABLES := {"en": {
 	"start.needs": "Windows cannot find %s, a file that belongs to Windows itself.\n\nInstall the updates in Windows Update and start the PC again.",
 	"start.blocked": "Windows blocked the game", "start.control.open": "Open Windows Security",
 	"start.control": "Smart App Control in Windows 11 does not know nsmb_core.exe yet (Windows error 4551).\n\nTry this first: right-click the downloaded zip, Properties, Unblock, OK. Unpack it again.\n\nIf that does not help: Windows Security, App & browser control, Smart App Control settings, Off. This turns it off for all programs. An up to date Windows 11 can turn it on again there, an older one only with a reset.",
+	"start.alone.head": "Files are missing",
+	"start.alone": "The files that belong to this program are not beside it.\n\nUnpack the whole zip into one folder and start the game there. For the desktop make a shortcut: a copy of the program alone cannot run.",
 	"start.scanner": "nsmb_core.exe is missing or may not start. A virus scanner has probably removed or blocked it.\n\nWindows Security, Virus & threat protection, Protection history shows it: choose Restore or Allow there. Then unpack the downloaded zip again.",
 	"bug.title": "Report a Bug", "bug.send": "Send", "bug.cancel": "Cancel", "bug.open": "Report a Bug",
 	"bug.hint": "What went wrong? Just type it here. You can also send it without a text.",

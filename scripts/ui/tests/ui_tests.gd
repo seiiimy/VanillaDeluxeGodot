@@ -101,7 +101,7 @@ func _make(size: Vector2i, scene := "", wide := false) -> void:
 
 ## Every state of the main menu, and the screens around it.
 const SCREENS := ["title", "game", "files", "player", "who", "online", "options0", "options1", "options2", "options3", "options4", "options5", "remap", "sound", "look",
-	"first_start", "wrong_file", "changed_file", "ask", "tell", "blocked", "scanner", "crash", "pause", "style", "quick", "quick_found", "quick_code", "quick_address", "quick_return", "wait_join", "wait_menu", "wait_long", "wait_again", "join_nobody", "join_friends", "join_anyone", "join_guest", "pause_company"]
+	"first_start", "wrong_file", "changed_file", "ask", "tell", "blocked", "scanner", "alone", "crash", "pause", "style", "quick", "quick_found", "quick_code", "quick_address", "quick_return", "wait_join", "wait_menu", "wait_long", "wait_again", "join_nobody", "join_friends", "join_anyone", "join_guest", "pause_company"]
 
 
 func _open(name: String) -> UiScreen:
@@ -127,6 +127,11 @@ func _open(name: String) -> UiScreen:
 		"scanner":
 			app.show_only(MainMenu.at_state(MainMenu.S.GAME))
 			app.push(AskScreen.nostart("nsmb_core.exe is missing."))
+		"alone":
+			app.show_only(MainMenu.at_state(MainMenu.S.GAME))
+			AskScreen.test_alone = true
+			app.push(AskScreen.nostart("nsmb_core.exe is missing."))
+			AskScreen.test_alone = false
 		"crash":
 			app.show_only(AskScreen.choose("The game ended by itself (0xc0000005).\n" + UiText.t("crash.saved"), [[UiText.t("crash.again"), Color.GREEN, Callable()], [UiText.t("crash.menu"), Color.BLUE, Callable()]], 0, UiText.t("crash.head")))
 		"pause":
@@ -1185,7 +1190,7 @@ func _plans() -> void:
 func _walk() -> void:
 	await _make(Vector2i(1280, 720))
 	SaveVault.store("vanilla", UiTestSaves.sample())
-	for name: String in ["first_start", "wrong_file", "changed_file", "ask", "tell", "blocked", "scanner", "crash", "pause"]:
+	for name: String in ["first_start", "wrong_file", "changed_file", "ask", "tell", "blocked", "scanner", "alone", "crash", "pause"]:
 		for with_pad in [true, false]:
 			var s := _open(name)
 			await frames(1)
@@ -2594,6 +2599,10 @@ func _play_flow() -> void:
 		ok(s.choices.size() == one[1] and s.text.contains(one[2]), "a blocked start is explained: " + one[0])
 		ok(not s.choices[s.safe][2].is_valid(), "and OK is chosen, not the way to Windows")
 		app.pop()
+	AskScreen.test_alone = true
+	ok(AskScreen.nostart("nsmb_core.exe is missing.").text.contains("whole zip"), "nothing is beside the program: that is said, and no virus scanner is blamed")
+	ok(AskScreen.nostart("The game program could not be started (Windows error 225).").text.contains("virus scanner"), "but what Windows says counts more")
+	AskScreen.test_alone = false
 
 
 func _map_flow() -> void:

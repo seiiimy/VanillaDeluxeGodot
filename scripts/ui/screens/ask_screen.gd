@@ -29,6 +29,13 @@ static func is_blocked(problem: String) -> bool:
 
 
 const FILE := "nsmb_core.exe"              # in the texts, or the other file it is about
+static var test_alone := false              # tests
+
+
+## Nothing of what belongs to the program is beside it. A virus scanner takes one file: here somebody has taken only the program out of the folder or the zip.
+static func is_alone(problem: String) -> bool:
+	if not problem.contains(" is missing"): return false
+	return test_alone or not (FileAccess.file_exists(CoreNative.file_path(CoreNative.LIBRARY)) or FileAccess.file_exists(CoreNative.file_path(CoreNative.GAME)))
 
 
 ## The game did not start. When Windows or a virus scanner is the reason, this says so and what to do about it.
@@ -37,6 +44,7 @@ static func nostart(problem := "") -> AskScreen:
 	var code := found.get_string(1).to_int() if found else 0
 	var file := CoreNative.LIBRARY if problem.begins_with(CoreNative.LIBRARY) else FILE
 	var fine := [UiText.t("ok"), Color8(70, 180, 40), Callable()]
+	if code == 0 and is_alone(problem): return choose(UiText.t("start.alone"), [fine], 0, UiText.t("start.alone.head"))
 	if code == 4551:                                       # Smart App Control of Windows 11
 		return choose(UiText.t("start.control").replace(FILE, file), [[UiText.t("start.control.open"), Color8(40, 120, 220), func(): OS.shell_open(APP_CONTROL)], fine], 1, UiText.t("start.blocked"))
 	if code in [2, 3, 5, 225, 226, 1260] or problem.contains(".exe is missing") or problem.contains(".dll is missing"):

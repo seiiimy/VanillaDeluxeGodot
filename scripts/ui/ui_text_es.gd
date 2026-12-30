@@ -348,6 +348,8 @@ const TABLE := {
 	"start.needs": "Windows no encuentra %s, un archivo que pertenece al propio Windows.\n\nInstala las actualizaciones en Windows Update y reinicia el PC.",
 	"start.blocked": "Windows bloqueó el juego", "start.control.open": "Abrir Seguridad de Windows",
 	"start.control": "El Control inteligente de aplicaciones de Windows 11 aún no conoce nsmb_core.exe (error 4551 de Windows).\n\nPrueba esto primero: clic derecho en el zip descargado, Propiedades, Desbloquear, Aceptar. Extráelo otra vez.\n\nSi no ayuda: Seguridad de Windows, Control de aplicaciones y navegador, Control inteligente de aplicaciones, Desactivado. Eso lo desactiva para todos los programas. Un Windows 11 actualizado puede activarlo allí de nuevo; uno más antiguo, solo restableciendo el PC.",
+	"start.alone.head": "Faltan archivos",
+	"start.alone": "Los archivos que necesita este programa no están a su lado.\n\nExtrae el zip entero en una carpeta e inicia el juego allí. Para el escritorio crea un acceso directo: una copia del programa sola no funciona.",
 	"start.scanner": "nsmb_core.exe falta o no puede iniciarse. Probablemente un antivirus lo quitó o lo bloqueó.\n\nSeguridad de Windows, Protección contra virus y amenazas, Historial de protección lo muestra: elige allí Restaurar o Permitir. Después extrae otra vez el zip descargado.",
 	"bug.title": "Reportar un error", "bug.send": "Enviar", "bug.cancel": "Cancelar", "bug.open": "Reportar un error",
 	"bug.hint": "¿Qué salió mal? Escríbelo aquí. También puedes enviarlo sin texto.",

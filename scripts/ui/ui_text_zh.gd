@@ -347,6 +347,8 @@ const TABLE := {
 	"start.needs": "Windows 找不到 %s，这是 Windows 自带的文件。\n\n请在 Windows 更新中安装更新，然后重新启动电脑。",
 	"start.blocked": "Windows 阻止了游戏", "start.control.open": "打开 Windows 安全中心",
 	"start.control": "Windows 11 的智能应用控制还不认识 nsmb_core.exe（Windows 错误 4551）。\n\n请先试试：右键点击下载的 zip，属性，勾选“解除锁定”，确定。然后重新解压。\n\n如果没有用：Windows 安全中心，应用和浏览器控制，智能应用控制设置，关闭。这会对所有程序关闭它。更新到最新的 Windows 11 可以在同一处重新打开，旧版本只能重置系统。",
+	"start.alone.head": "缺少文件",
+	"start.alone": "这个程序所需的文件不在它旁边。\n\n请把整个 zip 解压到同一个文件夹，并在那里启动游戏。桌面上请创建快捷方式：只复制程序本身无法运行。",
 	"start.scanner": "nsmb_core.exe 不见了或无法启动。可能是杀毒软件删除或阻止了它。\n\nWindows 安全中心、病毒和威胁防护、保护历史记录里可以看到它：请选择“还原”或“允许”。然后重新解压下载的 zip。",
 	"bug.title": "报告问题", "bug.send": "发送", "bug.cancel": "取消", "bug.open": "报告问题",
 	"bug.hint": "出了什么问题？直接在这里输入。也可以不写文字就发送。",
