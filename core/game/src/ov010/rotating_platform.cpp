@@ -2,6 +2,7 @@
 #include "fixed12.h"
 #include "main/smoothed_value.h"
 #include "ov010/rotating_platform.h"
+#include "newer.h"
 #include "ov010/scrolling_quad_grid.h"
 #include "ov010/cross_watcher.h"
 #include "ov010/slot_zoom.h"
@@ -313,6 +314,9 @@ s32 RotatingPlatform::TryInitOnCreate() {
     CombineOrClearAllMaterialFlags(mModel.mModelResource, 1, 0x400);
     SetRenderObjectCallback(WriteNodeTranslation);
     SetCallbackUser(this);
+    // G10_1 places four spin platforms halfway between tile columns.
+    // Offset the actor before binding the rider surface and rendering it.
+    if ((mCreationParam & 1) && newer::layout119()) mPos.x += 0x8000;
     mPos.y -= 0xc000;
     mScale.x = 0x1000;
     mScale.y = 0x1000;

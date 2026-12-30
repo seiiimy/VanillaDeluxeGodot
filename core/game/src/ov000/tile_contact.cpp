@@ -1,4 +1,5 @@
 #include "coop.h"  // PORT: coop
+#include "newer.h"
 #include "ov000/tile_contact.h"
 #include "types.h"
 #include "main/save_blocks.h"
@@ -2226,6 +2227,16 @@ u32 TileContact::ProbePipeEntranceSide(Vector *position, s32 facing) {
         offsetX = -0x1000 - offsetX;
     }
     probeX = posX + offsetX;
+    // H12_2: the final platform ends one tile short of the side pipe.
+    // Probe the lip while still grounded, then use the ordinary tile,
+    // entrance, power and travel checks for the actual transition.
+    if (mOwnerSlot >= 0 && mOwnerSlot < PLAYER_PLACES && facing == 0 && posY == -2224 * 4096 &&
+        posX >= 3006 * 4096 && posX < 3016 * 4096 && newer::layout119() &&
+        gSlotRectLeftRightFixed[mOwnerSlot][0] == 192 * 4096 &&
+        gSlotRectLeftRightFixed[mOwnerSlot][1] == 3072 * 4096 &&
+        gSlotRectTopBottomNegatedFixed[mOwnerSlot][0] == -2048 * 4096 &&
+        gSlotRectTopBottomNegatedFixed[mOwnerSlot][1] == -2312 * 4096)
+        probeX = 3024 * 4096;
     tileColumn = probeX >> 12;
     tileY = (posY + lowY) >> 12;
     tileValue = ((u32(*)(u16, u16)) GetTileValueAt)(tileColumn, -tileY) & ~0xe0;

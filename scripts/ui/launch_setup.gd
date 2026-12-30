@@ -42,6 +42,17 @@ func _begin() -> void:
 	if problem != "":
 		_wrong("game", problem)
 		return
+	var requested := value("--campaign")
+	var explicit := requested != ""
+	if not explicit and OS.has_feature("template"):
+		requested = CampaignPack.discover(OS.get_executable_path().get_base_dir())
+	if requested != "":
+		_say(0.28, "Checking the separate campaign")
+		var campaign := CampaignPack.stage(requested)
+		if not campaign.ok and explicit:
+			_wrong("campaign", campaign.message)
+			return
+		_say(0.29, campaign.message if campaign.ok else "Skipped optional expansion. " + str(campaign.message))
 	_wiiu = value("--wiiu")
 	# A newer version may use more of these files, so it reads them once more
 	if _wiiu == "" or _taken.get("wiiu", "") == _stamp(_wiiu, true) and WiiUFiles.root() != "":
@@ -105,7 +116,7 @@ func _finish() -> void:
 	if f:
 		f.store_string(JSON.stringify(_taken))
 		f.close()
-	_say(1.0, "Ready to play")
+	_say(1.0, "Ready to play" + (" · Newer DS installed" if CampaignPack.staged() else ""))
 	get_tree().quit()
 
 

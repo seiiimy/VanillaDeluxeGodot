@@ -121,8 +121,14 @@ static func _offset(d: PackedByteArray) -> float:
 
 
 ## The picture through a lens whose middle is shifted: the horizon moves, upright things stay upright.
-func _aim(size: Vector2) -> void:
+func _aim(size: Vector2, away := 0.0) -> void:
 	var high := 2.0 * NEAR * tan(deg_to_rad(place.get("lens", 20.0)) * 0.5)
+	# Even a centered camera can see past the tower on ultrawide screens. Crop only
+	# the distant scene to the wall's width, keeping the level camera unchanged.
+	if away > 0.0 and place.has("wall"):
+		var wall: Array = place.wall
+		high = minf(high, (wall[1] - wall[0]) * NEAR * size.y / ((away - wall[2]) * size.x))
+	if _camera.projection == Camera3D.PROJECTION_FRUSTUM and is_equal_approx(_camera.size, high): return
 	_camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	_camera.set_frustum(high, Vector2(0.0, _shift * high * 0.5), NEAR, 60000.0)
 
@@ -237,6 +243,7 @@ func look(camera: Vector3, home: Vector2, time: float, zone := Rect2()) -> void:
 	if _port.size != size: _port.size = size
 	var eye: Vector3 = place.get("eye", TITLE.eye)
 	var away := camera.z * tan(deg_to_rad(HdCamera.VIEW_ANGLE * 0.5)) / tan(deg_to_rad(place.get("lens", 20.0)) * 0.5)      # as near as its lens needs for the same height
+	if place.has("wall"): _aim(Vector2(size), away)
 	var on := _along(camera, home, zone, away, float(size.x) / size.y)
 	_camera.position = eye + Vector3(on.x, on.y, away)
 	var stands := FAR if under < 0.0 else FAR * 0.9

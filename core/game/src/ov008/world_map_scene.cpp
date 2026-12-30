@@ -49,6 +49,10 @@
 #include "ov008/roaming_model.h"
 #include "ov008/load_files_and_mat_texture_params.h"
 #include "registers.h"
+#include "newer.h"  // PORT: extended Newer DS map palette
+#include "newer_audio.h"
+#include "newer_map_routes.h"
+extern "C" void newer_map_banks(void);
 #include "fixed_point_graphics_setup.h"
 #include "background_pointer_getters.h"
 #include "geometry_clear_fog_and_matrix_stack.h"
@@ -1200,6 +1204,7 @@ void WorldMapScene::DrawEntries() {
                     worldAddend = 0xff;
                     break;
             }
+            if (newer::layout119()) worldAddend = 0xf7 + worldIndex;  // PORT: 8bpp world palettes
         }
         AddOamEntriesForLayoutEntry(&(mEntries + 0x25)[worldIndex], NULL, 1, &scale, 0,
                                     drawOffset - gSubBgScrollHorizontal, drawOffset, worldAddend, 0x10);
@@ -1207,7 +1212,7 @@ void WorldMapScene::DrawEntries() {
     for (s32 flagIndex = 0; flagIndex < 9; flagIndex++) {
         u8 flagAddend;
         if ((gSaveCache.mProgressFlags & gProgressFlagMasks[flagIndex]) != 0) {
-            flagAddend = 0xff;
+            flagAddend = newer::layout119() ? 0xf7 : 0xff;  // PORT: 8bpp flag palette
         } else {
             flagAddend = 0;
         }
@@ -1388,16 +1393,9 @@ BOOL WorldMapScene::AdvanceButtonCombo() {
     return gButtonCombo.AdvanceMatch();
 }
 
-s32 WorldMapScene::TryInitOnCreate() {
-    u32 creationValue = mCreationParam;
-    u32 worldIndex = creationValue & 0xf;
+void RefreshWorldConnections(void) {
     u32 pairBits = 0;
-    s32 i;
-    gWorldMapCreationValue = worldIndex | 0x4000;
-    gSaveCache.mWorldIndex = worldIndex;
-    gSaveCache.mWorldFlags.mWords[worldIndex] |= WORLD_FLAG_MAP_ENTERED;
-    gTargetWorldIndex = worldIndex;
-    for (i = 0; i < 9; i++) {
+    for (s32 i = 0; i < 9; i++) {
         if ((u16) (gSaveCache.mWorldFlags.mWords[gWorldPairs[i].mFirstWorldIndex] & WORLD_FLAG_MAP_ENTERED) != 0 &&
             (u16) (gSaveCache.mWorldFlags.mWords[gWorldPairs[i].mSecondWorldIndex] & WORLD_FLAG_MAP_ENTERED) != 0) {
             if (IsAnyFlaggedEntryHighBitSet(gWorldPairs[i].mFirstWorldIndex) != 0) {
@@ -1406,6 +1404,21 @@ s32 WorldMapScene::TryInitOnCreate() {
         }
     }
     gSaveCache.mProgressFlags |= pairBits;
+}
+
+s32 WorldMapScene::TryInitOnCreate() {
+    if (newer::layout119()) {
+        newer::reset_dragon_coins();  // PORT: area changes retain the collection
+        newer::leave_sound_room();
+    }
+    u32 creationValue = mCreationParam;
+    u32 worldIndex = creationValue & 0xf;
+    s32 i;
+    gWorldMapCreationValue = worldIndex | 0x4000;
+    gSaveCache.mWorldIndex = worldIndex;
+    gSaveCache.mWorldFlags.mWords[worldIndex] |= WORLD_FLAG_MAP_ENTERED;
+    gTargetWorldIndex = worldIndex;
+    RefreshWorldConnections();
     ShutDownConnection();
     gCurrentSlot = 0;
     gCourseSetupFlags = gCourseSetupFlags & 0x7fffffff;
@@ -1420,6 +1433,11 @@ s32 WorldMapScene::TryInitOnCreate() {
     gCurrentNodeCount = gWorldMapTables[worldIndex].mNodeCount;
     gCurrentPathCount = gWorldMapTables[worldIndex].mPathCount;
     gCurrentFlags = gWorldMapTables[worldIndex].mFlags;
+    if ((worldIndex == 5 || worldIndex == 7) && newer::layout119()) {
+        // A rollback across W6 -> W8 can restore pointers into either map.
+        static newer::map119::ActiveRoutes routes[2];
+        routes[worldIndex == 7].select(worldIndex, gCurrentNodes, gCurrentNodeCount, gCurrentScriptPairs);
+    }
     gWorldMapFlags = 0;
     gIsMapHandlersEnabled = 0;
     gIsWorldTouchEnabled = 0;
@@ -1535,13 +1553,14 @@ s32 WorldMapScene::TryInitOnCreate() {
     GX_ResetBankForSubBGExtPltt();
     GX_ResetBankForSubOBJExtPltt();
     GX_SetBankForTex(6);
-    GX_SetBankForBG(8);
+    GX_SetBankForBG(newer::layout119() ? 0 : 8);
     GX_SetBankForTexPltt(0x10);
     GX_SetBankForOBJ(1);
     GX_SetBankForBGExtPltt(0x40);
     GX_SetBankForOBJExtPltt(0x20);
     GX_SetBankForSubBG(0x80);
-    GX_SetBankForSubOBJ(0x100);
+    if (newer::layout119()) newer_map_banks();
+    else GX_SetBankForSubOBJ(0x100);
     gFrameHook = NULL;
     GX_SetGraphicsMode(1, 5, 1);
     reg_GX_POWCNT = reg_GX_POWCNT | 0x8000;
@@ -1572,19 +1591,22 @@ s32 WorldMapScene::TryInitOnCreate() {
     reg_G2S_DB_BG1CNT = (reg_G2S_DB_BG1CNT & 0x43) | 0x4c10;
     reg_G2S_DB_BG2CNT = (reg_G2S_DB_BG2CNT & 0x43) | 0x4a10;
     reg_G2S_DB_BG3CNT = (reg_G2S_DB_BG3CNT & 0x43) | 0x910;
-    LoadCompressedFileInto(FILE_UISTUDIO_D_2D_UI_O_1P_COURSE_SELECT_B_D_NCG_BIN, G2S_GetBG0CharPtr());
+    // PORT: Newer stores a matched set of tiles, colors and backgrounds.
+    const bool extended = newer::layout119();
+    unsigned theme = gSaveCache.mUnk_38;
+    if (theme >= 5) theme = 0;
+    LoadCompressedFileInto(extended ? 3102 - 131 + theme : FILE_UISTUDIO_D_2D_UI_O_1P_COURSE_SELECT_B_D_NCG_BIN, G2S_GetBG0CharPtr());
     s32 currentWorldIndex = gSaveCache.mWorldIndex;
     u32 mapFileId = GetSubBg0MapMaskFileId(currentWorldIndex);
     LoadCompressedFileInto(mapFileId, G2S_GetBG0ScrPtr());
     mapFileId = GetSubBg1MapFileId(currentWorldIndex);
     LoadCompressedFileInto(mapFileId, G2S_GetBG1ScrPtr());
     LoadCompressedFileInto(FILE_UISTUDIO_D_2D_UI_O_COURSE_SELECT_WAKU_D_NSC_BIN, G2S_GetBG2ScrPtr());
-    s32 fileIdIndex = gSaveCache.mUnk_38;
-    LoadCompressedFileInto(gSubBg3ScreenFileIds[fileIdIndex], G2S_GetBG3ScrPtr());
+    LoadCompressedFileInto(extended ? 3132 - 131 + theme : gSubBg3ScreenFileIds[theme], G2S_GetBG3ScrPtr());
     MI_CpuFill8(SUB_BG0_SCR_U8() + 0x800, 0, 0x800);
     MI_CpuFill8(SUB_BG1_SCR_U8() + 0x800, 0, 0x800);
     MI_CpuFill8(SUB_BG2_SCR_U8() + 0x800, 0, 0x800);
-    LoadCompressedFileInto(FILE_UISTUDIO_D_2D_UI_O_1P_COURSE_SELECT_B_D_NCL_BIN, SUB_BG_PLTT_PTR);
+    LoadCompressedFileInto(extended ? 3112 - 131 + theme : FILE_UISTUDIO_D_2D_UI_O_1P_COURSE_SELECT_B_D_NCL_BIN, SUB_BG_PLTT_PTR);
     reg_GXS_DB_DISPCNT = (reg_GXS_DB_DISPCNT & ~0x1f00) | 0x1f00;
     reg_G2S_DB_BG0CNT = reg_G2S_DB_BG0CNT & ~3;
     reg_G2S_DB_BG1CNT = (reg_G2S_DB_BG1CNT & ~3) | 1;
@@ -1620,7 +1642,12 @@ s32 WorldMapScene::TryInitOnCreate() {
     gObjVramLoadOffset = 0x80;
     LoadFileTableToObjVramOnce(0);
     LoadFileTableToObjVramOnce(1);
-    LoadMainObjPalette(0x780, 0, 0);
+    if (extended) {
+        // ChoicePanel still uses 4bpp sprites. Load its standard palette alongside the 8bpp map icons.
+        LoadMainObjPalette(0x75c, 0, 1);
+        LoadMainObjExtendedPalette(3122 - 131 + theme, 0, 1);
+        reg_GX_DISPCNT |= 0x80000000;
+    } else LoadMainObjPalette(0x780, 0, 0);
     u8 *vramPtr = (u8 *) HW_OBJ_VRAM;
     u8 fillByte = 0xff;
     for (s32 byteIndex = 0; byteIndex < 0x80; byteIndex++) {
@@ -2193,6 +2220,7 @@ void WorldMapScene::AdvanceSaveChoiceState() {
 }
 
 s32 ComputeNextWorldIndex(s32 worldIndex) {
+    if (newer::layout119()) return newer::map119::after_castle(worldIndex);
     s32 nextWorldIndex;
     s32 powerIndex = GetSlotPower(0);
     switch (worldIndex) {

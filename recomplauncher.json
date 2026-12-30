@@ -12,6 +12,14 @@
       "check": { "ids": ["A2DE", "A2DC"] }
     },
     {
+      "id": "campaign",
+      "label": "Newer DS Beta (optional)",
+      "help": "Choose the Newer DS Windows .7z or your patched .nds. Leave this blank to play the base game. The expansion needs the US version and keeps its own saves.",
+      "role": "other",
+      "optional": true,
+      "formats": [{ "type": "folder" }, { "type": "file", "extensions": ["7z", "nds", "srl", "zip", "xdelta", "xdelta3", "vcdiff"] }]
+    },
+    {
       "id": "wiiu",
       "label": "Your New Super Mario Bros. U for Wii U (extracted folder or .zip)",
       "help": "Not needed. Hybrid uses its actor models and interactive blocks with DS scenery; the Wii U style is made from it, and Deluxe graphics use its character models. It has to be an extracted dump, with the folders code, content and meta.",
@@ -22,7 +30,7 @@
   ],
   "prepare": {
     "program": ["Vanilla Deluxe.exe"],
-    "args": ["--headless", "--prepare", "--game={input:game}", "--wiiu={input:wiiu}"],
+    "args": ["--headless", "--prepare", "--game={input:game}", "--wiiu={input:wiiu}", "--campaign={input:campaign}"],
     "label": "Getting your game ready",
     "done": ["{data}/VanillaDeluxe/rom/nsmb.nds", "{data}/VanillaDeluxe/nsmb_ds_cache.bin"],
     "keeps_copy": true
@@ -61,13 +69,13 @@
   ],
   "settings": [
     {
-      "id": "style", "label": "Style", "group": "Picture", "in": "menu",
-      "help": "Original is the DS game as it was, on both screens or on one wide one. New UI has the DS picture with new menus. Hybrid keeps this scenery but uses imported Wii U actor models and interactive block faces. Wii U needs your Wii U files. Deluxe is in 3D. F8 changes it in the game.",
+      "id": "style", "label": "Graphics", "group": "Picture", "in": "menu",
+      "help": "F8 changes graphics and menus while you play. Hybrid uses DS scenery with models and blocks from your Wii U files. Deluxe uses 3D graphics. Your levels, power-ups and saves stay the same.",
       "choices": [
         { "label": "Ask in the game", "set": { "look_wanted": "-1" } },
-        { "label": "Original (both DS screens)", "set": { "look_wanted": "0" } },
-        { "label": "Original Widescreen", "set": { "look_wanted": "4" } },
-        { "label": "Original + New UI", "set": { "look_wanted": "1" } },
+        { "label": "DS", "set": { "look_wanted": "0" } },
+        { "label": "DS Widescreen", "set": { "look_wanted": "4" } },
+        { "label": "DS + New UI", "set": { "look_wanted": "1" } },
         { "label": "Hybrid", "set": { "look_wanted": "5" } },
         { "label": "Wii U", "set": { "look_wanted": "2" } },
         { "label": "Deluxe", "set": { "look_wanted": "3" } }

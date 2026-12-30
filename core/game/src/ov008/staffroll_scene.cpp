@@ -1,6 +1,10 @@
 #include "ov008/fixed_orthographic_camera.h"
 #include "main/save_blocks.h"
 #include "ov008/staffroll_scene.h"
+#include "newer.h"
+#include "coop.h"
+#include "platform.h"
+#include "story_checkpoint.h"
 #include "ov008/line_glyphs.h"
 #include "ov008/staffroll_files_and_textures.h"
 #include "ov008/staffroll_queued_uploads.h"
@@ -44,6 +48,7 @@ Process *CreateStaffrollScene(void) {
 }
 
 s32 StaffrollScene::TryInitOnCreate() {
+    newer::credits_frame = 0;
     gZoom[0] = 0x1000;
     reg_GX_POWCNT = (reg_GX_POWCNT & 0xfffffdf1) | 0x20e;
     GX_ResetBankForBG();
@@ -91,13 +96,16 @@ s32 StaffrollScene::TryInitOnCreate() {
     LoadStaffrollAndEndFiles();
     LoadScreenGraphics();
     InitStateAndLoadObjFiles();
-    CreateWithStartValues(PROCESS_KIND_STAFFROLL_AND_END, 0, NULL, NULL, NULL, NULL);
+    const bool playedEnding = newer::finish_roll();
+    if (!playedEnding) CreateWithStartValues(PROCESS_KIND_STAFFROLL_AND_END, 0, NULL, NULL, NULL, NULL);
     ResetHeapAndLoadSeqAndGroupLists(gStaffrollSceneSeqList, gStaffrollSceneGroupList);
     gWrapMask = -1;
     gViewLeft[0] = 0;
     gViewTop[0] = 0;
     CopyGameCountersToCache();
     RefreshEntryTotalsAndFlags();
+    if (playedEnding) StartChoicePanelAndSetProgressFlag();
+    else Story::checkpoint(gSaveCache);
     return 1;
 }
 
@@ -120,6 +128,9 @@ s32 StaffrollScene::DrawObject() {
 s32 StaffrollScene::AdvanceOnExecute() {
     AdvanceSubScreenState();
     AdvanceFadeAndSelectionState();
+    // Leave the original end-of-game save and confirmation prompts visible.
+    if (newer::layout119())
+        newer::credits_frame = gChoicePanelState ? -1 : newer::credits_frame + 1;
     return 1;
 }
 

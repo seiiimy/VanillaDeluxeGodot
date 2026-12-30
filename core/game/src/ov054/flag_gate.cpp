@@ -1,4 +1,5 @@
 #include "coop.h"  // PORT: coop
+#include "newer.h"
 #include "ov054/flag_gate.h"
 #include "main/smoothed_value.h"
 #include "ov010/slot_player.h"
@@ -659,6 +660,14 @@ s32 FlagGate::TryInitOnCreate() {
         mEntryZoneId = mParameter >> 16;
         mPowerCondition = (mParameter >> 12) & 0xf;
         mContactCondition = (mParameter >> 8) & 0xf;
+        // The stock last-castle fallback simulates an uninitialized rectangle.
+        // It must not turn an absent 1.19 zone into a match everywhere. In
+        // 2-2 that would immediately undo the lower-room switch on return.
+        if (newer::layout119() && (mOutputFlagIndex >= 64 ||
+            (mPositionZoneId != 0xff && !FindZoneRectById(mPositionZoneId, NULL)))) {
+            SetCurrentFunc(&gFlagGateDefaultFuncEntry);
+            return TRUE;
+        }
         mFlagMask |= (u64) 1 << mOutputFlagIndex;
         SetCurrentFunc(&gWriteOnPlayerConditionsFuncEntry);
     } else if (kindNumber == 0x8e) {

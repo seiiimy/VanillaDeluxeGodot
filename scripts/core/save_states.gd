@@ -1,5 +1,5 @@
 class_name SaveStates
-## Save states: the whole running game in a file, eight places for the original game and eight for the Deluxe mode.
+## Save states: the whole running game in a file, eight places per campaign.
 ##
 ##     SaveStates.save(bytes, "vanilla", 3, {"place": "World 1-3"}, picture)      "" or the key of a text that says what went wrong
 ##     SaveStates.look("vanilla", 3)       what is in a place, {} = nothing
@@ -19,7 +19,7 @@ const WHY := {1: "state.busy", 2: "state.not_here", 3: "state.not_kept", 4: "sta
 static var folder := "user://core/states"
 
 
-static func path(mode: String, n: int) -> String: return "%s/%s_%d.state" % [folder, "deluxe" if mode == "deluxe" else "vanilla", n]
+static func path(mode: String, n: int) -> String: return "%s/%s_%d.state" % [folder, mode if mode in ["deluxe", "newer_ds"] else "vanilla", n]
 
 
 static func version() -> String: return str(ProjectSettings.get_setting("application/config/version", ""))

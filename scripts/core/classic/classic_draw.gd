@@ -578,7 +578,7 @@ func _compose(t: float, k: float, origin: float, snap: Vector2, level: bool, has
 	rd.buffer_update(_view, 0, u.size(), u)
 	var shader_name := "compose_hybrid" if hybrid else "compose"
 	if hybrid and not _shader.has(shader_name):
-		_shader[shader_name] = rd.shader_create_from_spirv((preload("shaders/compose_hybrid.glsl") as RDShaderFile).get_spirv())
+		_shader[shader_name] = rd.shader_create_from_spirv((load(DIR + shader_name + ".glsl") as RDShaderFile).get_spirv())
 		_pipe[shader_name] = rd.compute_pipeline_create(_shader[shader_name])
 	if not _sets.has("compose"):
 		var drawn := []; var source := []; var spr := []

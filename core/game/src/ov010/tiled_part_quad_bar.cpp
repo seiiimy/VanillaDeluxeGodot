@@ -1,5 +1,5 @@
-#include "coop.h"  // PORT: coop
 #include "ov010/tiled_part_quad_bar.h"
+#include "coop.h"
 #include "main/sound_requests.h"
 #include "ov000/collider.h"
 #include "ov000/tile_contact.h"
@@ -73,7 +73,7 @@ BOOL TiledPartQuadBar::AdvanceRotateAndAccelerate(s32 handlerArg) {
             mVelocity.x = -0x7000;
             mAcceleration.x = 0x100;
         }
-        if (mSlotIndex < coop_slots()) {  // PORT: coop, was <= 1
+        if (mSlotIndex < (u32) coop_slots()) {
             AddScore(mSlotIndex, 100);
         }
         Vector transientPos(mInitialPos);
@@ -253,7 +253,7 @@ s32 TiledPartQuadBar::TryInitOnCreate() {
     mSetIndex = recordBits.mFields.mSetIndex;
     mKind = recordBits.mFields.mKind;
     mDirection = recordBits.mFields.mDirection;
-    mSlotIndex = recordBits.mFields.mSlotIndex;
+    mSlotIndex = TileRunOwner(recordBits.mFields);
     mInitialPos.x = mPos.x;
     mInitialPos.y = mPos.y;
     mInitialPos.z = mPos.z;

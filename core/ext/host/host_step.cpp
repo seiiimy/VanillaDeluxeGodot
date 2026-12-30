@@ -100,6 +100,7 @@ static void publish(LinkFrame *f, const LinkCommand *c) {
     const char *state = hw_state_json();
     strncpy(f->state, state ? state : "{}", sizeof f->state - 1);
     uint32_t size = 0;
+    f->adventure_writes = 0;
     const uint8_t *save = hw_save_get(&size);
     if (save && size == LINK_SAVE && !group_running() && f->save_writes != (uint32_t) hw_save_writes + 1) {
         memcpy(f->save, save, LINK_SAVE);

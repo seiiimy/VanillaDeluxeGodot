@@ -1,4 +1,5 @@
 #include "ov009/title_koopajr.h"
+#include "newer.h"
 #include "main/sound_requests.h"
 #include "ov009/common.h"
 #include "autoload_3/scratch_matrix.h"
@@ -60,7 +61,10 @@ void ResetTitleKoopajr(TitleKoopajr *koopajr) {
 
 BOOL TitleKoopajr::TryCreateModelsOrLocateTexture() {
     NNSG3dResFileHeader *modelFile = FindSlotFileData(FILE_ENEMY_KOOPAJR_DEMO_NSBMD);
-    NNSG3dResFileHeader *animationFile = FindSlotFileData(FILE_ENEMY_KOOPAJR_TTL_NSBCA);
+    // The mounted opening uses the carrying animation (index 10). The
+    // three animations in the ordinary title file cannot supply it.
+    NNSG3dResFileHeader *animationFile = FindSlotFileData(
+        mCreationParam == 1 && newer::layout119() ? FILE_ENEMY_KOOPAJR_DEMO_NSBCA : FILE_ENEMY_KOOPAJR_TTL_NSBCA);
     return mKoopajrDemoNsbmdAndKoopajrTtlNsbca.TryInitModelAndAnm(modelFile, animationFile, 0, 0, 0) != 0;
 }
 

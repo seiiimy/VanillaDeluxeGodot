@@ -11,7 +11,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-#ifdef _WIN32
+#if defined(__aarch64__) && !defined(VD_PORTABLE_SIMD)
+#define VD_PORTABLE_SIMD
+#endif
+#if defined(VD_SINGLE_THREAD)
+// A serial, single-owner renderer needs no platform threading API.
+#elif defined(_WIN32)
 #ifndef WIN32_LEAN_AND_MEAN
 #define WIN32_LEAN_AND_MEAN
 #endif
@@ -136,7 +141,9 @@ struct Regs {  // rendering registers, copied at vertical blank
 };
 
 // ---------------------------------------------------------------- lock
-#ifdef _WIN32
+#if defined(VD_SINGLE_THREAD)
+struct Locked { ~Locked() {} };
+#elif defined(_WIN32)
 SRWLOCK g_lock = SRWLOCK_INIT;
 struct Locked {
     Locked() { AcquireSRWLockExclusive(&g_lock); }

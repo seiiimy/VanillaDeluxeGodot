@@ -1,6 +1,9 @@
 // The session: who plays, whose view is shown, and the buttons of every player for the current step. See coop.h.
 #include "coop.h"
 #include "deluxe.h"
+#include "newer.h"
+#include "newer_restart.h"
+#include "newer_events.h"
 #include "group.h"
 #include "platform.h"
 #include "types.h"
@@ -21,6 +24,7 @@
 #include "main/slot_input.h"
 #include "main/wireless_connection_stages.h"
 #include "ov000/camera_process.h"
+#include "ov000/tile_contact_find.h"
 #include "ov000/course_scene.h"
 #include "ov000/world_object.h"
 #include "ov010/slot_zoom.h"
@@ -112,20 +116,21 @@ void coop_step(const CoopPad *pads) {
 }
 
 // ---------------------------------------------------------------- comparing the cores of a session
-static u64 sHash;
-static void mix(u32 v) {
-    sHash = (sHash ^ v) * 0x9e3779b97f4a7c15ull;
-    sHash ^= sHash >> 29;
-}
-static void mix_words(const void *data, u32 bytes) {
-    for (u32 i = 0; i < bytes / 4; i++) mix(((const u32 *) data)[i]);
-}
-
+// Keep diagnostic scratch space out of rollback memory. Asking for a hash
+// between two frames must not change the state of the next frame.
 int coop_hash_beat;
-// The parts of coop_hash: general, random numbers, first player, second player, views, objects, tiles.
+// Six wire-compatible parts: general, random numbers, odd players, even players, views, objects.
 u64 coop_hash_part(int part) {
-    sHash = 0x6a09e667f3bcc909ull + part;
+    u64 hash = 0x6a09e667f3bcc909ull + part;
+    auto mix = [&](u32 v) {
+        hash = (hash ^ v) * 0x9e3779b97f4a7c15ull;
+        hash ^= hash >> 29;
+    };
+    auto mix_words = [&](const void *data, u32 bytes) {
+        for (u32 i = 0; i < bytes / 4; i++) mix(((const u32 *) data)[i]);
+    };
     bool level = gCurrentKind == 3;
+    const int slots = level ? coop_slots() : 0;
     switch (part) {
         case 0:
             mix(gElapsedFrames);
@@ -135,9 +140,21 @@ u64 coop_hash_part(int part) {
             mix(gCourseFrames);
             mix(gTimeRemaining);
             mix(gCourseEndFlags);
+            if (newer::enabled()) {
+                const unsigned roll = newer::roll_hash();
+                if (roll) mix(roll);
+                const unsigned chase = newer::chase_hash();
+                if (chase) mix(chase);
+                const unsigned cart = newer::cart_hash();
+                if (cart) mix(cart);
+                const unsigned sky = newer::sky_hash();
+                if (sky) mix(sky);
+                const unsigned checkpoint = newer::midpoint_hash();
+                if (checkpoint) mix(checkpoint);
+            }
             mix(gCourseGateFlags);
             mix(gExecuteBlockedMask);
-            for (u32 i = 0; i < 2; i++) {
+            for (s32 i = 0; i < slots; i++) {
                 mix(GetSlotLivesRemaining(i));
                 mix(GetCoinCount(i));
                 mix(GetScore(i));
@@ -151,50 +168,64 @@ u64 coop_hash_part(int part) {
             break;
         case 2:
         case 3: {
-            for (s32 slot = part - 2; slot < (level ? COOP_MAX_PLAYERS : 0); slot += 2) {  // 0 and 2, 1 and 3
-            SlotPlayer *p = GetObjectBySlot(slot);
-            if (p == NULL) break;
-            mix(p->mPos.x), mix(p->mPos.y), mix(p->mPos.z);  // not the whole object: it begins with an address
-            mix(p->mVelocity.x), mix(p->mVelocity.y), mix(p->mVelocity.z);
-            mix(p->mPower);
-            mix(p->mCurrentFuncStep);
-            mix(p->mActionFuncStep);
-            mix(p->mAnimationIndex);
-            mix(p->mMotionFlags);
-            mix(coop_campaign() ? p->mActionFlags : p->mActionFlags & ~PLAYER_FLAG_SOUND_REQUESTED);  // Mario vs. Luigi: each hears his own star
-            mix(p->mStatusFlags);
-            mix(p->mExtraFlags);
-            mix(p->mContactFlags);
-            mix(p->mInvulnerableTimer);
+            // Keep the two existing player buckets. An empty seat must
+            // not hide the later player in the same bucket during re-entry.
+            for (s32 slot = part - 2; slot < slots; slot += 2) {
+                SlotPlayer *p = GetObjectBySlot(slot);
+                if (slots > 2) mix(p ? slot + 1 : 0);
+                if (!p) continue;
+                if (coop_campaign()) {
+                    mix(p->mActionsBlocked);
+                    mix(p->mContainingRectId);
+                }
+                mix(p->mPos.x), mix(p->mPos.y), mix(p->mPos.z);  // not the whole object: it begins with an address
+                mix(p->mVelocity.x), mix(p->mVelocity.y), mix(p->mVelocity.z);
+                mix(p->mPower);
+                mix(p->mCurrentFuncStep);
+                mix(p->mActionFuncStep);
+                mix(p->mAnimationIndex);
+                mix(p->mMotionFlags);
+                mix(coop_campaign() ? p->mActionFlags : p->mActionFlags & ~PLAYER_FLAG_SOUND_REQUESTED);  // Mario vs. Luigi: each hears his own star
+                mix(p->mStatusFlags);
+                mix(p->mExtraFlags);
+                mix(p->mContactFlags);
+                mix(p->mInvulnerableTimer);
             }
             break;
         }
         case 4:
-            for (u32 i = 0; i < 2 && level; i++) mix(gViewLeft[i]), mix(gViewTop[i]), mix(gZoom[i]);
+            for (s32 i = 0; i < slots; ++i) {
+                mix(gViewLeft[i]); mix(gViewTop[i]); mix(gZoom[i]);
+                if (coop_campaign()) {
+                    mix(gViewWidth[i]); mix(gViewHeight[i]);
+                }
+            }
             break;
         case 5: {
-            static StateObject o[1000];
-            s32 n = level ? state_objects(o, 1000) : 0, kept = 0;
-            for (s32 i = 0; i < n; i++) {
-                // Only things of the level itself. Panels, cameras and banners belong to the view.
-                if (o[i].category < 2) continue;
-                if (o[i].kind >= PROCESS_KIND_QUAD_GRID_HAZE && o[i].kind <= PROCESS_KIND_QUAD_GRID_TCLOUD_B) continue;  // snow, haze, clouds: they lie around the view
+            // Match state_objects' list order and limit without a 48 KB scratch buffer.
+            s32 seen = 0, kept = 0;
+            for (ObjectLink *link = level ? gExecuteList.mUnk_00 : NULL;
+                 link != NULL && seen < 1000; link = link->mNextLink, ++seen) {
+                if (link->mOwner->mCategory < 2) continue;
+                const WorldObject *o = (const WorldObject *) link->mOwner;
+                if (o->mKindNumber >= PROCESS_KIND_QUAD_GRID_HAZE && o->mKindNumber <= PROCESS_KIND_QUAD_GRID_TCLOUD_B) continue;
                 kept++;
-                mix(o[i].kind);
+                mix(o->mKindNumber);
                 // It shows the own character at the start, and "win" or "lose" in another place at the end.
-                if (o[i].kind == PROCESS_KIND_ROUND_BANNER) continue;
-                mix(o[i].param);
-                mix(o[i].lifecycle);
-                mix(o[i].x);
-                mix(o[i].y);
-                mix(o[i].vx);
-                mix(o[i].vy);
+                if (o->mKindNumber == PROCESS_KIND_ROUND_BANNER) continue;
+                mix(o->mCreationParam);
+                if (o->mKindNumber == 22 && newer::enabled()) mix(newer::spawner_phase(o));
+                mix(o->mLifecycleState);
+                mix(o->mPos.x);
+                mix(o->mPos.y);
+                mix(o->mVelocity.x);
+                mix(o->mVelocity.y);
             }
             mix(kept);
             break;
         }
     }
-    return sHash;
+    return hash;
 }
 
 u64 coop_hash(void) {

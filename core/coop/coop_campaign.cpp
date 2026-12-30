@@ -2,6 +2,8 @@
 // The original already has two places for players in every part of the level code, used for Mario vs. Luigi. What is
 // missing is here. See docs/COOP.md.
 #include "coop.h"
+#include "newer.h"
+#include "newer_camera.h"
 #include "visit.h"
 #include "platform.h"
 #include "types.h"
@@ -51,6 +53,7 @@ static struct {
     s32 x, y;
     s32 valid;
     u32 frames;  // steps in this part of the level: fewer than before means a new part
+    newer::VerticalFocus vertical;
 } sCamera;
 static struct { s32 goal, speed, beside, rate, jumped, soft; } sGlide;  // the picture on its way to another middle, see glide
 static s32 sHeld[COOP_MAX_PLAYERS], sHeldAt[COOP_MAX_PLAYERS];  // the edge of the picture has held him for so many steps, the last time in this one
@@ -411,8 +414,21 @@ void coop_go_back(int by) {
 }
 
 void coop_view_center(int slot) {
+    if (slot == 0 && coop_campaign()) coop_trip_step();
+    // Seats use one rail target. A returning player or a change in the
+    // number of occupied seats should not jerk the view away from the track.
+    if (newer::enabled() && newer::cart_view(gSlotViewCenterPos[slot].x, gSlotViewCenterPos[slot].y,
+                                           gViewWidth[0], gViewHeight[0])) {
+        if (slot == 0) {
+            sCamera.valid = TRUE;
+            sCamera.frames = gCourseFrames;
+            sCamera.vertical = {};
+            sCamera.x = gSlotViewCenterPos[0].x;
+            sCamera.y = gSlotViewCenterPos[0].y;
+        }
+        return;
+    }
     if (!coop_campaign()) return;
-    if (slot == 0) coop_trip_step();
     if (coop_rules.camera != COOP_CAMERA_SHARED) {
         coop_watch(slot);
         return;
@@ -436,12 +452,22 @@ void coop_view_center(int slot) {
         }
         for (s32 i = 0; i < coop_players && n == 0; i++)  // the picture belongs to the host. While he is away it goes with a friend
             if (plays(GetObjectBySlot(i)) && !visit_rival(i)) in[n++] = GetObjectBySlot(i);
+        if (!sCamera.valid || (u32) gCourseFrames < sCamera.frames || n < 2 || (gCourseEndFlags & COURSE_END_SLOT_BITS))
+            sCamera.vertical = {};
         if (n == 0) {
             if (!sCamera.valid) return;  // the level starts
         } else {
             sZoom.several = n > 1 || (sZoom.several && gZoom[0] > 0x1000);  // also when one drops out, until the picture is near again
             const s32 winner = (gCourseEndFlags & COURSE_END_SLOT_BITS) != 0 ? gSharedSlotIndex : -1;  // took the flag: the picture goes on with him
             if (winner >= 0 && winner < coop_players && n > 1 && plays(GetObjectBySlot(winner))) in[0] = GetObjectBySlot(winner), n = 1;
+            // The view scrolls as seat zero. A dash-panel rider in another
+            // seat can exceed the 4px bound step while seat zero is returning.
+            if (newer::layout119()) {
+                for (s32 i = 0; i < n; ++i) {
+                    const s32 vx = in[i]->mVelocity.x;
+                    if (vx > 4 * PIXEL && vx > gSlotViewVelocity[0].x) gSlotViewVelocity[0].x = vx;
+                }
+            }
             Vector goal = gSlotViewCenterPos[in[0]->mOwnerSlot];
             if (in[0]->mOwnerSlot != 0) goal = in[0]->mPos;
             if (n > 1) {
@@ -460,6 +486,17 @@ void coop_view_center(int slot) {
                     goal.x = left ? a->mPos.x + half : b->mPos.x - half;
                 }
                 goal.y = low->mPos.y / 2 + high->mPos.y / 2;
+                const s32 spread = high->mPos.y - low->mPos.y;
+                if (spread > gViewHeight[0] && newer::enabled() && winner < 0) {
+                    newer::CameraRider riders[COOP_MAX_PLAYERS];
+                    for (s32 i = 0; i < n; ++i) {
+                        const SlotPlayer *p = in[i];
+                        riders[i] = {p->mOwnerSlot, p->mPos.x, p->mPos.y,
+                                     p->mCurrentFunc == &SlotPlayer::AdvanceShootFlight ||
+                                     p->mActionFunc == &SlotPlayer::AdvanceShootFlightAction};
+                    }
+                    goal.y = sCamera.vertical.target(riders, n, goal.x, goal.y, gViewWidth[0], gViewHeight[0], spread);
+                } else sCamera.vertical = {};
                 zoom_for(b->mPos.x - a->mPos.x, high->mPos.y - low->mPos.y, in[0]);
             } else {
                 zoom_for(0, 0, in[0]);
@@ -480,6 +517,15 @@ void coop_view_center(int slot) {
     }
     gSlotViewCenterPos[slot].x = sCamera.x;
     gSlotViewCenterPos[slot].y = sCamera.y;
+}
+
+// A vertical launch suspends the room's lower camera limit. The shared
+// view scrolls as seat zero even when a different rider is in flight.
+int coop_alternate_follow(int slot) {
+    if (gIsAlternateFollowActive[slot]) return 1;
+    if (slot || !coop_campaign() || coop_rules.camera != COOP_CAMERA_SHARED || !newer::enabled()) return 0;
+    int focus = sCamera.vertical.seatPlusOne - 1;
+    return focus > 0 && focus < coop_players && gIsAlternateFollowActive[focus];
 }
 
 void coop_views_shared(void) {

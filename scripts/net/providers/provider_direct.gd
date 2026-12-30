@@ -45,6 +45,7 @@ func _open(as_name: String) -> bool:
 	if Config.upnp():
 		link.command("upnp 1")
 	state = State.WORKING
+	settings = {}
 	_begun = false
 	answered = false
 	_wish = 1
@@ -168,16 +169,22 @@ func poll() -> void:
 		if m.here:
 			now.append({"id": str(int(m.place)), "name": m.name, "ready": m.ready, "host": int(m.place) == 0,
 				"me": int(m.place) == int(room.place), "way": m.way, "seats": maxi(1, int(m.get("seats", 1))), "pick": int(m.get("pick", -1))})
+	var settings_changed := false
 	if not _host and room.get("settings", "") != "":
 		var parsed: Variant = JSON.parse_string(room.settings)
-		if parsed is Dictionary:
+		if parsed is Dictionary and parsed != settings:
+			# A changed campaign or host file can arrive without a roster
+			# change. Refresh the personal-credit picker in the same frame.
+			settings_changed = true
+			if state == State.IN_ROOM and not room.get("started", false) and me().get("ready", false):
+				link.command("ready 0")
 			settings = parsed
 	var new_state := state
 	if room.get("started", false):
 		new_state = State.PLAYING
 	elif int(room.get("place", -1)) >= 0 and (_host or now.size() > 1):
 		new_state = State.IN_ROOM
-	if now != members or new_state != state:
+	if settings_changed or now != members or new_state != state:
 		members = now
 		state = new_state
 		changed.emit()

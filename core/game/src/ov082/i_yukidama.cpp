@@ -3,6 +3,7 @@
 #include "main/sound_requests.h"
 #include "ov000/reactive_object.h"
 #include "ov000/collider.h"
+#include "newer.h"
 #include "types.h"
 #include "main/halt_screen_and_irq_wait.h"
 #include "main/file_slot_loading.h"
@@ -153,6 +154,12 @@ BOOL ResolveIYukidamaContact(Collider *ownerCollider, Collider *otherCollider) {
             return TRUE;
         }
         SlotPlayer *slotPlayer = (SlotPlayer *) otherObject;
+        // Flagged snowballs pass through a sliding shell. Giant and star
+        // attacks still destroy them, regardless of the rider's suit.
+        if ((ownerObject->mCreationParam & 1) && (slotPlayer->mMotionFlags & PLAYER_FLAG_IN_BLUE_SHELL) &&
+            slotPlayer->mPower != SLOT_PLAYER_STATE_POWER_GIANT &&
+            !IsInvincibleTimerSet(gInvincibleTimers[otherObject->mOwnerSlot]) && newer::layout119())
+            return TRUE;
         if (AreIntegersEqual(slotPlayer->mPower, SLOT_PLAYER_STATE_POWER_GIANT) != 0 ||
             IsInvincibleTimerSet(gInvincibleTimers[otherObject->mOwnerSlot]) != 0 ||
             (slotPlayer->mMotionFlags & PLAYER_FLAG_IN_BLUE_SHELL) != 0) {

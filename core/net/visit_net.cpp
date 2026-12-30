@@ -215,6 +215,7 @@ struct Mate {                                 // visitor: another one in this ga
     uint32_t have = 0;
 };
 struct Visit {
+    bool newer = false;
     int peer = -1;                            // of the host
     Link link;
     std::string names[SEATS];
@@ -1420,8 +1421,15 @@ int catch_up(int64_t now) {                   // plays the record, unseen and as
         if (start.empty()) return 0;
         if (v.follows) ahead_stop(), v.follows = false;
         if (state_is_open()) state_close();
-        if (visit_begin(start.data(), (int) start.size())) { Hold hold; end_visit("This game could not be joined."); return 0; }
+        const int joined = visit_begin(start.data(), (int) start.size());
+        if (joined) {
+            Hold hold;
+            end_visit(joined == 2 ? "Install the same campaign version as the host before joining." :
+                                   "This game could not be joined.");
+            return 0;
+        }
         Hold hold;
+        v.newer = hw_rom && hw_rom_size >= 0x200 && !memcmp(hw_rom+0x1ac,"VDN2",4);
         v.begun = true;
         v.at = v.have = hw_frame;
         v.start_step = hw_frame;
@@ -1721,6 +1729,7 @@ std::string visit_status() {
     }
     if (sRole == Role::Guest) {
         const auto &v = sVisit;
+        if (v.begun) add(",\"newer\":%s", v.newer ? "true" : "false");
         const char *state = v.ended ? "ended" : v.gone ? "again" : v.follows && v.in ? "playing" : v.follows ? "waiting" : v.too_long ? "too_long" : v.was_in ? "again" : "catching_up";
         add(",\"state\":\"%s\",\"was_in\":%s,\"seat\":%d,\"count\":%d,\"rival\":%s,\"leads\":%s,\"stands\":%s,\"ping\":%.0f,\"behind\":%d,\"again\":%d,\"deluxe\":%s,\"code\":\"%s\"", state, v.was_in ? "true" : "false", v.in ? v.seat : -1, v.count,
             v.rival ? "true" : "false", v.leads ? "true" : "false", v.stands ? "true" : "false", v.link.rtt / 1000, (int) (v.start_step ? v.have - v.at : 0), v.again, v.start_step && deluxe_on ? "true" : "false", v.code.c_str());

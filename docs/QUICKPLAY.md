@@ -9,7 +9,7 @@ public address book that file sharing programs keep together (Mainline DHT, BEP 
   you float into that game in a bubble. Without one your own game starts, the file you played last, and others can join you there.
 * **Who Can Join Me?** (options, and the menu over the game): Nobody (as it comes), Friends (with the six letters shown there) or Anyone.
   It can be changed at any time. While a game is open a small sign says so.
-* Visitors come and go while you play. Nothing stops for you, your save file is only changed by what you do, and theirs never.
+* Co-op players keep separate adventures at confirmed map saves. Guests can disable personal credit or select a file before joining. Rival visits do not earn story credit.
 * You can send a visitor home (he may come back) or block him. Blocking keeps the number of his PC (`user://online.json` on yours) and, as long as
   your program runs, the address he came from. That keeps away everybody who does nothing about it. Whoever deletes his own files gets another
   number, and with another internet address he can come again: without accounts nobody can do more than that.
@@ -19,8 +19,7 @@ public address book that file sharing programs keep together (Mainline DHT, BEP 
 ### Leaving, crashes, lost connections (every online co-op game, rooms with a code too)
 
 * Whoever leaves, crashes or loses the connection: the game goes on for the others at once. His figure floats away.
-* Also when it was the first player. The one who joined first keeps the game from then on, under the same code. What is reached from there on is
-  not saved: the file belongs to the first player, and nobody else writes into it.
+* Also when it was the first player. The one who joined first keeps the game from then on, under the same code. The original host’s personal file stays on that computer. Continuing guests keep their own confirmed adventure through the separate story channel.
 * A free place can be taken at any time: by a friend with the code, with Join on Discord, by Quick Play when Anyone may join.
 * A lost connection is made again by itself ("Connecting again..."). The place is kept for two minutes. "Play On Alone" and "Leave" are always there,
   and after ten seconds he plays on alone by himself. As soon as the line is back he is with the others again; what he did alone is gone then.

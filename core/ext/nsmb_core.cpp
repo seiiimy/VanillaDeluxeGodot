@@ -5,9 +5,11 @@
 #include "../input/fast_input.h"
 #include "../input/gc_adapter.h"
 #include "../platform/host_save.h"
+#include "../platform/story_resume.h"
 #include "discord_pipe.h"
 #include "screen_light.h"
 #include "gd.h"
+#include "campaign_archive.h"
 #include "../hw/snd_out.h"
 #include "link_client.h"
 #include "link_os.h"
@@ -138,10 +140,11 @@ void core_step(void *, const void *const *args, Var &) {
 }
 
 // ---------------------------------------------------------------- save files, for menus
+// +64 continues a shared adventure solo. Only the campaign copy uses this option.
 // Straight to the world map. file 0..2, character 0 Mario 1 Luigi, 2 to 4 = so many players together, 5 = two with a camera each (get_screen 2 and 3 are the second one's), + 16 for the Deluxe mode, + 32: an empty file begins with the opening. After load_rom.
 void core_start_file(void *, const void *const *args, Var &ret) {
     const int32_t who = (int32_t) gd::to_int(args[1]);
-    const int32_t arg[5] = {(int32_t) gd::to_int(args[0]), who & 15, gd::to_bool(args[2]), who >> 4 & 1, who >> 5 & 1};
+    const int32_t arg[5] = {(int32_t) gd::to_int(args[0]), who & 15, gd::to_bool(args[2]) ? 1 : (who & 64) ? CORE_START_STORY : 0, who >> 4 & 1, who >> 5 & 1};
     bool ok = link_command(LINK_START, arg, 5, &game.wish);
     if (ok && game.run != LINK_RUN_OFF) ok = link_run(game.run, game.show, &game.wish);
     ret = Var::boolean(ok);
@@ -161,6 +164,29 @@ void core_start_versus(void *, const void *const *args, Var &ret) {
     bool ok = link_command(LINK_MINIGAMES, arg, 3, &game.wish);
     if (ok && game.run != LINK_RUN_OFF) ok = link_run(game.run, game.show, &game.wish);
     ret = Var::boolean(ok);
+}
+
+// Importer's worker uses only its byte arrays. It never opens or stops a game.
+void core_apply_campaign_patch(void *, const void *const *args, Var &ret) {
+    const gd::View from(args[0]), patch(args[1]);
+    gd::Packed out(GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY);
+    if (from.type == GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY &&
+        patch.type == GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY &&
+        from.size > 0 && from.size <= vd_delta::Limit && patch.size > 0 && patch.size <= vd_delta::Limit) {
+        vd_delta::Input src{(const uint8_t *)from.data, (uint32_t)from.size};
+        vd_delta::Input delta{(const uint8_t *)patch.data, (uint32_t)patch.size};
+        vd_archive::Offline package;
+        if (delta.left >= 6 && !memcmp(delta.data, "7z\xbc\xaf\x27\x1c", 6) && !package.open(delta)) {
+            ret = out.var();
+            return;
+        }
+        uint32_t length = vd_delta::unpack(src, delta);
+        if (length) {
+            out.resize(length);
+            if (vd_delta::unpack(src, delta, (uint8_t *)out.data(), length) != length) out.resize(0);
+        }
+    }
+    ret = out.var();
 }
 
 // These two only look at the bytes, no game has to run.
@@ -592,6 +618,16 @@ void core_get_save(void *, const void *const *, Var &ret) {
     ret = bytes.var();
 }
 
+void core_get_adventure(void *, const void *const *, Var &ret) {
+    gd::Packed bytes(GDEXTENSION_VARIANT_TYPE_PACKED_BYTE_ARRAY);
+    const LinkFrame *f = link_frame();
+    if (f && f->adventure_writes) {
+        bytes.resize(LINK_SAVE);
+        memcpy(bytes.data(), f->adventure, LINK_SAVE);
+    }
+    ret = bytes.var();
+}
+
 void core_set_save(void *, const void *const *args, Var &ret) {
     const gd::View bytes(args[0]);
     free(game.save);
@@ -626,6 +662,7 @@ const gd::MethodDef core_methods[] = {
     {"start_file", core_start_file, 3, {INT, INT, BOOL}, BOOL},
     {"start_minigames", core_start_minigames, 2, {INT, INT}, BOOL},
     {"start_versus", core_start_versus, 1, {INT}, BOOL},
+    {"apply_campaign_patch", core_apply_campaign_patch, 2, {BYTES, BYTES}, BYTES},
     {"save_summary", core_save_summary, 2, {BYTES, INT}, DICT},
     {"save_import", core_save_import, 1, {BYTES}, BYTES},
     {"run", core_run, 2, {INT, INT}, BOOL},
@@ -656,6 +693,7 @@ const gd::MethodDef core_methods[] = {
     {"close_sound", core_close_sound, 0, {}, NIL},
     {"set_sound_volume", core_sound_volume, 1, {INT}, NIL},  // 0..1000
     {"sound_info", core_sound_info, 0, {}, DICT},
+    {"get_adventure", core_get_adventure, 0, {}, BYTES},
     {"get_save", core_get_save, 0, {}, BYTES},
     {"set_save", core_set_save, 1, {BYTES}, BOOL},  // used at the next load_rom
 };

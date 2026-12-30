@@ -1,4 +1,6 @@
 #include "coop.h"  // PORT: coop
+#include "newer.h"  // PORT: optional campaign tilesets
+#include "newer_scenery.h"
 #include "ov000/selection_rows.h"
 #include "ov000/sub_screen.h"
 #include "parent_start_and_heap_forwarding.h"
@@ -417,7 +419,13 @@ void UploadSubObjGraphicsAndPalette(void) {
     gLayoutFiles[1] = (LayoutFile *) FindSlotFileData(FILE_UISTUDIO_UI_O_1P_COURSE_SELECT_D_BNCL);
     gRectTables[1] = (RectTable *) FindSlotFileData(FILE_UISTUDIO_UI_O_1P_COURSE_SELECT_D_BNBL);
     GXS_LoadOBJ(GetLayoutObjData(gLayoutBncdFiles[1]), 0, GetLayoutObjDataSize(gLayoutBncdFiles[1]));
-    MIi_CpuCopyFast(gSubObjPaletteData, SUB_OBJ_PLTT_PTR, gSubObjPaletteSize);
+    // PORT: avoid writing an 8 KiB palette into the 512-byte color window.
+    if (newer::layout119() && gSubObjPaletteSize == 0x2000) {
+        MIi_CpuCopyFast(gSubObjPaletteData, hw_vram + 0x8a0000, 0x2000);
+        reg_GXS_DB_DISPCNT |= 0x80000000;
+    } else {
+        MIi_CpuCopyFast(gSubObjPaletteData, SUB_OBJ_PLTT_PTR, gSubObjPaletteSize > 512 ? 512 : gSubObjPaletteSize);
+    }
 }
 
 void SubScreen::AdvanceBySelectionStateAndCopyState(s32 slot) {
@@ -481,15 +489,19 @@ void TileMapView::LoadBgCharFiles() {
     fileIndex = gFileAndHandlerTableIndex;
     if (fileIndex != 0xffff) {
         if (gBg2CharFileIds[fileIndex] != FILE_TABLE_ENTRY_END_FILE_ID) {
-            LoadCompressedFileInto(gBg2CharFileIds[fileIndex], bgCharBase + 0x3000);
+            LoadCompressedFileInto(newer::tile_file(fileIndex, newer::Image, gBg2CharFileIds[fileIndex]), bgCharBase + 0x3000);
         }
         LoadCompressedFileUnlessLoaded(this, fileIndex);
     }
     bgCharBase = BG1_CHAR_U8();
+    // Castle tiles 128..255 precede the two 320-tile scenery banks.
+    if (newer::castle_roll()) LoadCompressedFileInto(2868-131,bgCharBase + 0x2000);
     fileIndex = gCourseTables[0].mRecord->mBg1CharFileIndex;
+    const bool use119 = newer::layout119();
     if (fileIndex != 0xffff) {
-        if (gBg1CharFileIds[fileIndex] != FILE_TABLE_ENTRY_END_FILE_ID) {
-            LoadCompressedFileInto(gBg1CharFileIds[fileIndex], bgCharBase + 0x9000);
+        u32 image = newer::scenery_file(use119, 1, fileIndex, newer::Image, gBg1CharFileIds);
+        if (image != FILE_TABLE_ENTRY_END_FILE_ID) {
+            LoadCompressedFileInto(image, bgCharBase + 0x9000);
         }
         LoadCompressedFileUnlessLoaded(this, fileIndex);
     }
@@ -498,8 +510,9 @@ void TileMapView::LoadBgCharFiles() {
     if (fileIndex == 0xffff) {
         return;
     }
-    if (gBg3CharFileIds[fileIndex] != FILE_TABLE_ENTRY_END_FILE_ID) {
-        LoadCompressedFileInto(gBg3CharFileIds[fileIndex], bgCharBase + 0x4000);
+    u32 image = newer::scenery_file(use119, 3, fileIndex, newer::Image, gBg3CharFileIds);
+    if (image != FILE_TABLE_ENTRY_END_FILE_ID) {
+        LoadCompressedFileInto(image, bgCharBase + 0x4000);
     }
     LoadCompressedFileUnlessLoaded(this, fileIndex);
 }
@@ -520,11 +533,19 @@ void TileMapView::SetupPaletteCyclesAndModeForIndex(u16 paletteIndex) {
     u16 i;
     u16 j;
 
-    if (paletteIndex == 7 || paletteIndex == 31) {
-        gPaletteCycleMode = 1;
-    }
-    if (paletteIndex == 17 || paletteIndex == 3) {
-        gPaletteCycleMode = 2;
+    if (newer::layout119()) {
+        // PORT: in 1.19 matching background pairs select the lava
+        // waterfall animation. Foreground tilesets can be reused elsewhere.
+        u16 back = gCourseTables[0].mRecord->mBg1CharFileIndex;
+        u16 front = gCourseTables[0].mRecord->mBg3CharFileIndex;
+        gPaletteCycleMode = (back == front && (back == 7 || back == 31)) ? 1 : 0;
+    } else {
+        if (paletteIndex == 7 || paletteIndex == 31) {
+            gPaletteCycleMode = 1;
+        }
+        if (paletteIndex == 17 || paletteIndex == 3) {
+            gPaletteCycleMode = 2;
+        }
     }
     for (i = 0; gPaletteCycleIndices[i] != 0x4c; i++) {
         if (paletteIndex == gPaletteCycleIndices[i]) {
@@ -571,8 +592,10 @@ void TileMapView::FreeBuffersAndLoadBgPalettes() {
     paletteBuffer = BG2_SCR_U8();
     backgroundEntry = gCourseTables[2].mBackgroundEntries;
     paletteIndex = backgroundEntry->mPaletteIndex;
-    if (paletteIndex != 0xffff && gFirstPaletteFileIds[paletteIndex] != FILE_TABLE_ENTRY_END_FILE_ID) {
-        LoadCompressedFileInto(gFirstPaletteFileIds[paletteIndex], paletteBuffer);
+    const bool use119 = newer::layout119();
+    u32 paletteFile = newer::scenery_file(use119, 1, paletteIndex, newer::Palette, gFirstPaletteFileIds);
+    if (paletteFile != FILE_TABLE_ENTRY_END_FILE_ID) {
+        LoadCompressedFileInto(paletteFile, paletteBuffer);
         LoadFirstPaletteTable(this, paletteIndex);
         FlushCacheRangeOrAll(paletteBuffer, 0x400);
         GX_BeginLoadBGExtPltt();
@@ -583,7 +606,7 @@ void TileMapView::FreeBuffersAndLoadBgPalettes() {
     backgroundEntry = gCourseTables[3].mBackgroundEntries;
     paletteIndex = backgroundEntry->mPaletteIndex;
     if (paletteIndex != 0xffff && gCyclePaletteFileIds[paletteIndex] != FILE_TABLE_ENTRY_END_FILE_ID) {
-        LoadCompressedFileInto(gCyclePaletteFileIds[paletteIndex], paletteBuffer);
+        LoadCompressedFileInto(newer::tile_file(paletteIndex, newer::Palette, gCyclePaletteFileIds[paletteIndex]), paletteBuffer);
         SetupPaletteCyclesAndModeForIndex(paletteIndex);
         FlushCacheRangeOrAll(paletteBuffer, 0x400);
         GX_BeginLoadBGExtPltt();
@@ -595,10 +618,11 @@ void TileMapView::FreeBuffersAndLoadBgPalettes() {
     if (paletteIndex == 0xffff) {
         return;
     }
-    if (gSecondPaletteFileIds[paletteIndex] == FILE_TABLE_ENTRY_END_FILE_ID) {
+    paletteFile = newer::scenery_file(use119, 3, paletteIndex, newer::Palette, gSecondPaletteFileIds);
+    if (paletteFile == FILE_TABLE_ENTRY_END_FILE_ID) {
         return;
     }
-    LoadCompressedFileInto(gSecondPaletteFileIds[paletteIndex], paletteBuffer);
+    LoadCompressedFileInto(paletteFile, paletteBuffer);
     LoadSecondPaletteTable(this, paletteIndex);
     FlushCacheRangeOrAll(paletteBuffer, 0x400);
     GX_BeginLoadBGExtPltt();
@@ -624,10 +648,11 @@ void TileMapView::LoadBg1AndBg3ScreenData() {
     decompressBuffer = (u8 *) AllocFromHeapEx(gMainHeap, 0x2000, -4);
     bg1ScreenBase = BG1_SCR_U8();
     bg1Entry = gCourseTables[2].mBackgroundEntries;
+    const bool use119 = newer::layout119();
     for (i = 0; i < gTableRecordCounts[2]; i++, bg1Entry++) {
         if (bg1Entry->mScreenIndex != BACKGROUND_ENTRY_SCREEN_INDEX_NONE &&
             bg1Entry->mVerticalMode != BACKGROUND_ENTRY_VERTICAL_MODE_NONE) {
-            screenFileId = gBg1ScreenFileIds[(u8) bg1Entry->mScreenIndex];
+            screenFileId = newer::scenery_file(use119, 1, (u8) bg1Entry->mScreenIndex, newer::Screen, gBg1ScreenFileIds);
             if (screenFileId != FILE_TABLE_ENTRY_END_FILE_ID) {
                 LoadCompressedFileInto(screenFileId, decompressBuffer);
                 copyDestination = bg1ScreenBase;
@@ -649,7 +674,7 @@ void TileMapView::LoadBg1AndBg3ScreenData() {
         screenIndex = bg3Entry->mScreenIndex;
         if (screenIndex != BACKGROUND_ENTRY_SCREEN_INDEX_NONE) {
             if (bg3Entry->mVerticalMode != BACKGROUND_ENTRY_VERTICAL_MODE_NONE) {
-                screenFileId = gBg3ScreenFileIds[(u8) screenIndex];
+                screenFileId = newer::scenery_file(use119, 3, (u8) screenIndex, newer::Screen, gBg3ScreenFileIds);
                 if (screenFileId != FILE_TABLE_ENTRY_END_FILE_ID) {
                     LoadCompressedFileInto(screenFileId, decompressBuffer);
                     MIi_CpuCopy16(decompressBuffer, bg3ScreenBase, 0x2000);
@@ -734,6 +759,34 @@ void TileMapView::SetupRectRecordScroll(s32 slot) {
     x = mBg3Layers[slot].mVerticalMode;
     if (x != 0xffff) {
         (this->*gBg3VerticalModeHandlers[((u32) x << 12) >> 16])(slot);
+    }
+}
+
+void LoadNewerTilesForView(u32 rectId) {
+    // PORT: 1.19 uses the view's third background byte to select the
+    // common blocks, animations, particles and palette. Upload once per
+    // view for the shared camera, after the ordinary level graphics.
+    if (newer::layout119()) {
+        RectRecord *region = FindRectById(rectId, NULL);
+        if (region != NULL) {
+            u32 theme = region->mBg3BackgroundId;
+            if (theme < 6 || theme == 255) {
+                LoadCompressedFileInto((theme == 255 ? 2643 : 2738 + theme) - 131, BG2_CHAR_U8());
+                if (theme == 255) theme = 3;
+                LoadCompressedFileInto(2744 - 131 + theme, gBg2CharSourceBlock);
+                LoadCompressedFileInto(2726 - 131 + theme, OBJ_VRAM_U8 + 0x5e00);
+                LoadCompressedFileInto(2732 - 131 + theme, OBJ_VRAM_U8 + 0x8200);
+                u32 colors[0x100];
+                LoadCompressedFileInto(2750 - 131 + theme, colors);
+                FlushCacheRangeOrAll(colors, sizeof(colors));
+                GX_BeginLoadBGExtPltt();
+                GX_LoadBGExtPltt(colors, 0x4000, sizeof(colors));
+                GX_EndLoadBGExtPltt();
+                GX_BeginLoadOBJExtPltt();
+                GX_LoadOBJExtPltt(colors, 0, sizeof(colors));
+                GX_EndLoadOBJExtPltt();
+            }
+        }
     }
 }
 
@@ -1066,7 +1119,7 @@ s32 TileMapViewProcess::TryInitOnCreate() {
     LoadTileFlagTable();
     if (gFileAndHandlerTableIndex != 0xffff) {
         if (gBg2ScreenFileIds[gFileAndHandlerTableIndex] != FILE_TABLE_ENTRY_END_FILE_ID) {
-            ReadFileToBufferWithLimit(gBg2ScreenFileIds[gFileAndHandlerTableIndex], gBg2ScreenEntryTable + 0x400,
+            ReadFileToBufferWithLimit(newer::tile_file(gFileAndHandlerTableIndex, newer::Screen, gBg2ScreenFileIds[gFileAndHandlerTableIndex]), gBg2ScreenEntryTable + 0x400,
                                       0x1800);
         }
     }

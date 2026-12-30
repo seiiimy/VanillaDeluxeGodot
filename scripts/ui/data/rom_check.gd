@@ -47,6 +47,8 @@ static func check_bytes(bytes: PackedByteArray, name: String) -> Dictionary:
 	# Every DS game holds the same logo at 0xC0, so its checksum at 0x15C is always 0xCF56.
 	if bytes.decode_u16(0x15C) != 0xCF56:
 		return _bad("rom.not_ds", [name])
+	if CampaignPack.looks_like_campaign(bytes, name):
+		return _bad("rom.campaign", [name])
 	var code := bytes.slice(0x0C, 0x10).get_string_from_ascii()
 	if not code.begins_with("A2D"):
 		return _bad("rom.other", [name])

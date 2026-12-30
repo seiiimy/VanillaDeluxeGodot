@@ -192,11 +192,17 @@ static func _item(d: MenuDraw, m: Vector2, p: float, hud: HudView, who: int, siz
 			g = float(st.panel[3]) / 4096.0
 			turn = float(st.panel[4]) * TAU / 65536.0
 			up = float(st.panel[5])
-		if is_zero_approx(turn): MenuDsParts.put(d, pic, m + Vector2(0, up) * q, q * g)
+		var texture := hud.reserve_texture(what, UiStyles.WIDE)
+		var center := m + Vector2(0, up) * q
+		if not is_zero_approx(turn):
+			d.ci.draw_set_transform(center, turn)
+			center = Vector2.ZERO
+		if texture:
+			var extent := texture.get_size() * q * g
+			d.ci.draw_texture_rect(texture, Rect2(center - extent * 0.5, extent), false, d.c(Color.WHITE))
 		else:
-			d.ci.draw_set_transform(m + Vector2(0, up) * q, turn)
-			MenuDsParts.put(d, pic, Vector2.ZERO, q * g)
-			d.ci.draw_set_transform(Vector2.ZERO)
+			MenuDsParts.put(d, pic, center, q * g)
+		if not is_zero_approx(turn): d.ci.draw_set_transform(Vector2.ZERO)
 	if not st.crew.is_empty(): _face(d, st.crew[who].character, m + Vector2(-38.0, -36.0) * q, q, st.crew[who].look, hud._dim(who))
 	hud.areas["item" if who == 0 else "item%d" % (who + 1)] = Rect2(m - Vector2(32, 32) * q, Vector2(64, 64) * q)
 

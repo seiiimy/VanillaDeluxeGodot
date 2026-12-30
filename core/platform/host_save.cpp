@@ -103,9 +103,38 @@ extern "C" int save_import(const uint8_t *data, uint32_t size, uint8_t out[SAVE_
 // ---------------------------------------------------------------- one file as text
 static const char kDigits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-extern "C" int save_put_file(uint8_t save[SAVE_BYTES], int file, const char *text) {
-    if (!save || !text || file < 0 || file > 2) return 1;
-    uint8_t d[FILE_SIZE];
+static const char kStory85[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz!#$%&()*+-.:;<=>?@[]^_~";
+static_assert(sizeof kStory85 == 86 && FILE_SIZE % 4 == 0, "SaveVault story format");
+
+static bool story_word(const char *text, int width, uint32_t &out) {
+    uint64_t value = 0;
+    for (int i = 0; i < width; ++i) {
+        const char *digit = strchr(kStory85, text[i]);
+        if (!digit || !text[i]) return false;
+        value = value * 85 + (digit - kStory85);
+    }
+    if (value > 0xffffffffu) return false;
+    out = (uint32_t)value;
+    return true;
+}
+
+static int unpack_file(uint8_t *d, const char *text) {
+    if (*text == '!') {
+        uint32_t check;
+        // Build 198 included the constant file version. Omit it on the wire
+        // to fit the full character roster in a 900-byte room description.
+        const size_t size = strlen(text);
+        const int first = size == 4 + FILE_SIZE / 4 * 5 ? 0 : 4;
+        if (size != 4 + (FILE_SIZE - first) / 4 * 5 || !story_word(text+1, 3, check)) return 1;
+        memcpy(d, "7000", 4); // little-endian VERSION_FILE 0x30303037
+        text += 4;
+        for (int i = first; i < FILE_SIZE; i += 4, text += 5) {
+            uint32_t word;
+            if (!story_word(text, 5, word)) return 1;
+            for (int j = 0; j < 4; ++j) d[i+j] = (uint8_t)(word >> (8*j));
+        }
+        return check != sum_of(d, FILE_SIZE);
+    }
     int n = 0, zero = 0;
     uint32_t bits = 0, have = 0;
     for (; *text; text++) {
@@ -126,7 +155,13 @@ extern "C" int save_put_file(uint8_t save[SAVE_BYTES], int file, const char *tex
             d[n++] = b;
         }
     }
-    if (n != FILE_SIZE || zero || (u32_at(d + 4) & 1) == 0) return 1;
+    return n != FILE_SIZE || zero || have == 6 || (bits & ((1u << have) - 1)) != 0;
+}
+
+extern "C" int save_put_file(uint8_t save[SAVE_BYTES], int file, const char *text) {
+    if (!save || !text || file < 0 || file > 2) return 1;
+    uint8_t d[FILE_SIZE];
+    if (unpack_file(d, text) || (u32_at(d + 4) & 1) == 0) return 1;
     const uint16_t sum = sum_of(d, FILE_SIZE);
     for (uint32_t half = 0; half <= HALF; half += HALF) {
         uint8_t *p = save + half + (file * 5 + 2) * 0x80;

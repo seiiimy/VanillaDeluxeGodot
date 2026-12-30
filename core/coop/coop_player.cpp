@@ -1,5 +1,6 @@
 // The players of the campaign: coming back after a loss, going through pipes together, touching each other.
 #include "coop.h"
+#include "newer.h"
 #include "visit.h"
 #include "platform.h"
 #include "types.h"
@@ -313,7 +314,7 @@ BOOL SlotPlayer::AdvanceCoopCarried(s32 unused) {
 }
 
 static BOOL can_carry(SlotPlayer *p) {
-    return coop_player_plays(p) && !p->mActionsBlocked && p->mLinkedObject == NULL && p->mActionFunc == &SlotPlayer::AdvanceDefaultAction &&
+    return coop_player_plays(p) && !(newer::enabled() && newer::carry_locked(p)) && !p->mActionsBlocked && p->mLinkedObject == NULL && p->mActionFunc == &SlotPlayer::AdvanceDefaultAction &&
            (p->mActionFlags & PLAYER_FLAG_CARRYING) == 0 && (p->mStatusFlags & PLAYER_FLAG_START_BOSS_KEY_GET) == 0 && (p->mContactFlags & SLOT_PLAYER_CONTACT_NEGATIVE_Y_BLOCKED) != 0 &&
            (p->mContactFlags & SLOT_PLAYER_CONTACT_CENTER_UNDER_SURFACE) == 0;
 }
@@ -347,6 +348,24 @@ static void try_grab(SlotPlayer *p) {
     }
 }
 
+// Hand off both players to a vehicle or scripted scene in this tick.
+// Never throw a passenger because its slot precedes the carrier.
+void newer::release_for_script(SlotPlayer *carrier) {
+    if (!carrier->mLinkedObject) return;
+    SlotPlayer *passenger = nullptr;
+    for (int i = 0; i < coop_players; ++i) {
+        SlotPlayer *p = GetObjectBySlot(i);
+        if (p && (ColliderObject *)p == carrier->mLinkedObject && coop_player_carried(p)) {
+            passenger = p;
+            break;
+        }
+    }
+    carrier->UnlinkObjectIfLinked();
+    if (passenger && coop_player_plays(passenger)) leave_hands(passenger, carrier);
+    auto &state = sState[carrier->mOwnerSlot];
+    state.lift = state.letting = state.grab_key = 0;
+}
+
 // The carrier has let go this step: thrown forwards, or put down when he ducks or stands still with Down held.
 static void let_go(SlotPlayer *p, SlotPlayer *carrier) {
     BOOL gentle = (gParticipantInputBits[carrier->mOwnerSlot].mDownBits & 0x80) != 0;
@@ -374,6 +393,10 @@ static void carry_after_player(SlotPlayer *p) {
     s32 slot = p->mOwnerSlot;
     if (coop_rules.no_carry) return;
     if (sState[slot].no_grab > 0) sState[slot].no_grab--;
+    if (newer::enabled() && newer::carry_locked(p)) {
+        sState[slot].grab_key = 0;
+        return;
+    }
     if (sState[slot].grab_key > 0) sState[slot].grab_key--;
     if ((gSlotPressedBits[slot] & gSlotActionMasks[slot].mRunMask) != 0) sState[slot].grab_key = GRAB_KEY;
     const BOOL holds = p->mLinkedObject != NULL && p->mLinkedObject->mGroup == 1;
@@ -764,6 +787,9 @@ void coop_in_pipe(void *player, int lies) {
     for (s32 i = 0; i < slot; i++) {
         const SlotPlayer *q = GetObjectBySlot(i);
         if (q == NULL || !coop_player_plays((void *) q) || gSlotEntryIds[i] != gSlotEntryIds[slot]) continue;
+        // A same-room pipe can reuse an entry ID while another player is
+        // still standing by the inlet. Only queue behind a matching exit.
+        if (q->mActionFunc != p->mActionFunc) continue;
         if (first == NULL) first = q;
         sInside[slot] += OUT_STEPS;
     }
@@ -816,6 +842,10 @@ int coop_contact(void *first, void *second) {
     if (const int fight = visit_contact(first, second); fight >= 0) return fight;
     SlotPlayer *a = (SlotPlayer *) first, *b = (SlotPlayer *) second;
     if (coop_rules.contact == COOP_CONTACT_NONE || a->mActionsBlocked || b->mActionsBlocked) return 0;
+    // A teammate standing over a Newer cannon must not stomp the rider
+    // and zero their upward velocity as they leave the barrel.
+    if (newer::enabled() && (a->mCurrentFunc == &SlotPlayer::AdvanceShootFlight ||
+                             b->mCurrentFunc == &SlotPlayer::AdvanceShootFlight)) return 0;
     if (a->mPos.y < b->mPos.y) a = b, b = (SlotPlayer *) first;  // a is above
     s32 height = b->mPowerRecord->mHeight;
     if (a->mPos.y - b->mPos.y > height / 2 && a->mVelocity.y < 0 && a->mVelocity.y < b->mVelocity.y) {

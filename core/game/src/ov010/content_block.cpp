@@ -1,4 +1,5 @@
 #include "coop.h"  // PORT: coop
+#include "newer_strike.h"
 #include "ov010/content_object.h"
 #include "fixed12.h"
 #include "ov010/content_block.h"
@@ -200,6 +201,10 @@ BOOL ContentBlock::TryCreateContentObject() {
         CreateWithStartValues(PROCESS_KIND_CONTENT_OBJECT, (contentParams & 0x8003001f) | 0x30001000, &position, NULL,
                               NULL, NULL);
     } else {
+        if ((contentParams & 15) == CONTENT_BLUE_SHELL) {
+            SlotPlayer *striker = GetObjectBySlot(mCreatorSlot);
+            if (striker) contentParams = newer::block_item(contentParams, striker->mRequestedPower);
+        }
         CreateWithStartValues(PROCESS_KIND_CONTENT_OBJECT, contentParams, &position, NULL, NULL, NULL);
     }
     return TRUE;

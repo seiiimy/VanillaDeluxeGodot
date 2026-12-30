@@ -269,8 +269,12 @@ void Room::tick(Micros now) {
             if (!o.here) o.name.clear();
             else if (o.name.empty()) o.name = told[p].name;               // his own word is the longer one
         }
-        for (int p = 1; p < MAX_PLAYERS; p++)
-            for (auto &a : list[p]) if (p != place_) hub_.add_address(p, a);
+        for (int p = 1; p < MAX_PLAYERS; p++) {
+            if (p == place_) continue;
+            // Accept the peer's handshake even if only they have a public route.
+            if (seats[p] && seats[p] <= MAX_PLAYERS) hub_.add_player(p);
+            for (auto &a : list[p]) hub_.add_address(p, a);
+        }
         if (players >= 2 && players <= MAX_PLAYERS && !started_) {
             memcpy(seat_, seat, sizeof seat_);
             players_ = players;
@@ -282,43 +286,51 @@ void Room::tick(Micros now) {
     give_seats();
     if (place_ < 0 || now - said_ < 150000) return;
     said_ = now;
-    Writer w(d, sizeof d);
-    w.u8(1);
-    write_text(w, name, 32);
-    w.u8((ready ? 1u : 0u) | (uint32_t) (pick < 0 || pick > 3 ? 0 : pick + 1) << 1);
-    w.u32(build);
-    w.u32(rom);
-    w.u8(place_ == 0);
-    if (place_ == 0) {
-        w.u8((uint32_t) (started_ ? players_ : 0));
-        for (const int v : seat_) w.u8((uint32_t) v);
-        write_text(w, settings, 900);
-        // Addresses of the players for each other: where their packets come from, comes first
-        for (int p = 0; p < MAX_PLAYERS; p++) {
-            std::vector<Address> l = member_[p].addresses;
-            Address a;
-            const std::string way = p ? hub_.way(p) : "";
-            if (member_[p].here && way.compare(0, 7, "direct ") == 0 && Address::parse(way.c_str() + 7, &a) && !a.home()) l.insert(l.begin(), a);
-            if (l.size() > 3) l.resize(3);
-            write_addresses(w, p && member_[p].here ? l : std::vector<Address>());
+    // Each guest needs a route to the other guests. Advertise a private
+    // route only to a peer already reaching the host over the home network.
+    for (int target = -1; target < MAX_PLAYERS; ++target) {
+        if (target == place_) continue;
+        Address addr;
+        const std::string dest = target < 0 ? "" : hub_.way(target);
+        const bool local = dest.compare(0, 7, "direct ") == 0 && Address::parse(dest.c_str() + 7, &addr) && addr.home();
+        Writer w(d, sizeof d);
+        w.u8(1);
+        write_text(w, name, 32);
+        w.u8((ready ? 1u : 0u) | (uint32_t) (pick < 0 || pick > 3 ? 0 : pick + 1) << 1);
+        w.u32(build);
+        w.u32(rom);
+        w.u8(place_ == 0);
+        if (place_ == 0) {
+            w.u8((uint32_t) (started_ ? players_ : 0));
+            for (const int v : seat_) w.u8((uint32_t) v);
+            write_text(w, settings, 900);
+            // Addresses of the players for each other: where their packets come from, comes first
+            for (int p = 0; p < MAX_PLAYERS; p++) {
+                std::vector<Address> l = member_[p].addresses;
+                Address a;
+                const std::string way = p ? hub_.way(p) : "";
+                if (member_[p].here && way.compare(0, 7, "direct ") == 0 && Address::parse(way.c_str() + 7, &a) && (!a.home() || local)) l.insert(l.begin(), a);
+                if (l.size() > 3) l.resize(3);
+                write_addresses(w, p && member_[p].here ? l : std::vector<Address>());
+            }
         }
-    }
-    w.u8((uint32_t) wish);
-    if (place_ != 0) w.u32(who_);
-    if (place_ == 0)
-        for (auto &m : member_) w.u8(m.here && !m.seats ? ROOM_FULL : (uint32_t) m.seats);
-    if (place_ == 0 && !w.bad && (int) sizeof d - w.at >= (MAX_PLAYERS - 1) * (3 + SHORT_NAME + 4)) {
-        for (int p = 1; p < MAX_PLAYERS; p++) {
-            const RoomMember &m = member_[p];
-            w.u8((m.here && m.seats ? 1u : 0u) | (m.ready ? 2u : 0u) | (uint32_t) (m.pick < 0 || m.pick > 3 ? 0 : m.pick + 1) << 2);
-            if (m.here && m.seats) write_text(w, m.name, SHORT_NAME);
+        w.u8((uint32_t) wish);
+        if (place_ != 0) w.u32(who_);
+        if (place_ == 0)
+            for (auto &m : member_) w.u8(m.here && !m.seats ? ROOM_FULL : (uint32_t) m.seats);
+        if (place_ == 0 && !w.bad && (int) sizeof d - w.at >= (MAX_PLAYERS - 1) * (3 + SHORT_NAME + 4)) {
+            for (int p = 1; p < MAX_PLAYERS; p++) {
+                const RoomMember &m = member_[p];
+                w.u8((m.here && m.seats ? 1u : 0u) | (m.ready ? 2u : 0u) | (uint32_t) (m.pick < 0 || m.pick > 3 ? 0 : m.pick + 1) << 2);
+                if (m.here && m.seats) write_text(w, m.name, SHORT_NAME);
+            }
+            for (int p = 1; p < MAX_PLAYERS; p++) w.u32(member_[p].here ? member_[p].who : 0);
         }
-        for (int p = 1; p < MAX_PLAYERS; p++) w.u32(member_[p].here ? member_[p].who : 0);
+        if (w.bad) continue;
+        // The reconnect packet can go to any guest. Keep LAN routes out of it.
+        if (target < 0) word.assign(d, d + w.at);
+        else hub_.send_room(target, d, w.at, now);
     }
-    if (w.bad) return;
-    word.assign(d, d + w.at);
-    for (int p = 0; p < MAX_PLAYERS; p++)
-        if (p != place_) hub_.send_room(p, d, w.at, now);
 }
 
 }  // namespace net

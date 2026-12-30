@@ -8,6 +8,19 @@
 namespace {
 
 // ---------------------------------------------------------------- threads
+#ifdef VD_SINGLE_THREAD
+struct Pool {
+    typedef void (*Fn)(void *, int, int);
+    enum { MAX = 16 };
+    int wanted = 1, running = 0;
+    void start() {}
+    void stop() {}
+    void run(Fn fn, void *ctx, int count) {
+        for (int i = 0; i < count; ++i) fn(ctx, i, 0);
+    }
+} g_pool;
+int cpu_count() { return 1; }
+#else
 struct Pool {
     typedef void (*Fn)(void *ctx, int index, int thread);
     enum { MAX = 16 };
@@ -161,6 +174,8 @@ void Pool::run(Fn f, void *c, int n) {
     }
 }
 #endif
+
+#endif  // VD_SINGLE_THREAD
 
 // ---------------------------------------------------------------- texture memory
 // Copies of the texture and palette slots as mapped by VRAMCNT, with a change number per KB. Decoded textures are kept
@@ -1150,6 +1165,14 @@ namespace {
 #include "gfx3d_simd.inl"
 #undef VW
 #undef VNAME
+#ifdef VD_PORTABLE_SIMD
+namespace v8 = v4;  // The 8-lane paths remain unreachable.
+int g_simd;
+int simd_width() {
+    if (!g_simd) g_simd = 4;
+    return g_simd;
+}
+#else
 #pragma clang attribute push(__attribute__((target("avx2"))), apply_to = function)
 #define VW 8
 #define VNAME v8
@@ -1176,6 +1199,8 @@ int simd_width() {
     }
     return g_simd;
 }
+
+#endif  // VD_PORTABLE_SIMD
 
 // ---------------------------------------------------------------- one polygon on one line
 struct SlowArg { Worker *w; const RPoly *p; Across<false> *at; };

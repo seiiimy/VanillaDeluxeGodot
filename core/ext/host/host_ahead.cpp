@@ -117,8 +117,11 @@ static void finish(void) {
     f->final_step = ahead_final_step();
     online(f);
     f->past_number = host_link->past_written;
-    // Online everybody plays on an empty save memory. It must never get into the player's own file.
-    f->save_writes = group_running() || (visit_net_on() && !visit_net_keeps_file()) || (net_playing() && !(coop_campaign() && net_own_place() == 0)) ? 0 : ahead_save_data(f->save);  // co-op: the host keeps it
+    // The UI extracts confirmed campaign records on both peers. Never persist
+    // the temporary chip as a player's own file, including on disconnect.
+    f->adventure_writes = group_running() ? 0 : ahead_visit_data(f->adventure);
+    f->save_writes = group_running() || (visit_net_on() && !visit_net_keeps_file()) ||
+        (net_playing() && !coop_campaign()) ? 0 : ahead_save_data(f->save);
     MemoryBarrier();
     InterlockedExchange((volatile LONG *) &f->number, (LONG) ++published);
     host_link->newest = host_link->writing;

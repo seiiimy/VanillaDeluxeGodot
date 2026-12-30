@@ -229,7 +229,10 @@ BOOL ShiftingLift::AdvanceMoving(s32 funcArgument) {
         if ((contactFlags & 2) != 0) {
             shift = 0;
         } else {
-            shift = MUL_FIXED12_ROUNDED(offsetSum, gShiftFactorByRiderCount[riderCount]);
+            // The original table only defines motion for one and two riders.
+            // Keep every rider's offset, but cap the gain at the two-player value.
+            const s32 gainIndex = riderCount > 2 ? 2 : riderCount;
+            shift = MUL_FIXED12_ROUNDED(offsetSum, gShiftFactorByRiderCount[gainIndex]);
             if (shift < -0x4000) {
                 shift = -0x4000;
             } else if (shift > 0x4000) {

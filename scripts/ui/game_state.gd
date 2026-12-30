@@ -70,9 +70,6 @@ func update(d: Dictionary) -> Array[String]:
 	coins = clampi(_int(d, "coins", coins), 0, 99)
 	score = clampi(_int(d, "score", score), 0, 99999999)
 	time = clampi(_int(d, "time", time), 0, 999)
-	var part := _num(d, "progress", progress)
-	if part >= 0.0:            # below 0: not on the course right now, the original keeps the last place
-		progress = minf(part, 1.0)
 	var stars = d.get("star_coins")
 	if stars is Array:
 		for i in 3:
@@ -121,6 +118,10 @@ func update(d: Dictionary) -> Array[String]:
 	elif d.has("character"):   # on the map nobody stands in a level
 		character = clampi(_int(d, "character", 0), 0, 1) ^ (me & 1)
 		if who is Array and who.size() == 4 and int(who[clampi(me, 0, 3)]) in [0, 1]: character = int(who[clampi(me, 0, 3)])
+	# Match the marker to the local face. Older cores only report player one's progress.
+	var part := _num(own, "progress", _num(d, "progress", progress))
+	if part >= 0.0 and _int(own, "slot", me) == me:
+		progress = minf(part, 1.0)
 	waits = together > 1 and scene == "level" and lives == 0 and players is Array and players.any(func(q: Variant) -> bool: return q is Dictionary and not bool(q.get("plays", true)) and not bool(q.get("returns", false)))
 	may = _int(d, "may", 0)
 	var saved := saves

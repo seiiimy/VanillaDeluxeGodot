@@ -85,23 +85,23 @@ func back() -> void:
 const W := 880.0
 
 static func buttons(items: Array[UiItem], v: Vector2, top: float) -> void:
-	const GAP := 28.0
-	const EDGE := 84.0               # between a word and the ends of its button, both together
+	var gap := 14.0 if items.size() > 3 else 28.0
+	var edge := 40.0 if items.size() > 3 else 84.0               # between a word and the ends of its button, both together
 	var scale := 0.48
-	var room := W - 50.0 - GAP * (items.size() - 1) - EDGE * items.size()
+	var room := W - 50.0 - gap * (items.size() - 1) - edge * items.size()
 	var words_long := 0.0
 	for i in items: words_long += MenuDraw.text_w(i.label, scale)
 	if words_long > room: scale *= room / words_long              # long words: smaller letters in all of them, never up to the edge
 	var wide := PackedFloat32Array()
-	var x := v.x + GAP
+	var x := v.x + gap
 	for i in items:
-		wide.append(maxf(MenuDraw.text_w(i.label, scale) + EDGE, 200.0))
-		x -= wide[-1] + GAP
+		wide.append(maxf(MenuDraw.text_w(i.label, scale) + edge, 128.0 if items.size() > 3 else 200.0))
+		x -= wide[-1] + gap
 	x /= 2.0
 	for n in items.size():
 		items[n].scale = scale
 		items[n].rect = Rect2(x, top + 490.0, wide[n], 60)
-		x += wide[n] + GAP
+		x += wide[n] + gap
 
 
 ## A window with the four faces, who is there in colour, and one or two sentences. part: how much is done, below 0 = nothing to show.

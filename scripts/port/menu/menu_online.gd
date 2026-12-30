@@ -5,7 +5,7 @@ extends RefCounted
 
 const Config := preload("res://scripts/net/net_config.gd")
 
-enum Page { HOME, CODE, ROOM, TEXT }
+enum Page { HOME, CODE, ROOM, TEXT, SETUP }
 enum Step { GET, WAIT, SEND, SENT }     # the friend's way on the page TEXT
 const LOOK := 0.4             # seconds between two looks into the clipboard
 const GAMES := ["versus", "coop", "minigames"]
@@ -24,7 +24,15 @@ var page := Page.HOME
 var game := 1                 # co-op first
 var file := 0                 # co-op: the file of the host that is played, 0 to 2
 var own_camera := false
+var _prior: Array = []         # cancel restores the complete host choice, including a rehosted story
+var shared_source := ""        # host can start from a saved independent adventure
+var credit_file := -2          # -2 before room settings, -1 disables personal changes
+var _room_story := ""
+var _room_campaign := ""
+var _credit_mode := ""
+var _credit_text := ""
 var deluxe := false           # co-op: the Deluxe mode with its own files
+var newer := false            # optional native campaign on this machine
 var typed := ""
 var cell := Vector2i(0, 1)
 var problem := ""             # what went wrong last, in the provider's words
@@ -58,6 +66,16 @@ func open() -> void:
 			list.assign(net.providers().filter(func(q: NetProvider) -> bool: return q.id() != "local" and (q.id() != "yougame" or Config.yougame_id() != "")))   # switched off: not shown
 	page = Page.HOME
 	problem = ""
+	credit_file = -2
+	_credit_mode = ""
+	shared_source = ""
+	_room_story = ""
+	_room_campaign = ""
+	_files.clear()
+	if game == 1:
+		newer = m.game == 2 and CampaignPack.staged()
+		deluxe = m.game == 1
+		file = clampi(m.file, 0, 2)
 	if p == null:
 		_use(maxi(0, list.find_custom(func(q: NetProvider) -> bool: return q.why_not() == "")))
 
@@ -154,7 +172,17 @@ func _missing() -> String:
 	return ""
 
 
-## The host's settings for the room. Co-op goes on in his own file: it travels to the friend with them.
+func _campaign() -> String:
+	return NativeCampaign.MODE if newer else "deluxe" if deluxe else "vanilla"
+
+
+func _compatibility() -> String:
+	if not p or not p.settings.has("newer"): return ""
+	var id: String = p.link.images.get("newer", "") if p.link and p.link.core else CampaignPack.active_id()
+	return CampaignPack.mismatch(p.settings, id)
+
+
+## Host chooses a starting file. Both players receive a separate copy of the story.
 func _settings() -> Dictionary:
 	var s := {"mode": GAMES[game]}
 	if game == 2:
@@ -162,17 +190,32 @@ func _settings() -> Dictionary:
 	if game == 1:
 		if own_camera:
 			s.own_camera = true
-		s.file = SaveVault.file_text("deluxe" if deluxe else "vanilla", file)
-		var who := who_by_place(true)
-		var flat: Array = []
-		for l: Array in who: flat.append_array(l)
-		if flat != range(flat.size()):      # somebody chose: the room says who everybody is, for each of its four places
-			s.who = [[], [], [], []]
-			for i in who.size(): s.who[_place(i)] = who[i]
-		if deluxe:
+		if shared_source.is_empty():
+			var chip := SaveVault.load_save(_campaign())
+			if chip.is_empty() and SaveVault.exists(SaveVault.path(_campaign())):
+				return {"save_error": true}
+			s.file = SaveVault.encode_story(chip, file)
+		else:
+			s.file = SaveVault.encode_story(StoryProgress.continuation(_campaign(), shared_source), 0)
+		s.story = StoryProgress.run_id()
+		_assign_figures(s)
+		if newer:
+			s.newer = CampaignPack.active_id()
+		elif deluxe:
 			s.files = "deluxe"
 			if UiSettings.num("powers") == 1: s.deluxe = true      # the new power-ups, for everybody in the room
 	return s
+
+
+func _assign_figures(s: Dictionary) -> void:
+	s.erase("who")
+	if p == null: return
+	var who := who_by_place(true)
+	var flat: Array = []
+	for l: Array in who: flat.append_array(l)
+	if flat != range(flat.size()):      # somebody chose: the room says who everybody is, for each of its four places
+		s.who = [[], [], [], []]
+		for i in who.size(): s.who[_place(i)] = who[i]
 
 
 # --- What the provider says ---------------------------------------------------------------------
@@ -198,7 +241,10 @@ func _changed() -> void:
 				m._say(UiText.t("online.left") % _names[id])
 		_names = here
 		# Somebody came, left or chose another figure: the host's settings say who everybody is, and travel with the start
-		if p.is_host() and p.state == NetProvider.State.IN_ROOM and game == 1 and p.settings.get("who", []) != _settings().get("who", []): p.set_settings(_settings())
+		if p.is_host() and p.state == NetProvider.State.IN_ROOM and game == 1:
+			var updated := p.settings.duplicate()
+			_assign_figures(updated)
+			if updated != p.settings: p.set_settings(updated)
 	_share_pads()
 	m._build()
 
@@ -235,8 +281,14 @@ func _failed(message: String) -> void:
 
 
 func _started() -> void:
+	var incompatible := _compatibility()
+	if incompatible != "":
+		p.leave()
+		_failed(incompatible)
+		return
 	var mode: String = p.settings.get("mode", GAMES[game])
-	m.app.start_online(p, mode, file if mode == "coop" and p.is_host() else -1)
+	if mode == "coop": _credit()
+	m.app.start_online(p, mode, credit_file if mode == "coop" else -1)
 
 
 func working() -> bool:
@@ -253,6 +305,7 @@ func all_ready() -> bool:
 func fill() -> void:
 	match page:
 		Page.HOME: _home()
+		Page.SETUP: _setup()
 		Page.CODE: _code()
 		Page.ROOM: _room()
 		Page.TEXT: _text_page()
@@ -261,7 +314,9 @@ func fill() -> void:
 ## What is played, in words: also which world the file of the adventure is in, so nobody has to know what "Vanilla 2" was.
 func choice() -> String:
 	if game != 1: return UiText.t("online." + GAMES[game])
-	var mode := "deluxe" if deluxe else "vanilla"
+	var mode := _campaign()
+	if shared_source != "":
+		return "%s · %s · %s" % [UiText.t("online.coop"), UiText.t("mode." + mode), UiText.t("online.story")] + (" " + UiText.t("online.own") if own_camera else "")
 	if _files.get("mode") != mode: _files = {"mode": mode, "all": SaveVault.summary(SaveVault.load_save(mode))}
 	var f: Dictionary = _files.all[file] if file < _files.all.size() else {}
 	return "%s, %s %d: %s" % [UiText.t("online.coop"), UiText.t("mode." + mode), file + 1, UiText.t("online.world") % f.world if f.get("used", false) else UiText.t("online.new")] + (" " + UiText.t("online.own") if own_camera else "")
@@ -273,14 +328,49 @@ var _files := {}              # {mode, all}: what the three files hold, read onc
 func change_room(step: int) -> void:
 	if not p.is_host() or p.state != NetProvider.State.IN_ROOM:
 		return
-	var was := [game, file, deluxe, own_camera]
-	for i in 14:
-		_change(2, step)
-		if game != 0 or p.players() <= 2 and p.own_seats() < 2: break
-	if was == [game, file, deluxe, own_camera]: return
-	p.set_settings(_settings())
+	# A rehosted adventure is its own option, never an alias of File 1.
+	if shared_source != "":
+		_room_story = shared_source
+		_room_campaign = _campaign()
+	var options: Array = []
+	if p.players() <= 2 and p.own_seats() < 2: options.append([0, 0, false, false, false, ""])
+	for separate in [false, true]:
+		for mode: String in MainMenu.GAMES:
+			if mode == NativeCampaign.MODE and not CampaignPack.staged(): continue
+			for slot in 3: options.append([1, slot, mode == "deluxe", mode == NativeCampaign.MODE, separate, ""])
+			if mode == _room_campaign and _room_story != "":
+				options.append([1, 0, mode == "deluxe", mode == NativeCampaign.MODE, separate, _room_story])
+	options.append([2, 0, false, false, false, ""])
+	var previous := [game, file, deluxe, newer, own_camera, shared_source]
+	var index := 0 if game == 0 else options.size() - 1 if game == 2 else options.find(previous)
+	_apply_room_choice(options[posmod(index + step, options.size())])
+	var settings := _settings()
+	if settings.has("save_error") or (shared_source != "" and settings.get("file", "") == "") or settings.get("newer", "-") == "" or JSON.stringify(settings).to_utf8_buffer().size() > 900:
+		_apply_room_choice(previous)
+		m._say("Could not load that choice. The room is unchanged.")
+		return
+	credit_file = -2
+	p.set_settings(settings)
 	UiSound.play("cursor")
 	m._build()
+
+
+func _apply_room_choice(values: Array) -> void:
+	game = values[0]
+	file = values[1]
+	deluxe = values[2]
+	newer = values[3]
+	own_camera = values[4]
+	shared_source = values[5]
+
+
+func _host_seats() -> void:
+	var choices := []
+	for n in range(1, mini(3, 4 - p.players() + p.own_seats()) + 1):
+		choices.append([str(n), Color8(30, 135, 210), seats.bind(n - p.own_seats()) if n != p.own_seats() else Callable()])
+	if _free(): choices.append([UiText.t("online.paste"), Color8(70, 170, 52), answer])
+	choices.append([UiText.t("back"), Color8(94, 105, 128), Callable()])
+	m.app.push(AskScreen.choose(UiText.t("online.here"), choices, p.own_seats() - 1, UiText.t("online.coop")))
 
 
 ## The last button chooses the service. With only one there is nothing to choose.
@@ -302,7 +392,7 @@ func _home() -> void:
 		var usable := i > 1 or (why == "" and not working())
 		m._p(Rect2(m.M, BAND + i * 86, 470, 76), 1, "sel" if on else "", func(d: MenuDraw):
 			d.button(label, b[1], Rect2(0, 0, 470, 76), on, 0.56, b[2], usable)
-			if i > 1:
+			if i == 3:
 				for s: float in [-1.0, 1.0]:
 					d.triangle(Vector2(235 + s * 222, 38), 9, Vector2(s, 0), MenuDraw.YELLOW if on else Color(1, 1, 1, 0.75), MenuDraw.LINE),
 			_press.bind(i), m._hover.bind(i)).sig = [i, on, label, usable]
@@ -311,7 +401,7 @@ func _home() -> void:
 	var help: String = ["online.create.help", "online.join.help", "online.%s.help" % GAMES[game], "online.service.help"][mini(m.sel, 3)]
 	if m.sel < 2 and by_text(): help += ".text"
 	elif m.sel < 2 and p.code_length() > 0: help += ".code"
-	var words := UiText.t("online.own.help" if game == 1 and own_camera and m.sel == 2 else help)
+	var words := UiText.t("online.choose" if m.sel == 2 else help)
 	if problem != "":
 		words = problem
 	elif working():
@@ -324,7 +414,7 @@ func _home() -> void:
 	m._p(Rect2(x, BAND + 282, 640, 68), 2, "", func(d: MenuDraw):
 		d.plate(Rect2(0, 0, 640, 68))
 		_lines(d, words, Vector2(320, 34), 600, MenuDraw.GOLD if bad else MenuDraw.WHITE2)).sig = [words, bad]
-	m._hints = [["updown", "select"], ["accept", "ok"]] + ([["sides", "change"]] if m.sel > 1 else []) + ([["alt", "online.test"]] if _can_test() else [])
+	m._hints = [["updown", "select"], ["accept", "ok"]] + ([["sides", "change"]] if m.sel == 3 else []) + ([["alt", "online.test"]] if _can_test() else [])
 
 
 func _can_test() -> bool:
@@ -348,6 +438,10 @@ func _picture(d: MenuDraw) -> void:
 	d.card(r.grow(10), 26)
 	var real := MenuBack.picture_of(d, r, 1 if game == 0 else 0, UiStyles.now(), m.now)
 	for i in 2 if game == 0 else 4: m._draw_character(d, i, Vector2(150 + i * 340 if game == 0 else 90 + i * 105, 236), 0.19 if game == 0 else 0.17, false)
+	if game == 1:
+		var which := UiText.t("online.story") if shared_source != "" else UiText.t("online.file") % (file + 1)
+		var camera := UiText.t("online.separate" if own_camera else "online.shared")
+		d.info("%s   ·   %s camera" % [which, camera], Rect2(46, 20, 548, 46), 0.36)
 	if game == 0:
 		d.text("VS", Vector2(320, 132), 1.5, [Color8(255, 246, 130), Color8(255, 120, 0)], 1, 1)
 	else:
@@ -399,9 +493,39 @@ func _code() -> void:
 	m._hints = [["accept", "select"], ["alt", "online.delete"], ["alt2", "menu.start"]]
 
 
+func _credit() -> void:
+	var campaign := CampaignPack.mode_of(p.settings)
+	if credit_file != -2 and _credit_mode == campaign: return
+	_credit_mode = campaign
+	var suggested := 0
+	if p.is_host() and shared_source.is_empty():
+		suggested = file
+	elif UiSettings.mode() == campaign:
+		suggested = UiSettings.num("newer_file" if campaign == NativeCampaign.MODE else "file")
+	credit_file = StoryProgress.preference(campaign, suggested)
+	_credit_label()
+
+
+func _credit_label() -> void:
+	_credit_text = "Off"
+	if credit_file >= 0:
+		var summary: Dictionary = SaveVault.summary(SaveVault.load_save(_credit_mode))[credit_file]
+		_credit_text = "File %d  ·  " % (credit_file + 1) + ("World %d" % summary.world if summary.used else "New")
+
+
+func _step_credit(direction: int) -> void:
+	_credit()
+	credit_file = posmod(credit_file + 1 + direction, 4) - 1
+	_credit_label()
+	if not StoryProgress.set_preference(_credit_mode, credit_file):
+		m._say("Could not remember the file for next time.")
+	m._moved()
+
+
 func _room() -> void:
 	var many := for_four()
 	m._header = UiText.t("online." + room_mode())
+	if room_mode() == "coop": m._header += "  ·  " + UiText.t("mode." + CampaignPack.mode_of(p.settings))
 	var all := seated()
 	for i in range(2, 4) if many else []:       # the third and the fourth player
 		var more: Dictionary = all[i] if i < all.size() else {}
@@ -419,7 +543,7 @@ func _room() -> void:
 				for n in 3:
 					d.circle(Vector2(30 + n * 40, 40 - 14.0 * maxf(0.0, sin(m.now * 5.0 - n * 0.8))), 9, Color(1, 1, 1, 0.9))).live = true
 	var c: float = m.V.x / 2.0
-	if p.can_share():           # one more player at this PC, or one less
+	if p.can_share() and room_mode() != "coop":
 		var here := p.own_seats()
 		var more: bool = p.players() < 4 and here < 3
 		m._p(Rect2(c - 165, BAND - 4, 330, 92), 4, "", func(d: MenuDraw):
@@ -430,6 +554,26 @@ func _room() -> void:
 				d.triangle(Vector2(165 + s * 70, 58), 13, Vector2(s, 0), MenuDraw.YELLOW if (more if s > 0 else here > 1) else Color8(110, 122, 150)), Callable(), Callable()).sig = ["here", here, more]
 		for s in [-1, 1]:
 			m._p(Rect2(c + (-165 if s < 0 else 0), BAND + 28, 165, 60), 4, "", func(_d: MenuDraw): pass, seats.bind(s)).sig = ["seats", s]
+	elif room_mode() == "coop":
+		_credit()
+		var shared := p.can_share()
+		var local_count := p.own_seats() if shared else 1
+		var top := 28 if shared else 0
+		m._p(Rect2(c - 165, BAND - 4, 330, 92), 4, "", func(d: MenuDraw):
+			d.plate(Rect2(0, 0, 330, 92))
+			if shared:
+				d.text(UiText.t("online.here") + "   " + str(local_count), Vector2(165, 16), 0.32, MenuDraw.WHITE2, 1, 1, 252)
+				for side: float in [-1.0, 1.0]:
+					d.triangle(Vector2(165 + side * 143, 16), 8, Vector2(0, -side), MenuDraw.YELLOW)
+			d.text("Also save to my file", Vector2(165, 43 if shared else 22), 0.32, MenuDraw.WHITE2, 1, 1, 306)
+			d.text(_credit_text, Vector2(165, 70 if shared else 60), 0.43, MenuDraw.GOLD, 1, 1, 258)
+			for side: float in [-1.0, 1.0]:
+				d.triangle(Vector2(165 + side * 143, 68 if shared else 60), 9, Vector2(side, 0), MenuDraw.YELLOW), Callable(), Callable()).sig = ["credit", _credit_text, local_count, shared]
+		for side in [-1, 1]:
+			var left := c - 165 if side < 0 else c
+			if shared:
+				m._p(Rect2(left, BAND - 4, 165, top), 4, "", func(_d: MenuDraw): pass, seats.bind(side)).sig = ["local", side]
+			m._p(Rect2(left, BAND - 4 + top, 165, 92 - top), 4, "", func(_d: MenuDraw): pass, _step_credit.bind(side)).sig = ["choose_credit", side, shared]
 	else: m._p(Rect2(c - 100, BAND - 6, 200, 96), 4, "pulse", func(d: MenuDraw): d.text("VS" if room_mode() != "coop" else "&", Vector2(100, 48), 1.15, [Color8(255, 245, 120), Color8(255, 120, 0)], 1, 1)).sig = "vs"
 	var code := p.code
 	var late := code == "" and by_text() and p.is_host() and p.invitation() == ""      # the addresses are still being found out
@@ -455,7 +599,7 @@ func _room() -> void:
 			for s: float in [-1.0, 1.0]: d.triangle(Vector2(wide / 2.0 + s * (w / 2.0 + 24.0), 20), 9, Vector2(0, s), MenuDraw.YELLOW), change_room.bind(1)).sig = ["choice", words]
 	m._note(_status())
 	var crowded := room_mode() == "coop" and _free() and p.members.size() > 1      # with the answer to paste there is no room for all of them
-	m._hints = ([] if crowded else [["accept", "ok"]]) + ([["tabs", "online.who"]] if room_mode() == "coop" else []) + ([["sides", "online.here.short"]] if p.can_share() and not crowded else []) + [["alt", "online.copy"]] + ([["alt2", "online.paste"]] if _free() and p.members.size() > 1 else []) + [["back", "online.leave"]]
+	m._hints = ([] if crowded else [["accept", "ok"]]) + ([["tabs", "online.who"]] if room_mode() == "coop" else []) + ([["sides", "online.here.short"]] if p.can_share() and room_mode() != "coop" else [["sides", "online.credit"]] if room_mode() == "coop" else []) + [["alt", "online.copy"]] + ([["alt2", "online.here.short"]] if p.is_host() and p.can_share() and room_mode() == "coop" else [["alt2", "online.paste"]] if _free() and p.members.size() > 1 else []) + [["back", "online.leave"]]
 
 
 ## Who has which number: one Dictionary per player, that of his PC, with a name of his own and `pad`, the controller he has here.
@@ -653,6 +797,8 @@ static func quality(ping: float, loss: float) -> int:
 
 
 func _status() -> String:
+	var incompatible := _compatibility()
+	if incompatible != "": return incompatible
 	if p.members.size() < 2:
 		if not by_text():
 			var soon: String = p.waits_for() if p.has_method("waits_for") else ""
@@ -675,11 +821,16 @@ func _status() -> String:
 # --- Input --------------------------------------------------------------------------------------
 
 func _can_start() -> bool:
-	return p.is_host() and all_ready()
+	return p.is_host() and all_ready() and _compatibility() == ""
 
 
 func _press(i: int) -> void:
 	m.sel = i
+	if i == 2 and not working():
+		_prior = [game, deluxe, newer, file, own_camera, shared_source, credit_file]
+		page = Page.SETUP
+		m._go(m.S.ONLINE, 0)
+		return
 	if i > 1:
 		_change(i, 1)
 		return
@@ -695,7 +846,21 @@ func _press(i: int) -> void:
 	if i == 0:
 		_copied = ""
 		_late = false
-		p.create_room(_settings())
+		var settings := _settings()
+		if settings.has("save_error"):
+			problem = "Could not read your save. The room was not created."
+			m._build()
+			return
+		if settings.get("newer", "-") == "" or JSON.stringify(settings).to_utf8_buffer().size() > 900:
+			problem = "Add Newer DS again." if settings.get("newer", "-") == "" else "This save is too large for a room."
+			m._build()
+			return
+		if game == 1 and shared_source != "" and settings.file == "":
+			problem = "The saved story could not be read."
+			m._build()
+			return
+		credit_file = -2
+		p.create_room(settings)
 		m._build()
 	elif by_text():
 		var word: String = p.find_text(_clipboard())      # the button says Paste
@@ -720,16 +885,89 @@ func _change(i: int, step: int) -> void:
 		return
 	problem = ""
 	if i == 2:
-		# Versus, six shared views, six individual views, minigames.
-		var current := 0 if game == 0 else 13 if game == 2 else 1 + file + (3 if deluxe else 0) + (6 if own_camera else 0)
-		var pick := posmod(current + step, 14)
-		game = 2 if pick == 13 else mini(pick, 1)
-		file = maxi(pick - 1, 0) % 3
-		deluxe = game == 1 and (pick - 1) % 6 >= 3
-		own_camera = game == 1 and pick > 6
+		game = posmod(game + step, GAMES.size())
 	else:
 		_use(posmod(list.find(p) + step, list.size()))
 	m._moved()
+
+
+# The host sees every option at once. Changing a camera never switches
+# games, files or the saved story. A guest joins with the host's choices.
+func _options() -> Array:
+	var rows := [[UiText.t("online.game"), GAMES.map(func(g: String): return UiText.t("online." + g)), game]]
+	if game == 1:
+		var campaigns := [UiText.t("mode.vanilla"), UiText.t("mode.deluxe")]
+		if CampaignPack.staged(): campaigns.append(UiText.t("mode.newer_ds"))
+		rows.append([UiText.t("menu.which"), campaigns, 2 if newer else 1 if deluxe else 0])
+		var slots := []
+		for k in 3: slots.append(UiText.t("online.file") % (k + 1))
+		if _prior.size() and _prior[5] != "" and deluxe == _prior[1] and newer == _prior[2]:
+			slots.append(UiText.t("online.story"))
+		rows.append([UiText.t("menu.file"), slots, 3 if shared_source != "" else file])
+		rows.append([UiText.t("online.camera"), [UiText.t("online.shared"), UiText.t("online.separate")], int(own_camera)])
+	return rows
+
+
+func _set_option(row: int, value: int) -> void:
+	m.sel = row
+	match row:
+		0: game = value
+		1:
+			if value != (2 if newer else 1 if deluxe else 0):
+				deluxe = value == 1
+				newer = value == 2
+				shared_source = ""
+				file = UiSettings.num("newer_file" if newer else "file") if UiSettings.mode() == _campaign() else 0
+				credit_file = -2
+		2:
+			shared_source = _prior[5] if value == 3 else ""
+			if value < 3: file = value
+			credit_file = -2
+		3: own_camera = value != 0
+	m._moved()
+
+
+func _finish_setup(keep: bool) -> void:
+	if not keep:
+		game = _prior[0]
+		deluxe = _prior[1]
+		newer = _prior[2]
+		file = _prior[3]
+		own_camera = _prior[4]
+		shared_source = _prior[5]
+		credit_file = _prior[6]
+	_prior.clear()
+	page = Page.HOME
+	problem = ""
+	m._go(m.S.ONLINE, 0 if keep else 2)
+
+
+func _setup() -> void:
+	m._header = UiText.t("online.setup")
+	var rows := _options()
+	var note := UiText.t("mode." + _campaign() + ".info" if game == 1 else "online." + GAMES[game] + ".help")
+	var span: float = m.V.x - 2.0 * m.M
+	m._p(Rect2(m.M, BAND - 59, span, 46), 0, "", func(d: MenuDraw):
+		d.info(note, Rect2(0, 0, span, 46), 0.38)).sig = ["help", note, span]
+	for i in rows.size():
+		var line: Array = rows[i]
+		var y := BAND + 72.0 * i
+		var focus: bool = m.sel == i
+		m._p(Rect2(m.M, y, 230, 56), 1, "", func(d: MenuDraw):
+			d.info(line[0], Rect2(0, 0, 230, 56), 0.43, MenuDraw.GOLD if focus else MenuDraw.WHITE2)).sig = ["label", i, focus, line[0]]
+		var w: float = (span - 234) / line[1].size() - 16
+		for k in line[1].size():
+			var active: bool = k == line[2]
+			var label: String = line[1][k]
+			m._p(Rect2(m.M + 250 + k * (w + 16), y, w, 56), 2, "sel" if focus and active else "", func(d: MenuDraw):
+				var col := Color8(25, 138, 79) if active else Color8(77, 107, 149)
+				d.pill(label, col, Rect2(0, 0, w, 56), 0.42, active and focus),
+				_set_option.bind(i, k), m._hover.bind(i)).sig = ["pick", i, k, label, active, focus, w]
+	var on: bool = m.sel == rows.size()
+	m._p(Rect2(m.V.x / 2 - 140, BAND + 72 * rows.size(), 280, 60), 0, "sel" if on else "", func(d: MenuDraw):
+		d.pill(UiText.t("online.done"), Color8(35, 118, 210), Rect2(0, 0, 280, 60), 0.5, on),
+		_finish_setup.bind(true), m._hover.bind(rows.size())).sig = ["done", on]
+	m._hints = [["updown", "select"], ["sides", "change"], ["accept", "ok"]]
 
 
 func _to(at: Vector2i) -> void:
@@ -797,8 +1035,25 @@ func _join() -> void:
 
 
 func _toggle() -> void:
+	var incompatible := _compatibility()
+	if incompatible != "":
+		UiSound.play("no")
+		if not p.is_host() and p.settings.get("newer") == CampaignPack.IMAGE_119 and CampaignPack.mismatch(p.settings, CampaignPack.IMAGE_119) == "":
+			m.app.push(AskScreen.choose(UiText.t("campaign.room"), [
+				[UiText.t("campaign.leave"), Color8(70, 170, 52), _install_for_room],
+				[UiText.t("back"), Color8(40, 120, 220), Callable()]], 1, "Newer DS Beta"))
+		else:
+			m._say(incompatible)
+		return
 	UiSound.play("decide")
 	p.set_ready(not p.me().get("ready", false))
+
+
+func _install_for_room() -> void:
+	close()
+	page = Page.HOME
+	m._go(m.S.ONLINE, 1)
+	m.app.pick_file("campaign", m.app.add_campaign.bind(false, CampaignPack.IMAGE_119))
 
 
 func press_room() -> void:
@@ -1021,6 +1276,19 @@ func nav(a: StringName) -> void:
 				_press(m.sel)
 			elif a == &"alt":
 				test_connection()
+		Page.SETUP:
+			var rows := _options()
+			if a == &"accept":
+				if m.sel == rows.size(): _finish_setup(true)
+				else:
+					m.sel += 1
+					m._moved()
+			elif step != 0 and not side:
+				m.sel = posmod(m.sel + step, rows.size() + 1)
+				m._moved()
+			elif side and m.sel < rows.size():
+				var row: Array = rows[m.sel]
+				_set_option(m.sel, posmod(row[2] + step, row[1].size()))
 		Page.CODE:
 			if step != 0:
 				_to(Vector2i(posmod(cell.x + (step if side else 0), 10), posmod(cell.y + (0 if side else step), KEYS.size())))
@@ -1035,12 +1303,17 @@ func nav(a: StringName) -> void:
 				press_room()
 			elif a == &"alt":
 				copy()
+			elif a == &"alt2" and p.is_host() and p.can_share() and room_mode() == "coop":
+				_host_seats()
 			elif a == &"alt2" and _free():
 				answer()
 			elif a in [&"tab_prev", &"tab_next"]:
 				pick_step(1 if a == &"tab_next" else -1)
+			elif a in [&"up", &"down"] and room_mode() == "coop" and p.can_share() and not p.is_host():
+				seats(-step)
 			elif side:
-				seats(step)
+				if room_mode() == "coop": _step_credit(step)
+				else: seats(step)
 			elif step != 0:
 				change_room(step)
 		Page.TEXT:
@@ -1075,6 +1348,8 @@ func back() -> void:
 		Page.HOME:
 			close()
 			m._go(m.S.WITH, 0)
+		Page.SETUP:
+			_finish_setup(false)
 		Page.CODE, Page.TEXT:
 			close()
 			problem = ""

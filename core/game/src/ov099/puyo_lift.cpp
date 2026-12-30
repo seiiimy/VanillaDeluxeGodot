@@ -1,4 +1,5 @@
 #include "ov099/puyo_lift.h"
+#include "newer.h"
 #include "fixed12.h"
 #include "ov011/slot_player_state.h"
 #include "main/halt_screen_and_irq_wait.h"
@@ -137,7 +138,19 @@ void PuyoLift::AdvanceSquashWhileContactState() {
         mHoldTimer = mHoldTimer - 1;
         return;
     }
-    if (ApproachTargetValueByFraction(&mScale.y, target, fraction, 0x800, 0x10) == 0) {
+    // The 1.19 squash hook checks bit 17 of the player's action word.
+    // Any attached rider can affect the shared platform, independent of camera.
+    s32 minimumStep = 0x10;
+    if (newer::layout119()) {
+        for (TileContact *c = mBounds.mAttachedContacts[0]; c; c = c->mNextAttached[0]) {
+            if (c->mOwner && c->mOwner->mGroup == 1 &&
+                (static_cast<SlotPlayer *>(c->mOwner)->mActionFlags & PLAYER_FLAG_SKIP_GRAVITY)) {
+                minimumStep = 0x55;
+                break;
+            }
+        }
+    }
+    if (ApproachTargetValueByFraction(&mScale.y, target, fraction, 0x800, minimumStep) == 0) {
         mHoldTimer = 4;
     }
 }

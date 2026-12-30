@@ -1,5 +1,6 @@
 #include "coop.h"  // PORT: coop
 #include "ov054/course_scene_course_setup.h"
+#include "newer_restart.h"
 #include "autoload_3/course_tables_rect_entries.h"
 #include "autoload_3/course_and_remembered_game_state.h"
 #include "main/display_and_geometry_init.h"
@@ -115,6 +116,7 @@ void CourseIntroScreen::LoadCourseFiles() {
 void SetupCourseEntries(u32 packedValue) {
     gIsAlternateFileSlotsActive = 1;
     s32 flatItemIndex = FillSubgroupTableAndFindRemembered(((u16 *) &packedValue)[1]);
+    if (((u8 *)&packedValue)[1] == 0xff) flatItemIndex = newer::restart_area(flatItemIndex);
     if (flatItemIndex != gCurrentFlatItemIndex) {
         s32 flagTableIndex;
         SplitFlatItemIndex(flatItemIndex, NULL, NULL, &flagTableIndex);
@@ -135,7 +137,7 @@ void SetupCourseEntries(u32 packedValue) {
     gStartEntrySetup.mEntryIds[0] = gStartEntrySetup.mEntryIds[1];
     if (gStartEntrySetup.mEntryIds[0] == 0xff) {
         if (IsRememberedCourseCurrent() != 0) {
-            gStartEntrySetup.mEntryIds[0] = gCourseTables[0].mRecord->mSecondEntryId;
+            gStartEntrySetup.mEntryIds[0] = newer::restart_entry(gCourseTables[0].mRecord->mSecondEntryId);
             gIsRememberedGameStateSet = 1;
         } else {
             gStartEntrySetup.mEntryIds[0] = gCourseTables[0].mRecord->mFirstEntryId;
@@ -172,6 +174,7 @@ void CourseScene::InitCourseSetup() {
     ObjectArgumentWord params;
     params.mWord = mCreationParam;
     s32 flatIndex = params.mFields.mFlatItemIndex;
+    if (params.mFields.mEntryId == 0xff) flatIndex = newer::restart_area(flatIndex);
     if (gIsChildCreatePending == 0) {
         if (flatIndex != gCurrentFlatItemIndex) {
             s32 itemIndex;
@@ -187,7 +190,7 @@ void CourseScene::InitCourseSetup() {
         gStartEntrySetup.mEntryIds[0] = gStartEntrySetup.mEntryIds[1];
         if (gStartEntrySetup.mEntryIds[0] == 0xff) {
             if (IsRememberedCourseCurrent() != 0) {
-                gStartEntrySetup.mEntryIds[0] = gCourseTables[0].mRecord->mSecondEntryId;
+                gStartEntrySetup.mEntryIds[0] = newer::restart_entry(gCourseTables[0].mRecord->mSecondEntryId);
                 gIsRememberedGameStateSet = 1;
             } else {
                 gStartEntrySetup.mEntryIds[0] = gCourseTables[0].mRecord->mFirstEntryId;

@@ -13,7 +13,7 @@
 
 enum : uint32_t {
     LINK_MAGIC = 0x314b4e4c,  // "LNK1"
-    LINK_VERSION = 12,        // change it with every change of this file
+    LINK_VERSION = 14,        // change it with every change of this file
     LINK_SLOTS = 5,           // finished steps kept: one the display reads, the newest two, one the core writes, one spare
     LINK_BLOB = 8u << 20,     // lists of one step
     LINK_AUDIO = 16384,       // sound frames, half a second
@@ -104,6 +104,8 @@ typedef struct LinkFrame {
     int64_t time_begin, time_end;   // the core's work
     char state[4096];               // JSON text of hw_state_json
     uint8_t save[LINK_SAVE];
+    uint8_t adventure[LINK_SAVE];  // separate, confirmed visitor story only
+    uint32_t adventure_writes;
     uint32_t save_writes;           // changes when the game saved
     uint32_t array_count;
     uint32_t blob_used;

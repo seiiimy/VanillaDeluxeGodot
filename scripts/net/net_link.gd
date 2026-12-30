@@ -9,6 +9,7 @@ const NO_CORE := "The game program did not start. Start a level once: if that do
 const NO_GAME := "Your DS game cannot be read. Choose it again: Options, Game, Game File."
 
 var core: Object
+var images := {}  # pinned when the room opens, even if a different file is installed later
 var maker := Callable()          ## makes the core at the first command, so opening a menu costs nothing. Returns it or null
 var _status := {}
 var _asked := -1
@@ -34,20 +35,36 @@ static var no_core := ""       # why the game program did not start, in its or W
 
 
 ## A running game program for online play: the player's ROM, no save file. Null when it is not possible.
-static func start_core(rom_path: String) -> RefCounted:
+static func start_core(rom_path: String, images: Dictionary = {}) -> RefCounted:
 	var rom := FileAccess.get_file_as_bytes(rom_path)
 	var made := CoreNative.new_core() if not rom.is_empty() else null      # no DS game: nothing to start
 	no_core = ""
 	if rom.is_empty():
 		no_core = NO_GAME
 		return null
-	if made == null or not made.has_method(&"net_command") or not made.load_rom(rom):
+	if made == null or not made.has_method(&"net_command"):
 		no_core = made.get_info().get("error", "") if made else CoreNative.why()
 		return null
 	var h := HashingContext.new()
 	h.start(HashingContext.HASH_SHA1)
 	h.update(rom)
-	made.net_command("rom " + h.finish().hex_encode())
+	var base_hash := h.finish().hex_encode()
+	images.clear()
+	var id := CampaignPack.active_id()
+	if id != "":
+		# A guest doesn't know the host's campaign until the room opens. Pass
+		# both local images to the native host. Only their IDs go over the wire.
+		var campaign := CampaignPack.mounted(rom, id)
+		if not campaign.is_empty():
+			var offset := rom.size()
+			rom.append_array(campaign)
+			rom.append_array(PackedInt32Array([offset, campaign.size(), 0x32424356]).to_byte_array())
+			images.newer = id
+			images.rom = campaign
+	if not made.load_rom(rom):
+		no_core = made.get_info().get("error", "")
+		return null
+	made.net_command("rom " + base_hash)
 	return made
 
 
@@ -56,6 +73,7 @@ func close() -> void:
 	if core and maker.is_valid():
 		core.stop()
 		core = null
+		images.clear()
 
 
 ## Room, players, addresses and the running game, as net_status_json() describes them. Asked at most once per frame.

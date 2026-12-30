@@ -1,5 +1,5 @@
-#include "coop.h"  // PORT: coop
 #include "ov088/quad_drawer.h"
+#include "coop.h"
 #include "registers.h"
 #include "ov000/reactive_object.h"
 #include "ov000/collider.h"
@@ -107,7 +107,7 @@ void WNegi::AdvanceCurrentFunc(s32 funcArgument) {
 }
 
 void WNegi::RecordSlotCarried(u32 slot) {
-    if (slot < (u32) coop_slots()) {  // PORT: coop, was 2
+    if (slot < (u32) coop_slots()) {  // PORT: coop, carry every player in contact
         mIsSlotCarried[slot] = 1;
     }
 }
@@ -223,8 +223,9 @@ void WNegi::CarryFlaggedPlayers() {
     }
 }
 
-static inline void ClearTwoFlagBytes(u8 *flags) {
-    for (s32 i = 0; i < PLAYER_PLACES; i++) flags[i] = 0;  // PORT: coop, was two
+static inline void ClearCarriedSlots(u8 *flags) {
+    // PORT: coop, clear the entire contact array, including non-player places.
+    for (s32 slot = 0; slot < PLAYER_PLACES; ++slot) flags[slot] = 0;
 }
 
 BOOL WNegi::AdvanceUntilPlayerContact(s32 funcArgument) {
@@ -289,7 +290,7 @@ s32 WNegi::TryInitOnCreate() {
     mVelocity.x = 0;
     mVelocity.y = 0;
     mVelocity.z = 0;
-    ClearTwoFlagBytes(mIsSlotCarried);
+    ClearCarriedSlots(mIsSlotCarried);
     packedBits = mCreationParam;
     widthExtra = packedBits & 3;
     heightExtra = (packedBits & 0x3000) >> 12;
@@ -344,8 +345,7 @@ BOOL WNegi::AdvanceNormalState() {
     mFullWidthBounds.RefreshBounds();
     mLeftBounds.RefreshBounds();
     mRightBounds.RefreshBounds();
-    u8 *isSlotCarried = mIsSlotCarried;
-    ClearTwoFlagBytes(isSlotCarried);
+    ClearCarriedSlots(mIsSlotCarried);
     mPrevPos.x = mPos.x;
     mPrevPos.y = mPos.y;
     mPrevPos.z = mPos.z;

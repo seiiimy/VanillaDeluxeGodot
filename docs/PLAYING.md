@@ -77,10 +77,10 @@ There are two downloads. They hold the same game and play together online.
 
 Without an RTX card, take the first one. Everything else works the same.
 
-## Vanilla and Deluxe
-**Vanilla** is the original game. **Deluxe** is the same game with three more power-ups: the Ice Flower (freezes enemies), the Propeller Mushroom (press jump again in the air) and the Super Acorn (hold jump to glide, press run in the air for one push up). Each has its own files. You do not want them? Options, Game, New Power-Ups: Off.
+## Select a File
+**Original** uses the standard rules. **Extra Power-Ups** keeps the existing Ice Flower, Propeller Mushroom and Super Acorn on the same courses. Each choice has its own save files. Deluxe is a graphics setting.
 
-In Deluxe, some blocks that hold a Fire Flower in Vanilla hold one of the three others. You can see which one it is: a blue flower, an orange mushroom with a propeller, or an acorn.
+**Newer DS** appears after you install the official Windows 1.19 archive or a compatible patched image. You can leave Newer_DS_1_19_Windows.7z intact in Campaigns beside the game. Open Options → Game → Add Expansion, or drop your file on the title screen. [Preview instructions](COOP_PREVIEW.md) cover installation, co-op and the current [compatibility limits](NEWER_PARITY.md).
 
 Deluxe also has a **spin** on R: on the ground it is a spin jump, in the air one quick turn that holds you up for a moment. L still moves the camera.
 
@@ -107,10 +107,11 @@ Deluxe also has a **spin** on R: on the ground it is a spin jump, in the air one
 
   The code is the key to an encrypted note that lies in the public address book of file sharing programs (Mainline DHT) while the room is open. There is no server of ours, and the game itself runs from PC to PC. Some networks at schools or at work block that: then choose **Long Invitation** in place of Room Code, for all of you. One takes **Invite a Friend** and sends the text, the other one copies it and takes **Paste an Invitation**, and sends back the answer that his game copies.
 
-  Several can also sit at one PC: left and right in the room change **Players on This PC**, up to three. When somebody leaves, the game goes on for the others, see below.
+  Several can also sit at one PC: left and right in the room change **Players on This PC**, up to three. If the session ends, resume from the last confirmed save. Everyone keeps the last confirmed story.
 
-  Both need the same version of the program. Windows may ask about the firewall: allow Vanilla Deluxe. If you cannot connect, the game says what helps. In co-op the progress is kept on the PC of the one who made the room.
-- **When somebody leaves an online co-op game:** the others play on, also when it was the one who made the room. Then the one who joined first keeps the game, under the same code, but nothing is saved from there on: the file belongs to whoever made the room. A free place can be taken again at any time with the code. A lost connection comes back by itself, your place is kept for two minutes. After a crash the game asks **Join the game again?** at the next start. (With a camera for each player it is as before: the game ends when the one who made the room leaves.)
+  All players need the same version. If you cannot connect, follow the in-game connection help.
+
+  Up to four players can join story co-op. Each participating profile keeps a copy of the shared story. Press Left or Right under **Also save to my file** to choose a personal file or **Off**. Credit is on by default. Where local seats are available, Up and Down adjust the number of players on this device. Star Coins count once and exits open when you reach that course on your own map. To continue a shared story, open **Select a File** in the port menus and choose **Co-op stories**, then **Solo** or **Host**.
 - **Pick up and throw your friend:** stand beside each other, press and hold run. Let go to throw. Hold Down while letting go to put your friend down gently. The one who is held gets free with jump.
 
 ## Quick Play: play with anybody

@@ -55,10 +55,10 @@ func files() -> PackedStringArray: return PackedStringArray(_at.keys())
 func size_of(name: String) -> int: return _at[name][2] if _at.has(name) else 0
 
 
-func read(name: String) -> PackedByteArray:
+func read(name: String, limit := 1 << 28) -> PackedByteArray:
 	var none := PackedByteArray()
 	var a: Array = _at.get(name, [])
-	if a.is_empty() or a[5] & 1 or a[1] > 1 << 28 or a[2] > 1 << 28: return none
+	if a.is_empty() or a[5] & 1 or a[1] < 0 or a[2] < 0 or a[1] > limit or a[2] > limit: return none
 	_f.seek(a[0])
 	var h := _f.get_buffer(30)
 	if h.size() < 30 or h.decode_u32(0) != 0x04034b50: return none

@@ -1,0 +1,39 @@
+{"course": "A01_1", "cell": 1, "areas": [0], "earned": 8, "story_sha256": "d98711c56867f135a88eaf5ca97c202b73603bcf85f432be8414aa809d2ae223"}
+{"course": "A02_1", "cell": 2, "areas": [3, 5, 3, 4], "earned": 8, "story_sha256": "9c75ebb47322696b8043549ac8b2dda57f3e69c38c43585746833e085f14212c"}
+{"course": "A03_1", "cell": 3, "areas": [6], "earned": 8, "story_sha256": "778b67c2cdaf41ebb4bbe4977f60b9bd832c7582509042c4b10141b00daadab8"}
+{"course": "A07_1", "cell": 4, "areas": [14, 15], "earned": 8, "story_sha256": "4d37757a942f22f38ad9fb2613c3801069b0af96d3b939a90ac7083003cae17f"}
+{"course": "A04_1", "cell": 5, "areas": [7, 9, 8], "earned": 8, "story_sha256": "036f67f6ecdd200e5b2394af4065060a35abbbef32100b7b0d34b54c2ffcec04"}
+{"course": "A05_1", "cell": 6, "areas": [10], "earned": 8, "story_sha256": "1fee26a8adc62559582738cba0f3a9edc630772ed5cca938dac20c4e8b41e0bd"}
+{"course": "A08_1", "cell": 7, "areas": [17, 19], "earned": 8, "story_sha256": "51e776c91da48e6663ca9fff79ae139b90ff6d1f8cf877c7f7c8122aec4e2473"}
+{"course": "B01_1", "cell": 26, "areas": [21, 23], "earned": 12, "story_sha256": "533fda387dd810a83f9dc792cafb688a783fa128bd44f79cff36c000ee1ef061"}
+{"course": "B02_1", "cell": 27, "areas": [24], "earned": 8, "story_sha256": "0057b7e5303f6bc4c42a79f0b52682fe805868f13aec304c91121d8c4227d174"}
+{"course": "B03_1", "cell": 28, "areas": [26, 27, 26, 27], "earned": 16, "story_sha256": "0248163457009bb8fbe752615c0fd575f3d2a0d4a6558f07cd600a42b5511b33", "route": "B03_1_secret"}
+{"course": "B07_1", "cell": 37, "areas": [34, 35, 36], "earned": 16, "story_sha256": "bc6555feec03dd9b31894f8bc42ed29f37a3cefb67059308b1b69d3124babcb4", "route": "B07_1_secret"}
+{"course": "B10_1", "cell": 38, "route": "B10_1_warp", "areas": [43], "earned": 0, "story_sha256": "d55775a9a313946fe33606877ab3efb6e6e25a0e40944932e6f040e7d35d22aa"}
+{"course": "E01_1", "cell": 101, "areas": [88], "earned": 8, "story_sha256": "1e141ee25cbe9b90bdf430a2f67f872238a78b1c3afce21f72612de413098d82", "route": "E01_1_shortcut"}
+{"course": "E02_1", "cell": 103, "areas": [89, 90, 89], "earned": 8, "story_sha256": "e05156f356c53a098678e9ad4f3ac126a08a3700117068ce26d2424af1633228", "route": "E02_1_shortcut"}
+{"course": "E09_1", "cell": 105, "areas": [102, 103], "earned": 8, "story_sha256": "8418bcd7749ee1facb62d7bad74128e9f22902acd5097565eff8f06170da3500", "route": "E09_1_shortcut"}
+{"course": "E03_1", "cell": 107, "areas": [91, 92], "earned": 8, "story_sha256": "495e612225cf597ee4ded60330a9c8f668f9fd1c1dd46a5bcef160e36e3198de", "route": "E03_1_shortcut"}
+{"course": "E08_1", "cell": 108, "areas": [99], "earned": 16, "story_sha256": "e90c8faee3bce27391260616aa304d3a65cdeaece97b34ed01a4010ca59b9988", "route": "E08_1_secret"}
+{"course": "E11_1", "cell": 120, "route": "E11_1_warp", "areas": [106], "earned": 0, "story_sha256": "6a3b938f0fbc49471cfbcc13d4b9f0968d66857f17bcb4c1f721224ba7e380e1"}
+{"course": "F01_1", "cell": 127, "areas": [107], "earned": 9, "story_sha256": "a2f5ce08eddca7b86e500b1e3af9830f6600581c5c6e0b19f6caa01e619b3b0e", "route": "F01_1_coins1"}
+{"course": "F02_1", "cell": 129, "areas": [109, 118, 110, 109], "earned": 8, "story_sha256": "189e783ffead605037ccf1eae7a3ef7a9a3296ea4a7bc5eeae393b53886f1960"}
+{"course": "F09_1", "cell": 130, "areas": [122, 123], "earned": 8, "story_sha256": "955db7e59d5a796d7347ffab02341b3360a62ae08db0ad5f5f77a803c6f21e41"}
+{"course": "F03_1", "cell": 131, "areas": [111, 112, 111], "earned": 8, "story_sha256": "ffc5837b4959c29dbd1396eb096aa4fb49b4595d88fa5bd810e74bccae9ea25b"}
+{"course": "F04_1", "cell": 132, "areas": [113], "earned": 8, "story_sha256": "bb7fdc8feaa4bcd78b221505f667625efebc9e1077bed71c1cb6945c1ac67677"}
+{"course": "F10_1", "cell": 133, "areas": [124], "earned": 12, "story_sha256": "c118eee43afa422d72fdef9e74c17641c44d6d431d48ebd5815bf740630c6ecc"}
+{"course": "F05_1", "cell": 135, "areas": [114, 115, 114], "earned": 8, "story_sha256": "cb9cfae7ac86d04175b4e8ec1e146db24213521da4762fd76ba5d8f5c8396929"}
+{"course": "F06_1", "cell": 136, "areas": [116, 117], "earned": 8, "story_sha256": "f8c55356f8f3bc073db4e5e57e72e67d3e14cf67cde72cb51716e5faf57d090d"}
+{"course": "F11_1", "cell": 137, "areas": [126, 127], "earned": 10, "story_sha256": "05ea93497afa8c22ecb0b5f052e3fb6d84929cb188cd998942c2736b370f3f05"}
+{"course": "H01_1", "cell": 176, "areas": [151, 152, 151], "earned": 8, "story_sha256": "4b1170e31a08eb0d536b4074e61026c53f0d03b98215ce2dadfa267ebaacbe41"}
+{"course": "H02_1", "cell": 177, "areas": [153, 154, 153], "earned": 8, "story_sha256": "9dd4012b71603a82be9fd4203a567c4b550e5da9f1f4561d728ac499bcadf0f8"}
+{"course": "H09_1", "cell": 178, "areas": [167, 168], "earned": 12, "story_sha256": "148c91f5c3e08b20c42298a7b1bd763a82072dacbd523ed90b43f0eb44cdcff0"}
+{"course": "H03_1", "cell": 179, "areas": [156], "earned": 8, "story_sha256": "f5085e15f08d095e5d39b86034e133f04d208430904d06a6238e5dee97d6a9db"}
+{"course": "H04_1", "cell": 180, "areas": [158, 159], "earned": 12, "story_sha256": "122e25f2529d6204a1bd287c02f019ec041f7cdfa28ff7388b3d09664796674c"}
+{"course": "H11_1", "cell": 181, "areas": [171, 172], "earned": 10, "story_sha256": "4a25dc7035c95065a14e19174785e0d505b86b43cc2f2a308b85eefd318b02ea"}
+{"course": "H05_1", "cell": 182, "areas": [160], "earned": 9, "story_sha256": "8bfc5c140c243df18e1d23137b053142c643711bb7978fdb140eff01377a7e38"}
+{"course": "H06_1", "cell": 183, "areas": [162, 163], "earned": 8, "story_sha256": "852aa2e1a2eb6c43cd241d09c3488005f71b1d5a5cde0f582372832799a8d9f4"}
+{"course": "H07_1", "cell": 184, "areas": [164, 161], "earned": 8, "story_sha256": "b3ab6e795bdfd2d1f7c3bf21bc7a959a7e9f2d53755dff9f8223fcb6a56320c3"}
+{"course": "H08_1", "cell": 185, "areas": [165, 166], "earned": 8, "story_sha256": "c92e6bdc2b5ab35446722c065f612eb4cf542cde69aaf901b58c1022c0591665"}
+{"course": "H10_1", "cell": 186, "areas": [169, 170, 169], "earned": 8, "story_sha256": "af871c70db0f1050172acd3ff91aee21afaf62e55fec98a41dbc0da2bd757325"}
+{"course": "H12_1", "cell": 187, "areas": [173, 174, 173, 175, 184, 140], "earned": 8, "story_sha256": "e2d7e47fbb294ca8299cc8c601daf2dd539e95915ea44250d1708e2d76e9bc93", "route": "H12_1_192"}

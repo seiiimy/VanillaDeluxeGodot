@@ -1,4 +1,7 @@
+#include "platform.h"
+#include "story_progress.h"
 #include "coop.h"  // PORT: coop
+#include "newer.h"  // PORT: optional campaign
 #include "deluxe.h"  // PORT: cheats
 #include "autoload_3/course_node_bits.h"
 #include "main/display_and_geometry_init.h"
@@ -331,6 +334,8 @@ s32 CourseScene::Release() {
         }
     } else {
         ReleaseFilesAndCombineCourseBits();
+        // A staff roll scene uses a different tileset at the same flat index.
+        newer::roll_release(requestedKind);
         if (mUnk_6410 != gSaveCache.mUnk_38) {
             gSceneStateFlags |= 0x10;
         }
@@ -357,6 +362,7 @@ s32 CourseScene::DrawObject() {
     GetCurrentSlotObject();
     DrawProjectilePool();
     DrawModelProjectilePool();
+    if (newer::enabled()) newer::draw();  // PORT: optional campaign
     if (!((u8) (gScreenTransitionHolder.mScreenTransition.mLevelFlags[gCurrentSlot] &
                 SCREEN_TRANSITION_FLAGS_BUSY_OR_ENDED))) {
         DrawCounters();
@@ -441,6 +447,7 @@ void CourseScene::AdvanceActiveState() {
     AdvanceToonTable();
     if (!((u8) (gExecuteBlockedMask & 0x26))) {
         gCourseFrames += 1;
+        if (newer::enabled()) newer::step();  // PORT: optional campaign
         UpdateProjectilePool();
         UpdateModelProjectilePool();
         UpdateFlagTimers();
@@ -840,6 +847,7 @@ void CourseScene::AdvancePauseMenuState() {
 }
 
 void CourseScene::AdvanceCourseEndState() {
+    if (newer::enabled()) newer::step_end();  // PORT: optional campaign
     UpdateSlotInputBits();
     RefreshTouchState();
     gCourseFrames += 1;
@@ -930,6 +938,13 @@ void RequestFadeOutByFlags(u32 flags) {
                 gIsRememberedGameStateSet = 0;
             }
             if (flags & 8) {
+                // A completed cannon launch explicitly skips the ordinary
+                // course-clear award. Record its actual target before the map
+                // moves the cursor to node zero in the destination world.
+                if (coop_campaign() && gNodeKind == 0x10 && flagWordIndex >= 4 && flagWordIndex < 8 &&
+                    flagWordIndex > gSaveCache.mWorldIndex)
+                    Story::earn(hw_save, gSaveCache.mWorldIndex, gSaveCache.mCourseIndex,
+                                0, false, flagWordIndex << Story::DEST_SHIFT);
                 fadeArgument |= 0x2000;
                 gSceneStateFlags &= ~4;
                 u16 mapEnteredFlag = gSaveCache.mWorldFlags.mWords[flagWordIndex] & WORLD_FLAG_MAP_ENTERED;
@@ -940,10 +955,12 @@ void RequestFadeOutByFlags(u32 flags) {
         } else if (flags & 4) {
             gSceneStateFlags |= 8;
         }
-        if (gSaveCache.mWorldIndex == 7 && (u16) (gCourseNodeBits & 0x10) && (flags & 1)) {
+        // The rescue room is a separate area. Its local node flags need not
+        // match the castle entrance that owns the completed course.
+        if (gSaveCache.mWorldIndex == 7 && ((gCourseNodeBits & 0x10) || newer::rescue_complete()) && (flags & 1)) {
             gSaveCache.mWorldFlags.mWords[7] = gSaveCache.mWorldFlags.mWords[7] | WORLD_FLAG_SET_WITH_SCENE_REQUEST;
             gTransitionFrameCountOverride = 0x78;
-            RequestFadeOutAndEnableSubScreen(12, 0);
+            if (!newer::start_roll()) RequestFadeOutAndEnableSubScreen(12, 0);
         } else {
             RequestFadeOutAndEnableSubScreen(9, fadeArgument);
         }
@@ -1003,6 +1020,7 @@ void RunObjectKindLoadFuncsAndSetFlag(void) {
     gIsAlternateFileSlotsActive = 1;
     GetHeapAllocatableSizeWordAligned(gMainHeap);
     RunObjectKindLoadFuncs();
+    if (newer::enabled()) newer::load();  // PORT: optional campaign
     GetHeapAllocatableSizeWordAligned(gMainHeap);
 }
 
@@ -1010,7 +1028,14 @@ void UploadExtendedPalettes(u8 rectId) {
     s32 rectPaletteIndex = GetRectPaletteIndex(rectId);
     UploadMainBgExtendedPalette(gExtendedPaletteFileIds[0][rectPaletteIndex], 0x4000);
     UploadMainObjExtendedPalette(gExtendedPaletteFileIds[0][rectPaletteIndex], 0);
-    UploadMainObjExtendedPalette(gExtendedPaletteFileIds[1][rectPaletteIndex], 0x400);
+    if (newer::layout119()) {
+        // PORT: install the theme after the stock uploads, including on transitions.
+        extern void LoadNewerTilesForView(u32 rectId);
+        UploadMainObjExtendedPalette(gExtendedPaletteFileIds[1][0], 0x400);
+        LoadNewerTilesForView(rectId);
+    } else {
+        UploadMainObjExtendedPalette(gExtendedPaletteFileIds[1][rectPaletteIndex], 0x400);
+    }
 }
 
 // Returns NULL when layoutId is already the stored layout id; otherwise stores it, sets the options layout when

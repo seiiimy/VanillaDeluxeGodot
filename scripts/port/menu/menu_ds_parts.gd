@@ -84,8 +84,10 @@ static func colour(v: int) -> Color:
 
 ## One sprite into a picture. Tiles follow each other, 16 colours.
 static func _stamp(img: Image, sheet: String, at: Vector2i, size: Vector2i, tile: int, row: int, across := false, down := false, colours := COLOURS) -> void:
-	var g := _file(sheet)
-	var p := _file(colours)
+	_stamp_bytes(img, _file(sheet), _file(colours), at, size, tile, row, across, down)
+
+
+static func _stamp_bytes(img: Image, g: PackedByteArray, p: PackedByteArray, at: Vector2i, size: Vector2i, tile: int, row: int, across := false, down := false) -> void:
 	for y in size.y:
 		for x in size.x:
 			var o := (tile + y / 8 * (size.x / 8) + x / 8) * 32 + y % 8 * 4 + x % 8 / 2
@@ -94,6 +96,25 @@ static func _stamp(img: Image, sheet: String, at: Vector2i, size: Vector2i, tile
 			var c := (row * 16 + n) * 2
 			if n == 0 or c + 1 >= p.size(): continue
 			img.set_pixelv(at + Vector2i(size.x - 1 - x if across else x, size.y - 1 - y if down else y), colour(p.decode_u16(c)))
+
+
+## The 1.19 lower screen replaces the blue shell in place. Read only the
+## already mounted game, never the base ROM's shared sheet or icon caches.
+static func newer_hammer(mounted: PackedByteArray) -> Texture2D:
+	if mounted.size() < 512 or mounted.decode_u32(0x1ac) != NativeCampaign.MARK: return null
+	var rom := NdsRom.new()
+	if rom.open(mounted) != "": return null
+	var low := rom.get_file(LOW)
+	var palette := rom.get_file(COLOURS)
+	if low.size() < 4 or low.size() > 65536 or palette.size() != 512: return null
+	if low[0] == 0x10 and low.decode_u32(0) >> 8 > 65536: return null
+	var sheet := NdsRom.lz77(low)
+	var spec: int = SPRITES["item3"][0][1]
+	var tile := spec & 1023
+	if sheet.size() < (tile + 64) * 32: return null
+	var img := Image.create_empty(64, 64, false, Image.FORMAT_RGBA8)
+	_stamp_bytes(img, sheet, palette, Vector2i.ZERO, img.get_size(), tile, (spec >> 12) & 15)
+	return ImageTexture.create_from_image(img) if img.get_used_rect().has_area() else null
 
 
 ## A list of the game: [picture, its middle point].

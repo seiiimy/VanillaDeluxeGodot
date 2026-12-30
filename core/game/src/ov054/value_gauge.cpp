@@ -1,6 +1,7 @@
 #include "coop.h"  // PORT: coop
 #include "fixed_vector_math_3.h"
 #include "ov054/value_gauge.h"
+#include "newer.h"
 #include "ov010/slot_player.h"
 #include "fixed12.h"
 #include "ov010/slot_zoom.h"
@@ -440,11 +441,12 @@ s32 ValueGauge::AdvanceOnExecute() {
 s32 ValueGauge::DrawObject() {
     if (mIconMask != 0) {
         PlaneVector inverseZoom(gInverseZoomX, gInverseZoomY);
+        const u8 palette = newer::layout119() ? 8 : 0;  // Same item sheet as ContentObject.
         s32 iconIndex;
         for (iconIndex = 0; iconIndex < 5; iconIndex++) {
             if ((mIconMask & (1 << iconIndex)) != 0) {
                 AddMainOamEntriesWithScale(gGaugeIconEntriesPtr, mIconPositions[iconIndex].x,
-                                           mIconOffsetY + mIconPositions[iconIndex].y, 0, 0, 0, &inverseZoom, 0, NULL,
+                                           mIconOffsetY + mIconPositions[iconIndex].y, 0, palette, 0, &inverseZoom, 0, NULL,
                                            0);
             }
         }

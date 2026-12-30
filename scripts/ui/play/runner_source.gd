@@ -54,6 +54,9 @@ class Gate extends RefCounted:
 		_more(pads)
 		core.send_input(pads, pens[0])
 
+	func apply_campaign_patch(base: PackedByteArray, patch: PackedByteArray) -> PackedByteArray:
+		return core.apply_campaign_patch(base, patch)
+
 	func set_controls(list: PackedInt32Array, on: bool) -> void:
 		_controls = [list, on]
 		core.set_controls(list, on and not blocked)
@@ -96,6 +99,8 @@ class Gate extends RefCounted:
 	func get_state() -> Dictionary: return core.get_state()
 	func get_screen(index: int) -> PackedByteArray: return core.get_screen(index)
 	func get_save() -> PackedByteArray: return core.get_save()
+	func get_adventure() -> PackedByteArray:
+		return core.get_adventure() if core.has_method("get_adventure") else PackedByteArray()
 	func set_save(data: PackedByteArray) -> bool: return core.set_save(data)
 	func save_summary(data: PackedByteArray, file: int) -> Dictionary: return core.save_summary(data, file)
 	func save_import(data: PackedByteArray) -> PackedByteArray: return core.save_import(data)
@@ -121,6 +126,11 @@ const ITEM_PIXELS := 3       # LINK_ASK_ITEM_PIXELS of core/ext/link.h
 const BLANK_STEPS := 45      # a lower screen that stays black this long is not shown
 
 var player: CorePlayer
+var story: StoryProgress
+var _visit_base := PackedByteArray()
+var _visit_expansion := false
+var _visit_mode := ""
+var _visit_notice := false
 var gate := Gate.new()
 var _state := {}
 var _tex: Array[ImageTexture] = [null, null]
@@ -135,13 +145,62 @@ var _main_on_top := true
 var _dots := PackedByteArray()      # of the lower picture
 var _black := PackedByteArray()
 var _blank_since := -1       # step at which the picture without the action turned black
+var roll_art: Array[PackedByteArray] = []
+
+
+static func _roll_file(rom: PackedByteArray, index: int, limit: int) -> PackedByteArray:
+	if rom.size() < 80 or rom.decode_u32(76) < (index + 1) * 8: return PackedByteArray()
+	var entry := rom.decode_u32(72) + index * 8
+	if entry + 8 > rom.size(): return PackedByteArray()
+	var begin := rom.decode_u32(entry)
+	var end := rom.decode_u32(entry + 4)
+	if begin >= end or end > rom.size() or end - begin > limit: return PackedByteArray()
+	return rom.slice(begin, end)
+
+
+func _read_roll(rom: PackedByteArray) -> void:
+	expansion_roll = _roll_file(rom, 2848, 65536)
+	# Keep only the six local presentation files referenced by load records.
+	# Delay image decoding until the player actually reaches the ending.
+	roll_art.resize(6)
+	var pos := 0
+	while pos + 4 <= expansion_roll.size():
+		var length := int(expansion_roll[pos])
+		var op := int(expansion_roll[pos + 1])
+		if length < 4 or pos + length > expansion_roll.size() or op == 34: break
+		if op == 32 and length >= 8:
+			var slot := int(expansion_roll[pos + 4])
+			var index := expansion_roll.decode_u16(pos + 2)
+			if slot < 6 and index == 2849 + slot:
+				roll_art[slot] = _roll_file(rom, index, 33000)
+		pos += length
 
 
 func start(mode: String, rom_path: String, host: Node) -> String:
+	var rom: PackedByteArray
+	if mode == NativeCampaign.MODE:
+		if online and online.link:
+			var why := CampaignPack.mismatch(online.settings, online.link.images.get("newer", ""))
+			if why != "": return why
+			rom = online.link.images.get("rom", PackedByteArray())
+		else:
+			rom = CampaignPack.mounted(SaveVault._read(rom_path), CampaignPack.active_id())
+		if rom.is_empty(): return "Newer DS could not be opened. Add your patched game again."
+	else:
+		rom = FileAccess.get_file_as_bytes(rom_path)
+	if online and online.id() == "visit": _visit_base = rom
+	hammer_reserve = MenuDsParts.newer_hammer(rom) if mode == NativeCampaign.MODE else null
+	expansion_roll = PackedByteArray()
+	roll_art = []
+	if mode == NativeCampaign.MODE: _read_roll(rom)
 	DirAccess.make_dir_recursive_absolute(SaveVault.path(mode).get_base_dir())
-	CorePlayer.save_file = SaveVault.path(mode)      # Vanilla and Deluxe never share a save
+	CorePlayer.save_file = story_path if story_path != "" else SaveVault.path(mode)
 	player = (load(SCENE) as PackedScene).instantiate()
 	player.autostart = false
+	# An open game's host keeps the normal save writer. Each participating
+	# machine also receives a separate confirmed story through this callback.
+	if not online or online.id() == "visit": player.visit_save = _receive_visit
+	player.story_resume_path = story_path if online == null else ""
 	player.deluxe_mode = mode == "deluxe" and UiSettings.num("powers") == 1
 	player.visible = false
 	host.add_child(player)
@@ -150,17 +209,18 @@ func start(mode: String, rom_path: String, host: Node) -> String:
 	player.eased.connect(func(what: String) -> void: if on_note.is_valid(): on_note.call(what))
 	if online and online.link and online.link.core:         # the room already runs in a core: the game goes on in that one
 		var apart: bool = online.settings.get("mode", "") != "coop"        # co-op: everybody at this PC is in the same picture
-		if player.has_method("start_online") and player.call("start_online", online.link.core, FileAccess.get_file_as_bytes(rom_path), online.own_seats(), apart):
+		if player.has_method("start_online") and player.call("start_online", online.link.core, rom, online.own_seats(), apart):
 			_players = online.own_seats() if apart else 1
-			if online_file >= 0:
-				var keep := online_file
-				player.online_save = func(chip: PackedByteArray) -> void: SaveVault.take_file(mode, keep, chip)
+			if online.settings.get("mode", "") == "coop" and online.id() != "visit":
+				story = StoryProgress.new(mode, str(online.settings.get("story", "")), online_file)
+				story.problem = _story_problem
+				player.online_save = story.receive
 			return _connect_gate()
 		player.queue_free()
 		player = null
 		return UiText.t("opt.missing")
 	if cheevos and UiSettings.cheats() == 0: player.before_run = cheevos.begin
-	if player.start(FileAccess.get_file_as_bytes(rom_path)):
+	if player.start(rom):
 		return _connect_gate()
 	var why := player.message.text
 	player.queue_free()
@@ -258,8 +318,49 @@ func set_paused(on: bool) -> void:
 
 
 func line() -> Object: return gate if player and gate.core else null
+func _story_problem(message: String) -> void:
+	if on_note.is_valid(): on_note.call(message)
+
+
+func _receive_visit(chip: PackedByteArray) -> bool:
+	# The native scheduler only exports finalized events for participating
+	# seats. Its campaign travels with the snapshot, independent of menu state.
+	if chip.size() != SaveVault.SIZE or chip.decode_u32(StoryProgress.BASE) != StoryProgress.NETWORK: return true
+	var tag := chip[StoryProgress.BASE + 5]
+	if tag < 1 or tag > 3: return true
+	var campaign: String = ["vanilla", "deluxe", NativeCampaign.MODE][tag - 1]
+	if online and campaign == NativeCampaign.MODE and (not online.link or not online.link.images.has("newer")): return false
+	if not story or _visit_mode != campaign:
+		var suggested := UiSettings.num("newer_file" if campaign == NativeCampaign.MODE else "file")
+		# Hosts already get ordinary rewards in their active file.
+		var target := StoryProgress.OFF
+		if online:
+			target = StoryProgress.preference(campaign, suggested) if online_file == -2 else online_file
+		_visit_notice = false
+		story = StoryProgress.new(campaign, StoryProgress.run_id(), target)
+		story.problem = _story_problem
+		_visit_mode = campaign
+	var saved := story.receive(chip)
+	if saved and not _visit_notice and chip[StoryProgress.BASE + 4] == 1 and on_note.is_valid():
+		_visit_notice = true
+		on_note.call(UiText.t("quick.credit.saved"))
+	return saved
+
+
 func in_company(yes: bool) -> void:
-	if player: player.company = yes
+	if not player: return
+	player.company = yes
+	if _visit_base.is_empty() or not visit.has("newer") or not online or not online.link: return
+	var expansion := bool(visit.newer)
+	if expansion == _visit_expansion: return
+	var rom: PackedByteArray = online.link.images.get("rom", PackedByteArray()) if expansion else _visit_base
+	if rom.is_empty(): return
+	_visit_expansion = expansion
+	hammer_reserve = MenuDsParts.newer_hammer(rom) if expansion else null
+	expansion_roll = PackedByteArray()
+	roll_art.clear()
+	if expansion: _read_roll(rom)
+	player.online_picture_source(rom)
 
 
 ## Before the runner's steps of this drawn frame: the stylus.

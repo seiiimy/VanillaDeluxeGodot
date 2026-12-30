@@ -1,5 +1,8 @@
 #include "ov008/staffroll_files_and_textures.h"
 #include "main/save_blocks.h"
+#include "coop.h"
+#include "platform.h"
+#include "story_checkpoint.h"
 #include "ov008/staffroll_queued_uploads.h"
 #include "types.h"
 #include "registers.h"
@@ -193,6 +196,9 @@ void StartChoicePanelAndSetProgressFlag(void) {
     }
     gChoicePanelState = 1;
     gSaveCache.mProgressFlags = gSaveCache.mProgressFlags | PROGRESS_FLAG_CHOICE_STARTED;
+    // Retain the ending independently of the host's DS save choice.
+    // The DS write below resets map coordinates and only affects the room chip.
+    Story::checkpoint(gSaveCache);
 }
 
 void StartOptionsWithFirstSelected(void) {

@@ -69,10 +69,16 @@ void OS_InitThread(void) {
     OSi_LauncherThread.mProfiler = 0;
     OSi_ThreadInfo.mUnk_08 = &OSi_LauncherThread;
     OSi_ThreadInfo.mUnk_04 = &OSi_LauncherThread;
+#ifdef VD_MOBILE_CORE
+    // PORT: keep the host address intact when locating the DS stack markers.
+    t = gWordBase + 0x3f80 - SDK_IRQ_STACKSIZE;
+    e = (SDK_SYS_STACKSIZE <= 0 ? gWordBase + 0x840 : t) - SDK_SYS_STACKSIZE;
+#else
     e = (s32) SDK_SYS_STACKSIZE <= 0
             ? (u8 *) gWordBase + 0x840 - (s32) SDK_SYS_STACKSIZE  // PORT: was 0x027e0840
             : (u8 *) ((u32) gWordBase + 0x3f80 - (u32) SDK_IRQ_STACKSIZE) - (s32) SDK_SYS_STACKSIZE;
     t = (u8 *) ((u32) gWordBase + 0x3f80 - (u32) SDK_IRQ_STACKSIZE);
+#endif
     OSi_LauncherThread.mStackBottom = t;
     OSi_LauncherThread.mStackTop = e;
     OSi_LauncherThread.mStackWarningOffset = 0;
@@ -82,7 +88,11 @@ void OS_InitThread(void) {
     OSi_LauncherThread.mJoinQueue.mHead = 0;
     OSi_ThreadInfo.mUnk_00 = 0;
     OSi_ThreadInfo.mUnk_02 = 0;
+#ifndef VD_MOBILE_CORE
+    // PORT: the debugger-only DS slot is four bytes. Mobile users of the
+    // thread list access OSi_ThreadInfo directly, never through shared RAM.
     ((OSSystemWork *) HW_PTR(0x027ffc00))->mUnk_3a0 = &OSi_ThreadInfo;
+#endif
     OS_SetSwitchThreadCallback(0);
     OS_CreateThread(&OSi_IdleThread, (void (*)(u32)) OSi_IdleThreadProc, 0, OSi_IdleThreadStack + sizeof(OSi_IdleThreadStack),
                     sizeof(OSi_IdleThreadStack), 31);

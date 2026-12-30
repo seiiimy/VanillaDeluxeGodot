@@ -30,6 +30,8 @@ window/size/window_height_override=816
 window/stretch/mode="viewport"
 window/stretch/aspect="keep"
 window/stretch/scale_mode="integer"
+window/handheld/orientation.ios=6
+window/handheld/orientation.android=6
 
 [filesystem]
 

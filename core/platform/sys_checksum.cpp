@@ -1,6 +1,10 @@
 // A number for the shared game, for two PCs that play together (state.h), and where everything is (ahead.cpp).
 #include "ov010/slot_player.h"
 #include "platform.h"
+#include "coop.h"
+#include "newer.h"
+#include "newer_restart.h"
+#include "story_progress.h"
 #include "types.h"
 #include "state.h"
 #include "autoload_2/approach_target_values.h"
@@ -40,6 +44,7 @@ static void put_player(Values *v, u32 slot) {
     put(v, "score", GetScore(slot));
     put(v, "coins", GetCoinCount(slot));
     put(v, "lives", GetSlotLivesRemaining(slot));
+    if (coop_campaign()) put(v, "collected", GetCollectedCoinCount(slot));
     SlotPlayer *p = gCurrentKind == 3 ? GetObjectBySlot(slot) : NULL;
     put(v, "exists", p != NULL);
     if (p != NULL) {
@@ -59,6 +64,10 @@ static void put_player(Values *v, u32 slot) {
         put(v, "facing", p->mFacing);
         put(v, "jump", p->mJumpStage << 8 | p->mJumpKind);
         put(v, "invulnerable", p->mInvulnerableTimer);
+        if (coop_campaign()) {
+            put(v, "room", p->mContainingRectId);
+            put(v, "blocked", p->mActionsBlocked);
+        }
     }
     line(v);
 }
@@ -70,8 +79,34 @@ static u32 all_values(Values *v) {
     put(v, "random", gByteExchangeRandomState.mStateWord);
     put(v, "time", gTimeRemaining);
     line(v);
-    put_player(v, 0);
-    put_player(v, 1);
+    // Campaign peers call state_checksum through net_ahead, independently
+    // of the replay tool's coop_hash. Include every configured seat even
+    // when an earlier player's actor is absent during a transition.
+    const int slots = coop_slots();
+    for (int slot = 0; slot < slots; ++slot) put_player(v, slot);
+    if (coop_campaign()) {
+        if (gCurrentKind == 3 && newer::enabled()) {
+            put(v, "cart", newer::cart_hash());
+            put(v, "checkpoint", newer::midpoint_hash());
+            put(v, "chase", newer::chase_hash());
+            put(v, "sky", newer::sky_hash());
+            put(v, "credits", newer::roll_hash());
+            line(v);
+        }
+        // Only the shared temporary chip is common to the peers. Personal
+        // files, local credit choices and write counters must stay private.
+        if (Story::tagged(hw_save + Story::BASE, 'N')) {
+            auto digest = [](const u8 *data, unsigned size) {
+                u32 h = 2166136261u;
+                for (unsigned i = 0; i < size; ++i) h = (h ^ data[i]) * 16777619u;
+                return h;
+            };
+            put(v, "earned", digest(hw_save + Story::BASE + 8, Story::CELLS));
+            if (hw_save[Story::BASE + 4])
+                put(v, "adventure", digest(hw_save + Story::SNAPSHOT, Story::BYTES));
+            line(v);
+        }
+    }
     static StateObject objects[512];
     s32 n = state_objects(objects, 512), kept = 0;
     // Snow, haze and clouds lie around the shown view, and how many of them there are depends on it, too: they do not count.

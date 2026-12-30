@@ -1,5 +1,6 @@
 #include "coop.h"  // PORT: coop
 #include "ov071/balloon_teresa.h"
+#include "newer.h"
 #include "fixed12.h"
 #include "main/smoothed_value.h"
 #include "ov000/collider.h"
@@ -837,7 +838,9 @@ BOOL BalloonTeresa::AdvanceNormalState() {
         if (mStopTimer != 0) {
             mStopTimer--;
         }
-        AdvanceCurrentFuncOrDefault();
+        // E08_1 and F12_1 use image ghosts as members of a moving ring.
+        // Their controller already positioned them before actor execution.
+        if (!(newer::layout119() && (mCreationParam & 0x100))) AdvanceCurrentFuncOrDefault();
     }
     BOOL isDefaultFunc = mCurrentFuncEntry == &gBalloonTeresaDefaultFuncEntry;
     if (isDefaultFunc) {

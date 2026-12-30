@@ -4,9 +4,12 @@ extends RefCounted
 ## nothing else, and never changes the game except through touch and buttons.
 
 const NO_TOUCH := Vector2i(-1, -1)
+var expansion_roll := PackedByteArray()
 
 var online: NetProvider           # set before start() when this is an online game
-var online_file := -1             # co-op as the host: the own file 0 to 2 that keeps the progress
+var online_file := -1             # personal slot on this PC, -1 off, -2 automatic for Quick Play
+var story_path := ""              # independent offline continuation of a co-op run
+var hammer_reserve: Texture2D      # lower-screen sprite from this campaign's mounted image
 var visit := {}                   # what the core says about the open game, see OpenPlay. {} = it is not one
 var cheevos: Cheevos              # set before start() when achievements may count in this game
 var on_style := Callable()          # the key for the next style was pressed

@@ -511,6 +511,9 @@ s32 NNS_SndArcGetFileSize(u32 fileId) {
     return fat->mFiles[fileId].mSize;
 }
 
+#ifndef VD_MOBILE_CORE
+extern int newer_read_sound_file(u32 id, void *buffer, u32 bytes, u32 offset, u32 capacity);
+#endif
 s32 NNS_SndArcReadFile(u32 fileId, void *buffer, u32 size, s32 offset) {
     NNSSndArc *s = sCurrent;
     NNSSndArcFat *f = s->mFat;
@@ -521,10 +524,14 @@ s32 NNS_SndArcReadFile(u32 fileId, void *buffer, u32 size, s32 offset) {
         return -1;
     }
     e = &f->mFiles[fileId];
+    if (offset < 0 || (u32)offset > e->mSize) return -1;
     r = e->mSize - offset;
     if (size > r) {
         size = r;
     }
+#ifndef VD_MOBILE_CORE
+    if (newer_read_sound_file(fileId,buffer,size,(u32)offset,e->mSize)) return size;
+#endif
     if (FS_SeekFile(&s->mFile, e->mOffset + offset, 0) == 0) {
         return -1;
     }

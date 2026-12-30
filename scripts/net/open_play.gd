@@ -211,6 +211,10 @@ func _process(delta: float) -> void:
 func _new_game(g: GameSource) -> void:
 	_game = g
 	seen = {}
+	_afterwards.clear()
+	_returned.clear()
+	_waits_since = 0
+	_waits_at = -10000
 	_last = 0
 	_had = false
 	_alone_since = 0.0
@@ -234,7 +238,21 @@ func _look() -> void:
 		if app.online_with == null and before == "host" and who == NOBODY: link = null
 		return
 	if role() == "host" and before != "host" and app.online_with: who = int(seen.get("open", FRIENDS))
-	if is_guest() and seen.has("deluxe") and seen.state != "catching_up": app.mode_now = "deluxe" if seen.deluxe else "vanilla"
+	# Visit's deluxe bit describes the base rules. The expansion also sends
+	# false, including when a guest catches up after a change of host.
+	if is_guest() and seen.has("deluxe") and seen.state != "catching_up":
+		if seen.get("newer", false):
+			app.mode_now = NativeCampaign.MODE
+			if app.online_with and link.images.has("newer"):
+				app.online_with.settings.newer = link.images.newer
+		elif seen.has("newer"):
+			app.mode_now = "deluxe" if seen.deluxe else "vanilla"
+			if app.online_with and app.online_with.id() == "visit":
+				app.online_with.settings.erase("newer")
+		elif app.online_with and CampaignPack.mode_of(app.online_with.settings) == NativeCampaign.MODE:
+			app.mode_now = NativeCampaign.MODE
+		elif app.mode_now != NativeCampaign.MODE:
+			app.mode_now = "deluxe" if seen.deluxe else "vanilla"
 	for e: Dictionary in seen.get("events", []):
 		if int(e.n) > _last:
 			_last = int(e.n)
@@ -287,7 +305,12 @@ func _happened(e: Dictionary) -> void:
 		"mine": _afterwards = [UiText.t("join.said.mine"), Time.get_ticks_msec() + 900]
 		"moved":
 			if _alone_since == 0.0 or Time.get_ticks_msec() / 1000.0 - _alone_since < GOES_BACK: link.command("visit back")
-			else: app.push(AskScreen.ask(UiText.t("join.moved"), func() -> void: if link: link.command("visit back")))
+			else:
+				var offered := link
+				var offered_code := code()
+				app.push(AskScreen.ask(UiText.t("join.moved"), func() -> void:
+					if link == offered and role() == "host" and code() == offered_code and seen.get("moved", false) and not company():
+						link.command("visit back")))
 			return
 	if e.what in ["in", "rival", "back"]: UiSound.play("world")
 

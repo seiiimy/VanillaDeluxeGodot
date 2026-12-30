@@ -144,7 +144,7 @@ extern "C" void coop_bot_check(void) {
         if (carried && !g.was) coop_grabs.picked++;
         if (!carried && g.was) coop_grabs.released++;
         g.was = carried;
-        BOOL in = coop_player_plays(p) && !carried && !p->mActionsBlocked && GetTileValueAtFixedPos(p->mPos.x, p->mPos.y + 0x8000) != 0 && GetTileValueAtFixedPos(p->mPos.x, p->mPos.y + 0x11000) != 0;
+        BOOL in = coop_player_plays(p) && !carried && !p->mActionsBlocked && solid(p->mPos.x, p->mPos.y + 0x8000) && solid(p->mPos.x, p->mPos.y + 0x11000);
         g.wall = in ? g.wall + 1 : 0;
         if (g.wall == 30) coop_grabs.walls++, coop_grabs.x = p->mPos.x >> 12, coop_grabs.y = p->mPos.y >> 12, coop_grabs.frame = gCourseFrames;
     }
@@ -178,3 +178,4 @@ extern "C" void coop_bot_power(int power) {
 }
 
 extern "C" const CoopGrabCount *coop_bot_count(void) { return &coop_grabs; }
+extern "C" const u8 *coop_bot_slot(void) { return reinterpret_cast<const u8 *>(&gSaveCache); }

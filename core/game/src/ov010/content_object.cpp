@@ -1,5 +1,6 @@
 #include "coop.h"  // PORT: coop
 #include "deluxe.h"  // PORT
+#include "newer.h"
 #include "ov010/content_object_pch.h"
 #include "main/sound_ids.h"
 #include "timing.h"
@@ -2136,9 +2137,13 @@ s32 ContentObject::DrawObject() {
     } else {
         offsetY = 0x8000;
     }
-    OamSourceEntry *entries = deluxe_item_entries(this, gFileTableSlot9Tables7[frameIndex]);  // PORT: Deluxe mode
+    OamSourceEntry *sheet = gFileTableSlot9Tables7[frameIndex];
+    OamSourceEntry *entries = deluxe_item_entries(this, sheet);
+    // Newer 1.19 moves the item sheet to palette bank 8. Keep the
+    // replacement art's own palette when Deluxe supplies different entries.
+    const u8 palette = entries == sheet && newer::layout119() ? 8 : toggleValue;
     AddMainOamEntriesScrolled(entries, drawPos.x, drawPos.y + offsetY,
-                              drawFlags | extraDrawFlags, toggleValue, 3, &drawScale, 0, NULL, 0);
+                              drawFlags | extraDrawFlags, palette, 3, &drawScale, 0, NULL, 0);
     if (gWrapLevel == 1) {
         s32 isWrapped = 0;
         if (drawPos.x < 0x8000) {
@@ -2150,7 +2155,7 @@ s32 ContentObject::DrawObject() {
         }
         if (isWrapped != 0) {
             AddMainOamEntriesScrolled(entries, drawPos.x, drawPos.y + offsetY,
-                                      drawFlags | extraDrawFlags, toggleValue, 3, &drawScale, 0, NULL, 2);
+                                      drawFlags | extraDrawFlags, palette, 3, &drawScale, 0, NULL, 2);
         }
     }
     return 1;

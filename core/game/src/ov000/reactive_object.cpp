@@ -1,4 +1,7 @@
 #include "coop.h"  // PORT: coop
+#include "course_object_params.h"
+#include "newer_strike.h"
+#include "ov010/curve_weight.h"
 #include "ov000/reactive_object.h"
 #include "deluxe.h"  // PORT
 #include "fixed12.h"
@@ -1477,8 +1480,8 @@ BOOL ResolveTileStrike(u32 posX, s32 posY, u32 tileCode, s32 tableKind, u8 value
     strikeSideFlag =
         slotObject->ComputeStrikeSideFlag(unwrappedPosX + 0x8000, slotObjectPos->x, valueAtBit18, valueAtBit24, 0);
     if (tableKind == 1) {
-        tileValue = gStrikeTileValuesKind1[tileCode & 0x3f];
-        tileCode = gStrikeObjectCodesKind1[tileCode & 0x3f];
+        if (!newer::brick_strike(tileCode, gStrikeTileValuesKind1, gStrikeObjectCodesKind1, tileValue, &tileCode))
+            return FALSE;
         if ((tileCode == 15 || tileCode == 31) && skipsEarlyBreak == 0) {
             gTileMapView->WriteTileValueFromTable(posX >> 12, -(posY >> 12), 0, 0x39);
             if (tileCode == 15) {
@@ -1557,8 +1560,8 @@ BOOL WriteTileAndBreakBlock(u32 posX, s32 posY, u32 tileCode, s32 tableKind, u8 
         slotIndex = coop_nobody();  // PORT: coop, was 3
     }
     if (tableKind == 1) {
-        tileCode &= 0x3f;
-        tileValue = gStrikeTileValuesKind1[tileCode];
+        if (!newer::brick_strike(tileCode, gStrikeTileValuesKind1, gStrikeObjectCodesKind1, tileValue))
+            return FALSE;
     } else if (tableKind == 0) {
         tileValue = gStrikeTileValuesKind0[tileCode & 0x3f];
         breakVariant = 3;
@@ -1617,7 +1620,7 @@ Process *ReactiveObject::CreateContentObjectBySlotSide(Vector *position, u32 con
     } else if (contentObjectCode == 5) {
         StartSoundId(SE_OBJ_HUGE_KINO_APP, position);
     } else {
-        StartSoundId(SE_OBJ_GOOD_ITEM_APPEAR, position);
+        StartSoundId(newer::layout119() ? SE_OBJ_ITEM_APPEAR : SE_OBJ_GOOD_ITEM_APPEAR, position);
     }
     return createdObject;
 }
@@ -1633,7 +1636,7 @@ Process *ReactiveObject::CreateContentObjectWithSound(Vector *position, u32 cont
     } else if (contentObjectCode == 5) {
         StartSoundId(SE_OBJ_HUGE_KINO_APP, position);
     } else {
-        StartSoundId(SE_OBJ_GOOD_ITEM_APPEAR, position);
+        StartSoundId(newer::layout119() ? SE_OBJ_ITEM_APPEAR : SE_OBJ_GOOD_ITEM_APPEAR, position);
     }
     return createdObject;
 }
@@ -2510,11 +2513,11 @@ ReactiveObject *CreateObjectByKind(u32 kindIndex, u32 startValues, Vector *posit
     ReactiveObject *createdObject;
     ObjectKindRow *kindRow;
 
-    if (gProcessKindsByKindIndex[kindIndex] == 0x145) {
+    if (GetProcessKindByKindIndex(kindIndex) == 0x145) {
         return NULL;
     }
     kindRow = &gKindIndexRows[kindIndex];
-    createdObject = (ReactiveObject *) CreateWithStartValues(gProcessKindsByKindIndex[kindIndex], startValues, position,
+    createdObject = (ReactiveObject *) CreateWithStartValues(GetProcessKindByKindIndex(kindIndex), startValues, position,
                                                              NULL, NULL, NULL);
     if (createdObject == NULL) {
         return createdObject;
@@ -2547,23 +2550,18 @@ ReactiveObject *CreateObjectFromEntry(ObjectEntry *entry, ObjectKindRow *kindRow
                                       u8 containingRectId, s32 slot) {
     ReactiveObject *createdObject;
 
-    if (gProcessKindsByKindIndex[entry->mKindIndex] == 0x145) {
+    if (GetProcessKindByKindIndex(entry->mKindIndex) == 0x145) {
         return NULL;
     }
     Vector entryPos(((entry->mTileX << 4) + kindRow->mPosOffsetX) << 12,
                     -(((entry->mTileY << 4) + kindRow->mPosOffsetY) << 12), 0x80000);
     gLastEntryFlagsPointer = entryFlags;
     gCreationFlagHandles.mFlagHandles = entry->mCreationFlagHandles;
-    gCreationFlagMask = 0;
-    if (gCreationFlagHandles.mFlagHandleBytes[0] != 0) {
-        gCreationFlagMask |= (u64) 1 << (gCreationFlagHandles.mFlagHandleBytes[0] - 1);
-    }
-    if (gCreationFlagHandles.mFlagHandleBytes[1] != 0) {
-        gCreationFlagMask |= (u64) 1 << (gCreationFlagHandles.mFlagHandleBytes[1] - 1);
-    }
+    gCreationFlagMask = course_objects::flag_mask(gCreationFlagHandles.mFlagHandleBytes[0]) |
+                        course_objects::flag_mask(gCreationFlagHandles.mFlagHandleBytes[1]);
     s32 coopWas = gCurrentSlot;  // PORT: coop, it appears because of this player
     if (coop_campaign()) gCurrentSlot = slot;
-    createdObject = (ReactiveObject *) CreateWithStartValues(gProcessKindsByKindIndex[entry->mKindIndex],
+    createdObject = (ReactiveObject *) CreateWithStartValues(GetProcessKindByKindIndex(entry->mKindIndex),
                                                              entry->mCreationParam, &entryPos, NULL, NULL, NULL);
     gCurrentSlot = coopWas;
     if (createdObject != NULL) {
@@ -3617,7 +3615,7 @@ BOOL TryCreateTileRunProcess(s32 posX, s32 posY, u32 kindAndSetIndex, u32 tileCo
     runPos.z = 0;
     if (CreateWithStartValues(0xd3,
                               tileCount | (tileCountSecondByte << 8) | (kindAndSetIndex << 16) | (direction << 28) |
-                                  (ownerSlot << 31),
+                                  TileRunOwnerBits(ownerSlot, coop_slots()),
                               &runPos, NULL, NULL, NULL) == NULL) {
         return FALSE;
     }
@@ -3963,6 +3961,13 @@ void ReactiveObject::WriteFlagAndFlagTimer(u8 flagIndex, s32 timerValue, BOOL is
 }
 
 u16 GetProcessKindByKindIndex(u32 index) {
+    // Newer 1.19 overlay 0 maps these formerly unused rows to hazards.
+    // Keep level collection, asset loading and spawning consistent.
+    if (index >= 2 && index <= 4 && newer::layout119()) {
+        if (index == 2) return PROCESS_KIND_W_YOUGAN;
+        if (index == 3) return PROCESS_KIND_MAG_KILLER;
+        return PROCESS_KIND_KILLER;
+    }
     return gProcessKindsByKindIndex[index];
 }
 

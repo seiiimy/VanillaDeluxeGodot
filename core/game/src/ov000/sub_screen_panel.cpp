@@ -1,4 +1,5 @@
 #include "coop.h"  // PORT: coop
+#include "newer.h"  // PORT: optional campaign reserve shortcut
 #include "deluxe.h"  // PORT
 #include "ov000/sub_screen.h"
 #include "registers.h"
@@ -368,10 +369,16 @@ void SubScreenPanel::RefreshSlotPanel(s32 slot) {
     UploadSubObjPalettes(this);
     CycleSubBg1ScreenAndPalette();
 boxTouch:  // PORT: coop
-    if (IsTouchDownChangedAtSlot(slot) == 0) {
+    // Newer DS ItemOnSelect.s maps Select to the stored-item box. A single
+    // press follows the same per-seat path as a tap, including when both
+    // inputs arrive together. Keep actual pen coordinates and UI state intact.
+    const bool selectItem = (gParticipantInputBits[slot].mPressedBits & DOWN_AND_PRESSED_BITS_SELECT) &&
+                            newer::enabled();
+    if (!selectItem && IsTouchDownChangedAtSlot(slot) == 0) {
         return;
     }
-    containingRect = RectTableFindContaining(gRectTables[1], gTouchX[slot], gTouchY[slot]);
+    containingRect = RectTableFindContaining(gRectTables[1], selectItem ? 218 : gTouchX[slot],
+                                            selectItem ? 149 : gTouchY[slot]);
     isLinkSession = IsLinkSessionForSlotPanel();
     if (isLinkSession == 0 && containingRect != 0) {
         return;
@@ -380,6 +387,9 @@ boxTouch:  // PORT: coop
         return;
     }
     slotPlayer = GetObjectBySlot(slot);
+    if (slotPlayer == NULL) {  // PORT: a seat can be absent while changing rooms
+        return;
+    }
     if (IsBoxActive(slot) == 0 || slotPlayer->AreActionsOpenForKind() == 0) {
         if (IsTouchDownChangedAtSlot(slot) == 0) {
             return;
@@ -402,9 +412,6 @@ boxTouch:  // PORT: coop
         return;
     }
     storedPower = GetSlotStoredPower(slot);
-    if (slotPlayer == NULL) {
-        return;
-    }
     {
         Vector *slotPosPtr = &slotPlayer->mPos;
         Vector slotPos(*slotPosPtr);
@@ -990,7 +997,18 @@ void SubScreenPanel::DrawAndAdvanceProgressMarkers() {
     s32 savedMarkerX;
 
     markerMask = -1;
-    const s32 own = coop_campaign() ? coop_own : 0;  // PORT: coop, was player 1
+    s32 own = coop_campaign() ? coop_own : 0;
+    // While spectating, follow a surviving teammate. The shared life counter
+    // can increase before our player actually rejoins the level.
+    void *local = coop_campaign() ? coop_player_object(own) : NULL;
+    if (coop_campaign() && !coop_player_plays(local) && (!local || !coop_player_returns(local))) {
+        for (s32 slot = 0; slot < coop_players; ++slot) {
+            if (gSlotProgress[slot] >= 0 && coop_player_plays(coop_player_object(slot))) {
+                own = slot;
+                break;
+            }
+        }
+    }
     if (gSlotProgress[own] < 0) {
         slotMarkerX = gLastNonNegativeSlotProgress[own] * 212 / 4096;
         markerMask = 24;
@@ -1004,7 +1022,8 @@ void SubScreenPanel::DrawAndAdvanceProgressMarkers() {
         slotMarkerX = 212;
     }
     if ((markerMask & gCourseSceneFrames) != 0) {
-        AddSubOamEntriesAtEntryPos(7, gProgressMarkerEntriesByCharacter[PanelCharacter()], 0, 0, 0, 0, 0, NULL, 0,
+        const s32 character = coop_campaign() ? GetSlotCharacter(own) : PanelCharacter();
+        AddSubOamEntriesAtEntryPos(7, gProgressMarkerEntriesByCharacter[character], 0, 0, 0, 0, 0, NULL, 0,
                                    slotMarkerX - gSubBgScrollHorizontal, 6);
     }
     if (IsRememberedCourseCurrent() == 0) {

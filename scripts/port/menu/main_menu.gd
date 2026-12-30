@@ -18,7 +18,7 @@ const MODES := [["story", Color8(70, 180, 40), "im_marioIcon_01"], ["quick", Col
 	["mini", Color8(40, 150, 160), "im_star_02"], ["options", Color8(110, 90, 210), "im_kinoko_02"]]
 const CATS := [["video", Color8(40, 120, 220)], ["audio", Color8(220, 120, 40)], ["controls", Color8(40, 160, 90)],
 	["game", Color8(170, 60, 160)], ["cheats", Color8(200, 60, 60)], ["save", Color8(90, 90, 100)]]
-const GAMES := ["vanilla", "deluxe"]
+const GAMES := ["vanilla", "deluxe", NativeCampaign.MODE]
 const DELUXE_READY := true             # the Deluxe game mode (extra power-ups), not the Deluxe graphics
 const SKINS := ["classic"]     # the choice shows itself as soon as there is a second one
 const ROWS := 6                         # rows of a list on screen
@@ -105,7 +105,8 @@ func build() -> void:
 		add_child(n)
 	move_child(face_part, -1)
 	game = maxi(0, GAMES.find(UiSettings.mode())) if DELUXE_READY else 0
-	file = UiSettings.num("file")
+	if game == 2 and not CampaignPack.staged(): game = 0
+	file = UiSettings.num("newer_file" if game == 2 else "file")
 	skin = 0
 	CoreInput.shared().devices_changed.connect(controls_page.changed)
 	if RomStore.is_ready() and not from_game:
@@ -178,7 +179,7 @@ func _show(s: int, animate := true) -> void:
 	for p in back_parts:
 		p.queue_redraw()
 	if s == S.PLAYER:
-		var who := UiSettings.num("who")
+		var who := UiSettings.num("newer_who" if game == 2 else "who")
 		own_cameras = who == CorePlayer.OWN_CAMERAS
 		sel = 1 if own_cameras else 0 if who >= CorePlayer.TOADS else clampi(who - 1, 0, 3)
 		picked.clear()
@@ -398,7 +399,7 @@ func draw_face(d: MenuDraw) -> void:
 		var e := ease_out((now - _enter) / 0.22)
 		d.alpha = e
 		d.snap = e >= 1.0
-		d.text(_header, Vector2(M - 40.0 * (1.0 - e), y0() + 78), 1.0, MenuDraw.ORANGE, 0, 1, 640)
+		d.text(_header, Vector2(M - 40.0 * (1.0 - e), y0() + 78), 1.0, MenuDraw.ORANGE, 0, 1, 500 if state == S.FILES else 640)
 		d.alpha = 1.0
 		d.snap = true
 	if _hints.size() > 0:
@@ -803,15 +804,54 @@ func _hand_of(player: int, players: int) -> String:
 
 func _build_files() -> void:
 	_header = UiText.t("menu.files")
+	if DirAccess.dir_exists_absolute(StoryProgress.directory(GAMES[game])):
+		_p(Rect2((V.x - 300.0) * 0.5, BAND + 357, 300, 56), 0, "", func(d: MenuDraw):
+			d.pill("↓  Co-op stories", Color8(25, 134, 167), Rect2(0, 0, 300, 56), 0.46, true), _stories).sig = ["stories", game]
 	var gap := (V.x - 2 * M - 3 * 356) / 2.0
 	for i in 3:
 		_p(Rect2(M + i * (356 + gap), BAND + 1, 356, 336), 3, "sel" if i == sel else "", _draw_file.bind(i), _accept, _hover.bind(i)).sig = [i, i == sel, game, files[i]]
-	var w := 208.0
-	for i in 2:
-		_p(Rect2(V.x - M - (2 - i) * (w + 16) + 16, 44, w, 62), 0, "", func(d: MenuDraw):
-			d.pill(UiText.t("mode." + GAMES[i]), [Color8(70, 180, 40), Color8(150, 60, 190)][i], Rect2(0, 0, w, 62), 0.48, i == game), _choose_game.bind(i)).sig = ["game", i, i == game]
-	_p(Rect2(M, BAND + 341, V.x - 2 * M, 33), 2, "", func(d: MenuDraw): d.info(UiText.t("mode.%s.info" % GAMES[game]), Rect2(0, 0, V.x - 2 * M, 33), 0.4)).sig = ["mode", game]
+	var count := 3 if CampaignPack.staged() else 2
+	var widths: Array[float] = [175.0, 262.0, 180.0]
+	var x: float = V.x - M - widths[0] - widths[1] - 16.0
+	if count == 3: x -= widths[2] + 16.0
+	var info := UiText.t("mode." + GAMES[game] + ".info")
+	_p(Rect2(M, BAND - 59, V.x - 2 * M, 46), 0, "", func(d: MenuDraw):
+		d.info(info, Rect2(0, 0, V.x - 2 * M, 46), 0.38)).sig = ["mode_info", game, V.x]
+	for i in count:
+		var w: float = widths[i]
+		_p(Rect2(x, 44, w, 62), 0, "", func(d: MenuDraw):
+			d.pill(UiText.t("mode." + GAMES[i]), [Color8(70, 180, 40), Color8(150, 60, 190), Color8(15, 129, 166)][i], Rect2(0, 0, w, 62), 0.46, i == game), _choose_game.bind(i)).sig = ["game", i, i == game, count]
+		x += w + 16.0
 	_hints = [["sides", "menu.file"], ["accept", "menu.start"], ["tabs", "menu.which"], ["alt", "menu.erase"], ["alt2", "menu.copy"]]
+
+
+func _stories() -> void:
+	var mode: String = GAMES[game]
+	var entries := StoryProgress.history(mode)
+	if entries.is_empty():
+		_say("No saved co-op stories yet.")
+		return
+	_story_at(mode, entries, 0)
+
+
+func _story_at(mode: String, entries: Array[Dictionary], index: int) -> void:
+	var entry := entries[index]
+	var stamp := Time.get_datetime_string_from_unix_time(int(entry.time), true).left(16)
+	var label := "%s    ·    World %d    ·    %d Star Coins\n%s UTC" % [UiText.t("mode." + mode), entry.world, entry.found, stamp]
+	var choices := [
+		["Solo", Color8(70, 168, 50), func(): app.continue_story(mode, entry.path)],
+		["Host", Color8(30, 135, 210), func():
+			online.open()
+			online.game = 1
+			online.deluxe = mode == "deluxe"
+			online.newer = mode == NativeCampaign.MODE
+			online.file = 0
+			online.shared_source = entry.path
+			_go(S.ONLINE, 0)]]
+	if entries.size() > 1:
+		choices.append(["Next", Color8(130, 77, 190), _story_at.bind(mode, entries, (index + 1) % entries.size())])
+	choices.append(["Back", Color8(94, 105, 128), Callable()])
+	app.push(AskScreen.choose(label, choices, choices.size() - 1, "Co-op stories   %d / %d" % [index + 1, entries.size()]))
 
 
 func _draw_file(d: MenuDraw, i: int) -> void:
@@ -1027,7 +1067,7 @@ func _set_skin(i: int) -> void:
 # --- Options ------------------------------------------------------------------------------------
 
 ## What most players look for. The rest comes with the last row, More Options, and what does not count now is left out until then.
-const FEW := {"video": ["look", "style", "quality", "render", "classic", "layout", "window", "fps"], "audio": ["master", "music", "effects", "menuvol", "mute", "mic"], "game": ["clothes", "lang", "nick", "join", "cheevo", "wiiu", "discord"]}
+const FEW := {"video": ["look", "style", "quality", "render", "classic", "layout", "window", "fps"], "audio": ["master", "music", "effects", "menuvol", "mute", "mic"], "game": ["clothes", "lang", "nick", "join", "powers", "rom", "campaign", "cheevo", "wiiu", "discord"]}
 
 func _rows_of(c: int) -> Array[Dictionary]:
 	var all := _all_rows(c)
@@ -1144,6 +1184,10 @@ func _all_rows(c: int) -> Array[Dictionary]:
 			add_row.call("nametags", t.call(["off", "on"]))
 			add_row.call("cheevo", [UiText.t("on" if app.cheevos.on else "off")], true, func(): app.push(CheevoScreen.make(app.cheevos)))
 			add_row.call("rom", [UiText.t("change")], true, _change_rom)
+			add_row.call("campaign", [UiText.t("opt.open")], true, _campaign_guide)
+			if CampaignPack.staged():
+				out[-1].label = UiText.t("opt.campaign.update")
+				out[-1].note = UiText.t("opt.campaign.update.help")
 			add_row.call("wiiu", [UiText.t("opt.wii.no" if WiiUFiles.root() == "" else "opt.wii.yes")], true, _choose_wiiu)
 			add_row.call("wii", [UiText.t("opt.wii.yes" if PortWiiAssets.available() else "opt.wii.no")], true, _choose_wii)
 			add_row.call("newver", t.call(["off", "on"]))
@@ -1152,7 +1196,7 @@ func _all_rows(c: int) -> Array[Dictionary]:
 			for k: String in UiSettings.CHEATS: add_row.call(k, t.call(["off", "on"]), app.online_with == null)
 		"save":
 			var b := SaveVault.load_save(GAMES[game])
-			add_row.call("which", t.call(["mode.vanilla", "mode.deluxe"]))
+			add_row.call("which", t.call(["mode.vanilla", "mode.deluxe", "mode.newer_ds"] if CampaignPack.staged() else ["mode.vanilla", "mode.deluxe"]))
 			out[0].value = game
 			add_row.call("export", [UiText.t("save.go")], not SaveVault.is_blank(b), _export)
 			var alone: bool = app.online_with == null         # the save data rests during an online game
@@ -1352,6 +1396,15 @@ func _choose_cat(c: int) -> void:
 		_moved()
 
 
+func _campaign_guide() -> void:
+	var info := UiText.t("opt.campaign.update.help" if CampaignPack.staged() else "campaign.guide")
+	var prompt := AskScreen.choose(info, [
+		[UiText.t("campaign.choose"), Color8(70, 170, 52), func(): app.pick_file("campaign", app.add_campaign)],
+		[UiText.t("back"), Color8(40, 120, 220), Callable()]], 1, "Newer DS Beta")
+	prompt.first = 0
+	app.push(prompt)
+
+
 func _change_rom() -> void:
 	app.push(AskScreen.ask(UiText.t("opt.rom.sure"), func():
 		var s := FirstStart.new()
@@ -1541,7 +1594,8 @@ func _accept() -> void:
 					_go(S.ONLINE, 0)
 				1: app.start_versus()
 				2:
-					if UiSettings.num("who") < 2: UiSettings.put("who", 2)      # the page Choose a Player begins with several
+					var key := "newer_who" if game == 2 else "who"
+					if UiSettings.num(key) < 2: UiSettings.put(key, 2)
 					_go(S.FILES, file)
 				3: _go(S.MINI, 1)
 		S.FILES:
@@ -1556,7 +1610,7 @@ func _accept() -> void:
 			UiSound.play("decide")
 			_crew = sel + 1
 			picked.clear()
-			var last := UiSettings.num("crew")      # who the first one was the last time
+			var last := UiSettings.num("newer_crew" if game == 2 else "crew")      # who the first one was the last time
 			_go(S.WHO, mini(last, _choice() - 1))
 		S.WHO:
 			if picked.has(sel):
@@ -1568,7 +1622,7 @@ func _accept() -> void:
 				sel = _free_from(0)
 				_build()
 				return
-			UiSettings.put("crew", picked[0])
+			UiSettings.put("newer_crew" if game == 2 else "crew", picked[0])
 			var places: Array[int] = []
 			if _crew > 1: places.assign(picked)
 			app.start_file(GAMES[game], file, [0, 1, CorePlayer.TOADS, CorePlayer.TOADS + 1][picked[0]] if _crew == 1 else CorePlayer.OWN_CAMERAS if _crew == 2 and own_cameras else _crew, places)
@@ -1599,11 +1653,13 @@ func nav(a: StringName, _repeat := false) -> void:
 			elif a == &"accept":
 				_accept()
 		S.FILES:
-			if side:
+			if a == &"down" and DirAccess.dir_exists_absolute(StoryProgress.directory(GAMES[game])):
+				_stories()
+			elif side:
 				sel = posmod(sel + step[a], 3)
 				_moved()
 			elif a in [&"tab_prev", &"tab_next"]:
-				_choose_game(1 - game)
+				_choose_game(posmod(game + (-1 if a == &"tab_prev" else 1), 3 if CampaignPack.staged() else 2))
 			elif a == &"accept":
 				_accept()
 			elif a == &"alt":

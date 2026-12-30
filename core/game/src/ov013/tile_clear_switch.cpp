@@ -1,4 +1,5 @@
 #include "coop.h"  // PORT: coop
+#include "newer.h"
 #include "ov013/tile_clear_switch.h"
 #include "main/sound_requests.h"
 #include "ov000/reactive_object.h"
@@ -63,8 +64,10 @@ Process *CreateTileClearSwitch() {
 
 void FlagContacted(TileClearSwitch *owner, ReactiveObject *other) {
     if (IsSlotPlayerGroupValue(other->mGroup)) {
-        if (owner->mUnk_4a6 == 0) {
-            owner->mIsContacted = 1;
+        if (owner->mUnk_4a6 == 0 && !owner->mIsContacted) {
+            // PORT: remember the first rider on the switch itself, so a rollback
+            // between contact and activation restores the same winner. Zero means idle.
+            owner->mIsContacted = coop_campaign() ? other->mOwnerSlot + 1 : 1;
         }
     }
 }
@@ -121,9 +124,18 @@ BOOL TileClearSwitch::AdvanceReadKindUntilContact(s32 handlerArg) {
 BOOL TileClearSwitch::AdvanceContactThenEnterClear(s32 handlerArg) {
     s16 step = mCurrentFuncStep;
     if (step == FUNC_STEP_ENTER) {
-        SlotPlayer *player = ((SlotPlayer *) coop_near_player());  // PORT: coop, the one who stands on it. Was GetObjectBySlot(0)
+        SlotPlayer *player = (SlotPlayer *) coop_near_player();
+        if (coop_campaign() && mIsContacted > 0 && mIsContacted <= coop_players) {
+            SlotPlayer *rider = GetObjectBySlot(mIsContacted - 1);
+            if (coop_player_plays(rider)) {
+                player = rider;
+                // Another player may still be watching the boss intro on the
+                // bridge. Release them before StartGoalJumpFacingAim picks a lead.
+                if (coop_scene_player(player) != player) coop_scene_over(player);
+            }
+        }
         player->mStompChainCount = 0;
-        gSharedSlotIndex = 0;
+        gSharedSlotIndex = coop_campaign() ? player->mOwnerSlot : 0;
         gCourseEndFlags |= COURSE_END_SLOT0_BIT;
         StopSeqAndClearRequest(FRAMES_PER_SECOND);
         mIsExecuteHoldSkipped = 1;
@@ -470,10 +482,13 @@ s32 TileClearSwitch::DrawObject() {
         PlaneVector scalePair;
         scalePair.mX = 0x1000;
         scalePair.mY = 0x1000;
-        drawOffset.mCenterX = 0;
+        // PORT: 1.19 uses 4 for the shared draw argument in overlay 13.
+        // The switch's palette bank moves from 4 to 8 and it draws unscaled in list 4.
+        const u8 drawArg = newer::layout119() ? 4 : 0;
+        drawOffset.mCenterX = drawArg;
         drawOffset.mCenterY = -8;
-        AddMainOamEntriesScrolled(gImageIndexOamEntries[gDrawEntryIndices[mTimerEndCount]], mPos.x, mPos.y, 0, 0, 0,
-                                  &scalePair, angles.mAngleZ, &drawOffset, 0);
+        AddMainOamEntriesScrolled(gImageIndexOamEntries[gDrawEntryIndices[mTimerEndCount]], mPos.x, mPos.y, drawArg,
+                                  drawArg, drawArg, &scalePair, angles.mAngleZ, &drawOffset, drawArg);
     }
     return 1;
 }

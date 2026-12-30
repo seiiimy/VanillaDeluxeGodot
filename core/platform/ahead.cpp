@@ -7,6 +7,8 @@
 #include "host_sound.h"
 #include "platform.h"
 #include "state.h"
+#include "../coop/story_progress.h"
+#include "../coop/visit.h"
 
 namespace {
 
@@ -32,6 +34,8 @@ struct Record {
     bool shown;          // its newest run made a picture for the display
     int sound_frames;
     int pose_count;
+    uint32_t localSeats;
+    Story::VisitEvent visit;
     bool saved;          // the game wrote to the save chip
     bool restart;        // the game asked for a reset of the console: nothing may run after it until it is final
     int64_t input_time;
@@ -60,6 +64,27 @@ bool sReacting;
 int64_t sShownAt;            // when the last picture was asked for
 uint8_t sSave[SAVE_SIZE];
 uint32_t sSaveNumber;
+uint8_t sAdventure[SAVE_SIZE];
+uint32_t sAdventureNumber;
+uint8_t sPendingCredit[Story::CELLS];
+bool sPlayedTogether;
+
+void confirm_visit(const Story::VisitEvent &e) {
+    if (e.partners) sPlayedTogether = true;
+    if (!sPlayedTogether) return;
+    // A clear precedes the return to the map. Keep its bits private
+    // until the matching snapshot is committed, including across restarts.
+    if (e.bits) sPendingCredit[e.cell] |= e.bits;
+    if (!e.campaign) return;
+    for (unsigned i=0; i<Story::CELLS; ++i) {
+        sAdventure[Story::BASE+8+i] |= sPendingCredit[i];
+        sPendingCredit[i] = 0;
+    }
+    memcpy(sAdventure+Story::SNAPSHOT,e.file,Story::BYTES);
+    sAdventure[Story::BASE+4] = 1;
+    sAdventure[Story::BASE+5] = e.campaign;
+    ++sAdventureNumber;
+}
 int16_t sSound[SOUND_QUEUE * 2];
 uint32_t sSoundIn, sSoundOut;
 AheadStats sStats;
@@ -183,6 +208,14 @@ void run_step(uint32_t step, bool shown) {
     if (!again) {
         r.step = step;
         r.version = 0;
+        r.localSeats = sConfig.local;
+    }
+    r.visit.seats = r.visit.partners = 0;
+    r.visit.bits = r.visit.campaign = 0;
+    for (unsigned i=0; i<AHEAD_PLAYERS; ++i) {
+        if ((in.pad[i] & (VISIT_HERE | VISIT_RIVAL)) != VISIT_HERE) continue;
+        if (r.localSeats & (1u<<i)) r.visit.seats |= 1u<<i;
+        else r.visit.partners |= 1u<<i;
     }
     r.used = in;
     // The newest press that this step or an earlier one ran with
@@ -193,8 +226,10 @@ void run_step(uint32_t step, bool shown) {
     if (sConfig.before) sConfig.before(step, shown);
     QueryPerformanceCounter(&t0);
     if (sConfig.remote) sound_log_begin(step);
+    Story::visit_event() = r.visit.seats ? &r.visit : nullptr;
     if (sConfig.run) sConfig.run(step, &in);
     else hw_step(in.pad[0] & 0x1ffffff, in.touch_x, in.touch_y);
+    Story::visit_event() = nullptr;
     QueryPerformanceCounter(&t1);
     if (sConfig.remote) sound_log_end();
     sLive = step;
@@ -286,6 +321,11 @@ int ahead_start(const AheadConfig *config, int64_t now) {
     sSoundIn = sSoundOut = 0;
     memcpy(sSave, hw_save, SAVE_SIZE);
     sSaveNumber = 1;
+    memset(sAdventure,0xff,sizeof sAdventure);
+    Story::begin(sAdventure);
+    memset(sPendingCredit,0,sizeof sPendingCredit);
+    sAdventureNumber = 0;
+    sPlayedTogether = false;
     sReacting = false;
     sShownAt = now;
     sPaused = false;
@@ -511,6 +551,7 @@ int ahead_work(int64_t now) {
     if ((int32_t) (last - sLive) > 0) last = sLive;
     if ((int32_t) (last - sFinal) > 0) {
         for (uint32_t k = sFinal + 1; (int32_t) (last - k) >= 0; k++) {
+            if (record_of(k).visit.seats) confirm_visit(record_of(k).visit);
             if (record_of(k).saved) {
                 memcpy(sSave, record_of(k).save, SAVE_SIZE);
                 sSaveNumber++;
@@ -608,6 +649,11 @@ int ahead_take_sound(int16_t *stereo, int max_frames) {
     int n = 0;
     for (; n < max_frames && sSoundOut != sSoundIn; n++, sSoundOut++) memcpy(&stereo[n * 2], &sSound[(sSoundOut % SOUND_QUEUE) * 2], 4);
     return n;
+}
+
+uint32_t ahead_visit_data(uint8_t out[0x2000]) {
+    if (out && sAdventureNumber) memcpy(out,sAdventure,SAVE_SIZE);
+    return sAdventureNumber;
 }
 
 uint32_t ahead_save_data(uint8_t out[0x2000]) {

@@ -6,6 +6,7 @@
 #include "types.h"
 #include "ov010/slot_player_pch.h"
 #include "main/slot_players.h"
+#include "story_checkpoint.h"
 #include "main/slot_input.h"
 #include "ov010/slot_player.h"
 #include "ov010/slot_player_value_tables.h"
@@ -51,7 +52,7 @@ void *memset(void *dst, int value, __SIZE_TYPE__ size);
 
 enum { SCENE_LEVEL = 3, SCENE_MAP = 9, SCENE_CARD = 13, PLACES = COOP_MAX_PLAYERS, PIXEL = 0x1000, HIT_SAFE = 90, HIT_SPEED = 0x1000, FLOATS_AWAY = 50, EVERYBODY = (1 << COOP_MAX_PLAYERS) - 1 };
 enum { MOST_SCORE = 99999999 };
-enum { START_MAGIC = 0x31545356, START_VERSION = 3 };       // "VST1"
+enum { START_MAGIC = 0x31545356, START_VERSION = 3, START_NEWER = 5 };       // "VST1"
 
 // Everything that counts when a scene begins and nothing of a level is left. Plain numbers, no addresses: visit_check looks at each of them.
 struct VisitStart {
@@ -84,6 +85,9 @@ int visit_on;
 void (*visit_looks)(int when);
 int visit_keeps;
 static VisitStart sStart;
+// Frozen with sStart. A late join replays from the scene boundary, so it
+// must not inherit a checkpoint taken later in the live course.
+static newer::VisitMidpoint sStartFlag;
 static s32 sWaits;                   // the game starts anew from sStart
 static s32 sFills;                   // its first scene is still to come
 static s32 sAnew;                    // it is created now
@@ -167,6 +171,10 @@ void visit_input(const u32 pad[4]) {
         if ((here >> i & 1) != 0 && ((came >> i & 1) != 0 || asked != coop_who_asked[i])) coop_who_wish(i, asked, here);
     }
     if (!visit_on || (came | gone) == 0) return;
+    // A live join on the map can retain that position immediately. No
+    // previous clear or coin is an award for the arriving player.
+    if (gCurrentKind == SCENE_MAP && Story::visit_event() && (came & (Story::visit_event()->seats | Story::visit_event()->partners)))
+        Story::visit_map(gSaveCache);
     for (s32 i = 0; i < PLACES; i++) {
         SlotPlayer *p = gCurrentKind == SCENE_LEVEL ? GetObjectBySlot(i) : NULL;
         if ((came >> i & 1) != 0) {
@@ -372,23 +380,66 @@ static void describe(VisitStart *d, u32 kind, u32 param) {
     if (d->mSaved.mRunningScore > MOST_SCORE) d->mSaved.mRunningScore = MOST_SCORE;
 }
 
+// Keep the original VST1 payload byte-for-byte for base adventures.
+// An expansion start carries its entire local campaign ID and checkpoint in a trailer.
+// No ROM data or file path is sent. Old clients reject the unknown size.
+enum { CAMPAIGN_ID_BYTES = 64, FLAG_OFFSET = sizeof(VisitStart) + CAMPAIGN_ID_BYTES,
+       EXPANSION_BYTES = FLAG_OFFSET + sizeof(sStartFlag) };
+static_assert((int)EXPANSION_BYTES <= (int)VISIT_START_MOST);
+
+static bool same_bytes(const u8 *left, const void *data, int count) {
+    const u8 *right = static_cast<const u8 *>(data);
+    for (int i=0; i<count; ++i) if (left[i] != right[i]) return false;
+    return true;
+}
+
+static bool expansion_image(const u8 *data, u32 size) {
+    return data && size >= 0x8000 && same_bytes(data + 12, "A2DE", 4) &&
+           same_bytes(data + 0x1ac, "VDN2", 4);
+}
+
 static bool is_node(u32 world, u32 course) { return world < 8 && course < (u32) (u8) gWorldMapTables[world].mNodeCount; }
 // A card is always that of the node where the player stands. Course 0 is the Toad House that walks around
 static bool is_course_of(const SlotSaveBlock &f, s32 flat) {
     if (hw_level_override[0] >= 0) return true;                 // only in tests
     if (f.mCourseIndex != 0) return gWorldMapTables[f.mWorldIndex].mNodes[f.mCourseIndex].mFlatItemIndex == flat;
-    const u8 which = f.mFirstEntryFlags.mFlagsByEntry[f.mWorldIndex][0];
-    return which < 4 && gFlatItemIndexByEntryFlag[which] == flat;
+    const u8 which = f.mFirstEntryFlags.mFlagsByEntry[f.mWorldIndex][0] & 3;
+    return gFlatItemIndexByEntryFlag[which] == flat;
+}
+static bool matches_checkpoint(const VisitStart &d, const newer::VisitMidpoint &flag) {
+    if (!flag.owner) return !(flag.group || flag.subgroup || flag.flat || flag.entry);
+    if (flag.owner > 2 || flag.entry > 15 || !d.mRememberedCourse ||
+        !is_node(d.mRememberedWorld, d.mRememberedCourse)) return false;
+    // The remembered node may differ from the current cursor on the map.
+    // A custom restart can target a different area of that same course.
+    const int first = gWorldMapTables[d.mRememberedWorld].mNodes[d.mRememberedCourse].mFlatItemIndex;
+    s32 group, subgroup;
+    return first >= 0 && SplitFlatItemIndex(first, &group, &subgroup, NULL) &&
+           group == flag.group && subgroup == flag.subgroup &&
+           SplitFlatItemIndex(flag.flat, &group, &subgroup, NULL) &&
+           group == flag.group && subgroup == flag.subgroup;
 }
 int visit_check(const void *start, int size) {
-    static VisitStart d;
-    if (size != (int) sizeof d) return 1;
+    VisitStart d;
+    const bool expansion = size == EXPANSION_BYTES;
+    if (!start || (!expansion && size != (int)sizeof d)) return 1;
     memcpy(&d, start, sizeof d);
-    if (d.mMagic != START_MAGIC || d.mVersion != START_VERSION || d.mSize != sizeof d) return 2;
+    if (d.mMagic != START_MAGIC || d.mVersion != (expansion ? START_NEWER : START_VERSION) ||
+        d.mSize != (u32)size) return 2;
+    if (expansion) {
+        if (d.mDeluxe) return 25;
+        const u8 *id = static_cast<const u8 *>(start) + sizeof d;
+        for (int i=0; i<CAMPAIGN_ID_BYTES; ++i)
+            if (!(id[i] >= '0' && id[i] <= '9') && !(id[i] >= 'a' && id[i] <= 'f')) return 25;
+        newer::VisitMidpoint flag;
+        memcpy(&flag, id + CAMPAIGN_ID_BYTES, sizeof flag);
+        if (!matches_checkpoint(d, flag)) return 28;
+    }
     if (d.mStep == 0 || d.mStep > 0x7fffffff || d.mOpen > 1 || d.mPlayers < 1 || d.mPlayers > PLACES || d.mHere < 1 || d.mHere > EVERYBODY || (d.mRival & ~d.mHere) != 0 || (d.mLead & ~d.mHere) != 0) return 3;
     if (d.mDeluxe > 1 || d.mCharacter > 1 || d.mFile > 2) return 4;
     if (d.mScene == SCENE_CARD) {
-        if (d.mGroup > 9 || d.mSubgroup > 30 || d.mItem > 8 || d.mEntry > 255 || d.mSetupBits > 3) return 5;
+        if (d.mGroup > 9 || d.mSubgroup >= (u32)GetSubgroupCount(d.mGroup) ||
+            d.mItem >= (u32)GetItemCount(d.mGroup, d.mSubgroup) || d.mEntry > 255 || d.mSetupBits > 3) return 5;
         const s32 flat = ComputeFlatItemIndex(d.mGroup, d.mSubgroup, d.mItem);
         if (flat < 0 || flat >= 188 || d.mParam != (u32) (flat << 16 | d.mEntry << 8)) return 6;
         if (d.mFileData.mWorldIndex > 7 || !is_node(d.mFileData.mWorldIndex, d.mFileData.mCourseIndex) || d.mEntry != 0xff || !is_course_of(d.mFileData, flat)) return 24;
@@ -429,10 +480,19 @@ int visit_check(const void *start, int size) {
 }
 
 int visit_started(void *out, int room, uint32_t *step) {
-    if (!sStarted || room < (int) sizeof sStart) return 0;
-    memcpy(out, &sStart, sizeof sStart);
+    const bool expansion = expansion_image(hw_rom, hw_rom_size);
+    const int bytes = expansion ? EXPANSION_BYTES : (int)sizeof sStart;
+    if (!sStarted || room < bytes) return 0;
+    VisitStart description = sStart;
+    description.mSize = bytes;
+    description.mVersion = expansion ? START_NEWER : START_VERSION;
+    memcpy(out, &description, sizeof description);
+    if (expansion) {
+        memcpy(static_cast<u8 *>(out)+sizeof description, hw_rom+0x1b0, CAMPAIGN_ID_BYTES);
+        memcpy(static_cast<u8 *>(out)+FLAG_OFFSET, &sStartFlag, sizeof sStartFlag);
+    }
     *step = sStart.mStep;
-    return sizeof sStart;
+    return bytes;
 }
 int visit_starts(void) { return sStarts; }
 int visit_waits(void) { return sWaits; }
@@ -441,6 +501,10 @@ int visit_takes_scene(int kind, uint32_t param) {
     if ((kind != SCENE_CARD && kind != SCENE_MAP) || gLinkSessionKind != 0 || coop_own_cameras() || coop_minigames()) return 0;
     if ((!visit_on && !sOpen) || (visit_on && visit_keeps) || sHere == 0) return 0;
     describe(&sStart, kind, param);
+    sStartFlag = newer::capture_midpoint();
+    // A restored map save can replace the remembered node independently
+    // of the in-memory flag. Discard a stale flag on host and guest alike.
+    if (!matches_checkpoint(sStart, sStartFlag)) sStartFlag = {};
     sWaits = 1;
     if (visit_looks != NULL) visit_looks(0);
     core_ask_restart();              // the console starts anew after this step
@@ -448,10 +512,9 @@ int visit_takes_scene(int kind, uint32_t param) {
 }
 
 // In place of the console: the same on every PC, whatever ran before
-void visit_boot(void) {
+static void boot_from(const u8 *rom, u32 size) {
     const VisitStart d = sStart;     // it lies in the memory of the game
-    const u8 *rom = hw_rom;
-    const u32 size = hw_rom_size;
+    const newer::VisitMidpoint flag = sStartFlag;
     const s32 starts = sStarts;
     sWaits = 0;
     hw_shutdown();
@@ -464,6 +527,7 @@ void visit_boot(void) {
     deluxe_reset(d.mDeluxe);
     for (s32 i = 0; i < PLACES; i++) coop_who[i] = d.mWho[i], coop_who_asked[i] = d.mAsked[i];
     sStart = d;
+    sStartFlag = flag;
     visit_on = d.mOpen;
     sOpen = d.mOpen, sHere = d.mHere, sRival = d.mRival, sLead = d.mLead;
     for (s32 i = 0; i < PLACES; i++) sTries[i] = d.mTries[i];
@@ -472,10 +536,33 @@ void visit_boot(void) {
     hw_frame = d.mStep;
 }
 
+void visit_boot(void) { boot_from(hw_rom, hw_rom_size); }
+
 int visit_begin(const void *start, int size) {
     if (hw_rom == NULL || visit_check(start, size) != 0) return 1;
+    const bool expansion = size > (int)sizeof sStart;
+    const u8 *rom = hw_rom;
+    u32 bytes = hw_rom_size;
+    // Before a first join NetLink supplies two pinned local images. After
+    // a reconnect the active image may already be the requested one.
+    if (bytes >= 0x10000 + 12 && !expansion_image(rom, bytes)) {
+        u32 footer[3];
+        memcpy(footer,rom+bytes-12,12);
+        if (footer[2] == 0x32424356 && footer[0] >= 0x8000 && footer[0] <= bytes-12 &&
+            footer[1] == bytes-12-footer[0] && expansion_image(rom+footer[0],footer[1])) {
+            if (expansion) rom += footer[0];
+            bytes = footer[expansion ? 1 : 0];
+        }
+    }
+    if (expansion != expansion_image(rom, bytes)) return 2;
+    if (expansion && !same_bytes(rom+0x1b0, static_cast<const u8 *>(start)+sizeof sStart, CAMPAIGN_ID_BYTES)) return 2;
     memcpy(&sStart, start, sizeof sStart);
-    visit_boot();
+    sStartFlag = {};
+    if (expansion) memcpy(&sStartFlag, static_cast<const u8 *>(start)+FLAG_OFFSET, sizeof sStartFlag);
+    // Wire-only fields must not make the guest differ from the host.
+    sStart.mSize = sizeof sStart;
+    sStart.mVersion = START_VERSION;
+    boot_from(rom,bytes);
     return 0;
 }
 
@@ -507,6 +594,7 @@ int visit_fills(int *kind, uint32_t *param) {
     deluxe_put(d.mExtra);
     gRememberedCourseIndex = d.mRememberedCourse, gRememberedWorldIndex = d.mRememberedWorld, gIsRememberedGameStateSet = d.mRememberedSet;
     gRememberedProgress = d.mProgress;
+    newer::restore_midpoint(sStartFlag);
     gSavedGameState = d.mSaved;
     if (d.mScene == SCENE_CARD) {
         gIsObjectRequestLocked = 1;  // everything that a request for a level does, without the request itself

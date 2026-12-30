@@ -71,6 +71,7 @@ func _ready() -> void:
 	test_dots_of_the_ds()
 	test_map_pictures_shown_once()
 	test_blocks_under_run_ahead()
+	test_player_layers()
 	test_corrections()
 	test_fire_clothes()
 	test_walk()
@@ -405,6 +406,29 @@ func _piece_lists(ids: Array) -> Dictionary:
 func _moved(pieces: HdPieces, id: int) -> Vector4:
 	var node: MeshInstance3D = pieces.objects[id].node      # the node carries a part of it, see HdPieces._measure
 	return node.get_instance_shader_parameter("now_place") + Vector4(node.position.x, node.position.y, node.position.z, 0.0)
+
+
+## Overlapping co-op characters get separate depths regardless of model draw order.
+func test_player_layers() -> void:
+	var feed := HdFeed.new()
+	var who := PackedInt32Array()
+	var models := PackedInt32Array()
+	var places := PackedFloat32Array()
+	models.resize(5 * HdRow.MODEL)
+	places.resize(5 * 24)
+	for i in 4:
+		who.append_array(PackedInt32Array([70 + i, i, 0, 0]))
+		models[(3 - i) * HdRow.MODEL + 2] = 70 + i
+	models[4 * HdRow.MODEL + 2] = 99  # a non-player at the same position
+	feed.lists = {"coop_who": who, "d3_model": models, "d3_model_f": places}
+	var depth := HdRow.of(feed)
+	check(depth.size() == 4 and not depth.has(99), "only the four players receive layers")
+	for i in 4:
+		var layer: Vector4 = depth.get(70 + i, Vector4.ZERO)
+		check(layer.x == 1.0 and is_equal_approx(layer.z, HdRow.FIRST - i * HdRow.LAYER), "overlap order for seat %d" % i)
+	for i in 4: places[i * 24 + 9] = 100.0 * i
+	feed.lists.d3_model_f = places
+	check(HdRow.of(feed).is_empty(), "separated players return to normal depth")
 
 
 ## Corrections of run-ahead and online play: who is moved, by how much, and what stays while it is not certain.

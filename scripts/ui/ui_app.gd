@@ -17,7 +17,7 @@ var open_play := OpenPlay.new()     # others join the running game, and come bac
 var _minigames := false
 var online_with: NetProvider        # set while an online game runs
 var online_game := ""
-var online_file := -1             # co-op online as the host: the file that keeps the progress
+var online_file := -1             # personal credit destination on this PC, or -1
 var make_source := Callable()       # replaces the real game in tests: returns a GameSource
 var make_providers := Callable()    # replaces the online services in tests: returns an Array of NetProvider
 var picker := Callable()            # replaces the file picker in tests: (kind, callback)
@@ -40,6 +40,28 @@ var _road_held := false
 var _road_focused := true
 var _prompt_kind := ""
 var _pads := {}                     # controllers that were used since they were plugged in: id -> name
+
+
+const TouchControls := preload("res://scripts/ui/play/touch_controls.gd")
+var touch_controls: TouchControls
+
+
+func _fit_phone() -> void:
+	var win := get_viewport().get_visible_rect().size
+	var screen := Vector2(DisplayServer.screen_get_size())
+	var area := TouchControls.safe_bounds(screen, win, DisplayServer.get_display_safe_area())
+	var cuts: Array = DisplayServer.get_display_cutouts() if OS.has_feature("android") else []
+	var panels := TouchControls.split_panels(screen, win, area, cuts)
+	offset_left = area.position.x
+	offset_top = area.position.y
+	offset_right = area.end.x - win.x
+	offset_bottom = area.end.y - win.y
+	if touch_controls:
+		touch_controls.panels = panels
+		touch_controls.reflow()
+	if view.panels != panels:
+		view.panels = panels
+		view.arrange()
 
 
 func _ready() -> void:
@@ -83,6 +105,13 @@ func _ready() -> void:
 		UiSettings.save_file()
 	view.visible = false
 	add_child(view)
+	if UiSettings.handheld():
+		touch_controls = TouchControls.new()
+		touch_controls.play = view
+		add_child(touch_controls)
+		touch_controls.set_active(false)
+		get_viewport().size_changed.connect(_fit_phone)
+		_fit_phone()
 	add_child(bug)
 	add_child(cheevos)
 	discord.app = self
@@ -131,6 +160,12 @@ func _begin() -> void:
 	if CoreNative.test_core() != "":
 		SaveVault.folder = "user://test_saves"       # a test core never touches the player's saves
 	first_screen()
+	var requested := LaunchSetup.value("--campaign")
+	if requested != "":
+		add_campaign(requested)
+	elif OS.has_feature("template") and not UiSettings.handheld():
+		var found := CampaignPack.discover(OS.get_executable_path().get_base_dir())
+		if found != "": add_campaign(found, true)
 	if RomCheck.remembered(): open_play.ask_again()
 	if Updater.is_fresh():               # the first start of a new version: when it stands here, the one before is not needed any more
 		toast(UiText.t("update.done") % NewVersion.here().get_slice(" ", 0), 8.0)
@@ -198,7 +233,7 @@ func install(work: Updater) -> String:
 
 ## The mouse pointer is a hand, as a real system pointer, so it has no delay.
 func _cursor() -> void:
-	if DisplayServer.get_name() == "headless":
+	if UiSettings.handheld() or DisplayServer.get_name() == "headless":
 		return
 	var img := MenuIcons.image("hand", clampi(roundi(size.y / 24.0), 24, 96))
 	Input.set_custom_mouse_cursor(ImageTexture.create_from_image(img), Input.CURSOR_ARROW, Vector2(img.get_size()) * Vector2(0.36, 0.06))
@@ -213,8 +248,12 @@ func first_screen() -> void:
 		if OS.has_feature("template"):       # a ROM beside the program is taken without a question
 			var beside := OS.get_executable_path().get_base_dir()
 			var found := Array(DirAccess.get_files_at(beside)).filter(func(f: String) -> bool: return f.get_extension().to_lower() == "nds")
-			if found.size() == 1:
-				(top() as FirstStart).take_path(beside.path_join(found[0]))
+			if found.size() == 2 and LaunchSetup.value("--campaign") == "" and not CampaignPack.staged():
+				(top() as FirstStart).take_pair(PackedStringArray([beside.path_join(found[0]), beside.path_join(found[1])]), true)
+			else:
+				var originals := found.filter(func(f: String) -> bool: return not "newer" in f.to_lower())
+				if originals.size() == 1:
+					(top() as FirstStart).take_path(beside.path_join(originals[0]))
 		return
 	UiSound.start(self)
 	front(true)
@@ -232,7 +271,8 @@ func front(first := false, state := MainMenu.S.TITLE) -> void:
 		return
 	var last := UiSettings.mode()
 	if first and UiSettings.num("boot") == 1 and last != "" and (last != "deluxe" or MainMenu.DELUXE_READY):
-		start_file(last, UiSettings.num("file"), UiSettings.num("who"))
+		var prefix := "newer_" if last == NativeCampaign.MODE else ""
+		start_file(last, UiSettings.num(prefix + "file"), UiSettings.num(prefix + "who"))
 	elif UiStyles.is_ds(UiStyles.now()):
 		play_mode("vanilla")
 		if first and view.game and UiSettings.num("hinted") == 0:      # once. After that it opens like the DS game, without a word of ours
@@ -384,6 +424,14 @@ func game_running() -> bool:
 	return view.game != null
 
 
+func continue_story(mode: String, path: String) -> void:
+	if StoryProgress.continuation(mode, path).is_empty():
+		push(AskScreen.tell("The shared story could not be read."))
+		return
+	play_mode(mode, path)
+	if view.game and not view.game.open_file(0, 0): toast("Choose File 1 to continue your story.")
+
+
 ## Starts file 0 to 2 of a game with Mario (0), Luigi (1) or 2 to 4 players, straight to the world map when the core can do that.
 ## places: who each player chose, 0 Mario, 1 Luigi, 2 Yellow Toad, 3 Blue Toad. Empty: in this order.
 func start_file(mode: String, file: int, player: int, places: Array[int] = []) -> void:
@@ -394,8 +442,9 @@ func start_file(mode: String, file: int, player: int, places: Array[int] = []) -
 
 
 func _start_file(mode: String, file: int, player: int, places: Array[int]) -> void:
-	UiSettings.put("file", file)
-	UiSettings.put("who", player)
+	var prefix := "newer_" if mode == NativeCampaign.MODE else ""
+	UiSettings.put(prefix + "file", file)
+	UiSettings.put(prefix + "who", player)
 	play_mode(mode)
 	CoreInput.shared().places = places
 	if view.game and not view.game.open_file(file, player):
@@ -438,11 +487,12 @@ func start_versus() -> void:
 
 
 ## Starts the game at its own title screen.
-func play_mode(mode: String) -> void:
+func play_mode(mode: String, story_path := "") -> void:
 	_minigames = false
 	CoreInput.shared().places = []
 	var g: GameSource = make_source.call() if make_source.is_valid() else RunnerSource.new()
 	g.online = online_with
+	g.story_path = story_path
 	g.online_file = online_file if online_with else -1
 	g.cheevos = cheevos if mode == "vanilla" and online_with == null else null
 	if view.game:                    # started from a menu over the DS title
@@ -458,9 +508,10 @@ func play_mode(mode: String) -> void:
 	g.on_note = toast
 	g.on_style = switch_graphics
 	mode_now = mode
-	UiSettings.put("mode", mode)
-	UiSettings.save_file()
-	_again = play_mode.bind(mode)
+	if story_path.is_empty() and online_with == null:
+		UiSettings.put("mode", mode)
+		UiSettings.save_file()
+	_again = play_mode.bind(mode) if story_path.is_empty() else continue_story.bind(mode, story_path)
 	view.open(g)
 	_drop_all()
 	_back_to_game()
@@ -476,7 +527,7 @@ func start_online(provider: NetProvider, game: String, file := -1) -> void:
 	online_with = provider
 	online_game = game
 	online_file = file
-	play_mode("deluxe" if game == "coop" and provider.settings.get("files", "") == "deluxe" else "vanilla")
+	play_mode(CampaignPack.mode_of(provider.settings) if game == "coop" else "vanilla")
 
 
 func playing_minigames() -> bool: return _minigames or online_with != null and online_game == "minigames"
@@ -702,6 +753,8 @@ func _close_game() -> void:
 	CoreMic.shared().close()
 	open_play.closed()
 	if online_with:
+		# Flush the last confirmed story before the provider drops its connection.
+		if view.game is RunnerSource and view.game.player: view.game.player._write_save()
 		online_with.leave()
 		online_with = null
 	if view.game:
@@ -712,6 +765,8 @@ func _close_game() -> void:
 
 ## The runner is a child of this node, so it steps after this function and before PlayView collects the pictures.
 func _process(delta: float) -> void:
+	if touch_controls:
+		touch_controls.set_active(view.game != null and stack.is_empty() and not _wait_release)
 	_read_pads()
 	_fps.visible = UiSettings.num("showfps") == 1
 	if _fps.visible:
@@ -791,6 +846,15 @@ func _secret(a: StringName) -> bool:
 
 
 func _input(e: InputEvent) -> void:
+	if touch_controls:
+		if touch_controls.active and (e is InputEventScreenTouch or e is InputEventScreenDrag):
+			var drag := e is InputEventScreenDrag
+			touch_controls.feed(e.index, e.position - global_position, drag or (e.pressed and not e.canceled), drag)
+			get_viewport().set_input_as_handled()
+			return
+		if e is InputEventMouse:
+			if touch_controls.active and e.device == InputEvent.DEVICE_ID_EMULATION: return
+			e = make_input_local(e)
 	if e is InputEventKey and e.pressed and not e.echo and e.physical_keycode in [KEY_A, KEY_B] and top() is MainMenu and egg.waits():
 		_secret(&"accept" if e.physical_keycode == KEY_A else &"back")      # the letters themselves, although A is Left here
 		get_viewport().set_input_as_handled()
@@ -815,7 +879,7 @@ func _input(e: InputEvent) -> void:
 	if e is InputEventKey and e.physical_keycode == KEY_F8 and e.pressed and not e.echo:
 		switch_graphics()
 		return
-	if e is InputEventKey and e.pressed and not e.echo and (e.physical_keycode == KEY_F11 or (e.keycode == KEY_ENTER and e.alt_pressed)):
+	if not touch_controls and e is InputEventKey and e.pressed and not e.echo and (e.physical_keycode == KEY_F11 or (e.keycode == KEY_ENTER and e.alt_pressed)):
 		UiSettings.put("window", 2 if UiSettings.num("window") < 2 else 0)
 		UiSettings.save_file()
 		if top() is MainMenu:
@@ -959,6 +1023,94 @@ func _dropped(files: PackedStringArray) -> void:
 		s.dropped(files)
 	elif s is MainMenu and files[0].get_extension().to_lower() in SaveVault.ENDS:
 		s.import_path(files[0])
+	elif online_with == null and (s is MainMenu or (s == null and view.game and at_title())):
+		if files.size() != 1:
+			toast(UiText.t("campaign.single"))
+		elif DirAccess.dir_exists_absolute(files[0]) or files[0].get_extension().to_lower() in CampaignPack.INPUTS:
+			add_campaign(files[0])
+
+
+var _reading_campaign := false
+var _pending_campaign := ""
+var _pending_quiet := false
+var _pending_required := ""
+
+
+func finish_campaign_setup(explicit_path := "", discovered := false) -> void:
+	if explicit_path != "" and (not discovered or _pending_campaign == ""):
+		_pending_campaign = ""
+		add_campaign(explicit_path, discovered)
+		return
+	if _pending_campaign != "":
+		var path := _pending_campaign
+		_pending_campaign = ""
+		add_campaign(path, _pending_quiet, _pending_required)
+
+
+func add_campaign(path: String, quiet := false, required_id := "") -> void:
+	if _reading_campaign or path == "": return
+	if not quiet and required_id == "" and CampaignPack.is_gear(path):
+		_reading_campaign = true
+		UiWork.add(func():
+			var status := CampaignPack.install_gear(path)
+			_gear_done.call_deferred(status))
+		return
+	if not RomCheck.remembered():
+		_pending_campaign = path
+		_pending_quiet = quiet
+		_pending_required = required_id
+		if not quiet: toast(UiText.t("campaign.queue"))
+		return
+	_reading_campaign = true
+	# Register the extension on the main thread before patching on the worker.
+	CoreNative.available()
+	if not quiet: toast(UiText.t("campaign.checking"))
+	UiWork.add(func():
+		var result := CampaignPack.stage(path, required_id)
+		_campaign_done.call_deferred(result, quiet, required_id))
+
+
+func _gear_done(status: String) -> void:
+	_reading_campaign = false
+	if status in ["installed", "icon"]: CampaignPack.Gear.gear_changed()
+	toast(UiText.t("gear." + status))
+
+
+func _campaign_done(result: Dictionary, quiet: bool, required_id := "") -> void:
+	_reading_campaign = false
+	if result.ok: result.message = UiText.t("campaign.ready")
+	if quiet or online_with or top() is FirstStart or top() is StyleScreen or (view.game and not at_title()):
+		toast(result.message)
+	elif result.ok:
+		var ready := AskScreen.choose(result.message, [
+			[UiText.t("campaign.play"), Color8(70, 170, 52), _launch_campaign.bind(false)],
+			[UiText.t("campaign.together"), Color8(20, 135, 185), _launch_campaign.bind(true)],
+			[UiText.t("back"), Color8(75, 112, 195), Callable()]], 2, "Newer DS")
+		ready.first = 1 if required_id != "" else 0
+		push(ready)
+	else:
+		var retry := AskScreen.choose(result.message, [
+			[UiText.t("campaign.retry"), Color8(70, 170, 52), func(): pick_file("campaign", add_campaign.bind(false, required_id))],
+			[UiText.t("back"), Color8(40, 120, 220), Callable()]], 1, "Newer DS Beta")
+		retry.first = 0
+		push(retry)
+
+
+func _launch_campaign(together: bool) -> void:
+	if not CampaignPack.staged(): return
+	if view.game: _close_game()
+	var menu := MainMenu.at_state(MainMenu.S.ONLINE if together else MainMenu.S.FILES)
+	show_only(menu)
+	menu._choose_game(2)
+	menu.file = UiSettings.num("newer_file")
+	if together:
+		menu.online.game = 1
+		menu.online.file = menu.file
+		menu.online.newer = true
+		menu.online.deluxe = false
+	else:
+		menu.sel = menu.file
+	menu._build()
 
 
 ## The system file picker, the only window of the operating system the UI opens.
@@ -966,7 +1118,7 @@ func pick_file(kind: String, done: Callable) -> void:
 	if picker.is_valid():
 		picker.call(kind, done)
 		return
-	if not UiNav.device in ["keys", "mouse"]:       # Windows' own window cannot be used with a controller
+	if not UiSettings.handheld() and not UiNav.device in ["keys", "mouse"]:       # Windows' own window cannot be used with a controller
 		push(PickScreen.make(kind, done))
 		return
 	if _dialog:
@@ -976,7 +1128,7 @@ func pick_file(kind: String, done: Callable) -> void:
 	_dialog.use_native_dialog = true
 	_dialog.file_mode = {"save_out": FileDialog.FILE_MODE_SAVE_FILE, "wii": FileDialog.FILE_MODE_OPEN_DIR}.get(kind, FileDialog.FILE_MODE_OPEN_FILE)
 	if kind != "wii":
-		_dialog.filters = PackedStringArray([{"rom": "*.nds,*.zip", "zip": "*.zip", "save_in": ",".join(SaveVault.ENDS.map(func(e: String) -> String: return "*." + e))}.get(kind, "*.sav")])
+		_dialog.filters = PackedStringArray([{"rom": "*.nds,*.zip", "campaign": "*.7z,*.nds,*.srl,*.zip,*.xdelta,*.xdelta3,*.vcdiff", "zip": "*.zip", "save_in": ",".join(SaveVault.ENDS.map(func(e: String) -> String: return "*." + e))}.get(kind, "*.sav")])
 	if kind == "save_out":
 		_dialog.current_file = "New Super Mario Bros.sav"
 	_dialog.file_selected.connect(func(p: String): done.call(p))
@@ -1006,11 +1158,19 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT:
 		_road_focused = false
 		nav.clear()
+		if touch_controls: touch_controls.clear()
 		AudioServer.set_bus_mute(0, UiSettings.num("mute") == 1)
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN:
 		_road_focused = true
 		_road_held = true     # first return to neutral, even if a stick is held across task switching
 		AudioServer.set_bus_mute(0, false)
+	elif what == NOTIFICATION_APPLICATION_PAUSED and touch_controls:
+		touch_controls.clear()
+		nav.clear()
+		if not online_with: open_menu()
+		UiSettings.save_file()
+	elif what == NOTIFICATION_APPLICATION_RESUMED and touch_controls:
+		_fit_phone()
 	elif what == NOTIFICATION_WM_CLOSE_REQUEST:
 		UiSettings.save_file()
 

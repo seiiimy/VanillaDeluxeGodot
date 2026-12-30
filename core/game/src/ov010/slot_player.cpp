@@ -5,6 +5,7 @@
 #include "ov010/slot_player.h"
 #include "main/slot_input.h"  // PORT: cheats
 #include "deluxe.h"  // PORT
+#include "newer.h"  // PORT: optional campaign
 #include "main/text_reader_and_canvas.h"
 #include "main/sub_oam_entries.h"
 #include "types.h"
@@ -21,6 +22,8 @@
 #include "main/display_and_geometry_init.h"
 #include "main/sound_requests.h"
 #include "main/rect_records.h"
+#include "main/smoothed_value.h"  // PORT: Newer DS view behavior
+#include "main/sound_ids.h"
 #include "main/course_entries.h"
 #include "main/screen_transition_process.h"
 #include "main/emitter_managers.h"
@@ -727,6 +730,9 @@ void SlotPlayer::StartPowerChangeSound() {
         if (mRequestedPower == SLOT_PLAYER_STATE_POWER_PROJECTILE && deluxe_wear_sound(mOwnerSlot)) return;  // PORT: Deluxe mode
         soundId = 0x163;
     }
+    // The mounted archive assigns the Hammer pickup to the former one-down cue.
+    if (mRequestedPower == SLOT_PLAYER_STATE_POWER_BLUE_SHELL && newer::layout119())
+        soundId = SE_SYS_ONE_DOWN;
     StartSoundStacked(soundId, &mPos);
 }
 
@@ -794,6 +800,42 @@ BOOL SlotPlayer::StartPowerChange() {
     return (gCourseSetupFlags & 0x10) != 0;
 }
 
+// 1.19 changes the standard jump and turn rates. Use immutable records
+// per character so another seat's physics cannot change mid-frame.
+static const PowerRecord *power_for_seat(int slot, const PowerRecord *base) {
+    if (!newer::layout119() || unsigned(slot) >= PLAYER_SLOTS || GetSlotCharacter(slot) != 1) return base;
+    if (base == &gPowerRecordRow0) {
+        static const PowerRecord luigi = {
+            0x1000, 0x1800, 0x2400, 0x3000, 0x4800, 0x1200, 0x2400, 0x900,
+            0x4010, 0x3000, 0x3800, 0x2000, 0x2400, 0x10000, 0x1200, 0x1200};
+        return &luigi;
+    }
+    if (base == &gPowerRecordRows1256) {
+        static const PowerRecord luigi = {
+            0x2000, 0x1800, 0x2400, 0x3000, 0x4800, 0x1200, 0x2400, 0x900,
+            0x4010, 0x3000, 0x3800, 0x2000, 0x2400, 0x20000, 0x1000, 0x1000};
+        return &luigi;
+    }
+    if (base == &gPowerRecordRow4) {
+        static const PowerRecord luigi = {
+            0xa00, 0x1800, 0x2400, 0x3000, 0x4800, 0x1200, 0x2400, 0x900,
+            0x4010, 0x3000, 0x3800, 0x2000, 0x2400, 0x8000, 0x1000, 0x1000};
+        return &luigi;
+    }
+    return base; // Giant uses its own launch speed.
+}
+
+static const AccelerationTable &acceleration_for_seat(int slot) {
+    if (!newer::layout119() || unsigned(slot) >= PLAYER_SLOTS) return gAccelerationTable;
+    static const AccelerationTable mario = {
+        0x90, 0xb0, 0x80, 0x52, 0x300, 0x180, 0x140, 0x180,
+        0x90, 0xb0, 0x80, 0x52, 0x120, 0x10, 0x70, 0x40, 0x180, 0x300, 0x300};
+    static const AccelerationTable luigi = {
+        0x60, 0x88, 0x64, 0x30, 0x300, 0x180, 0x140, 0x70,
+        0x60, 0x88, 0x64, 0x30, 0x120, 0x10, 0x70, 0x40, 0x180, 0x300, 0x300};
+    return GetSlotCharacter(slot) == 1 ? luigi : mario;
+}
+
 void SlotPlayer::StartPowerScale() {
     const PowerRow *powerRow;
     mPowerChangeState = SLOT_PLAYER_POWER_CHANGE_STATE_SCALE;
@@ -805,7 +847,7 @@ void SlotPlayer::StartPowerScale() {
     powerRow += mRequestedPower;
     s32 scaleDistance = powerRow->mRecord->mScale - mPowerScale;
     mPowerScalePerCall = scaleDistance / 60;
-    mPowerRecord = gPowerTable[mPower].mRecord;
+    mPowerRecord = power_for_seat(mOwnerSlot, gPowerTable[mPower].mRecord);
     mPowerChangeTimer = SLOT_PLAYER_POWER_CHANGE_FRAMES;
 }
 
@@ -1383,6 +1425,26 @@ void SlotPlayer::StartPeaPlantEntrance() {
 
 void SlotPlayer::StartGoalJumpSurpriseOrFacingZero(s32 selector) {
     if (coop_scene_player(this) != this) return ((SlotPlayer *) coop_scene_player(this))->StartGoalJumpSurpriseOrFacingZero(selector);  // PORT: coop
+    // Newer 5-Castle closes both doors during the SandWorm introduction.
+    // Gather active teammates on the entry floor, behind the triggering
+    // player. A free runner can otherwise get sealed outside or stomp the
+    // rising boss before its intro releases the timer and the party.
+    if (selector && gCurrentFlatItemIndex == 0x69 && newer::enabled() && coop_campaign()) {
+        s32 offset = 0;
+        for (s32 i = 0; i < coop_slots(); ++i) {
+            SlotPlayer *other = GetObjectBySlot(i);
+            if (!other || other == this || !coop_player_plays(other)) continue;
+            other->UnlinkObjectIfLinked();
+            offset += 16 << 12;
+            other->mPos.x = mPos.x - offset;
+            other->mPos.y = mPos.y;
+            other->mVelocity.x = other->mVelocity.y = other->mMoveSpeed = 0;
+            other->mActionFlags |= PLAYER_FLAG_INPUT_CLEARED;
+            s32 ground = 1;
+            other->SetCurrentFunc(HandlerForGroup12(HANDLER_ADVANCE_GROUND_MOVE46), (s32) &ground);
+            other->SetActionFunc(HandlerForGroup1(HANDLER_ADVANCE_GOAL_JUMP_THEN_SURPRISE), 0);
+        }
+    }
     s32 funcArgument = 1;
     SetCurrentFunc(HandlerForGroup12(HANDLER_ADVANCE_GROUND_MOVE46), (s32) &funcArgument);
     if (selector != 0) {
@@ -1635,6 +1697,18 @@ BOOL SlotPlayer::AdvanceDefaultAction(s32 funcArgument) {
                     SetActionFunc(&SlotPlayer::AdvanceGoalPole, 0);
                     return TRUE;
                 }
+                // PORT: Newer DS space views use byte 12 of their view record for
+                // repeated midair jumps. Use each slot's own edge, including on rollback.
+                if (newer::layout119() && !(mContactFlags & SLOT_PLAYER_CONTACT_NEGATIVE_Y_BLOCKED) &&
+                    !(mActionFlags & PLAYER_FLAG_SKIP_GRAVITY) && mCurrentFunc != &SlotPlayer::AdvanceGroundPound &&
+                    IsJumpKeyPressed()) {
+                    const RectRecord *view = FindRectById(mContainingRectId, NULL);
+                    if (view && view->mBg2BackgroundId == 1) {
+                        const bool tiny = mPower == SLOT_PLAYER_STATE_POWER_TINY;
+                        mVelocity.y = tiny ? 0x3100 : 0x2900;
+                        StartSoundStacked(tiny ? SE_PLY_JUMP_3 : SE_PLY_JUMP_2, &mPos);
+                    }
+                }
                 if ((flagBits & PLAYER_FLAG_POWER_CHANGE_SURPRISE) != 0) {
                     u32 contactFlags = mContactFlags;
                     if ((contactFlags & SLOT_PLAYER_CONTACT_NEGATIVE_Y_BLOCKED) != 0 &&
@@ -1870,7 +1944,7 @@ BOOL SlotPlayer::AdvanceEnterPipeDown(s32 funcArgument) {
         mPos.z = SLOT_PLAYER_PIPE_POS_Z;
         mRotation.mAngleX = 0;
         mRotation.mAngleY = ComputeFacingAngle(mFacing);
-        StartSoundStacked(0x16a, &mPos);
+        StartSoundStacked(newer::layout119() ? SE_OBJ_GOOD_ITEM_APPEAR : SE_PLY_CHANGE_SMALL, &mPos);
         BlockActions();
         if (!coop_pipe_stops_nobody(mOwnerSlot)) RequestPauseOtherSlotObjects();  // PORT: coop
         gScrollCatchUpRequested[mOwnerSlot] = 1;
@@ -1907,7 +1981,7 @@ BOOL SlotPlayer::AdvanceEnterPipeDownAlongPath(s32 kind) {
         mPos.z = SLOT_PLAYER_PIPE_POS_Z;
         mRotation.mAngleX = 0;
         mRotation.mAngleY = ComputeFacingAngle(mFacing);
-        StartSoundStacked(0x16a, &mPos);
+        StartSoundStacked(newer::layout119() ? SE_OBJ_GOOD_ITEM_APPEAR : SE_PLY_CHANGE_SMALL, &mPos);
         BlockActions();
         RequestPauseOtherSlotObjects();
         gCourseSceneFlags |= COURSE_SCENE_FLAG_UNBLOCK_PENDING;
@@ -2035,7 +2109,7 @@ BOOL SlotPlayer::AdvanceExitPipeUp(s32 kind) {
         default:
             if (mActionFuncStep == SLOT_PLAYER_EXIT_PIPE_STEP_SOUND && coop_waits_inside(this)) break;  // PORT: coop
             if (mActionFuncStep == SLOT_PLAYER_EXIT_PIPE_STEP_SOUND) {
-                StartSoundStacked(0x16a, &mPos);
+                StartSoundStacked(newer::layout119() ? SE_OBJ_GOOD_ITEM_APPEAR : SE_PLY_CHANGE_SMALL, &mPos);
                 mActionFuncStep++;
             }
             if (DecrementSignedHalfwordUnlessZero(&mUnk_b68) == 0) {
@@ -2074,7 +2148,7 @@ BOOL SlotPlayer::AdvanceEnterPipeUp(s32 funcArgument) {
             mVelocity.z = 0;
             mRotation.mAngleX = 0;
             mRotation.mAngleY = ComputeFacingAngle(mFacing);
-            StartSoundStacked(0x16a, &mPos);
+            StartSoundStacked(newer::layout119() ? SE_OBJ_GOOD_ITEM_APPEAR : SE_PLY_CHANGE_SMALL, &mPos);
             BlockActions();
             if (!coop_pipe_stops_nobody(mOwnerSlot)) RequestPauseOtherSlotObjects();  // PORT: coop
             gScrollCatchUpRequested[mOwnerSlot] = 1;
@@ -2120,7 +2194,7 @@ BOOL SlotPlayer::AdvanceEnterPipeUpAlongPath(s32 funcArgument) {
             mVelocity.z = 0;
             mRotation.mAngleX = 0;
             mRotation.mAngleY = ComputeFacingAngle(mFacing);
-            StartSoundStacked(0x16a, &mPos);
+            StartSoundStacked(newer::layout119() ? SE_OBJ_GOOD_ITEM_APPEAR : SE_PLY_CHANGE_SMALL, &mPos);
             BlockActions();
             RequestPauseOtherSlotObjects();
             gCourseSceneFlags |= 0x2000;
@@ -2215,7 +2289,7 @@ BOOL SlotPlayer::AdvanceExitPipeDown(s32 kind) {
         default:
             if (mActionFuncStep == SLOT_PLAYER_EXIT_PIPE_STEP_SOUND && coop_waits_inside(this)) break;  // PORT: coop
             if (mActionFuncStep == SLOT_PLAYER_EXIT_PIPE_STEP_SOUND) {
-                StartSoundStacked(0x16a, &mPos);
+                StartSoundStacked(newer::layout119() ? SE_OBJ_GOOD_ITEM_APPEAR : SE_PLY_CHANGE_SMALL, &mPos);
                 mActionFuncStep++;
             }
             if (DecrementSignedHalfwordUnlessZero(&mUnk_b68) == 0) {
@@ -2248,7 +2322,7 @@ BOOL SlotPlayer::AdvanceEnterPipeRight(s32 funcArgument) {
             mVelocity.z = 0;
             mPos.z = SLOT_PLAYER_PIPE_POS_Z;
             mRotation.mAngleX = 0;
-            StartSoundStacked(0x16a, &mPos);
+            StartSoundStacked(newer::layout119() ? SE_OBJ_GOOD_ITEM_APPEAR : SE_PLY_CHANGE_SMALL, &mPos);
             BlockActions();
             if (!coop_pipe_stops_nobody(mOwnerSlot)) RequestPauseOtherSlotObjects();  // PORT: coop
             gScrollCatchUpRequested[mOwnerSlot] = 1;
@@ -2287,7 +2361,7 @@ BOOL SlotPlayer::AdvanceEnterPipeRightAlongPath(s32 funcArgument) {
             mVelocity.z = 0;
             mPos.z = SLOT_PLAYER_PIPE_POS_Z;
             mRotation.mAngleX = 0;
-            StartSoundStacked(0x16a, &mPos);
+            StartSoundStacked(newer::layout119() ? SE_OBJ_GOOD_ITEM_APPEAR : SE_PLY_CHANGE_SMALL, &mPos);
             BlockActions();
             RequestPauseOtherSlotObjects();
             gCourseSceneFlags |= 0x2000;
@@ -2403,7 +2477,7 @@ BOOL SlotPlayer::AdvanceExitPipeLeft(s32 kind) {
         default:
             if (mActionFuncStep == SLOT_PLAYER_EXIT_PIPE_STEP_SOUND && coop_waits_inside(this)) break;  // PORT: coop
             if (mActionFuncStep == SLOT_PLAYER_EXIT_PIPE_STEP_SOUND) {
-                StartSoundStacked(0x16a, &mPos);
+                StartSoundStacked(newer::layout119() ? SE_OBJ_GOOD_ITEM_APPEAR : SE_PLY_CHANGE_SMALL, &mPos);
                 mActionFuncStep++;
             }
             if (DecrementSignedHalfwordUnlessZero(&mUnk_b68) == 0) {
@@ -2436,7 +2510,7 @@ BOOL SlotPlayer::AdvanceEnterPipeLeft(s32 funcArgument) {
             mVelocity.z = 0;
             mPos.z = SLOT_PLAYER_PIPE_POS_Z;
             mRotation.mAngleX = 0;
-            StartSoundStacked(0x16a, &mPos);
+            StartSoundStacked(newer::layout119() ? SE_OBJ_GOOD_ITEM_APPEAR : SE_PLY_CHANGE_SMALL, &mPos);
             BlockActions();
             if (!coop_pipe_stops_nobody(mOwnerSlot)) RequestPauseOtherSlotObjects();  // PORT: coop
             gScrollCatchUpRequested[mOwnerSlot] = 1;
@@ -2475,7 +2549,7 @@ BOOL SlotPlayer::AdvanceEnterPipeLeftAlongPath(s32 funcArgument) {
             mVelocity.z = 0;
             mPos.z = SLOT_PLAYER_PIPE_POS_Z;
             mRotation.mAngleX = 0;
-            StartSoundStacked(0x16a, &mPos);
+            StartSoundStacked(newer::layout119() ? SE_OBJ_GOOD_ITEM_APPEAR : SE_PLY_CHANGE_SMALL, &mPos);
             BlockActions();
             RequestPauseOtherSlotObjects();
             gCourseSceneFlags |= 0x2000;
@@ -2591,7 +2665,7 @@ BOOL SlotPlayer::AdvanceExitPipeRight(s32 kind) {
         default:
             if (mActionFuncStep == SLOT_PLAYER_EXIT_PIPE_STEP_SOUND && coop_waits_inside(this)) break;  // PORT: coop
             if (mActionFuncStep == SLOT_PLAYER_EXIT_PIPE_STEP_SOUND) {
-                StartSoundStacked(0x16a, &mPos);
+                StartSoundStacked(newer::layout119() ? SE_OBJ_GOOD_ITEM_APPEAR : SE_PLY_CHANGE_SMALL, &mPos);
                 mActionFuncStep++;
             }
             if (DecrementSignedHalfwordUnlessZero(&mUnk_b68) == 0) {
@@ -2956,7 +3030,7 @@ BOOL SlotPlayer::AdvanceEntranceBehindLayer(s32 funcArgument) {
                 case SLOT_PLAYER_BEHIND_LAYER_STEP_WAIT:
                     if (GetSlotSignal(slot) == 2) {
                         mActionFlags &= ~PLAYER_FLAG_HIDDEN;
-                        StartSoundStacked(0x16a, &mPos);
+                        StartSoundStacked(newer::layout119() ? SE_OBJ_GOOD_ITEM_APPEAR : SE_PLY_CHANGE_SMALL, &mPos);
                         mActionFuncStep++;
                     }
                     break;
@@ -5043,12 +5117,57 @@ BOOL SlotPlayer::AdvancePlaceAtEntrance(s32 flag) {
                         }
                     }
                     mContainingRectId = gSlotEntries[slot]->mContainingRectId;
+                    // G07_1's middle room requires Mini to bounce without
+                    // destroying the shared projectiles. A mini pipe only
+                    // checks its opener, but the whole party travels.
+                    if (gCurrentFlatItemIndex == 141 && newer::layout119() && coop_campaign()) {
+                        if (mUnk_b68) mRidePreviousPowerPlusOne = 0;
+                        if (mContainingRectId == 1 &&
+                            gSlotEntries[slot]->mEntranceType == COURSE_ENTRY_TYPE_EXIT_PIPE_RIGHT_SHORT) {
+                            if (mPower != SLOT_PLAYER_STATE_POWER_TINY && !mRidePreviousPowerPlusOne) {
+                                mRidePreviousPowerPlusOne = mPower + 1;
+                                SwitchPowerAtOnce(SLOT_PLAYER_STATE_POWER_TINY);
+                            }
+                        } else if (mRidePreviousPowerPlusOne) {
+                            if (mPower == SLOT_PLAYER_STATE_POWER_TINY)
+                                SwitchPowerAtOnce(mRidePreviousPowerPlusOne - 1);
+                            mRidePreviousPowerPlusOne = 0;
+                        }
+                    }
+                    // PORT: shared scrolling always uses slot zero. A player who is
+                    // out of lives does not travel, but the camera still needs the
+                    // new room's bounds. Leave that player's life and actions alone.
+                    if (slot != 0 && coop_campaign() && !coop_own_cameras() && !mUnk_b68 &&
+                        gSlotEntries[0] != gSlotEntries[slot]) {
+                        SlotPlayer *first = GetObjectBySlot(0);
+                        if (!first || (!coop_player_plays(first) && !coop_player_returns(first))) {
+                            gSlotEntryIds[0] = gSlotEntryIds[slot];
+                            gSlotEntries[0] = gSlotEntries[slot];
+                            // Edge spawns also check the room on the player object.
+                            if (first) first->mContainingRectId = mContainingRectId;
+                            gSlotViewCenterPos[0] = mPos;
+                            ResetSlotZoom(ComputeEntryZoom(gSlotEntryIds[0]), 0);
+                            gTileMapView->ResetSlot(&gSlotViewCenterPos[0], 0, 0);
+                            UploadExtendedPalettes(mContainingRectId);
+                            ApplyRectLighting(mContainingRectId);
+                        }
+                    }
                     if (isCurrentSlot != 0) {
                         UploadExtendedPalettes(mContainingRectId);
                         ApplyRectLightingIfCurrentSlot(slot);
                     }
                     ResetSlotZoom(ComputeEntryZoom(gSlotEntryIds[slot]), (u8) slot);
                     gIsSoundRequestSkippedForSlot[slot] = 0;
+                    // A defeated teammate does not take the pipe. Its stale room ID
+                    // would keep the previous room's actors (including poison) alive.
+                    // Only the shared view moves, never the inactive player's state.
+                    if (newer::enabled() && coop_campaign() && !coop_own_cameras() && !mUnk_b68) {
+                        for (s32 i = 0; i < GetSlotCount(); ++i) {
+                            SlotPlayer *other = GetObjectBySlot(i);
+                            if (other && other != this && !coop_player_plays(other) && !coop_player_returns(other))
+                                other->mContainingRectId = mContainingRectId;
+                        }
+                    }
                     EndGroupObjectsOutsideSlotRect();
                     StartAnimationByEntranceType(gSlotEntries[slot]->mEntranceType);
                     SetupByEntranceType(gSlotEntries[slot]->mEntranceType);
@@ -5237,7 +5356,7 @@ void SlotPlayer::StartApproachPointX() {
     mVelocity.y = 0;
     mVelocity.z = 0;
     mTargetSpeed = mPowerRecord->mTargetSpeedNoRunKey * gSideSigns[isRight];
-    mSpeedPerCall = gAccelerationTable.mDefaultAcceleration;
+    mSpeedPerCall = acceleration_for_seat(mOwnerSlot).mDefaultAcceleration;
     mVerticalAcceleration = 0;
     mVerticalTarget = -0x4000;
 }
@@ -10742,7 +10861,7 @@ BOOL SlotPlayer::AdvanceApproachTargetPosAndFlag(s32 funcArgument) {
             mVelocity.y = 0;
             mVerticalAcceleration = 0;
             mPos.z = mTargetPos.z;
-            StartSoundStacked(0x16a, &mPos);
+            StartSoundStacked(newer::layout119() ? SE_OBJ_GOOD_ITEM_APPEAR : SE_PLY_CHANGE_SMALL, &mPos);
             SetTargetSpeedFunc(0);
             break;
         case -1:
@@ -10783,7 +10902,7 @@ BOOL SlotPlayer::AdvanceApproachTargetVerticalOnly(s32 funcArgument) {
             mVelocity.y = 0;
             mVerticalAcceleration = 0;
             mPos.z = mTargetPos.z;
-            StartSoundStacked(0x16a, &mPos);
+            StartSoundStacked(newer::layout119() ? SE_OBJ_GOOD_ITEM_APPEAR : SE_PLY_CHANGE_SMALL, &mPos);
             SetTargetSpeedFunc(0);
             break;
         case -1:
@@ -12436,11 +12555,11 @@ void SlotPlayer::AcceptVelocityYUnlessGuided(s32 verticalSpeed) {
 }
 
 void SlotPlayer::RefreshFromPowerTable() {
-    mPowerRecord = gPowerTable[mPower].mRecord;
+    mPowerRecord = power_for_seat(mOwnerSlot, gPowerTable[mPower].mRecord);
     mModelIndex = gPowerTable[mPower].mModelIndex;
     mCharacterModel.mBodyIndex = mModelIndex;
     mPaletteRow = gPowerTable[mPower].mPaletteRow;
-    mSpeedPerCall = gAccelerationTable.mDefaultAcceleration;
+    mSpeedPerCall = acceleration_for_seat(mOwnerSlot).mDefaultAcceleration;
     s32 sizeScale;
     if (IsSameValueForAcceptVelocity(mPower, SLOT_PLAYER_STATE_POWER_GIANT)) {
         sizeScale = gPowerRecordRow3.mScale;
@@ -12913,7 +13032,7 @@ void SlotPlayer::UpdateAccelerationBySpeed() {
         if (speed * gSideSigns[mFacing] < 0) {
             mSpeedPerCall = gAccelerationTable.mAgainstFacingAcceleration;
         } else {
-            mSpeedPerCall = gAccelerationTable.mDefaultAcceleration;
+            mSpeedPerCall = acceleration_for_seat(mOwnerSlot).mDefaultAcceleration;
         }
         return;
     }
@@ -12935,16 +13054,16 @@ void SlotPlayer::UpdateAccelerationBySpeed() {
     const PowerRecord *statsRow = mPowerRecord;
     if (speed < statsRow->mNoRunSpeed) {
         if (IsRunKeyDown() != 0) {
-            mSpeedPerCall = gAccelerationTable.mRunKeyAcceleration;
+            mSpeedPerCall = acceleration_for_seat(mOwnerSlot).mRunKeyAcceleration;
         } else {
-            mSpeedPerCall = gAccelerationTable.mDefaultAcceleration;
+            mSpeedPerCall = acceleration_for_seat(mOwnerSlot).mDefaultAcceleration;
         }
         return;
     }
     if (speed < statsRow->mTargetSpeedNoRunKey) {
-        mSpeedPerCall = gAccelerationTable.mBelowThresholdAcceleration;
+        mSpeedPerCall = acceleration_for_seat(mOwnerSlot).mBelowThresholdAcceleration;
     } else {
-        mSpeedPerCall = gAccelerationTable.mAboveThresholdAcceleration;
+        mSpeedPerCall = acceleration_for_seat(mOwnerSlot).mAboveThresholdAcceleration;
     }
 }
 
@@ -13004,7 +13123,7 @@ void SlotPlayer::UpdateAccelerationByAnimation() {
     if (mAnimationIndex == PLAYER_ANIMATION_TURN) {
         if (mMainTileContact.HasSlopeContactWithSlopeClass() != 0) {
             if (mMainTileContact.IsUphillToward(speedFacingIndex) == 0) {
-                mSpeedPerCall = gAccelerationTable.mTurnAcceleration;
+                mSpeedPerCall = acceleration_for_seat(mOwnerSlot).mTurnAcceleration;
                 ScaleAccelerationBySpeedSigns();
                 return;
             }
@@ -13015,7 +13134,7 @@ void SlotPlayer::UpdateAccelerationByAnimation() {
             }
             return;
         }
-        mSpeedPerCall = gAccelerationTable.mTurnAcceleration;
+        mSpeedPerCall = acceleration_for_seat(mOwnerSlot).mTurnAcceleration;
         ScaleAccelerationBySpeedSigns();
         return;
     }
@@ -13141,16 +13260,16 @@ void SlotPlayer::UpdateAccelerationInAir() {
         const PowerRecord *statsRow = mPowerRecord;
         if (speed < statsRow->mNoRunSpeed) {
             if (IsRunKeyDown() != 0) {
-                mSpeedPerCall = gAccelerationTable.mRunKeyAcceleration;
+                mSpeedPerCall = acceleration_for_seat(mOwnerSlot).mRunKeyAcceleration;
             } else {
-                mSpeedPerCall = gAccelerationTable.mDefaultAcceleration;
+                mSpeedPerCall = acceleration_for_seat(mOwnerSlot).mDefaultAcceleration;
             }
             return;
         }
         if (speed < statsRow->mTargetSpeedNoRunKey) {
-            mSpeedPerCall = gAccelerationTable.mBelowThresholdAcceleration;
+            mSpeedPerCall = acceleration_for_seat(mOwnerSlot).mBelowThresholdAcceleration;
         } else {
-            mSpeedPerCall = gAccelerationTable.mAboveThresholdAcceleration;
+            mSpeedPerCall = acceleration_for_seat(mOwnerSlot).mAboveThresholdAcceleration;
         }
         return;
     }
@@ -15097,10 +15216,22 @@ void SlotPlayer::AdvanceMovement() {
         AdvancePosByVelocity();
         mMainTileContact.mUnk_a8 |= 1;
     } else {
+        // PORT: A Newer DS dash panel changes the rider's run cap, including
+        // the airborne clamp. Never mutate the power table shared by all slots.
+        const PowerRecord *record = mPowerRecord;
+        PowerRecord boosted;
+        if (newer::enabled()) {
+            if (int speed = newer::boosted_speed(this)) {
+                boosted = *record;
+                boosted.mRunSpeed = speed;
+                mPowerRecord = &boosted;
+            }
+        }
         UpdateTargetSpeed();
         UpdateAcceleration();
         ApproachSlopeTilt();
         AdvanceVelocity();
+        mPowerRecord = record;
         if (!IsSameValueForMovement(mKind, SLOT_PLAYER_KIND_GUIDED)) {
             mPos += mSurfaceVelocity;
         }
@@ -15856,7 +15987,8 @@ BOOL SlotPlayer::TryStartSwim() {
 BOOL SlotPlayer::TryStartAddProjectile() {
     if (deluxe_air_move(this)) return TRUE;  // PORT: Deluxe mode
     if (!deluxe_throws(mOwnerSlot)) return FALSE;
-    if (IsSameValueForTryStart(mPower, SLOT_PLAYER_STATE_POWER_PROJECTILE) != 0 &&
+    if ((IsSameValueForTryStart(mPower, SLOT_PLAYER_STATE_POWER_PROJECTILE) != 0 ||
+         (newer::enabled() && mPower == SLOT_PLAYER_STATE_POWER_BLUE_SHELL && !IsDownKeyDownWrapper())) &&  // PORT: Hammer
         HasLinkedObjectForTryStart(this) == 0 && IsValueAtLeastForTryStart(gProjectileCounts[BALL_KIND_OF_SLOT(mOwnerSlot)], 2) == 0) {
         if (IsCurrentFuncEqualForTryStart(this, HandlerForGroup1(HANDLER_ADVANCE_GROUND_MOVE5)) != 0 ||
             IsCurrentFuncEqualForTryStart(this, HandlerForGroup10(HANDLER_ADVANCE_SWIM8)) != 0 ||
@@ -16342,6 +16474,7 @@ static inline BOOL IsBlueShellForInitOnCreate(SlotPlayer *slotPlayer) {
 s32 SlotPlayer::TryInitOnCreate() {
     SlotPlayer *slotPlayer = this;
     u8 startKind = slotPlayer->mCreationParam >> 24;
+    slotPlayer->mRidePreviousPowerPlusOne = 0;
     BOOL isLinkSession = gLinkSessionKind != 0;
     if (isLinkSession != 0) {
         startKind = SLOT_PLAYER_START_ENTRANCE_BEHIND_LAYER;
@@ -17453,10 +17586,14 @@ BOOL SlotPlayer::AdvanceOnExecute() {
             StartFirstApplicableHandler();
             if (mActionsBlocked == 0) {
                 mStatusFlags &= ~PLAYER_FLAG_NO_ICE_EMITTERS;
-                UpdateFacingAndAdvanceCurrentFunc(0);
-                RefreshCollidersByAnimation(0);
-                AdvanceMovement();
-                AdvanceAfterMoveFunc();
+                if (newer::enabled() && newer::ride(this)) {  // PORT: both seats follow the same cart
+                    RefreshCollidersByAnimation(0);
+                } else {
+                    UpdateFacingAndAdvanceCurrentFunc(0);
+                    RefreshCollidersByAnimation(0);
+                    AdvanceMovement();
+                    AdvanceAfterMoveFunc();
+                }
                 if (!IsKindDeathOnExecute(this)) {
                     RefreshDepthFiltersAndAddCollider();
                 }
@@ -17530,6 +17667,14 @@ void SlotPlayer::ClearAngleRecords() {
 }
 
 void SlotPlayer::StartSoundByPower() {
+    if (newer::layout119()) {
+        // 1.19 chooses the jump cue by stage except for giant and mini.
+        const u32 cue = mPower == SLOT_PLAYER_STATE_POWER_GIANT ? SE_PLY_JUMP_4 :
+                        mPower == SLOT_PLAYER_STATE_POWER_TINY ? SE_PLY_JUMP_3 :
+                        mJumpStage == 2 ? SE_PLY_JUMP_2 : SE_PLY_JUMP;
+        StartSoundStacked(cue, &mPos);
+        return;
+    }
     StartSoundStacked(gSoundIdByPower[mPower], &mPos);
 }
 
@@ -17657,12 +17802,28 @@ BOOL SlotPlayer::DrawObject() {
                 break;
         }
     }
-    WriteRotationMatrixZ(&gScratchMatrix, mSlopeTiltAngle);
+    // PORT: The cart already places each rider's feet at the rotated seat.
+    // Prepending yaw to world roll turns the model about those feet, even
+    // during a reversal. Skip the ordinary body-centred pitch pivot.
+    int cartRoll, cartScale;
+    const bool seated = newer::enabled() && newer::rider_view(this, cartRoll, cartScale);
+    if (seated && cartScale != 0x1000) {
+        // Render around the rim in cart space, including on inclines.
+        const int lift = mPower == 4 ? 0 : !mPower ? 2 : 5;
+        gDrawPosition.x -= lift * FX_SinIdx((u16)cartRoll);
+        gDrawPosition.y += lift * FX_CosIdx((u16)cartRoll);
+        gDrawModelScale.x = MUL_FIXED12_ROUNDED(gDrawModelScale.x, cartScale);
+        gDrawModelScale.y = MUL_FIXED12_ROUNDED(gDrawModelScale.y, cartScale);
+        gDrawModelScale.z = MUL_FIXED12_ROUNDED(gDrawModelScale.z, cartScale);
+    }
+    WriteRotationMatrixZ(&gScratchMatrix, seated ? cartRoll : mSlopeTiltAngle);
     ConcatRotationMatrixY(&gScratchMatrix, drawRotation.mAngleY);
-    ConcatTranslationMatrix(&gScratchMatrix, 0, rotationOffsetY, rotationOffsetZ);
-    ConcatRotationMatrixX(&gScratchMatrix, -drawRotation.mAngleX);
-    ConcatTranslationMatrix(&gScratchMatrix, 0, -rotationOffsetY, 0);
-    ConcatRotationMatrixZ(&gScratchMatrix, drawRotation.mAngleZ);
+    if (!seated) {
+        ConcatTranslationMatrix(&gScratchMatrix, 0, rotationOffsetY, rotationOffsetZ);
+        ConcatRotationMatrixX(&gScratchMatrix, -drawRotation.mAngleX);
+        ConcatTranslationMatrix(&gScratchMatrix, 0, -rotationOffsetY, 0);
+        ConcatRotationMatrixZ(&gScratchMatrix, drawRotation.mAngleZ);
+    }
     rotationMatrix = gScratchMatrix;
     ConcatScaleMatrix(&gScratchMatrix, gDrawModelScale.x, gDrawModelScale.y, gDrawModelScale.z);
     mAttachMatrix = gScratchMatrix;

@@ -29,7 +29,7 @@ alignas(32) u8 gSoundArchiveMemory[0x8000];
 extern "C" {
 // 0x24fe20 bytes on the DS. The game gets 384 KB more in every mode: two players with all they wake up did not fit into every level,
 // and nothing should be missing for want of memory. No rule of the game reads how much is free.
-alignas(32) u8 hw_main_arena[0x2afe20];
+alignas(32) u8 hw_main_arena[0x4afe20];
 }
 
 uint32_t hw_frame;

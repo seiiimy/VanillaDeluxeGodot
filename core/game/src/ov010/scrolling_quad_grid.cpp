@@ -44,6 +44,7 @@
 #include "ov010/path_scroll_marker.h"
 #include "ov010/scroll_edge_marker.h"
 #include "ov010/scrolling_quad_grid.h"
+#include "newer.h"  // PORT: optional campaign
 #include "ov010/coin.h"
 #include "ov010/rotating_platform.h"
 #include "ov010/cross_watcher.h"
@@ -606,6 +607,9 @@ BOOL ScrollingQuadGrid::AdvanceNormalState() {
 }
 
 s32 ScrollingQuadGrid::DrawObject() {
+    // PORT: 1.19 repurposes some of the scrolling effect records. A
+    // zero alpha in these records must not emit DS wireframe polygons.
+    if (!mAlpha && newer::layout119()) return 1;
     Vector drawPos;
     ComputePosX();
     ComputePosY();

@@ -35,9 +35,10 @@ var _bits := 0
 
 static func pad_kind(name: String) -> String:
 	var n := name.to_lower()
-	for w in ["nintendo", "switch", "joy-con", "pro controller", "gamecube", "mayflash", "wii"]:
+	for w in ["nintendo", "switch", "joy-con", "pro controller", "gamecube", "game cube", "joycon", "lossless", "mayflash gc", "mayflash adapter", "wii"]:
 		if w in n:
 			return "nintendo"
+	if "xbox" in n or "xinput" in n or "8bitdo" in n: return "xbox"
 	for w in ["playstation", "dualsense", "dualshock", "sony", "ps3", "ps4", "ps5", "wireless controller"]:
 		if w in n:
 			return "playstation"
@@ -57,13 +58,15 @@ static func confirm_button() -> JoyButton:
 
 static func _used(index: int) -> void:
 	var name := Input.get_joy_name(index)
-	device = pad_kind(name)
-	gamecube = is_gamecube(name)
+	var info := Input.get_joy_info(index)
+	var kind := CoreNames.kind_of(name, int(info.get("vendor_id", 0)), int(info.get("product_id", 0)))
+	gamecube = kind == CoreNames.GC_PAD
+	device = "nintendo" if gamecube or kind == CoreNames.SWITCH else "playstation" if kind == CoreNames.PLAYSTATION else "xbox" if kind == CoreNames.XBOX else pad_kind(name)
 
 
 static func is_gamecube(name: String) -> bool:
 	var n := name.to_lower()
-	return "gamecube" in n or "mayflash" in n
+	return CoreNames.kind_of(n, 0, 0) == CoreNames.GC_PAD
 
 
 ## Menu steps that this event starts. Empty when it is not menu input.

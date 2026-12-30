@@ -1,5 +1,6 @@
 #include "coop.h"  // PORT: coop
 #include "ov054/star_coin.h"
+#include "newer.h"
 #include "main/sound_requests.h"
 #include "ov000/reactive_object.h"
 #include "ov010/slot_player.h"
@@ -104,7 +105,9 @@ void StarCoin::Collect() {
     }
     AddBitPendingOrRememberedAndCount(mCoinIndex);
     AddScoreAtOffsetUnlessTwoSlots(4, 0, 0x18000, 0);
-    SetPointValue(mPointValuePos.x, mPointValuePos.y, 1);
+    // Moving stars still award the course bit, but have no fixed map cell.
+    if (!(newer::layout119() && (mCreationParam & 0x1000000)))
+        SetPointValue(mPointValuePos.x, mPointValuePos.y, 1);
     StartSoundId(SE_OBJ_GET_DRAGON_COIN, &mPos);
     if (mFlagHandle != 0) {
         BOOL hasTickSound = FALSE;

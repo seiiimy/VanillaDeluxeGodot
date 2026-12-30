@@ -9,6 +9,7 @@ const WORLD_SPOTS := [Vector2i(23, 137), Vector2i(65, 137), Vector2i(107, 118), 
 const ITEM_SPOT := Vector2i(220, 156)      # centre of the item box (UI_O_1P_game_in_d.bnbl)
 const FRAME := 1.0 / 60.0
 const SIDE := 178.0            # units the corners need beside a 4:3 picture
+const LocalItems := preload("res://scripts/port/mod_assets.gd")
 const ITEMS := ["", "im_kinoko_02", "im_fireFlower_02", "im_shell_DS", "im_mameKinoko_02", "im_mega_DS"]
 const PAUSE := [Color8(70, 180, 40), Color8(40, 120, 220), Color8(220, 120, 40), Color8(210, 50, 45)]      # Continue, map, options, leave
 const EXTRAS := ["im_fireFlower_02", "im_iceFlower_02", "im_propeller_02", "im_acorn_02"]      # Deluxe mode: which flower it is
@@ -21,6 +22,7 @@ const HYBRID_COIN_GAP := 40.0
 const AIR := 14.0              # least distance to a picture beside the HUD
 
 var st: GameState
+var hammer_reserve: Texture2D
 var how := "none"          # none, side, over, top: only coins and time, the rest is on the lower screen
 var area := Rect2()        # the part of the screen the HUD may use, in screen pixels
 var gap := 0.0             # free width beside the picture, in screen pixels
@@ -70,7 +72,7 @@ func _process(delta: float) -> void:
 	now += delta
 	if st and st.reserve > 0: _kinds[1] = st.reserve_kind
 	if visible and (how != "none" or room.has_area()) and st:
-		var sig := [UiStyles.now(), UiSettings.num("hudshow"), UiSettings.values.get("hudgone", {}).hash(), menu_here, st.page if menu_here else 0, room, friend.duplicate(), how, area, gap, taken, counters, picking, UiNav.picture_kind(), st.scene, st.sub, st.panel, st.wallpaper, st.world, st.node, st.lives, st.coins, st.score, st.time, st.star_coins.duplicate(),
+		var sig := [UiStyles.now(), hammer_reserve, UiSettings.num("hudshow"), UiSettings.values.get("hudgone", {}).hash(), menu_here, st.page if menu_here else 0, room, friend.duplicate(), how, area, gap, taken, counters, picking, UiNav.picture_kind(), st.scene, st.sub, st.panel, st.wallpaper, st.world, st.node, st.lives, st.coins, st.score, st.time, st.star_coins.duplicate(),
 			st.star_total, st.battle, st.progress, st.checkpoint, st.character, st.reserve, st.reserve_kind, st.reserve_ready, st.crew, st.look, st.alive, st.challenge, st.bonus, st.worlds.duplicate()]
 		if sig != _drawn or _moves():
 			_drawn = sig
@@ -323,10 +325,10 @@ func _compact_reserve(d: MenuDraw, m: Vector2, i: int, q: Dictionary) -> void:
 		var h := HYBRID_RING * 0.67
 		var own_panel: bool = not st.panel.is_empty() and (q.is_empty() or int(q.get("slot", 0)) == 0)
 		if own_panel:
-			_turned(d, item_pic(reserve, kind), m, h * clampf(float(st.panel[3]) / 4096.0, 0.0, 1.08), float(st.panel[4]) * TAU / 65536.0)
+			_item_icon(d, reserve, kind, m, h * clampf(float(st.panel[3]) / 4096.0, 0.0, 1.08), dim, float(st.panel[4]) * TAU / 65536.0)
 		else:
 			var pulse := 1.0 + 0.06 * maxf(0.0, sin(now * 6.0)) if ready else 1.0
-			d.icon(item_pic(reserve, kind), m, h * pulse, dim)
+			_item_icon(d, reserve, kind, m, h * pulse, dim)
 	if st.crew.size() > 1:
 		_draw_face_of(d, i, m - Vector2(radius * 0.73, radius * 0.73), 18.0, dim)
 	# A player without a binding, or on another PC, never gets a misleading button label.
@@ -503,8 +505,8 @@ func _box(d: MenuDraw, m: Vector2, i: int, s: float) -> void:
 	var r := _frame(d, m, q.reserve > 0, s)
 	if q.reserve > 0:
 		if q.slot == 0 and not st.panel.is_empty():      # the game tells how that of player 1 moves
-			_turned(d, item_pic(q.reserve, q.kind), m + Vector2(0, float(st.panel[5]) * MenuDraw.H / 192.0), 58.0 * s * float(st.panel[3]) / 4096.0, float(st.panel[4]) * TAU / 65536.0)
-		else: d.icon(item_pic(q.reserve, q.kind), m, 58.0 * s * (1.0 + 0.09 * maxf(0.0, sin(now * 6.0)) if q.ready else 1.0))
+			_item_icon(d, q.reserve, q.kind, m + Vector2(0, float(st.panel[5]) * MenuDraw.H / 192.0), 58.0 * s * float(st.panel[3]) / 4096.0, Color.WHITE, float(st.panel[4]) * TAU / 65536.0)
+		else: _item_icon(d, q.reserve, q.kind, m, 58.0 * s * (1.0 + 0.09 * maxf(0.0, sin(now * 6.0)) if q.ready else 1.0))
 	_draw_face_of(d, i, m + Vector2(-34, -37) * s, 32 if s == 1.0 else 29, _dim(i))
 	areas["item" if i == 0 else "item%d" % (i + 1)] = d.px(r)
 	if q.ready and q.mine >= 0:
@@ -522,32 +524,45 @@ func _item(d: MenuDraw, m: Vector2) -> void:
 	var h := 58.0
 	if not st.panel.is_empty():                # exactly as the game moves it: it grows in, wobbles, and turns while it flies up
 		if st.reserve > 0:
-			_turned(d, item_pic(st.reserve, st.reserve_kind), m + Vector2(0, float(st.panel[5]) * MenuDraw.H / 192.0), h * float(st.panel[3]) / 4096.0, float(st.panel[4]) * TAU / 65536.0)
+			_item_icon(d, st.reserve, st.reserve_kind, m + Vector2(0, float(st.panel[5]) * MenuDraw.H / 192.0), h * float(st.panel[3]) / 4096.0, Color.WHITE, float(st.panel[4]) * TAU / 65536.0)
 	elif item_gone > 0 and f < 31.0:
 		var up := maxf(0.0, f - 10.0)
-		d.icon(item_pic(item_gone, _kinds[0]), m - Vector2(0, up * 13.0), h * (0.8 + 0.2 * absf(f - 5.0) / 5.0 if f < 10.0 else 1.0), Color(1, 1, 1, clampf((31.0 - f) / 6.0, 0.0, 1.0)))
+		_item_icon(d, item_gone, _kinds[0], m - Vector2(0, up * 13.0), h * (0.8 + 0.2 * absf(f - 5.0) / 5.0 if f < 10.0 else 1.0), Color(1, 1, 1, clampf((31.0 - f) / 6.0, 0.0, 1.0)))
 	elif st.reserve > 0:
 		var g := 1.2 * f / 15.0 if f < 15.0 else (1.2 - 0.04 * (f - 15.0) if f < 20.0 else 1.0)
 		if st.reserve_ready and f > 20.0:
 			g *= 1.0 + 0.09 * maxf(0.0, sin(fmod(now, 1.9) * 9.0)) * (1.0 if fmod(now, 1.9) < 0.7 else 0.0)
 		if g > 0.05:
-			d.icon(item_pic(st.reserve, st.reserve_kind), m, h * g)
+			_item_icon(d, st.reserve, st.reserve_kind, m, h * g)
 	areas["item"] = d.px(r)
 	if st.reserve_ready:
 		_key(d, "touch", Vector2(m.x, m.y + 50), 34.0, 1)
 
 
-func _turned(d: MenuDraw, what: String, at: Vector2, h: float, angle: float) -> void:
-	if h < 2.0:
+static func hammer_for(item: int, newer: bool, style: int) -> Texture2D:
+	if item != 3 or not newer or style != UiStyles.DELUXE: return null
+	return LocalItems.hammer_icon()
+
+
+func reserve_texture(item: int, style: int) -> Texture2D:
+	if item != 3 or not st.keys.get("newer", false): return null
+	var optional := hammer_for(item, true, style)
+	return optional if optional else hammer_reserve
+
+
+func _item_icon(d: MenuDraw, item: int, kind: int, at: Vector2, h: float, mod := Color.WHITE, angle := 0.0) -> void:
+	var what: String = item_pic(item, kind)
+	var t := reserve_texture(item, UiStyles.now())
+	if not t and (d.ci == null or is_zero_approx(angle)):
+		d.icon(what, at, h, mod)
 		return
-	if d.ci == null or is_zero_approx(angle):
-		d.icon(what, at, h)
-		return
-	var t := MenuDraw.pic(what, maxi(4, roundi(h * d.k)))
+	if h < 2.0 or d.ci == null: return
+	var w := h * t.get_width() / t.get_height() if t else MenuDraw.icon_w(what, h)
+	if not t: t = MenuDraw.pic(what, maxi(4, roundi(h * d.k)))
 	if t:
-		var s := Vector2(MenuDraw.icon_w(what, h), h) * d.k
+		var s := Vector2(w, h) * d.k
 		draw_set_transform(d.at_px(at), angle)
-		draw_texture_rect(t, Rect2(-s / 2.0, s), false)
+		draw_texture_rect(t, Rect2(-s / 2.0, s), false, d.c(mod))
 		draw_set_transform_matrix(Transform2D.IDENTITY)
 
 

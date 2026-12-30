@@ -43,6 +43,9 @@ static func can() -> bool: return app_id() != "" and OS.get_environment("VD_MUTE
 
 
 func _ready() -> void:
+	if DisplayServer.get_name() == "headless":
+		set_process(false)
+		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	_began = int(Time.get_unix_time_from_system() * 1000.0)
 

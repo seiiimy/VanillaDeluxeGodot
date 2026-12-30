@@ -27,7 +27,14 @@ VFN VI gather(const u32 *t, VI i) {
 }
 const VI LANE = {0, 1, 2, 3, 4, 5, 6, 7};
 #else
+#ifdef VD_PORTABLE_SIMD
+VFN int bits(VI m) {
+    return (int) (((u32)m[0] >> 31) | (((u32)m[1] >> 30) & 2) |
+                  (((u32)m[2] >> 29) & 4) | (((u32)m[3] >> 28) & 8));
+}
+#else
 VFN int bits(VI m) { return __builtin_ia32_movmskps((__attribute__((vector_size(16))) float) m); }
+#endif
 VFN VI gather(const u32 *t, VI i) { return (VI) {(s32) t[i[0]], (s32) t[i[1]], (s32) t[i[2]], (s32) t[i[3]]}; }
 const VI LANE = {0, 1, 2, 3};
 #endif

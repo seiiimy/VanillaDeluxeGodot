@@ -200,6 +200,7 @@ BOOL IsRectOverlappingRect(Rect *firstRect, Rect *secondRect) {
     return FALSE;
 }
 
+#ifndef VD_MOBILE_CORE
 u32 TryLoadIndexedFile(u32 index, void *destination) {
     if (index < 0xb9) {
         s32 fileId = gIndexedFileIds[index];
@@ -238,3 +239,4 @@ u8 SetStuckWatchMode(u32 index) {
     gStuckWatchMode = watchMode;
     return watchMode;
 }
+#endif

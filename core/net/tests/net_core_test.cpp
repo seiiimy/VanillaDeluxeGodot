@@ -1,6 +1,7 @@
 // The real game online: start this program once per player, on one PC, with a simulated bad connection between them.
 //
 //   net_core_test ROM --place P --players N --port PORT --peer PORT ... [options]
+//   --level W L A      test-only course selection, zero-based world, group, area
 //   --seconds S        play so long (default 60)
 //   --bad D,J,L[,B,C,O] one way delay ms, average jitter ms, loss 0..1, bursts, doubled, overtaken 0..1, for what this program sends
 //   --breaks EVERY,MS  nothing gets through for MS, about every EVERY seconds
@@ -351,6 +352,7 @@ int main(int argc, char **argv) {
         else if (a == "--versus") sVersus = true;
         else if (a == "--same-view") sSameView = true;
         else if (a == "--coop") sCoop = true;
+        else if (a == "--level") for (int k = 0; k < 3; ++k) hw_level_override[k] = atoi(next());
         else if (a == "--deluxe") sDeluxe = true;
         else if (a == "--own-camera") sOwnCamera = true;
         else if (a == "--before") before_steps = atoi(next());
@@ -473,6 +475,7 @@ int main(int argc, char **argv) {
         ahead.stop();
         const int r = state_load(at);
         printf("[P%d] final state after step %d: %s, checksum %08x, complete %016llx\n", c.local + 1, last, r ? "GONE" : "ok", net_ahead_checksum(), state_hash());
+        if (sCoop && !r) printf("confirmed %s\n", hw_state_json());
         if (!state_file.empty() && !r) {
             std::vector<uint8_t> b(state_export(nullptr, 0));
             const size_t n = state_export(b.data(), b.size());
@@ -496,5 +499,6 @@ int main(int argc, char **argv) {
             for (auto &l : s.presses) fprintf(f, "%s\n", l.c_str());
             fclose(f);
         }
+    fflush(stdout);
     TerminateProcess(GetCurrentProcess(), 0);
 }

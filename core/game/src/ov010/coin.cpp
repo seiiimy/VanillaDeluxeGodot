@@ -1,5 +1,6 @@
 #include "coop.h"  // PORT: coop
 #include "ov010/coin.h"
+#include "newer.h"
 #include "fixed12.h"
 #include "ov010/rotating_platform.h"
 #include "ov010/scrolling_quad_grid.h"
@@ -165,7 +166,9 @@ void Coin::TakeOnUndersideContact(Coin *self, ReactiveObject *other) {
 
 BOOL Coin::TryEndIfCollected() {
     if (mBounds.mContactFlags & BOUNDS_CONTACT_FLAG_COIN_COLLECTED) {
-        if (mKind == COIN_KIND_PLACED) {
+        // Moving coins are remembered by the controller. Their initial
+        // tile may also host a stationary pickup or an unrelated block.
+        if (mKind == COIN_KIND_PLACED && !(newer::layout119() && (mCreationParam & 0x10000))) {
             gTileMapView->MarkTileChanged(mTilePos.x >> 12, -(mTilePos.y >> 12));
         }
         this->RequestEnd();

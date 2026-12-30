@@ -1,5 +1,6 @@
 #include "coop.h"  // PORT: coop
 #include "ov042/killer.h"
+#include "newer.h"
 #include "ov042/killer_cannon.h"
 #include "main/second_startup_screen.h"
 #include "types.h"
@@ -187,7 +188,7 @@ void Killer::ResolveContactWithPlayer(Collider *collider, SlotPlayer *other) {
     if (other->TryTakeDamage(this, 0, 0x4000, 0) == 0) {
         return;
     }
-    if (mIsSmall != 0) {
+    if (!mHasSlopeLineAndCollider) {
         return;
     }
     mSlopeLineOffTimer = 0x18;
@@ -236,8 +237,10 @@ void Killer::ReactToGroundPoundDive() {
     Vector centerPosition = ComputeVectorSum(mPos, mCenterOffset);
     mDefeated = 1;
     mCollider.RemoveFromColliderList();
-    mSlopeLine.RemoveFromList();
-    mSecondCollider.RemoveFromColliderList();
+    if (mHasSlopeLineAndCollider) {
+        mSlopeLine.RemoveFromList();
+        mSecondCollider.RemoveFromColliderList();
+    }
     s32 slotIndex;
     for (slotIndex = 0; slotIndex < GetSlotCount(); slotIndex++) {
         SlotPlayer *otherSlotObject = GetObjectBySlot(slotIndex);
@@ -445,7 +448,7 @@ BOOL Killer::AdvanceFlyAndCreateEmitter() {
                 }
             }
         }
-        if (mIsSmall == 0) {
+        if (mHasSlopeLineAndCollider) {
             TryResolveSlopeLineContacts();
         }
     }
@@ -539,11 +542,11 @@ s32 Killer::TryInitOnCreate() {
         if (heading - 2 <= 1) {
             mFacing = heading - 2;
         }
-        mVelocity.x = (gVelocityXByFixedHeading - 2)[heading];
-        mVelocity.y = (gVelocityYByFixedHeading - 2)[heading];
+        mVelocity.x = gVelocityXByFixedHeading[heading - 2];
+        mVelocity.y = gVelocityYByFixedHeading[heading - 2];
         mVelocity.z = 0;
-        mTargetVelocity.x = (gVelocityXByFixedHeading - 2)[heading];
-        mTargetVelocity.y = (gVelocityYByFixedHeading - 2)[heading];
+        mTargetVelocity.x = mVelocity.x;
+        mTargetVelocity.y = mVelocity.y;
         mTargetVelocity.z = 0;
         mRotation.mAngleY = -ANGLE_QUARTER_TURN;
         mRotation.mAngleX = gPitchByFixedHeading[heading];
@@ -551,7 +554,16 @@ s32 Killer::TryInitOnCreate() {
         mScale.z = mScale.y;
         SetCurrentFunc(&gAdvanceFlyAndCreateEmitterFunc);
     }
-    if (mIsSmall == 0) {
+    // Newer Bullets.s uses a single axis-aligned box for tilted shots.
+    // The extra sloped contact surface belongs to horizontal shots only.
+    if (newer::layout119() && heading >= 4 && heading < 10) {
+        if (!mIsSmall) {
+            mCollider.mParams.mHalfWidth = heading < 6 ? 0x17000 : 0x1b000;
+            mCollider.mParams.mHalfHeight = heading < 6 ? 0x1e000 : 0x18000;
+        } else {
+            mCollider.mParams.mHalfHeight = heading < 8 ? 0x9000 : 0x8000;
+        }
+    } else if (mIsSmall == 0) {
         InitSlopeLine();
         mSecondCollider.SetupCollider(this, &gBigShotColliderParams, 0);
         mSecondCollider.mShapeKind = COLLIDER_SHAPE_KIND_X_SLOPE;
@@ -627,6 +639,7 @@ BOOL Killer::AdvanceNormalState() {
 
 s32 Killer::DrawObject() {
     Vector drawPosition(mPos);
+    if (newer::layout119()) drawPosition.z += ((mCreationParam >> 8) & 15) * 0xf000;
     Rotation drawAngles = mRotation;
     RefreshDrawScale();
     CallWrapPositionFunc(&drawPosition, &drawAngles, 1);

@@ -419,7 +419,9 @@ s32 ITestKui::TryInitOnCreate() {
             break;
     }
     mGroupIndex = (mCreationParam >> 28) & 3;
-    gGroups[mGroupIndex].AddMember(this);
+    // Newer G10 uses group 3 for fixed skewers. Only 0..2 have
+    // stock controllers and easing curves. Keep the colliders on all four.
+    if (mGroupIndex < 3) gGroups[mGroupIndex].AddMember(this);
     if (mUnk_3f3 <= 1) {
         mHomeCoord = mPos.y;
     } else if (mUnk_3f3 == 2 || mUnk_3f3 == 3) {
@@ -439,8 +441,10 @@ s32 ITestKui::TryInitOnCreate() {
     if (mKind != I_TEST_KUI_KIND_FULL_FRAME_COUNTS) {
         mHoldFrameCount = mHoldFrameCount & 0xff;
     }
-    InitCurves();
-    InitCycleFrames();
+    if (mGroupIndex < 3) {
+        InitCurves();
+        InitCycleFrames();
+    }
     InitColliders();
     if (mPos.y <= gSurfaceHeights[gCurrentSlot]) {
         mAtOrBelowLimit = 1;
@@ -564,7 +568,7 @@ s32 ITestKui::DrawObject() {
 void ITestKui::NotifyEndRequested() {}
 
 s32 ITestKui::Release() {
-    gGroups[mGroupIndex].RemoveMember(this);
+    if (mGroupIndex < 3) gGroups[mGroupIndex].RemoveMember(this);
     mFirstCollider.RemoveFromColliderList();
     mSecondCollider.RemoveFromColliderList();
     return TRUE;

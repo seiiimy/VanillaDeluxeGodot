@@ -21,6 +21,8 @@ var words := ""
 var more := ""
 var _began := false
 var _frames := 0
+# Automatic uses the campaign preference once the visitor knows the host.
+var _credit := -2
 
 
 static func make(of := "") -> QuickScreen:
@@ -37,6 +39,7 @@ func build() -> void:
 	if code == "":
 		add(UiItem.make("own", UiText.t("quick.own"), Color8(70, 180, 40), own_game))
 		add(UiItem.make("rival", UiText.t("quick.rival"), Color8(220, 120, 40), _turn))
+	add(UiItem.make("credit", _credit_label(), Color8(40, 120, 220), _cycle_credit))
 	add(UiItem.make("cancel", UiText.t("cancel"), Color8(210, 50, 45), back))
 	until = PATIENCE.pick_random() if code == "" else CODE_TIME
 	left = ceili(until)
@@ -63,7 +66,7 @@ func _process(delta: float) -> void:
 		_began = true
 		if provider.link == null:
 			provider.link = NetLink.new()
-			provider.link.maker = NetLink.start_core.bind(RomCheck.keep_path)
+			provider.link.maker = NetLink.start_core.bind(RomCheck.keep_path, provider.link.images)
 		provider.seek(code, rival)
 		if is_inside_tree(): until += now
 		return
@@ -108,8 +111,20 @@ func _turn() -> void:
 	_tell()
 
 
+func _credit_label() -> String:
+	if _credit == -2: return UiText.t("quick.credit.auto")
+	if _credit == StoryProgress.OFF: return UiText.t("quick.credit.off")
+	return UiText.t("online.credit") + " " + str(_credit + 1)
+
+
+func _cycle_credit() -> void:
+	_credit = -2 if _credit == 2 else _credit + 1
+	item("credit").label = _credit_label()
+	place()
+
+
 func _inside() -> void:
-	app.start_online(provider, "coop")
+	app.start_online(provider, "coop", _credit)
 	app.push(WaitScreen.for_game(app.open_play))
 
 
@@ -119,7 +134,10 @@ func own_game() -> void:
 	_put_away()
 	app.open_play.once = OpenPlay.ANYONE
 	var mode := UiSettings.mode() if UiSettings.mode() != "" else "vanilla"
-	app.start_file(mode, UiSettings.num("file"), UiSettings.num("who") if UiSettings.num("who") < 2 else 0)
+	if mode == NativeCampaign.MODE and not CampaignPack.staged(): mode = "vanilla"
+	var prefix := "newer_" if mode == NativeCampaign.MODE else ""
+	var who := UiSettings.num(prefix + "who")
+	app.start_file(mode, UiSettings.num(prefix + "file"), who if who < 2 else 0)
 	app.open_play.tell(UiText.t("quick.host"))
 
 

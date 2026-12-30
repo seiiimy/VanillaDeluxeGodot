@@ -131,15 +131,68 @@ func back() -> void:
 
 ## Something dropped on the window: each thing goes to its own step.
 func dropped(paths: PackedStringArray) -> void:
+	if state == CHECK: return
+	var games := PackedStringArray()
+	var patches := PackedStringArray()
 	for path in paths:
-		if not can_leave and _looks_like_wiiu(path):
+		var ext := path.get_extension().to_lower()
+		if DirAccess.dir_exists_absolute(path) and _patch_folder(path):
+			patches.append(path)
+			for name in DirAccess.get_files_at(path):
+				if not name.begins_with(".") and name.get_extension().to_lower() in CampaignPack.TYPES:
+					games.append(path.path_join(name))
+		elif ext in CampaignPack.PATCHES or (ext == "zip" and "newer" in path.get_file().to_lower()):
+			patches.append(path)
+		elif ext in CampaignPack.TYPES:
+			games.append(path)
+		elif not can_leave and _looks_like_wiiu(path):
 			take_wiiu(path)
 		else:
-			take_path(path)
+			games.append(path)
+	if patches.size() > 1 or games.size() > 2 or (games.size() == 2 and not patches.is_empty()):
+		app.toast("Choose one original game and one expansion.")
+		return
+	if games.size() == 1: take_path(games[0], "" if patches.is_empty() else patches[0])
+	elif games.size() == 2: take_pair(games)
+	elif not patches.is_empty(): app.add_campaign(patches[0])
+
+
+static func _patch_folder(path: String) -> bool:
+	for nested in ["data/patches", "patches"]:
+		if FileAccess.file_exists(path.path_join(nested).path_join(CampaignPack.US_PATCH_NAME + ".xdelta")):
+			return true
+	return false
+
+
+## Read both headers before writing anything. The official patched copy
+## can be renamed, and Explorer doesn't guarantee a particular drop order.
+func take_pair(games: PackedStringArray, discovered := false) -> void:
+	if state == CHECK or games.size() != 2: return
+	_begin(func():
+		var first := RomCheck.check(games[0])
+		var second := RomCheck.check(games[1])
+		var one: bool = first.get("key", "") == "rom.campaign"
+		var two: bool = second.get("key", "") == "rom.campaign"
+		if one == two: return {"ambiguous_pair": true, "discovered": discovered}
+		var original := second if one else first
+		original["expansion_path"] = games[0] if one else games[1]
+		original["discovered"] = discovered
+		if original.ok:
+			_result = {"busy": true}
+			original["saved"] = RomCheck.take(original.bytes)
+			_logo()
+		return original)
 
 
 ## A folder or a zip is for step 2, unless a DS game is in it. So are the encrypted forms of the game: step 2 explains them.
 static func _looks_like_wiiu(path: String) -> bool:
+	if DirAccess.dir_exists_absolute(path):
+		for name in DirAccess.get_files_at(path):
+			if name.begins_with("."): continue
+			if name.get_extension().to_lower() in CampaignPack.TYPES + CampaignPack.PATCHES: return false
+		for nested in ["data/patches", "patches"]:
+			if FileAccess.file_exists(path.path_join(nested).path_join(CampaignPack.US_PATCH_NAME + ".xdelta")):
+				return false
 	if path.get_extension().to_lower() in WiiUFiles.LOCKED:
 		return true
 	if path.get_extension().to_lower() != "zip" and not DirAccess.dir_exists_absolute(path):
@@ -148,11 +201,32 @@ static func _looks_like_wiiu(path: String) -> bool:
 
 
 ## A chosen or dropped DS game. The check runs on a worker thread, so the screen keeps moving.
-func take_path(path: String) -> void:
+func take_path(path: String, expansion_path := "") -> void:
 	if state == CHECK or path == "":
 		return
+	if DirAccess.dir_exists_absolute(path):
+		var inputs := PackedStringArray()
+		for name in DirAccess.get_files_at(path):
+			if name.begins_with("."): continue
+			var ext := name.get_extension().to_lower()
+			if ext in CampaignPack.TYPES or ext in CampaignPack.PATCHES:
+				inputs.append(path.path_join(name))
+		if not inputs.is_empty():
+			if expansion_path != "": inputs.append(expansion_path)
+			elif _patch_folder(path) and inputs.size() == 1 and inputs[0].get_extension().to_lower() in CampaignPack.TYPES:
+				take_path(inputs[0], path)
+				return
+			dropped(inputs)
+			return
+		if _patch_folder(path):
+			app.add_campaign(path)
+			return
 	_begin(func():
 		var r := RomCheck.check(path)
+		if r.key == "rom.campaign":
+			if expansion_path != "": return {"ambiguous_pair": true}
+			return {"campaign_only": RomCheck.find_in(path) if DirAccess.dir_exists_absolute(path) else path}
+		r["expansion_path"] = expansion_path
 		if r.ok:
 			_result = {"busy": true}
 			r["saved"] = RomCheck.take(r.bytes)
@@ -226,6 +300,15 @@ func _process(delta: float) -> void:
 
 func _done(r: Dictionary) -> void:
 	_resting = false
+	if r.has("ambiguous_pair") or r.has("campaign_only"):
+		state = ASK
+		if r.has("campaign_only"):
+			app.add_campaign(r.campaign_only)
+		elif not r.get("discovered", false):
+			app.toast("Choose one original game and one expansion.")
+		place()
+		focus_id("choose")
+		return
 	var key: String = r.get("saved", r.key)
 	if r.has("saved") and key == "":
 		MenuDraw.refresh()
@@ -236,6 +319,7 @@ func _done(r: Dictionary) -> void:
 		UiSound.play("decide")
 		state = READY
 		_ready_at = now
+		app.finish_campaign_setup(r.get("expansion_path", ""), r.get("discovered", false))
 		if r.get("from", "") in RomVersions.UNTRIED: app.toast(UiText.t("rom.untried"), 14.0)
 	else:
 		state = WRONG

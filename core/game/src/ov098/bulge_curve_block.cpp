@@ -145,8 +145,8 @@ void BulgeCurveBlock::RecordSideAndBreakOnGiant(BulgeCurveBlock *self, ColliderO
 }
 
 BOOL LoadBulgeCurveBlockFiles(void) {
-    AcquireHeapFileInActiveSlots(FILE_ENEMY_I_HATENA_NORMAL_NSBMD, 0);
-    AcquireHeapFileInActiveSlots(0xc50b0528, 0);
+    AcquireHeapFileInActiveSlots(SuspendedBlockNormalFile(), 0);
+    AcquireHeapFileInActiveSlots(SuspendedBlockUsedFile(), 0);
     return TRUE;
 }
 
@@ -312,10 +312,10 @@ BOOL BulgeCurveBlock::AdvanceEndWhenCurveFinished() {
 }
 
 BOOL BulgeCurveBlock::TryCreateModelsOrLocateTexture() {
-    if (mModel.InitModelRenderObject(FindSlotFileData(FILE_ENEMY_I_HATENA_NORMAL_NSBMD), 0, 0) == 0) {
+    if (mModel.InitModelRenderObject(FindSlotFileData(SuspendedBlockNormalFile()), 0, 0) == 0) {
         return FALSE;
     }
-    return mIHatenaBlockNsbmd.InitModelRenderObject(FindSlotFileData(0xc50b0528), 0, 0) != 0;
+    return mIHatenaBlockNsbmd.InitModelRenderObject(FindSlotFileData(SuspendedBlockUsedFile()), 0, 0) != 0;
 }
 
 s32 BulgeCurveBlock::TryInitOnCreate() {

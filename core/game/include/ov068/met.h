@@ -88,7 +88,7 @@ public:
     /* 580 */ u8 mIsUpsideDown;
     /* 581 */ u8 mModelKind;
     /* 582 */ s8 mCurrentFuncStep;
-    /* 583 */ u8 pad_583[1];
+    /* 583 */ u8 mPipeLandingTicks;
 };
 
 extern const u16 gMetRecoveryPitchOffsets[2];

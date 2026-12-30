@@ -97,12 +97,12 @@ static func is_code(kind: String, code: String) -> bool:
 ## Which kind of controller the engine found. ids: from Input.get_joy_info.
 static func kind_of(name: String, vendor: int, product: int) -> String:
 	var n := name.to_lower()
-	if n.contains("gamecube") or vendor == 0x0079 and product in [0x1843, 0x1844, 0x1846] or vendor == 0x057e and product == 0x0337:
+	if n.contains("gamecube") or n.contains("game cube") or n.contains("lossless") or n.contains("mayflash gc") or n.contains("mayflash adapter") or vendor == 0x0079 and product in [0x1843, 0x1844, 0x1846] or vendor == 0x057e and product == 0x0337:
 		return GC_PAD
 	if vendor == 0x054c or n.contains("playstation") or n.contains("dualsense") or n.contains("dualshock") or n.begins_with("ps3") \
-			or n.begins_with("ps4") or n.begins_with("ps5"):
+			or n.begins_with("ps4") or n.begins_with("ps5") or n == "wireless controller":
 		return PLAYSTATION
-	if vendor == 0x057e or n.contains("switch") or n.contains("joy-con") or n.contains("nintendo"):
+	if vendor == 0x057e or n.contains("switch") or n.contains("joy-con") or n.contains("nintendo") or n.contains("joycon") or n == "pro controller":
 		return SWITCH
 	if vendor == 0x045e or n.contains("xbox") or n.contains("xinput") or n.contains("x-box"):
 		return XBOX

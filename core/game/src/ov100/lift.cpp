@@ -150,7 +150,7 @@ void Lift::StartHide() {
 s32 Lift::GetSideBalance() {
     s32 balance = 0;
     SlotPlayer **rider = UpdateRiders();
-    SlotPlayer **ridersEnd = rider + 2;
+    SlotPlayer **ridersEnd = rider + PLAYER_SLOTS;  // Same range cleared and populated by UpdateRiders.
     do {
         if (*rider != NULL) {
             if ((*rider)->mPos.x - mPos.x < 0) {

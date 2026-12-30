@@ -45,6 +45,7 @@ const START := 8
 static var _shared: CoreInput
 
 var devices: Array[CoreDevice] = []
+var touch_bits := 0      # Touchscreen controller, local seat 1
 var front := 0            # engine-side actions held now (bits of CoreNames.ACTIONS from DS_ACTIONS up)
 var front_pressed := 0    # the same, only those that went down since the last read_pads
 var _engine: RefCounted
@@ -83,6 +84,7 @@ func start(engine: RefCounted, adapter: RefCounted) -> void:
 func read_pads() -> PackedInt32Array:
 	poll()
 	var pads := PackedInt32Array([0, 0, 0, 0])
+	pads[0] = touch_bits & CoreNames.DS_MASK
 	var held := 0
 	for d in devices:
 		var bits := d.read_actions()

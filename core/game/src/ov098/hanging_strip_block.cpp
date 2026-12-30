@@ -154,8 +154,8 @@ void HangingStripBlock::RecordSideAndBreakOnGiant(HangingStripBlock *self, Colli
 }
 
 BOOL LoadHangingStripBlockFiles(void) {
-    AcquireHeapFileInActiveSlots(FILE_ENEMY_I_HATENA_NORMAL_NSBMD, 0);
-    AcquireHeapFileInActiveSlots(0xc50b0528, 0);
+    AcquireHeapFileInActiveSlots(SuspendedBlockNormalFile(), 0);
+    AcquireHeapFileInActiveSlots(SuspendedBlockUsedFile(), 0);
     return TRUE;
 }
 
@@ -386,6 +386,7 @@ void HangingStripBlock::UpdateStripScaleState() {
     mIsShrinkPending = 0;
     mFirstTimer = 0;
     mIsStretched = 1;
+    if (newer::layout119()) mBounds.AddToList();
 }
 
 void HangingStripBlock::UpdateStripScaleThenEnd() {
@@ -416,10 +417,10 @@ void HangingStripBlock::UpdateStripScaleThenEnd() {
 }
 
 BOOL HangingStripBlock::TryCreateModelsOrLocateTexture() {
-    if (mModel.InitModelRenderObject(FindSlotFileData(FILE_ENEMY_I_HATENA_NORMAL_NSBMD), 0, 0) == 0) {
+    if (mModel.InitModelRenderObject(FindSlotFileData(SuspendedBlockNormalFile()), 0, 0) == 0) {
         return FALSE;
     }
-    return mIHatenaBlockNsbmd.InitModelRenderObject(FindSlotFileData(0xc50b0528), 0, 0) != 0;
+    return mIHatenaBlockNsbmd.InitModelRenderObject(FindSlotFileData(SuspendedBlockUsedFile()), 0, 0) != 0;
 }
 
 s32 HangingStripBlock::TryInitOnCreate() {
@@ -477,7 +478,8 @@ s32 HangingStripBlock::TryInitOnCreate() {
     mBounds.InitFromRecord(this, &gStripBoundsRecord, 0, 0, &mBoundsScale);
     mBounds.mTileValue = TILE_VALUE_STRIKE_USES_BREAK_TABLE;
     mBounds.mOptionFlags = BOUNDS_OPTION_FLAG_NO_BUMP;
-    mBounds.AddToList();
+    // Flag-controlled Newer blocks must not obstruct riders while hidden.
+    if (!newer::layout119() || mVisible == 1) mBounds.AddToList();
     mUnk_a5c = mPos.y;
     mUnk_a80 = 0;
     mUnk_a68 = 0;

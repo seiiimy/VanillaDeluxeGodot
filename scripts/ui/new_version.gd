@@ -47,6 +47,7 @@ func _ready() -> void:
 
 
 func ask() -> void:
+	if Updater.campaign_beta(): return
 	var http := HTTPRequest.new()
 	http.timeout = 10.0
 	http.request_completed.connect(func(result: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:

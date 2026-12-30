@@ -82,7 +82,7 @@ func _picture() -> Rect2:
 
 
 func place() -> void:
-	for i in items.size(): items[i].rect = Rect2(MenuDraw.M, y0() + MenuDraw.BAND_T - 24.0 + i * ROW, _list_width(), 58.0)
+	for i in items.size(): items[i].rect = Rect2(MenuDraw.M, y0() + MenuDraw.BAND_T - 21.5 + i * ROW, _list_width(), 53.0)
 
 
 func chosen() -> int: return UiStyles.ORDER[clampi(focus, 0, UiStyles.ORDER.size() - 1)]

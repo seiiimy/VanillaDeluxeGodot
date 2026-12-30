@@ -2,6 +2,9 @@
 
 #include "types.h"
 #include "thread_scheduler_2.h"
+#ifdef VD_MOBILE_CORE
+#include <stdint.h>
+#endif
 
 #ifdef __cplusplus
 extern "C" {
@@ -29,7 +32,13 @@ typedef struct FSFileID {
 // sizes or positions.
 typedef union FileCommandData {
     struct {
+#ifdef VD_MOBILE_CORE
+        // Native command state only. The next two words must overlay the
+        // file id and byte ranges after the pointers in d, h and p.
+        uintptr_t mUnk_00;
+#else
         /* 00 */ u32 mUnk_00;
+#endif
         /* 04 */ u32 mUnk_04;
         /* 08 */ u32 mUnk_08;
     } w;

@@ -98,9 +98,9 @@ extern u8 *gSavedBg3ScreenBySlot[PLAYER_PLACES];
 
 extern u16 gBg3EntryScreenIndices[16];
 
-extern u16 *gTilePages[128];
+extern u16 *gTilePages[256];
 
-extern u16 *gAttributePages[128];
+extern u16 *gAttributePages[256];
 
 class QuadGrid;
 

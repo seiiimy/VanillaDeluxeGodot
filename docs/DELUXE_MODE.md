@@ -1,6 +1,6 @@
-# The Deluxe mode
+# Extra Power-Ups
 
-The same game with more power-ups. Choose the tab **Deluxe** where you select a file. It has its own three files, so a Vanilla file never changes. Do not confuse it with the Deluxe graphics: both modes can be played with both.
+On Select a File, choose **Extra Power-Ups** to play the original courses with the three existing extra items. This is the same save family previously labeled Deluxe. Its three slots still live in saves/deluxe. **Deluxe** in the graphics menu changes only the presentation. F8 leaves your save and power-ups alone.
 
 | Power-up | What it does |
 |---|---|

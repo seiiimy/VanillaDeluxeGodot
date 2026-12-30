@@ -1,4 +1,8 @@
 #include "ov054/hammer_bros.h"
+#include "coop.h"  // PORT: co-op progress
+#include "platform.h"
+#include "story_checkpoint.h"
+#include "newer.h"
 #include "main/save_blocks.h"
 #include "main/sound_requests.h"
 #include "ov054/common.h"
@@ -85,7 +89,34 @@ void ReleaseFilesAndCombineCourseBits(void) {
     if ((gSceneStateFlags & 4) == 0) {
         return;
     }
+    // PORT: the final pending bits exclude failed attempts and include replayed coins.
+    if (coop_campaign()) {
+        // Record the actual branching castle clear. The personal file can have
+        // a different power-up when its player eventually arrives here.
+        const unsigned w = gSaveCache.mWorldIndex, node = gSaveCache.mCourseIndex;
+        unsigned route = 0;
+        if (!newer::layout119() && ((w == 1 && node == 10) || (w == 4 && node == 11)))
+            route = GetSlotPower(0) == 4 ? Story::MINI_ROUTE : Story::STANDARD_ROUTE;
+        Story::earn(hw_save, w, node, gPendingCourseLowBits, gRevealSetIndices[0] == 1, route);
+    }
+    const u8 prior = GetCourseLowBits(gSaveCache.mWorldIndex, (u8) gSaveCache.mCourseIndex);
     CombineCourseLowBits(gSaveCache.mWorldIndex, (u8) gSaveCache.mCourseIndex, gPendingCourseLowBits);
+    // The last castle goes directly into the roll instead of returning to
+    // WorldMap. Publish the clear now, before a peer can leave during it.
+    // Keep the campaign position, not the temporary credits entrance.
+    if ((coop_campaign() || core_story_resume()) && gSaveCache.mWorldIndex == 7 && gSaveCache.mCourseIndex == 12 &&
+        (gRequestedKind == 12 || (gRequestedKind == 3 && newer::layout119()))) {
+        SlotSaveBlock resume = gSaveCache;
+        const unsigned added = gPendingCourseLowBits & ~prior & 7;
+        for (unsigned bit = 1; bit <= 4; bit <<= 1)
+            if (added & bit) ++resume.mFirstLowBitTotal;
+        resume.mLivesRemaining = GetSlotLivesRemaining(0);
+        resume.mCoinCount = GetCoinCount(0);
+        resume.mScore = GetScore(0);
+        resume.mPower = GetSlotPower(0);
+        resume.mUnk_5c = GetSlotStoredPower(0);
+        Story::checkpoint(resume);
+    }
 }
 
 Process *CreateHammerBros(void) {

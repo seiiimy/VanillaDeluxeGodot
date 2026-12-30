@@ -1,0 +1,2 @@
+// Freestanding GDExtension declarations only.
+#include <stddef.h>

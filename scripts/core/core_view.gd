@@ -62,6 +62,12 @@ func show_screens(core: RefCounted, lists := {}) -> void:
 
 ## The main picture again, drawn from its parts: Smooth, Redrawn, and every look when it is wider than the DS picture.
 ## Where that is not possible the DS picture stays.
+## A Quick Play guest may learn the campaign after the first picture.
+func forget_hybrid_rom() -> void:
+	hybrid_rom = PackedByteArray()
+	if _clean: _clean.enable_hybrid(hybrid_rom)
+
+
 func _show_clean(core: RefCounted, lists: Dictionary) -> void:
 	var look := CoreOptions.classic_look()
 	var wide := wants_wide()

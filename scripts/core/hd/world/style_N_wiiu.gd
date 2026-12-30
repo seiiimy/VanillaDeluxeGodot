@@ -178,6 +178,7 @@ func _open_distance(files: String) -> void:
 		return
 	_far = d
 	var view := course.views[0] if not course.views.is_empty() else Rect2i(0, 0, 4096, 512)
+	_zone = view
 	_home = Vector2(view.position.x, -view.end.y + 96.0)
 	_far.set_meta("far", true)
 	add_child(_far)
@@ -188,8 +189,13 @@ func _open_distance(files: String) -> void:
 
 ## The part of the level the camera is in: a level can have several, each with a beginning of its own.
 func _zone_of(camera: Vector3) -> Rect2:
+	# Between rooms keep the last wall in view until the camera reaches the next room.
+	var at := Vector2(camera.x, -camera.y)
+	if Rect2(_zone).has_point(at): return Rect2(_zone)
 	for z in course.views:
-		if Rect2(z).grow(8.0).has_point(Vector2(camera.x, -camera.y)): return Rect2(z)
+		if Rect2(z).has_point(at):
+			_zone = z
+			break
 	return Rect2(_zone)
 
 

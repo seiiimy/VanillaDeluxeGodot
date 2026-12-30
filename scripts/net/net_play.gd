@@ -21,7 +21,7 @@ var _all: Array[NetProvider] = []
 func _init(core: Object = null, rom_path := "") -> void:
 	link = NetLink.new(core)
 	if core == null and rom_path != "":
-		link.maker = NetLink.start_core.bind(rom_path)
+		link.maker = NetLink.start_core.bind(rom_path, link.images)
 	for script in PROVIDERS:
 		var p: NetProvider = script.new()
 		p.link = link

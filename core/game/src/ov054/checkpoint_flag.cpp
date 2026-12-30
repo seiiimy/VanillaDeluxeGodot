@@ -1,5 +1,6 @@
 #include "coop.h"  // PORT: coop
 #include "ov054/checkpoint_flag.h"
+#include "newer_restart.h"
 #include "main/sound_requests.h"
 #include "ov010/slot_player.h"
 #include "ov010/slot_zoom.h"
@@ -176,6 +177,16 @@ s32 CheckpointFlag::TryInitOnCreate() {
 }
 
 BOOL CheckpointFlag::AdvanceNormalState() {
+    // In 1.19 the paired type 131 marker records path progress. Only
+    // touching the visible type 132 stake should activate the checkpoint.
+    if (mKindNumber == PROCESS_KIND_CHECKPOINT_FLAG_OFFSET_X && newer::has_midpoints()) {
+        if (IsRememberedCourseCurrent()) {
+            mPathProgressTracker.RefreshProgressFromPosition();
+            mDefeated = 1;
+            RequestEndAndAdjustEntry(1);
+        } else RequestEndIfOutOfBounds(0);
+        return TRUE;
+    }
     if (mIsReached == 0) {
         if (IsPlayerOnOtherSide() != 0) {
             SlotPlayer *slotPlayer = ((SlotPlayer *) coop_near_player());  // PORT: coop, was GetObjectBySlot(0)

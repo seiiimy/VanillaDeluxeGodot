@@ -34,7 +34,7 @@ func update(input: CoreInput, touch: Vector2i, focused: bool) -> void:
 	for d in input.devices:
 		if not _fast.has(d.id):
 			pads[input.seat(d)] |= d.read_actions() & CoreNames.DS_MASK & (~CoreInput.START if CoreInput.start_is_menu else -1)
-	pads[0] |= CoreDsOptions.pad_bits()
+	pads[0] |= CoreDsOptions.pad_bits() | (input.touch_bits & CoreNames.DS_MASK)
 	CoreDsOptions.sent()
 	_core.send_input(pads, touch)
 

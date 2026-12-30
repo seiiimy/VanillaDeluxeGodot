@@ -1,5 +1,7 @@
+#include "autoload_3/sleep_and_startup_state.h"
 #include "coop.h"  // PORT: open games
 #include "ov089/w_cannon.h"
+#include "newer.h"
 #include "main/save_blocks.h"
 #include "ov010/slot_player.h"
 #include "ov010/slot_zoom.h"
@@ -110,6 +112,9 @@ void WCannon::AdvanceCurrentFuncOrDefault() {
 }
 
 void RecordWCannonNearbyPlayer(WCannon *cannon, SlotPlayer *player) {
+    // PORT: Only the player claimed for approach can report its completion.
+    // A second rider crossing the lip must not steal that slot mid-animation.
+    if (newer::enabled() && cannon->mClaimStep == W_CANNON_CLAIM_STEP_WAIT_FOR_APPROACH) return;
     if (!player->IsGroupOne()) {
         return;
     }
@@ -424,6 +429,25 @@ s32 WCannon::TryInitOnCreate() {
 }
 
 BOOL WCannon::AdvanceNormalState() {
+    // Quick Play can withdraw the rider after the approach has removed the
+    // collision lines. The flight action owns the fade, so losing that actor
+    // before the fade must leave another player a usable cannon.
+    if (coop_campaign() && (mIsPlayerCarried || mCurrentFuncEntry == &gWCannonAfterLaunchFuncEntry) &&
+        !(gSleepFlags & 0x80) && !coop_player_plays(GetObjectBySlot(mCarriedSlot))) {
+        mIsPlayerCarried = 0;
+        mHasNearbyPlayer = 0;
+        mNodeTranslation.x = 0xa000;
+        mNodeAngleX = ANGLE_QUARTER_TURN;
+        mNodeAngleZ = 0;
+        mVelocity.x = mVelocity.y = mVelocity.z = 0;
+        gTimeRemainingGateFlags &= ~0x10;
+        gCourseGateFlags &= ~0x10;
+        gWorldMapCreationValue = gSaveCache.mWorldIndex | 0x4000;
+        mBounds.AddToList();
+        SetupLinesAndAddToList();
+        mWCannonNsbmdAndNsbca.StartAnimation(0, 0x40000000, 0x1000, 0);
+        SetCurrentFunc(&gWCannonDefaultFuncEntry);
+    }
     AdvanceCurrentFuncOrDefault();
     mBounds.RefreshBounds();
     mMiddleLine.RefreshPointsFromOwner();

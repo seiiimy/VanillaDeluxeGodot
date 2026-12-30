@@ -5,6 +5,7 @@ Usage: build.py [--test] [--copy-to FOLDER] [--core-lib FILE] [--fresh]
   nsmb_core.windows.x86_64.dll   the extension: NsmbCore and NsmbAdapter
   nsmb_core.exe                  the real game, from core/build/core.lib ("core/build.py core.lib" makes it)
   fake_core.exe                  test picture instead of the game, no ROM data needed
+  --newer-beta                   label the campaign core and extension with the current beta revision
   --fresh                        compiles core/hw/gfx*.cpp and wide.cpp anew instead of taking them from core.lib
   --copy-to FOLDER               copies the two files an exported game needs beside its program
   --test                         also builds and runs the tests (adapter with a fake device, link with the fake core)
@@ -80,9 +81,16 @@ def version_file(name):
     """What Windows shows about one of our files: who made it and which version it is. The firewall shows it for nsmb_core.exe.
     Virus scanners look at it too, and files without it are taken for something bad more often."""
     from version_info import version_resource
-    version = (CORE.parent / "tools/package/VERSION").read_text(encoding="utf-8").strip()
+    beta = "--newer-beta" in sys.argv
+    if beta:
+        import runpy
+        info = runpy.run_path(str(CORE.parent / "tools/beta/build_info.py"))
+        title, version = info["title"], info["version"]
+    else:
+        title = "Vanilla Deluxe"
+        version = (CORE.parent / "tools/package/VERSION").read_text(encoding="utf-8").strip()
     out = BUILD / "link" / (name + ".res")
-    out.write_bytes(version_resource("Vanilla Deluxe", name, version, dll=name.endswith(".dll")))
+    out.write_bytes(version_resource(title, name, version, dll=name.endswith(".dll"), prerelease=beta))
     return out
 
 
@@ -112,7 +120,7 @@ def build_game(lib):
         names = [n for n in names if Path(n).stem not in ("gfx2d", "gfx3d", "wide")]
     listing = BUILD / "link" / "nsmb_core.rsp"
     listing.write_text("\n".join(f'"{folder / n}"' for n in names))
-    build(BUILD / "nsmb_core.exe", GAME, [*HOST, EXT / "host" / "host_ahead.cpp", EXT / "host" / "host_partner.cpp", EXT / "host" / "host_state.cpp", EXT / "host" / "classic_feed.cpp", *fresh, version_file("nsmb_core.exe")], ("dbghelp", "oldnames", "ws2_32", "bcrypt", "iphlpapi", "user32"), [f"-Wl,@{listing}", "-Wl,/debug", *QUIET,
+    build(BUILD / "nsmb_core.exe", GAME, [*HOST, EXT / "host" / "host_ahead.cpp", EXT / "host" / "host_partner.cpp", EXT / "host" / "host_state.cpp", EXT / "host" / "classic_feed.cpp", *fresh, version_file("nsmb_core.exe")], ("dbghelp", "oldnames", "ws2_32", "bcrypt", "iphlpapi", "user32"), [f"-Wl,@{listing}", "-Wl,/debug", "-Wl,/pdbaltpath:nsmb_core.pdb", *QUIET,
           "-Wl,/base:0x10000000", "-Wl,/dynamicbase:no", "-Wl,/largeaddressaware:no", "-Wl,/safeseh:no", "-Wl,/opt:noref",
           "-Wl,/opt:noicf"])
 
@@ -127,6 +135,7 @@ def main():
     usb = ("setupapi", "hid", "winusb", "ole32", "advapi32", "user32")
     link = [EXT / f for f in ("link_client.cpp", "link_show.cpp", "link_win.cpp")] + [CORE / "platform" / f for f in ("ahead_view.cpp", "partner_view.cpp")]
     build(BUILD / "nsmb_core.windows.x86_64.dll", DISPLAY, [EXT / "nsmb_core.cpp", EXT / "discord_pipe.cpp", EXT / "screen_light.cpp", EXT / "gd.cpp",
+            EXT / "lzma" / "LzmaDec.c", EXT / "lzma" / "Lzma2Dec.c",
           CORE / "platform" / "host_save.cpp", CORE / "hw" / "snd_out.cpp", CORE / "hw" / "snd_out_win.cpp", *link, *pads], usb)
     build(BUILD / "fake_core.exe", GAME, [EXT / "fake_core.cpp", *HOST], extra=QUIET)
     lib = Path(argument("--core-lib") or BUILD / "core.lib")
@@ -141,6 +150,12 @@ def main():
                 shutil.copy2(BUILD / name, folder / name)
                 print("copied", name)
     if "--test" in sys.argv:
+        build(BUILD / "test_campaign_delta.exe", DISPLAY, [EXT / "tests" / "test_campaign_delta.cpp"])
+        run([BUILD / "test_campaign_delta.exe"])
+        build(BUILD / "test_cart.exe", DISPLAY, [CORE / "coop" / "tests" / "test_cart.cpp"])
+        run([BUILD / "test_cart.exe"])
+        build(BUILD / "test_enemy_cart.exe", DISPLAY, [CORE / "coop" / "tests" / "test_enemy_cart.cpp"])
+        run([BUILD / "test_enemy_cart.exe"])
         build(BUILD / "test_gc.exe", DISPLAY, [CORE / "input" / "tests" / "test_gc.cpp", *pads[:2]])
         run([BUILD / "test_gc.exe"])
         build(BUILD / "test_link.exe", DISPLAY, [EXT / "tests" / "test_link.cpp", *link])

@@ -95,6 +95,7 @@ BOOL FrameCounter::DoesStepPassFrame(s32 frameValue) {
     return FALSE;
 }
 
+#ifndef VD_MOBILE_CORE
 static inline BOOL IsLinkSessionActive(void) {
     return gLinkSessionKind != 0;
 }
@@ -140,14 +141,22 @@ s32 FillSubgroupTableAndFindRemembered(s32 flatItemIndex) {
     return resultIndex;
 }
 
+#else
+// A preflighted, writable course file owned by the mobile session.
+CourseFileTableEntry *mobile_course_file(s32 flatIndex);
+#endif
 BOOL TryLoadCourseTables(s32 flatIndex) {
     s32 i;
     CourseFileTableEntry *courseFileData;
 
+#ifdef VD_MOBILE_CORE
+    courseFileData = mobile_course_file(flatIndex);
+#else
     courseFileData = NULL;
     if (flatIndex < 185 && gCourseTableFileIds[flatIndex] != FILE_TABLE_ENTRY_END_FILE_ID) {
         courseFileData = (CourseFileTableEntry *) AcquireHeapFileInActiveSlots(gCourseTableFileIds[flatIndex], 0);
     }
+#endif
     if (courseFileData != NULL) {
         for (i = 0; i < 14; i++) {
             gCourseTables[i].mBytes = (u8 *) courseFileData + courseFileData[i].mTableOffset;

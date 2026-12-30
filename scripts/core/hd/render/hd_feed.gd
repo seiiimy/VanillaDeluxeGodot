@@ -27,6 +27,7 @@ enum State { SCENE = 1, COURSE_FRAMES = 2, ZOOM = 12, LEFT = 13, TOP = 14, AREA 
 var lists := {}
 var step := 0
 var scene := 0
+var newer := false             # campaign for this course, never inferred from a power or filename
 var ring := 0                  # the level is a ring sideways: its width in tiles, 0 = it has ends
 var area_name := ""             # file name of the running area, for example "A01_1", "" = no level
 var camera := Vector2.ZERO      # level position of the DS picture's upper left corner, y down
@@ -102,6 +103,10 @@ func update(core: RefCounted) -> void:
 		last_zoom = zoom if cut else zoom_before
 		objects = PackedInt32Array()
 	last_time = time
+	if scene != LEVEL:
+		newer = false
+	elif area_name != was or step == 1:
+		newer = core.has_method("get_state") and bool(core.get_state().get("newer", false))
 	if state.size() > State.COURSE_FRAMES:
 		time = state[State.COURSE_FRAMES] / 60.0
 		if time < last_time or time > last_time + 0.1:

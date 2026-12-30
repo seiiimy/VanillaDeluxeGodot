@@ -1,5 +1,6 @@
 #include "coop.h"  // PORT: coop
 #include "ov028/koopa_jr.h"
+#include "newer.h"
 #include "fixed12.h"
 #include "main/smoothed_value.h"
 #include "main/sound_requests.h"
@@ -584,6 +585,11 @@ void KoopaJr::ClampPosXToObjectBounds() {
 }
 
 void KoopaJr::ClampPosXToFixedBounds() {
+    if (mCreationParam == 0x01020001 && newer::final_arena()) {
+        if (mPos.x < 992 * 4096) mPos.x = 992 * 4096;
+        if (mPos.x > 1248 * 4096) mPos.x = 1248 * 4096;
+        return;
+    }
     if (mPos.x <= 0x1e8000) {
         mPos.x = 0x1e8000;
     }

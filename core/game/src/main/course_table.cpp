@@ -1,4 +1,5 @@
 #include "main/course_table.h"
+#include "newer.h"  // PORT: optional campaign
 #include "main/smoothed_value.h"
 #include "autoload_3/course_tables_rect_entries.h"
 #include "autoload_3/sound_player_state_and_kind_records.h"
@@ -239,6 +240,8 @@ u32 gCourseTableFileIds[185] = {
     0xc4020420, 0xc6010422, 0xc3020424,
 };
 
+#ifndef VD_MOBILE_CORE
+// The actor loader still requires the overlay kind tables and game heap.
 static inline s32 IsLinkSessionActive(void) {
     return gLinkSessionKind != 0 ? 1 : 0;
 }
@@ -298,6 +301,7 @@ void LoadAndSetupCourseTables(s32 flatIndex, s32 doEntryAndPathWork) {
     if (doEntryAndPathWork == 0) {
         return;
     }
+    if (newer::enabled()) newer::begin_area();  // PORT: optional campaign
     for (i = 0; i < 32; i++) {
         gRectFirstEntry[i] = NULL;
         gRectEntryCount[i] = 0;
@@ -312,6 +316,11 @@ void LoadAndSetupCourseTables(s32 flatIndex, s32 doEntryAndPathWork) {
         keyCursor = bucketKeys;
         storedEntryCount = 0;
         for (entryIndex = 0; entryIndex < entryCount; objectCursor++, keyCursor++, entryIndex++) {
+            if (newer::enabled() && newer::collect(objectCursor)) {  // PORT: campaign objects
+                *keyCursor = 0xff;
+                objectCursor->mKindIndex = OBJECT_ENTRY_KIND_INDEX_LIST_END;
+                continue;
+            }
             lookupRecord = (CourseByteRequirement *) GetObjectKindRecord(objectCursor->mKindIndex);
             if (lookupRecord->mRequiredCourseByte != 0 &&
                 lookupRecord->mRequiredCourseByte != gCourseTables[13].mBytes[lookupRecord->mCourseByteIndex]) {
@@ -439,6 +448,7 @@ void LoadAndSetupCourseTables(s32 flatIndex, s32 doEntryAndPathWork) {
 BOOL ReleaseCourseTableFile(s32 tableIndex) {
     return ReleaseSlotFileInBothSets(gCourseTableFileIds[tableIndex]);
 }
+#endif
 
 s32 GetSubgroupCount(s32 group) {
     return gSubgroupCounts[group];
@@ -517,6 +527,7 @@ BOOL SplitFlatItemIndex(s32 flatIndex, s32 *group, s32 *subgroup, s32 *item) {
     return FALSE;
 }
 
+#ifndef VD_MOBILE_CORE
 void RunObjectKindLoadFuncs(void) {
     u8 seenFlags[0x146];
     ObjectEntry *entryCursor;
@@ -547,6 +558,7 @@ void RunObjectKindLoadFuncs(void) {
     }
 }
 
+#endif
 FollowRecord *FindFollowRecordOrFirst(u32 lookupKey) {
     FollowRecord *entry;
     u32 i;

@@ -481,6 +481,7 @@ u32 CountFirstHighBitsAndCombineFlags(void);
 u32 ComputeSecondTotalAndCombineFlags(void);
 u32 CountFirstLowBitsAndCombineFlags(void);
 
+void RefreshWorldConnections(void);
 void RefreshEntryTotalsAndFlags(void);
 
 s32 GetRoamingExtraAmplitude(s32 index);

@@ -65,7 +65,7 @@ STARTS = {"menus": "res://scenes/ui/main.tscn", "simple": "res://package/start.t
 
 # What an exported game needs from the project. Everything else (older sources, tools, tests, recordings) stays out.
 PARTS = ("project.godot", "export_presets.cfg", "scenes", "scripts", "data")
-LEAVE_OUT = re.compile(r"(^|/)(tests?|native|archivo)(/|$)|^scenes/ui/(tests|pictures)\.tscn$|^data/spritedb_cache\.json$"
+LEAVE_OUT = re.compile(r"(^|/)(tests?|native|archivo)(/|$)|^scenes/ui/(tests|pictures|story_checks|campaign_checks|save_recovery_checks)\.tscn$|^data/spritedb_cache\.json$"
                        r"|\.import$|~$|\.tmp$")
 
 

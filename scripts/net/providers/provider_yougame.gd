@@ -22,7 +22,7 @@ var _me := ""                      # own connection id
 var _host := ""
 var _players: Array = []
 var _revision := 0
-var _playing := false
+var _entry := 0                   # distinguishes two attempts with the same room code
 var _room_state := {}              # shared by all: ready_<id>, settings, places, key_round
 var _key := ""                     # of the room, made by the host, sent only to the members
 var _place := -1
@@ -85,7 +85,10 @@ func _say_hello(then: Callable) -> void:
 	if not _hello.is_empty():
 		then.call()
 		return
+	var attempt := _entry
 	bridge.request("hello", {}, func(ok: bool, result: Variant) -> void:
+		if attempt != _entry:
+			return
 		if not ok or not result is Dictionary:
 			_fail("YouGame does not answer. Start the game again from the YouGame app.")
 			return
@@ -107,18 +110,19 @@ func _enter(room: String) -> void:
 		return
 	state = State.WORKING
 	code = room
+	var attempt := _entry
 	changed.emit()
 	_say_hello(func() -> void:
-		if code != room:
+		if attempt != _entry or state != State.WORKING or code != room:
 			return
 		# A room code makes the ticket's room private. The version is part of it: others are refused by YouGame.
 		var ask := {"players": max_players, "mode": TEST_MODE if test_room else Config.yougame_mode(), "ranked": false,
 			"room": room, "lobby": {"version": 1, "minPlayers": 2, "maxLocalPlayers": 1, "compatibility": build_id()}}
-		bridge.request("mpTicket", ask, _got_ticket.bind(room)))
+		bridge.request("mpTicket", ask, _got_ticket.bind(room, attempt)))
 
 
-func _got_ticket(ok: bool, result: Variant, room: String) -> void:
-	if state != State.WORKING or code != room:
+func _got_ticket(ok: bool, result: Variant, room: String, attempt: int) -> void:
+	if attempt != _entry or state != State.WORKING or code != room:
 		return
 	if not ok or not result is Dictionary or str(result.get("ticket", "")) == "":
 		_fail("YouGame did not open the room: %s" % (str(result) if not ok and str(result) != "" else "no answer"))
@@ -147,6 +151,7 @@ func _got_ticket(ok: bool, result: Variant, room: String) -> void:
 
 
 func leave() -> void:
+	_entry += 1
 	if _socket and _socket.get_ready_state() == WebSocketPeer.STATE_OPEN:
 		_push({"t": "leave"})
 		_socket.close(1000, "left")
@@ -165,7 +170,7 @@ func leave() -> void:
 	_place = -1
 	_cards = {}
 	_sent_card = ""
-	_playing = false
+	_revision = 0
 	_begun = false
 
 
@@ -173,14 +178,24 @@ func invitation(_place_wanted := 1) -> String:
 	return "https://yougame.co/g/%s?room=%s" % [Config.yougame_id(), code] if code != "" else ""
 
 
+func own_first() -> int:
+	# Lobby order can differ from native slot order after host promotion.
+	return _place if _place >= 0 else super()
+
+
 func set_ready(on: bool) -> void:
 	_set_state({"ready_" + _me: on})
 
 
 func set_settings(values: Dictionary) -> void:
+	var changed_game := values != settings
 	settings = values
 	if is_host():
-		_set_state({"settings": values})
+		var patch := {"settings": values}
+		if changed_game:
+			for member in members:
+				if not member.me: patch["ready_" + str(member.id)] = false
+		_set_state(patch)
 		link.command("settings " + JSON.stringify(values))
 
 
@@ -272,7 +287,7 @@ func _take(m: Dictionary) -> void:
 			_sent_card = ""
 		"join", "leave", "away", "back", "lobby", "host":
 			_roster(m)
-			if m.t == "join" and m.get("player") is Dictionary:
+			if m.t in ["join", "back"] and m.get("player") is Dictionary:
 				_send_card(str(m.player.get("id", "")))
 		"state":
 			var patch: Dictionary = m.patch if m.get("patch") is Dictionary else {}
@@ -309,6 +324,7 @@ func _take_message(from: String, d: Dictionary) -> void:
 
 ## Who is here. Every change of the list gets a new key and new places from the host: 0, 1, 2 ... without holes.
 func _roster(m: Dictionary) -> void:
+	var previous_host := _host
 	if m.get("revision") is float:
 		_revision = int(m.revision)
 	if m.get("host") is String:
@@ -317,7 +333,11 @@ func _roster(m: Dictionary) -> void:
 	if m.get("players") is Array:
 		_players = m.players.filter(func(p: Variant) -> bool: return p is Dictionary and p.has("id"))
 	var after := _players.map(func(p: Dictionary) -> String: return str(p.id))
-	if _host == _me and _me != "" and (before != after or _key == "") and state != State.PLAYING:
+	for departed in before:
+		if not after.has(departed):
+			_cards.erase(departed)
+			_room_state.erase("ready_" + str(departed))
+	if _host == _me and _me != "" and (previous_host != _host or before != after or _key == "") and state != State.PLAYING:
 		var places := {_me: 0}
 		for p: String in after:
 			if p != _me:
@@ -363,11 +383,12 @@ func _refresh() -> void:
 func _begin() -> void:
 	if _begun:
 		return
-	_begun = true
-	state = State.PLAYING
-	link.command("settings " + JSON.stringify(settings))
-	if not link.command("begin %d" % _players.size()):
+	# Keep the lobby usable when the core cannot start after a roster
+	# change. Only the native acceptance commits the provider to play.
+	if not link.command("settings " + JSON.stringify(settings)) or not link.command("begin %d" % _players.size()):
 		_fail(link.error(), true)
 		return
+	_begun = true
+	state = State.PLAYING
 	started.emit()
 	changed.emit()

@@ -1,4 +1,5 @@
 #include "coop.h"  // PORT: coop
+#include "newer.h"
 #include "deluxe.h"  // PORT: cheats
 #include "main/slot_players.h"
 #include "main/frame_counter.h"
@@ -361,6 +362,9 @@ static inline BOOL IsLinkSessionActive(void) {
 }
 
 BOOL TryAddCoin(s32 slotIndex) {
+#ifndef VD_MOBILE_CORE
+    if (unsigned(slotIndex) < unsigned(coop_slots()) && newer::roll_coin()) return TRUE;
+#endif
     if (slotIndex < 0 || slotIndex >= coop_slots()) {
         return FALSE;
     }

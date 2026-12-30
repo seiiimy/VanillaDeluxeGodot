@@ -40,7 +40,13 @@ var _checks := false
 var _stop := false
 
 
+static func campaign_beta() -> bool:
+	return ProjectSettings.get_setting("application/config/custom_user_dir_name", "") == "VanillaDeluxe-CampaignBeta"
+
+
 static func folder() -> String:
+	# The stable updater replaces the entire game. Never cross release channels.
+	if campaign_beta(): return ""
 	if place != "": return place
 	if not OS.has_feature("template") or OS.get_name() != "Windows" or OS.get_executable_path().get_file() != PROGRAM: return ""
 	return OS.get_executable_path().get_base_dir()

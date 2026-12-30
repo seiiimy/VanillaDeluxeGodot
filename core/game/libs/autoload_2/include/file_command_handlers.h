@@ -65,10 +65,22 @@ extern "C" {
 #endif
 
 typedef struct Unk02068edc {
+#ifdef VD_MOBILE_CORE
+    // FSi_GetPathCommand passes this record to the FSDirEntry reader.
+    union {
+        FileCommandData command;
+        struct {
+            void *mUnk_00;
+            u16 mUnk_04, mUnk_06;
+            u32 mUnk_08;
+        };
+    };
+#else
     /* 00 */ u8 mUnk_00[4];
     /* 04 */ u16 mUnk_04;
     /* 06 */ u16 mUnk_06;
     /* 08 */ u32 mUnk_08;
+#endif
     /* 0c */ u32 mUnk_0c;
     /* 10 */ u32 mUnk_10;
     /* 14 */ u8 mUnk_14[128];

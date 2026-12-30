@@ -1,5 +1,8 @@
 #include "coop.h"  // PORT: coop
 #include "main/remembered_game_state.h"
+#ifndef VD_MOBILE_CORE
+#include "newer_restart.h"
+#endif
 #include "main/slot_input.h"
 #include "autoload_3/sound_request_state_and_build_time_text.h"
 #include "autoload_3/halt_screen_state.h"
@@ -187,6 +190,9 @@ void SetRememberedCourseAndLowBits(void) {
 }
 
 void ResetRememberedGameState(void) {
+#ifndef VD_MOBILE_CORE
+    newer::forget_midpoint();
+#endif
     gRememberedCourseIndex = 0xff;
     gRememberedWorldIndex = 0xff;
     gRememberedProgress = 0;

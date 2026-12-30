@@ -163,6 +163,8 @@ uint32_t ahead_shown_step(int64_t time);           // which step's picture belon
 // Sound of the due steps, in order, each step once. Returns frames (32728.5 Hz stereo).
 int ahead_take_sound(int16_t *stereo, int max_frames);
 // The save chip as of the last final step. Returns a number that goes up when the game saved.
+// Final shared adventure of a live visitor. Never the host's save chip.
+uint32_t ahead_visit_data(uint8_t out[0x2000]);
 uint32_t ahead_save_data(uint8_t out[0x2000]);
 // Buttons a step ran with (its newest run). 0 = ok, 1 = not kept any more.
 int ahead_used_input(uint32_t step, AheadInput *out);

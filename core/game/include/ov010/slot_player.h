@@ -1338,7 +1338,7 @@ public:
     /* bb2 */ u8 mPendingDamage;
     /* bb3 */ s8 mPendingDamageKind;
     /* bb4 */ u8 mSlopeClass;
-    /* bb5 */ u8 pad_bb5;
+    /* bb5 */ u8 mRidePreviousPowerPlusOne;
     /* bb6 */ s8 mPaletteRow;
     /* bb7 */ u8 mRunDownTimer;
     /* bb8 */ u8 mDefaultActionDelayTimer;

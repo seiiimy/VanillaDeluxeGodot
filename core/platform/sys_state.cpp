@@ -1,5 +1,6 @@
 // Reads the game's own variables for the host (docs/CORE_INTERFACE.md) and for the test program's trace.
 #include "coop.h"
+#include "newer.h"
 #include "deluxe.h"
 #include "ov010/slot_player.h"
 #include "platform.h"
@@ -12,6 +13,7 @@
 #include "autoload_2/process_create_delete.h"
 #include "main/process_lists.h"
 #include "autoload_3/course_and_remembered_game_state.h"
+#include "autoload_3/course_tables_rect_entries.h"
 #include "autoload_3/root_list_and_random_state.h"
 #include "main/display_and_geometry_init.h"
 #include "main/random_init_from_ticks.h"
@@ -165,7 +167,7 @@ int state_read(int *v) {
 
 }  // extern "C"
 
-extern "C" u8 hw_main_arena[0x2afe20];
+extern "C" u8 hw_main_arena[0x4afe20];
 
 static const char *scene_name(void) {
     switch (gCurrentKind) {
@@ -180,6 +182,10 @@ static const char *scene_name(void) {
 }
 
 static s32 abs_of(s32 v) { return v < 0 ? -v : v; }
+
+static s32 course_progress(u32 slot) {
+    return gCurrentKind == 3 && gSlotProgress[slot] >= 0 ? gSlotProgress[slot] * 10000 / 4096 : -10000;
+}
 
 // What the original's lower screen shows, see docs/ONE_SCREEN.md.
 static const char *sub_name(void) {
@@ -238,7 +244,7 @@ static s32 write_panel(char *out, u32 size) {
     for (u32 i = 0; i < 8; i++)
         n += snprintf(out + n, size - n, "%s%s", i != 0 ? "," : "",
                       YES((gSaveCache.mWorldFlags.mWords[i] & WORLD_FLAG_MAP_ENTERED) != 0));
-    s32 progress = level && gSlotProgress[0] >= 0 ? gSlotProgress[0] * 10000 / 4096 : -10000;
+    s32 progress = course_progress(0);
     s32 flag = IsRememberedCourseCurrent() ? (s32) gRememberedProgress * 10000 / 4096 : -10000;
     BOOL ready = box_ready(own_slot());
     n += snprintf(out + n, size - n,
@@ -273,6 +279,7 @@ static s32 write_mushrooms(char *out, u32 size) {
     return n;
 }
 
+extern "C" char hw_state_text[4096];  // host scratch, outside simulation memory
 // Which minigame runs: number of the class of its scene (0x155 to 0x180), 0 = none
 static s32 running_minigame() {
     for (ObjectLink *link = gDrawList.mUnk_00; link != NULL; link = link->mNextLink)
@@ -281,7 +288,7 @@ static s32 running_minigame() {
 }
 
 extern "C" const char *hw_state_json(void) {
-    static char text[4000];  // LinkFrame.state has room for 4096
+    char (&text)[4096] = hw_state_text;
     const s32 own = own_slot();
     s32 n = snprintf(text, sizeof text,
                      "{\"scene\":\"%s\",\"kind\":%d,\"frame\":%u,\"turn\":%d,\"world\":%u,\"level\":%u,\"lives\":%d,"
@@ -299,6 +306,10 @@ extern "C" const char *hw_state_json(void) {
     if (gCurrentKind == 385 && gMicState.mIsSampling != 0) n += snprintf(text + n, sizeof text - n, "\"blow\":true,");  // a minigame listens to the microphone
     if (gCurrentKind == 385) n += snprintf(text + n, sizeof text - n, "\"minigame\":%d,", running_minigame());
     n += write_panel(text + n, sizeof text - n);
+    if (gCurrentKind == 3 && newer::playing_roll())
+        n += snprintf(text + n, sizeof text - n, "\"credits_tick\":%d,\"roll_coins\":%d,",newer::credits_frame,newer::roll_coins());
+    if (gCurrentKind == 12 && newer::credits_frame > 0 && newer::layout119())
+        n += snprintf(text + n, sizeof text - n, "\"credits_tick\":%d,", newer::credits_frame);
     if (gLinkSessionKind != 0 && gCurrentKind == 3)  // Mario vs. Luigi: own Big Stars, those of the other one, how many win
         n += snprintf(text + n, sizeof text - n, "\"battle\":[%d,%d,%d],", (s32) GetCollectedCoinCount(own), (s32) GetCollectedCoinCount(1 - own), GetGoalCount());
     if (gLinkSessionKind != 0 && gCurrentKind == 3) {
@@ -308,7 +319,14 @@ extern "C" const char *hw_state_json(void) {
         for (s32 i = 0; i < (s32) gProgressMarkerCount && i < 12; i++) n += snprintf(text + n, sizeof text - n, ",%d", (s32) gProgressMarkerValues[i]);
         n += snprintf(text + n, sizeof text - n, "],");
     }
-    if (gCurrentKind == 3) n += write_mushrooms(text + n, sizeof text - n);
+    if (gCurrentKind == 3) {
+        n += write_mushrooms(text + n, sizeof text - n);
+        // A peer can draw its first frame long after the native clock starts.
+        if (gCourseTables[0].mRecord)
+            n += snprintf(text + n, sizeof text - n, "\"course_limit\":%u,", (unsigned) gCourseTables[0].mRecord->mStartTime);
+        n += snprintf(text + n, sizeof text - n, "\"course\":[%u,%u,%u,%d],", gCurrentGroup, gCurrentSubgroup, gUnreadItemIndex, gCurrentFlatItemIndex);
+        if (newer::enabled()) n += newer::describe(text + n, sizeof text - n);
+    }
     // Everybody who is in the level. look: 0 = one of the brothers, 1 = Yellow Toad, 2 = Blue Toad (as hw_paint)
     const u32 many = coop_players > 2 ? coop_players : 2;
     n += snprintf(text + n, sizeof text - n, "\"may\":%u,\"saves\":%u,", start_menu_may(), start_menu_saves());  // for the menu of the interface
@@ -333,9 +351,12 @@ extern "C" const char *hw_state_json(void) {
                       text[n - 1] == '[' ? "" : ",", i, p->mPos.x, p->mPos.y, p->mPower,
                       GetSlotStoredPower(i), gLinkSessionKind != 0 ? gParticipantCharacterIndices[i] : coop_campaign() && coop_who[i & 3] != 0 ? GetSlotCharacter(i) & 1 : gCharacterIndex ^ (i & 1),
                       deluxe_box(i), box_ready(i) ? "true" : "false");
-        if (coop_campaign())
-            n += snprintf(text + n, sizeof text - n, ",\"look\":%u,\"facing\":%d,\"animation\":%d,\"plays\":%s,\"returns\":%s", (u32) coop_look(i), p->mFacing, p->mAnimationIndex,
-                          coop_player_plays(p) ? "true" : "false", coop_player_returns(p) ? "true" : "false");
+        if (coop_campaign()) {
+            const s32 progress = course_progress(i);
+            n += snprintf(text + n, sizeof text - n, ",\"look\":%u,\"facing\":%d,\"animation\":%d,\"plays\":%s,\"returns\":%s,\"progress\":%s%d.%04d",
+                          (u32) coop_look(i), p->mFacing, p->mAnimationIndex, coop_player_plays(p) ? "true" : "false",
+                          coop_player_returns(p) ? "true" : "false", progress < 0 ? "-" : "", abs_of(progress) / 10000, abs_of(progress) % 10000);
+        }
         if (visit_on && !visit_here(i)) n += snprintf(text + n, sizeof text - n, ",\"away\":true");
         n += snprintf(text + n, sizeof text - n, "}");
     }
@@ -401,7 +422,7 @@ extern "C" const void *state_player_memory(int slot, unsigned *size) {
     return player_of(slot);
 }
 
-extern "C" u8 hw_main_arena[0x2afe20];
+extern "C" u8 hw_main_arena[0x4afe20];
 extern "C" uint32_t state_ds_address(uint32_t pc) {
     const struct {
         const u8 *base;

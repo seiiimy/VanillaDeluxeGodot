@@ -3,7 +3,7 @@ extends Node
 ## Run: engine --headless --path . res://scenes/ui/tests.tscn     (VD_ROM=path of the ROM, VD_OUT=scratch folder)
 ## Exit code 0 when everything passed.
 
-const SIZES := [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160), Vector2i(2560, 1080), Vector2i(3440, 1440), Vector2i(1024, 768), Vector2i(1366, 768), Vector2i(1280, 800)]
+const SIZES := [Vector2i(1280, 720), Vector2i(1920, 1080), Vector2i(2560, 1440), Vector2i(3840, 2160), Vector2i(2560, 1080), Vector2i(3440, 1440), Vector2i(1024, 768), Vector2i(1366, 768), Vector2i(1280, 800), Vector2i(2670, 1878), Vector2i(2034, 1398)]
 
 var passed := 0
 var failed := 0
@@ -39,6 +39,7 @@ func _ready() -> void:
 	UiSettings.path = base + "/settings.json"
 	RomCheck.keep_path = base + "/rom/nsmb.nds"
 	SaveVault.folder = base + "/saves"
+	CampaignPack.folder = base + "/campaigns/newer_ds"
 	OpenPlay.path = base + "/online.json"
 	QuickScreen.stand_in = func() -> NetProviderVisit: return FakeVisit.new()      # no test looks for real games
 	DirAccess.make_dir_recursive_absolute(base)
@@ -58,7 +59,7 @@ func _ready() -> void:
 	for t in [_texts, _settings, _rom_icon, _rom_files, _rom_versions, _chinese, _spanish, _fixed_pictures, _wide_both, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen, _new_version]:
 		part = t.get_method()
 		t.call()
-	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _online_who, _clothes, _display_parts, _controls_still, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _four_players, _hud_together, _hybrid_portraits, _hybrid_fonts, _hybrid_counters, _hybrid_reserves, _hybrid_objects, _hybrid_render_resolution, _hybrid_course_bar, _consoles, _versus_here, _microphone, _styles_flow, _own_cameras, _stop_menu, _one_menu, _states, _pause_shapes, _quick_flow, _join_flow, _updater, _own_toads]:
+	for t in [_mobile_controls, _walk, _layout, _campaign_menu, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _online_who, _clothes, _display_parts, _controls_still, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _four_players, _hud_together, _hybrid_portraits, _hybrid_fonts, _hybrid_counters, _hybrid_reserves, _hybrid_objects, _hybrid_render_resolution, _hybrid_course_bar, _consoles, _versus_here, _microphone, _styles_flow, _own_cameras, _stop_menu, _one_menu, _states, _pause_shapes, _quick_flow, _join_flow, _updater, _own_toads]:
 		part = t.get_method()
 		if OS.get_environment("VD_ONLY") == "" or part in OS.get_environment("VD_ONLY").split(",") or OS.get_environment("VD_ONLY").begins_with("-") and not part in OS.get_environment("VD_ONLY").trim_prefix("-").split(","):
 			await t.call()
@@ -285,8 +286,13 @@ func _settings() -> void:
 	eq(UiSettings.num("layout"), 0, "one screen is the first choice")
 	UiSettings.put("fps", 1)
 	UiSettings.put("mode", "vanilla")
+	UiSettings.put("newer_who", CorePlayer.OWN_CAMERAS)
+	UiSettings.put("newer_crew", 3)
+	UiSettings.put("newer_file", 2)
 	ok(UiSettings.save_file(), "settings are written")
 	UiSettings.load_file()
+	eq([UiSettings.num("newer_who"), UiSettings.num("newer_crew"), UiSettings.num("newer_file")], [CorePlayer.OWN_CAMERAS, 3, 2], "Newer remembers two separate cameras, first character and file")
+	eq([UiSettings.num("who"), UiSettings.num("crew"), UiSettings.num("file")], [0, 0, 0], "Newer selection leaves original settings alone")
 	eq(UiSettings.num("fps"), 1, "settings come back")
 	eq(UiSettings.mode(), "vanilla", "last game comes back")
 	for bad in ["", "{", "[1,2]", "{\"fps\": \"x\", \"music\": 900, \"wall\": -4, \"mode\": \"what\"}"]:
@@ -652,6 +658,16 @@ func _updater() -> void:
 	var zip: PackedByteArray = pack.call(fresh)
 	page.on["/v9.9.1/VanillaDeluxe-9.9.1-Windows-x64.zip"] = "http://127.0.0.1:%d/there.zip" % port
 	page.files["/there.zip"] = zip
+	var channel_key := "application/config/custom_user_dir_name"
+	var original_channel: Variant = ProjectSettings.get_setting(channel_key, "")
+	ProjectSettings.set_setting(channel_key, "VanillaDeluxe-CampaignBeta")
+	eq(Updater.folder(), "", "campaign beta has no stable update destination")
+	eq(Updater.why_not(), "not here", "campaign beta rejects stable updates")
+	var probe := NewVersion.new()
+	probe.ask()
+	eq(probe.get_child_count(), 0, "no stable release request from campaign beta")
+	probe.free()
+	ProjectSettings.set_setting(channel_key, original_channel)
 	eq(Updater.why_not(), "", "a folder that can be written")
 	var u: Updater = run.call(release.call(zip))
 	eq(u.state, Updater.LOADING, "it is being loaded")
@@ -1178,6 +1194,18 @@ func _state() -> void:
 	var raw := GameState.new()
 	raw.update({"scene": "level", "kind": 3, "turn": 100, "world": 0, "level": 1, "time": 1228800, "players": [{"x": 0}]})
 	ok(raw.world == 1 and raw.time == 300 and raw.node == -1 and not raw.knows("reserve"), "the core's own numbers are understood")
+	var peer := GameState.new()
+	peer.me = 2
+	var race := {"scene": "level", "together": 4, "progress": 0.1,
+		"players": [{"slot": 0, "progress": 0.1}, {"slot": 2, "progress": 0.7}, {"slot": 3, "progress": 0.5}]}
+	peer.update(race)
+	eq(peer.progress, 0.7, "player three tracks their own marker even when player two is absent")
+	race.players[1].progress = -1
+	peer.update(race)
+	eq(peer.progress, 0.7, "off the path, keep the local player's last place")
+	race.players[1].erase("progress")
+	peer.update(race)
+	eq(peer.progress, 0.1, "older cores still supply the shared progress value")
 	d.players[0].reserve = 3
 	d.star_coins = [true, true, false]
 	d.lives = 251
@@ -1343,7 +1371,7 @@ func _walk() -> void:
 		pad(JOY_BUTTON_RIGHT_SHOULDER)
 		eq(m.cat, (t + 1) % MainMenu.CATS.size(), "the shoulder button opens the next category")
 	# The mouse on every moving part of every state: hovering chooses, and nothing breaks
-	for name: String in SCREENS.slice(0, SCREENS.find("first_start")):
+	for name: String in SCREENS.slice(0, SCREENS.find("look") + 1):
 		var m := _open(name) as MainMenu
 		await frames(1)
 		for n in m.pieces.size():
@@ -1388,6 +1416,55 @@ func _walk() -> void:
 
 
 ## No text or button leaves the screen, nothing overlaps, and no text is too small to read.
+func _mobile_controls() -> void:
+	var problems := preload("res://scripts/ui/tests/handheld_checks.gd").check()
+	ok(problems.is_empty(), "split display and touch controls " + str(problems))
+	var pad := UiApp.TouchControls.new()
+	var devices := [Vector2(2670, 1878), Vector2(2034, 1398), Vector2(2556, 1179), Vector2(2340, 1080), Vector2(2048, 1536)]
+	for device: Vector2 in devices:
+		for screen in [device, Vector2(device.y, device.x)]:
+			var size := Vector2(screen) / 2.0
+			var usable := Rect2(Vector2(73, 90), Vector2(screen) - Vector2(132, 148))
+			var area := UiApp.TouchControls.safe_bounds(screen, size, usable)
+			eq(area, Rect2(usable.position * 0.5, usable.size * 0.5), "safe area scales to viewport")
+			pad.size = area.size
+			pad.reflow()
+			pad.set_active(true)
+			var p := pad.points
+			for key in p:
+				if key == "r": continue
+				var radius := pad.radius * (2.6 if key == "stick" else 0.94)
+				ok(Rect2(Vector2.ZERO, area.size).grow(-radius).has_point(p[key]), "safe " + key)
+			pad.feed(0, p.stick + Vector2.RIGHT * pad.radius, true, false)
+			pad.feed(2, p.Y, true, false)
+			pad.feed(4, p.A, true, false)
+			eq(CoreInput.shared().touch_bits, 16 | 2048 | 1, "touch run, right, jump")
+			pad.feed(0, p.stick + Vector2(-1, -1) * pad.radius, true, true)
+			pad.feed(4, p.A, false, false)
+			eq(CoreInput.shared().touch_bits, 32 | 64 | 2048, "drag diagonal and release jump")
+			pad.reflow()
+			eq(CoreInput.shared().touch_bits, 0, "rotation clears touch")
+			for key in UiApp.TouchControls.BUTTONS:
+				pad.feed(9, p[key], true, false)
+				eq(pad.bits, UiApp.TouchControls.BUTTONS[key], "touch button " + key)
+				pad.feed(9, p[key], false, false)
+			pad.set_active(false)
+			for layout in [0, 1, 2]:
+				var plan := PlayView.plan(area.size, Vector2(256,192), Vector2(256,192), layout, 1, 2 if size.y > size.x else 1, true, false)
+				var inside := Rect2(Vector2.ZERO, area.size).grow(1)
+				ok(inside.encloses(plan.main) and inside.encloses(plan.sub) and not plan.main.intersects(plan.sub), "both screens fit %s" % str(size))
+	pad.free()
+	for row in [["Lossless Adapter", CoreNames.GC_PAD, "nintendo"], ["MAYFLASH Adapter", CoreNames.GC_PAD, "nintendo"],
+		["Nintendo Switch 2 Pro Controller", CoreNames.SWITCH, "nintendo"], ["Joy-Con 2 (L)", CoreNames.SWITCH, "nintendo"],
+		["DualShock 4", CoreNames.PLAYSTATION, "playstation"], ["DualSense Wireless Controller", CoreNames.PLAYSTATION, "playstation"],
+		["Xbox Wireless Controller", CoreNames.XBOX, "xbox"], ["8BitDo XInput", CoreNames.XBOX, "xbox"],
+		["8BitDo Ultimate Wireless Controller", CoreNames.GENERIC, "xbox"], ["8BitDo Switch", CoreNames.SWITCH, "nintendo"]]:
+		eq([CoreNames.kind_of(row[0], 0, 0), UiNav.pad_kind(row[0])], [row[1], row[2]], row[0])
+	eq(CoreNames.kind_of("Adapter", 0x057e, 0x0337), CoreNames.GC_PAD, "native GameCube adapter")
+	eq(CoreNames.kind_of("Controller", 0x0079, 0x1844), CoreNames.GC_PAD, "Mayflash PC mode")
+	await frames(1)
+
+
 func _layout() -> void:
 	for v: Vector2i in SIZES:
 		await _make(v)
@@ -1415,6 +1492,84 @@ func _layout() -> void:
 				else:
 					_check_screen(s, n)
 			RomStore.files = keep
+
+
+func _campaign_menu() -> void:
+	var original := CampaignPack.folder
+	var installed := original + "_menu"
+	var icon := ImageTexture.create_from_image(Image.create(8, 8, false, Image.FORMAT_RGBA8))
+	HudView.LocalItems._tex["newer/hammer"] = icon
+	eq(HudView.hammer_for(3, true, UiStyles.DELUXE), icon, "optional Hammer reserve in enhanced Newer")
+	for style_id in [UiStyles.ORIGINAL, UiStyles.WIDE, UiStyles.NEW_UI, UiStyles.HYBRID, UiStyles.WIIU, UiStyles.DELUXE]:
+		eq(HudView.hammer_for(3, false, style_id), null, "original shell unchanged")
+		eq(HudView.hammer_for(2, true, style_id), null, "flower unchanged")
+		if style_id != UiStyles.DELUXE: eq(HudView.hammer_for(3, true, style_id), null, "use campaign graphics")
+	HudView.LocalItems._tex.erase("newer/hammer")
+	var blob := OS.get_environment("VD_CAMPAIGN")
+	if blob != "":
+		CampaignPack.folder = installed
+		var base := RomCheck.keep_path
+		RomCheck.keep_path = OS.get_environment("VD_ROM")
+		var staged := CampaignPack.stage(blob)
+		RomCheck.keep_path = base
+		ok(staged.ok, staged.message)
+	eq(UiText.t("mode.vanilla"), "Original", "default uses original rules")
+	eq(UiText.t("mode.deluxe"), "Extra Power-Ups", "rules and graphics have distinct names")
+	eq(UiText.t("style.deluxe"), "Deluxe", "the name of the renderer stays")
+	for has_pack in ([false, true] if blob != "" else [false]):
+		CampaignPack.folder = installed if has_pack else original
+		for v: Vector2i in SIZES:
+			await _make(v)
+			var f := FakeProvider.new()
+			app.make_providers = func(): return [f]
+			var m := _open("files") as MainMenu
+			var n := 3 if has_pack else 2
+			var current := UiStyles.now()
+			eq(m.game, 0, "install does not change the default")
+			for i in n:
+				m._choose_game(i)
+				m.now += 10
+				_check_screen(m, "file selector %s %d %s" % [v, i, has_pack])
+				var display := MenuDraw.recorder(m.k)
+				m.draw_with(display)
+				var labels := display.texts.map(func(t): return t.text)
+				for j in MainMenu.GAMES.size():
+					eq(labels.count(UiText.t("mode." + MainMenu.GAMES[j])), int(j < n), "one tab per installed choice")
+				ok(not labels.has("Deluxe"), "a graphics name never appears as a save mode")
+				eq(UiStyles.now(), current, "selecting a save never changes graphics")
+			m.nav(&"tab_next")
+			eq(m.game, 0, "tab wraps to original")
+			m = _open("online") as MainMenu
+			var o := m.online
+			o._press(2)
+			for i in n:
+				o._set_option(1, i)
+				o._set_option(2, 2)
+				o._set_option(3, 1)
+				m.now += 10
+				_check_screen(m, "online settings %s %d %s" % [v, i, has_pack])
+				eq(CampaignPack.mode_of(o._settings()), MainMenu.GAMES[i], "host campaign")
+				eq(o.file, 2, "camera leaves save alone")
+			o.back()
+			eq([o._campaign(), o.file, o.own_camera], ["vanilla", 0, false], "cancel restores choices")
+			o._press(2)
+			o.nav(&"down")
+			o.nav(&"left")
+			o.nav(&"accept")
+			o.nav(&"right")
+			o.nav(&"accept")
+			o.nav(&"right")
+			o.nav(&"accept")
+			o.nav(&"accept")
+			eq([o.page, o._campaign(), o.file, o.own_camera], [MenuOnline.Page.HOME, MainMenu.GAMES[n - 1], 1, true], "controller commits independent choices")
+			m.now += 10
+			_check_screen(m, "host overview %s %s" % [v, has_pack])
+			if has_pack:
+				app._launch_campaign(false)
+				eq([_menu().game, _menu().state], [2, MainMenu.S.FILES], "install to play")
+				app._launch_campaign(true)
+				eq(_menu().online._campaign(), "newer_ds", "install to online")
+	CampaignPack.folder = original
 
 
 func _check_screen(s: UiScreen, n: String) -> void:
@@ -2945,10 +3100,12 @@ func _options_flow() -> void:
 	for t in MainMenu.CATS.size():
 		m._choose_cat(t)
 		for r in m._rows_of(t):
-			if r.act.is_valid() or r.id in ["lang", "monitor", "which"]:      # which: the save this page shows, no setting
+			if r.act.is_valid() or r.id in ["lang", "monitor"]:
 				continue
 			_row(r.id)
-			var was := UiSettings.num(r.id)
+			# The save selector changes the menu's target without changing the active campaign.
+			var current := func() -> int: return m.game if r.id == "which" else UiSettings.num(r.id)
+			var was: int = current.call()
 			if not r.on:
 				key(KEY_RIGHT)
 				eq(UiSettings.num(r.id), was, "%s is switched off and does not change" % r.id)
@@ -2964,14 +3121,14 @@ func _options_flow() -> void:
 				continue
 			for n in r.words.size():
 				key(KEY_RIGHT)
-			eq(UiSettings.num(r.id), was, "%s goes around" % r.id)
+			eq(current.call(), was, "%s goes around" % r.id)
 			key(KEY_LEFT)
-			eq(UiSettings.num(r.id), posmod(was - 1, r.words.size()), "%s is stored" % r.id)
+			eq(current.call(), posmod(was - 1, r.words.size()), "%s takes the previous choice" % r.id)
 			for p in m.pieces:
 				if (p.key as String).begins_with("row%d_%d_" % [t, m.row]):
 					click(Vector2(p.r.end.x - 40.0, p.r.get_center().y) * m.k)
 					break
-			eq(UiSettings.num(r.id), was, "%s: click on the right arrow" % r.id)
+			eq(current.call(), was, "%s: click on the right arrow" % r.id)
 			if r.id in UiSettings.CHEATS:
 				key(KEY_RIGHT)
 				eq(game.cheats, 1 << UiSettings.CHEATS.find(r.id), "%s: the running game knows at once" % r.id)
@@ -3294,12 +3451,18 @@ func _online_flow() -> void:
 	pad(JOY_BUTTON_B)
 	eq(m.state, MainMenu.S.WITH, "Back to Play Together")
 	pad(JOY_BUTTON_A)
-	m.online.game = 0
+	m.sel = 2
+	pad(JOY_BUTTON_A)
+	eq(m.online.page, MenuOnline.Page.SETUP, "one page for the host's choices")
+	eq(m.online._options()[1][1], ["Original", "Extra Power-Ups"], "no uninstalled expansion")
 	for k in 12:
-		m.online._change(2, 1)
+		m.online._set_option(1, int(k % 6 >= 3))
+		m.online._set_option(2, k % 3)
+		m.online._set_option(3, int(k >= 6))
 		var opts: Dictionary = m.online._settings()
 		eq([opts.mode, m.online.file, opts.get("deluxe", false), opts.get("own_camera", false)], ["coop", k % 3, k % 6 >= 3, k >= 6], "co-op camera and file %d" % k)
-	m.online._change(2, 1)
+	m.online._set_option(0, 2)
+	m.online._finish_setup(true)
 	eq(m.online._settings().has("own_camera"), false, "camera setting stays in campaign")
 	var was_deluxe: bool = m.online.deluxe
 	var was_game: int = m.online.game
@@ -3441,6 +3604,7 @@ func _online_paste() -> void:
 func _options_few() -> void:
 	if app == null: await _make(Vector2i(1280, 720))
 	# A screen in HDR mode: the game asks once, in a 3D style only
+	var greeted := app._greeted
 	var style_before := UiStyles.now()
 	GfxHdr.test_screen = 2
 	CoreOptions.reset()
@@ -3464,6 +3628,7 @@ func _options_few() -> void:
 		ok(page._rows_of(0).size() <= MainMenu.ROWS + 1, "%s: the video page is short: %d" % [UiStyles.IDS[look], page._rows_of(0).size()])
 		ok(page._rows_of(0).any(func(r: Dictionary) -> bool: return r.id == "render") == (UiSettings.num("graphics") == 1 or look == UiStyles.HYBRID), "the resolution is on it in the 3D styles")
 	GfxHdr.test_screen = -1
+	app._greeted = greeted
 	UiStyles.use(style_before)
 	UiSettings.put("more", 0)
 	var m := _open("options") as MainMenu
@@ -4195,6 +4360,8 @@ func _pause_shapes() -> void:
 ## Save states: the page with the eight places, F5 and F7, and what is said when it does not work.
 func _states() -> void:
 	SaveStates.folder = "user://test_states"
+	var newer_slot := SaveStates.path(NativeCampaign.MODE, 1)
+	ok(newer_slot != SaveStates.path("vanilla", 1) and newer_slot != SaveStates.path("deluxe", 1), "Newer has separate save states")
 	for n in SaveStates.PLACES: SaveStates.remove("vanilla", n + 1)
 	var bytes := PackedByteArray(); bytes.resize(70000); bytes.fill(7)
 	for look: int in [UiStyles.ORIGINAL, UiStyles.WIIU]:
@@ -4376,6 +4543,7 @@ func _quick_flow() -> void:
 
 func _join_flow() -> void:
 	await _make(Vector2i(1280, 720), "level")
+	UiSettings.values.nicked = 1
 	var core := FakeVisit.Line.new()
 	game.core = core
 	game.d.merge({"kind": 3, "turn": 1}, true)

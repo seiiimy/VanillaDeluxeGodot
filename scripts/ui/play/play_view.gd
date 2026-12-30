@@ -35,9 +35,8 @@ uniform float from = 0.0;
 uniform float to = 192.0;
 varying vec4 tint;
 void vertex() { tint = COLOR; }
-bool bare(sampler2D t, ivec2 p) {
-	p = clamp(p, ivec2(0), ivec2(255, 191));
-	vec3 d = abs(texelFetch(t, p, 0).rgb - texelFetch(wall, p, 0).rgb * light);
+bool bare(vec3 sample_color, ivec2 p) {
+	vec3 d = abs(sample_color - texelFetch(wall, p, 0).rgb * light);
 	return max(d.r, max(d.g, d.b)) < 0.035;
 }
 void fragment() {
@@ -52,12 +51,16 @@ void fragment() {
 		vec2 share = mix(1.0 - abs(edge), abs(edge), side);
 		ivec2 p = ivec2(floor(cell + sign(edge) * side));
 		float solid = 1.0;
-		if (clear > 0.5 && bare(TEXTURE, p)) {      // a dot of a letter that has the colour of the wall by chance stays
+		ivec2 pixel = clamp(p, ivec2(0), ivec2(255, 191));
+		vec3 c = texelFetch(TEXTURE, pixel, 0).rgb;
+		if (clear > 0.5 && bare(c, pixel)) {      // a dot of a letter that has the colour of the wall by chance stays
 			int n = 0;
-			for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) if (bare(TEXTURE, p + ivec2(x, y))) n++;
+			for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) {
+				ivec2 q = clamp(p + ivec2(x, y), ivec2(0), ivec2(255, 191));
+				if (bare(texelFetch(TEXTURE, q, 0).rgb, q)) n++;
+			}
 			if (n > 4) solid = 0.0;
 		}
-		vec3 c = texelFetch(TEXTURE, clamp(p, ivec2(0), ivec2(255, 191)), 0).rgb;
 		all += vec4(c * solid, solid) * share.x * share.y;
 	}
 	COLOR = vec4(all.rgb / max(all.a, 0.001) / max(fade, 0.05), all.a * see) * tint;
@@ -72,6 +75,7 @@ const PIPES := 36.0           # the page Select a Game without its head: only th
 const PIPES_END := 4.0        # empty lines below its last pipe
 
 var game: GameSource
+var expansion_titles := preload("res://scripts/ui/play/expansion_titles.gd").new()
 var st := GameState.new()
 var hud := HudView.new()
 var fixed := HudOver.new()         # below the HUD: what the DS keeps at a fixed place of its screen, in the 3D styles
@@ -92,6 +96,7 @@ var pointer_down := false
 var mouse_down := false
 var mouse_at := Vector2(-1, -1)    # on the bottom screen
 var place := {}
+var panels: Array[Rect2] = []  # Both local display rectangles when spanning a physical hinge.
 var pipes := false                 # the lower screen shows Select a Game, see lies_over
 var first_line := 0.0              # of the lower screen that is shown
 var last_line := 192.0             # and the line after the last one
@@ -168,6 +173,8 @@ func _init() -> void:
 	help.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	help.draw.connect(_draw_help)
 	add_child(help)
+	add_child(expansion_titles)
+	expansion_titles.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(over)
 	add_child(many)
 	told.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -203,12 +210,14 @@ func next_peek() -> void:
 ## Style Original Widescreen: the lower screen of the DS lies over the wide picture instead of beside it, wherever the game has a menu
 ## there, and on the map when another world is chosen.
 func lies_over() -> bool:
+	if not panels.is_empty(): return false
 	return (UiStyles.is_wide() or strip()) and (st.sub == "menu" or peek or hud.picking >= 0) and st.sub not in ["touch", "picture"]
 
 
 ## Both screens in widescreen, in a level and on the map: the picture shows more at its sides, and the lower screen of the DS lies below it
 ## as a wide strip on its own wall. Very wide windows have room for both beside each other, and other pages need the whole lower screen.
 func strip() -> bool:
+	if not panels.is_empty(): return false
 	return UiSettings.num("layout") == BOTH_WIDE and game != null and (st.scene in ["level", "map"] and st.sub not in ["touch", "picture"] and game.main_on_top() or card()) \
 		and st.battle.is_empty() and size.x > size.y * 1.3 and size.x < size.y * 2.0
 
@@ -335,6 +344,21 @@ static func plan_strip(view: Vector2, main: Vector2, widest: float, scaling: int
 		"strip": Rect2(Vector2((view.x - low.x) / 2.0, size.y + (rest - low.y) / 2.0).floor(), low), "room": Vector2(widest * k, size.y)}
 
 
+## Keep each complete picture in one panel. Whole pixels apply only when
+## an unscaled picture fits. Fractional downscaling avoids clipping on a fold.
+static func plan_panels(view: Vector2, pair: Array[Rect2], main: Vector2, sub: Vector2, scaling: int) -> Dictionary:
+	var pictures: Array[Rect2] = []
+	for i in 2:
+		var panel := pair[i]
+		var dots := main if i == 0 else sub
+		var zoom := minf(panel.size.x / maxf(1, dots.x), panel.size.y / maxf(1, dots.y))
+		if zoom >= 1 and scaling == 0: zoom = floorf(zoom)
+		var pixels := (dots * zoom).round().min(panel.size)
+		pictures.append(Rect2(panel.position + ((panel.size - pixels) * 0.5).floor(), pixels))
+	return {"main": pictures[0], "sub": pictures[1], "area": pair[0], "gap": 0.0, "hud": "none",
+		"unit": UiScreen.scale_for(view), "room": Vector2.ZERO}
+
+
 static func _fit(view: Vector2, size: Vector2, scaling: int) -> float:
 	var k := minf(view.x / size.x, view.y / size.y)
 	return maxf(1.0, floorf(k)) if scaling == 0 else k
@@ -353,14 +377,18 @@ func arrange() -> void:
 	var sb := b.get_size() if b else Vector2(256, 192)
 	var layout := UiSettings.num("layout")
 	var scaling := UiSettings.num("scale")
-	var over_it := lies_over()
+	var portrait := UiSettings.handheld() and size.y > size.x and layout == 0
+	var over_it := lies_over() and not portrait
 	var both_wide := layout == BOTH_WIDE
-	if strip(): place = plan_strip(size, sa, CoreView.WIDEST if CoreOptions.classic_wide() else CoreView.DS.x, scaling)
+	if panels.size() == 2:
+		var swap := layout in [1, 2] and game != null and not game.main_on_top()
+		place = plan_panels(size, panels, sb if swap else sa, sa if swap else sb, scaling)
+	elif strip(): place = plan_strip(size, sa, CoreView.WIDEST if CoreOptions.classic_wide() else CoreView.DS.x, scaling)
 	else:
 		var above := across() and UiSettings.num("touch") == 0
 		var most := minf(size.x / 256.0, (size.y - 44.0 * UiScreen.scale_for(size)) / 384.0)
 		if above and scaling == 0 and floorf(most) < most * 0.8: scaling = 1      # whole dots, when that does not make it much smaller
-		place = plan(size, sa, sb, 1 if above and layout >= 3 else 3 if both_wide else layout, scaling, touch_now(), wants_sub() and not over_it, sub_first())
+		place = plan(size, sa, sb, 1 if above and layout >= 3 else 3 if both_wide else layout, scaling, 2 if portrait else touch_now(), wants_sub() and not over_it, sub_first())
 	first_line = 0.0
 	last_line = 192.0
 	if over_it:
@@ -368,7 +396,7 @@ func arrange() -> void:
 		place.sub = spot[0]
 		first_line = spot[1]
 		last_line = spot[2]
-	own = game != null and game.draws_itself() and layout == 0 and not wants_sub()
+	own = panels.is_empty() and game != null and game.draws_itself() and layout == 0 and not wants_sub()
 	if game:
 		game.need_pictures(not own)
 		game.whole_dots(UiStyles.is_wide())
@@ -399,6 +427,11 @@ func arrange() -> void:
 	hud.area = place.area
 	hud.gap = place.gap
 	hud.room = HudDs.free_place(size, place.main, place.sub, st.crew.size()) if place.hud == "none" and not own and st.crew.size() > 2 else Rect2()
+	if panels.size() == 2 and hud.room.has_area():
+		# The margin around both pictures can run across the hinge.
+		var a := hud.room.intersection(panels[0])
+		var b_room := hud.room.intersection(panels[1])
+		hud.room = a if a.get_area() > b_room.get_area() else b_room
 	if place.has("strip") and st.crew.size() > 2: hud.room = Rect2(place.main.end.x, 0, size.x - place.main.end.x, place.main.size.y)
 	hud.below = place.sub if over_it and not pipes else Rect2()
 	hud.taken = 18.0 * place.main.size.y / maxf(1.0, sa.y) if st.hud_in_picture and not own else 0.0
@@ -463,6 +496,7 @@ func open(source: GameSource) -> void:
 	game = source
 	st = GameState.new()
 	hud.st = st
+	hud.hammer_reserve = source.hammer_reserve
 	hud.picking = -1
 	peek = false
 	peek_wide = false
@@ -533,7 +567,13 @@ func refresh() -> void:
 	var old := st.reserve
 	st.me = game.first_player()
 	st.here = game.players_here()
-	var ev := st.update(game.state())
+	var current := game.state()
+	var credits_tick := int(current.get("credits_tick", 0))
+	if credits_tick > 0 and game is RunnerSource:
+		expansion_titles.present(game.expansion_roll, credits_tick, (game as RunnerSource).roll_art, int(current.get("roll_coins", current.get("coins", 0))), current.has("roll_coins"))
+	else:
+		expansion_titles.present(game.expansion_roll, credits_tick)
+	var ev := st.update(current)
 	var words: String = hud.friend.get("message", "") if many.visible or not hud.shown() else ""
 	if words != _told:
 		_told = words
@@ -865,7 +905,7 @@ func _draw_told() -> void:
 
 
 func _draw_help() -> void:
-	if wants_sub() and UiSettings.num("layout") == 0 and not lies_over():
+	if panels.is_empty() and wants_sub() and UiSettings.num("layout") == 0 and not lies_over():
 		var d := MenuDraw.on(help, UiScreen.scale_for(size))
 		if st.mic:
 			var words := blow_words()

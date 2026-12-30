@@ -17,6 +17,12 @@ extern "C" unsigned char hw_begin_data_own[], hw_end_data_own[], hw_begin_bss_ow
 extern "C" uint32_t hw_screen3d[192][256];
 extern "C" uint8_t **hw_overlay_initial;
 
+// Diagnostics are observed at arbitrary display intervals. They must not
+// dirty a rollback page or make two identical simulation states compare unequal.
+extern "C" {
+char hw_state_text[4096];
+}
+
 // The drawing parts keep their lists themselves, see gfx3d.h and wide.h. A part without these functions gets empty ones.
 extern "C" {
 void gfx3d_state_save(int slot);

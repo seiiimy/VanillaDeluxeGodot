@@ -1,5 +1,5 @@
 // Interrupts and threads. The SDK's own scheduler and handler table are used as they are; this file replaces the
-// parts that were assembly. A context switch is a switch between Windows fibers.
+// parts that were assembly. A context switch is a switch between host fibers.
 //
 // Time works like this: the game runs until all its threads sleep. The SDK's idle thread then calls OS_Halt, which
 // gives control back to the host (hw_step). The host moves the clock and the screen on, raises interrupts and lets
@@ -21,15 +21,36 @@ static HostFiber *sGameFiber;  // the stack that gave control back to the host
 static HostFiber *sFirstFiber;  // the stack of main()
 uint32_t hw_idle_yields;
 
+enum { MAX_THREADS = 64 };
+#ifdef VD_MOBILE_CORE
+// Native pointers must not overwrite adjacent 32-bit saved registers. The
+// launcher's context is first seen on OS_SaveContext, not ThreadInitContext.
+static struct ThreadSlot {
+    OSThread *thread;
+    HostFiber *fiber;
+    void (*entry)(u32);
+} sThreads[MAX_THREADS + 1];
+
+static ThreadSlot &native_context(OSThread *thread) {
+    for (auto &slot : sThreads)
+        if (slot.thread == thread) return slot;
+    auto &launcher = sThreads[MAX_THREADS];
+    if (launcher.thread || host_fiber_current() != sFirstFiber) __builtin_trap();
+    launcher.thread = thread;
+    return launcher;
+}
+#define THREAD_FIBER(context) native_context((OSThread *) (context)).fiber
+#define THREAD_ENTRY(context) native_context((OSThread *) (context)).entry
+#else
 // The fiber of a thread is kept in the place where its registers were saved.
 #define THREAD_FIBER(context) (*(HostFiber **) &((OSThread *) (context))->mR4)
 #define THREAD_ENTRY(context) (*(void (**)(u32)) &((OSThread *) (context))->mPcPlus4)
 
-enum { MAX_THREADS = 64 };
 static struct {
     OSThread *thread;
     HostFiber *fiber;
 } sThreads[MAX_THREADS];
+#endif
 
 extern "C" {
 
@@ -82,10 +103,15 @@ void ThreadInitContext(OSThread *thread, void (*func)(u32), u8 *stack) {
     if (sThreads[slot].fiber != NULL) host_fiber_delete(sThreads[slot].fiber);  // an ended thread's stack
     thread->mCpsr = 0x1f;
     thread->mSp = stack;
+#ifdef VD_MOBILE_CORE
+    sThreads[slot].thread = thread;
+#endif
     THREAD_ENTRY(thread) = func;
     THREAD_FIBER(thread) = host_fiber_create(thread_main, thread);
+#ifndef VD_MOBILE_CORE
     sThreads[slot].thread = thread;
     sThreads[slot].fiber = THREAD_FIBER(thread);
+#endif
 }
 
 // Remembers the running stack. Always returns 0: OS_LoadContext comes back to its caller instead.
@@ -160,6 +186,9 @@ void irq_poll(void) {
 int game_is_running(void) { return host_fiber_current() != NULL; }
 
 void game_start(void (*entry)(void *)) {
+#ifdef VD_MOBILE_CORE
+    sThreads[MAX_THREADS] = {};
+#endif
     for (s32 i = 0; i < MAX_THREADS; i++) {
         host_fiber_delete(sThreads[i].fiber);
         sThreads[i].fiber = NULL;
@@ -174,6 +203,9 @@ void game_start(void (*entry)(void *)) {
 }
 
 void game_shutdown(void) {
+#ifdef VD_MOBILE_CORE
+    sThreads[MAX_THREADS] = {};
+#endif
     for (s32 i = 0; i < MAX_THREADS; i++) {
         host_fiber_delete(sThreads[i].fiber);
         sThreads[i].fiber = NULL;

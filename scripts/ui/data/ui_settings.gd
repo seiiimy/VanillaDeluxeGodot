@@ -38,7 +38,7 @@ const DEFAULTS := {
 	"nicked": 0,        # it was asked for once
 	"told": "",         # the newest version the player was asked about, see UiApp.ask_update
 	"micgain": 5, "micname": "",       # how loud, and which one: "" is the one Windows uses
-	"mode": "",         # last game played: vanilla or deluxe
+	"mode": "", "newer_file": 0, "newer_who": 0, "newer_crew": 0,
 	"look": -1,         # style of picture and menus, see UiStyles. -1: not asked yet
 	"look_wanted": -1,  # the same, as a launcher wrote it. See UiStyles.follow
 	"kept": {},         # what the player changed in each style
@@ -59,7 +59,7 @@ const DEFAULTS := {
 	"more": 0,          # options: 0 only what most players look for, 1 everything
 }
 const TOP := {"window": 2, "size": 4, "monitor": 15, "smooth": 1, "music": 10, "effects": 10, "mute": 1, "confirm": 2, "pics": 4,
-	"pointer": 10, "wall": 2, "touch": 3, "boot": 1, "file": 2, "who": 9, "crew": 3, "cl_m_cap": 14, "cl_m_shirt": 14, "cl_m_legs": 14, "cl_l_cap": 14, "cl_l_shirt": 14, "cl_l_legs": 14, "mic": 1, "micgain": 10, "hudsize": 2, "hudshow": 2, "split": 1, "look": 5, "look_wanted": 5, "powers": 1, "more": 1, "hinted": 1, "deluxe_told": 1, "wiiu_asked": 99, "menuvol": 10, "newver": 1, "discord": 1, "join": 2, "rivals": 1, "met": 1, "nicked": 1, "nametags": 1, "showfps": 1, "cheat_lives": 1, "cheat_safe": 1, "cheat_time": 1, "cheat_jump": 1, "lang": 3, "styles_of": 9999}
+	"pointer": 10, "wall": 2, "touch": 3, "boot": 1, "file": 2, "who": 9, "crew": 3, "newer_crew": 3, "newer_file": 2, "newer_who": 9, "cl_m_cap": 14, "cl_m_shirt": 14, "cl_m_legs": 14, "cl_l_cap": 14, "cl_l_shirt": 14, "cl_l_legs": 14, "mic": 1, "micgain": 10, "hudsize": 2, "hudshow": 2, "split": 1, "look": 5, "look_wanted": 5, "powers": 1, "more": 1, "hinted": 1, "deluxe_told": 1, "wiiu_asked": 99, "menuvol": 10, "newver": 1, "discord": 1, "join": 2, "rivals": 1, "met": 1, "nicked": 1, "nametags": 1, "showfps": 1, "cheat_lives": 1, "cheat_safe": 1, "cheat_time": 1, "cheat_jump": 1, "lang": 3, "styles_of": 9999}
 
 ## Cheats, in the order of their bits in core/deluxe/deluxe.h.
 const CHEATS := ["cheat_lives", "cheat_safe", "cheat_time", "cheat_jump"]
@@ -78,7 +78,7 @@ static func load_file() -> void:
 				# A damaged or older file must never stop the game from starting.
 				if TOP.has(k) and (v.get(k) is float or v.get(k) is int or v.get(k) is String and v[k].is_valid_int()):
 					values[k] = clampi(int(v[k]), -1 if k in ["look", "look_wanted"] else 0, TOP[k])
-			if v.get("mode") in ["vanilla", "deluxe"]:
+			if v.get("mode") in ["vanilla", "deluxe"] or (v.get("mode") == NativeCampaign.MODE and CampaignPack.staged()):
 				values.mode = v.mode
 			if v.get("kept") is Dictionary:
 				for id: String in UiStyles.IDS:
@@ -254,7 +254,12 @@ static func apply(key := "") -> void:
 		CoreOptions.apply_frame_options()     # in the menus no runner does it
 
 
+static func handheld() -> bool:
+	return OS.has_feature("ios") or OS.has_feature("android")
+
+
 static func _apply_window() -> void:
+	if handheld(): return
 	var screen := mini(num("monitor"), DisplayServer.get_screen_count() - 1)
 	var kind := num("window")
 	DisplayServer.window_set_min_size(Vector2i(852, 480))

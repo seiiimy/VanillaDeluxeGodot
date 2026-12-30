@@ -90,8 +90,13 @@ var _no_input := false
 var _rom := PackedByteArray()
 var _slowest := 0.0               # recent time needed for the steps of one frame, in microseconds
 var _saved_hash := 0
+var story_resume_path := ""  # Pinned to one adventure for this runner.
+var _story_write_failed := false
+var _story_origin := PackedByteArray()
 var before_run := Callable()      # (core): the game is loaded and has not made its first step yet. For achievements
-var online_save := Callable()     # co-op online as the host: gets the 8 KB of the common game when it has saved
+var visit_save := Callable()
+var _last_visit := PackedByteArray()
+var online_save := Callable()     # Receives finalized co-op snapshots, never a personal save.
 var _followed := -1.0             # monitor rate last given to the clock
 
 
@@ -128,11 +133,8 @@ func start(rom: PackedByteArray) -> bool:
 		return _fail(CoreNative.why())
 	if rom.is_empty():
 		return _fail(tr("Choose your New Super Mario Bros. (USA) ROM first."))
-	_saved_hash = 0
-	if FileAccess.file_exists(save_file):
-		var data := FileAccess.get_file_as_bytes(save_file)
-		core.set_save(data)
-		_saved_hash = hash(data)
+	if not _load_save():
+		return _fail(tr("Could not safely read or back up the save. Check the file and free space."))
 	if not core.load_rom(rom):
 		var why: String = core.get_info().error
 		return _fail(why if why != "" else tr("This file is not New Super Mario Bros. (USA)."))
@@ -145,8 +147,6 @@ func start(rom: PackedByteArray) -> bool:
 	clock.reset()
 	steps_done = 0
 	_left = false
-	if FileAccess.file_exists(save_file):
-		DirAccess.copy_absolute(save_file, save_file + ".bak")   # the save as it was before this session
 	_running = true
 	controls.begin(core)
 	ahead.begin(core, CoreOptions.run_ahead())
@@ -162,7 +162,11 @@ const TOADS := 8                 # alone as Yellow Toad, one more: as Blue Toad
 var deluxe_mode := false          # the game mode with more power-ups, see core/deluxe
 var opening := false              # an empty file begins with the scene at Peach's castle, as in the file menu of the original
 func start_file(file: int, character := 0, new_game := false) -> bool:
-	if core == null or not core.start_file(file, character + (16 if deluxe_mode else 0) + (32 if opening else 0), new_game):
+	var start_flags := (16 if deluxe_mode else 0) + (32 if opening else 0)
+	if not story_resume_path.is_empty():
+		if file != 0 or new_game or character >= 2: return false
+		start_flags |= 64
+	if core == null or not core.start_file(file, character + start_flags, new_game):
 		return false
 	var many := 2 if character == OWN_CAMERAS else 1 if character >= TOADS else maxi(character, 1)
 	consoles = 2 if character == OWN_CAMERAS else 1
@@ -621,6 +625,16 @@ func _show_deluxe() -> void:
 		if rays: rays.show_moment(ahead.share if ahead.active else clock.alpha)
 
 
+## The native guest has already selected its image. Rebind only the
+## presentation, keeping the live session, clock and controllers intact.
+func online_picture_source(rom: PackedByteArray) -> void:
+	if not online or not core or rom.is_empty(): return
+	_close_deluxe()
+	view.forget_hybrid_rom()
+	_rom = rom
+	_choose_picture()
+
+
 func _close_deluxe() -> void:
 	# The window's picture settings go back to what they were, for the menu and for the next game.
 	_fed = 0
@@ -703,23 +717,57 @@ func _on_devices() -> void:
 	view.release_touch()
 
 
+func _load_save() -> bool:
+	_saved_hash = 0
+	var shared := save_file.get_base_dir().get_file() == "stories"
+	if not story_resume_path.is_empty() and (not shared or story_resume_path != save_file): return false
+	if not SaveVault.exists(save_file): return story_resume_path.is_empty()
+	var data := SaveVault.read_chip(save_file, shared)
+	if data.is_empty(): return false
+	# A shared adventure already keeps the previous distinct checkpoint.
+	# Opening it again must not replace that backup with a copy of the primary.
+	if not shared or not SaveVault.valid_chip(SaveVault._chip_bytes(save_file + ".bak"), true):
+		if not SaveVault._write(save_file + ".bak", data): return false
+	core.set_save(data)
+	if shared: _story_origin = data
+	_saved_hash = hash(data)
+	return true
+
+
 func _write_save() -> void:
-	if online and not online_save.is_valid():
+	if core and visit_save.is_valid() and core.has_method("get_adventure"):
+		var confirmed: PackedByteArray = core.get_adventure()
+		if not confirmed.is_empty() and confirmed != _last_visit and visit_save.call(confirmed) != false:
+			_last_visit = confirmed
+	if core == null or (online and not online_save.is_valid()):
 		return
 	var data: PackedByteArray = core.get_save()
 	if data.is_empty() or hash(data) == _saved_hash:
 		return
 	if online:
-		_saved_hash = hash(data)
-		online_save.call(data)
+		if online_save.call(data) != false:
+			_saved_hash = hash(data)
 		return
-	DirAccess.make_dir_recursive_absolute(save_file.get_base_dir())
-	var f := FileAccess.open(save_file + ".tmp", FileAccess.WRITE)
-	if f == null:
+	if not story_resume_path.is_empty():
+		# A replaced game redirects save_file during teardown. Do not write
+		# a story to the replacement or promote a blank temporary chip.
+		if save_file != story_resume_path: return
+		var current := SaveVault.read_chip(save_file, true)
+		var forked := current != _story_origin and current != data
+		var destination := StoryProgress.unused_story(save_file) if forked else save_file
+		if SaveVault.store_chip(destination, data, true):
+			if forked:
+				story_resume_path = destination
+				save_file = destination
+				eased.emit(tr("Another copy changed. Your adventure is saved separately in Co-op stories."))
+			_story_origin = data
+			_saved_hash = hash(data)
+			_story_write_failed = false
+		elif not _story_write_failed:
+			_story_write_failed = true
+			eased.emit(tr("Could not save the shared adventure. Check free space."))
 		return
-	f.store_buffer(data)
-	f.close()
-	if DirAccess.rename_absolute(save_file + ".tmp", save_file) == OK:
+	if SaveVault.valid_chip(data) and SaveVault._write(save_file, data, ".tmp"):
 		_saved_hash = hash(data)
 
 

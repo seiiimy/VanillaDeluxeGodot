@@ -29,6 +29,7 @@ func show_names(names: Array) -> void:
 		for p: Dictionary in view.st.keys.get("players", []):
 			var i := int(p.get("slot", 0))
 			if i < 0 or i > 3 or i >= names.size() or names[i] == "" or p.get("away", false) or p.has("plays") and not p.plays and not p.get("returns", false): continue
+			if not p.has("x") or not p.has("y"): continue
 			var at := _spot(p)
 			if at == Vector2.INF: continue
 			there[i] = true

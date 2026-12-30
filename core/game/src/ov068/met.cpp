@@ -37,6 +37,37 @@
 #include "angle.h"
 #include "main/sound_ids.h"
 #include "func_step.h"
+#include "main/frame_counter.h"
+#include "ov000/tile_map_view_ov000.h"
+#include "newer.h"
+#include "coop.h"
+
+// Newer 1.19 BuzzyBeetle.s encodes shell size in bits 4..7.
+static int BeetleSize(u32 param) {
+    int size = (param >> 4) & 15;
+    return size > 1 && newer::enabled() ? size : 1;
+}
+
+static bool UsesKoopaModel(u32 param) {
+    return (param & 0xf00) && newer::enabled();
+}
+
+static int BeetleWalkRate(u32 param) {
+    const int size = BeetleSize(param);
+    return size == 1 ? 0x1c00 : (UsesKoopaModel(param) ? 0x950 : 0x1c00) - size * 0x90;
+}
+
+static void ResizeBeetle(Met &actor, bool shell) {
+    const int size = BeetleSize(actor.mCreationParam);
+    if (size == 1) return;
+    const bool koopa = UsesKoopaModel(actor.mCreationParam);
+    const int scale = size * ((koopa && shell) ? 0x1800 : 0x1000);
+    actor.mScale.x = actor.mScale.y = actor.mScale.z = scale;
+    ColliderParams &box = actor.mCollider.mParams;
+    box.mOffsetY = size * (shell ? 0x6800 : koopa ? 0xa000 : 0x7800);
+    box.mHalfWidth = size * (shell ? 0x7000 : koopa ? 0x6000 : 0x8000);
+    box.mHalfHeight = size * (shell ? 0x6800 : koopa ? 0x9800 : 0x7800);
+}
 
 // mModelKind: which model is drawn; the creation parameter sets the ceiling bit (1) and the shell bit (2).
 #define MET_MODEL_KIND_BODY 0
@@ -91,14 +122,22 @@ BOOL Met::AdvanceMoveOnGround(s32 funcArgument) {
     s8 step = mCurrentFuncStep;
     if (step == FUNC_STEP_ENTER) {
         mModelKind = MET_MODEL_KIND_BODY;
-        mMetBodyNsbmdAndMetNsbca.StartAnimation(0, 0, 0x1c00, 0);
+        ResizeBeetle(*this, false);
+        mMetBodyNsbmdAndMetNsbca.StartAnimation(0, 0, BeetleWalkRate(mCreationParam), 0);
         mVelocity.x = gMetMoveVelocityXByFacing[mFacing];
+        if (mPipeLandingTicks) mVelocity.x = 0;
         mRotation.mAngleY = gFacingAngleY[mFacing];
         mVerticalAcceleration = -0x300;
         mTargetVelocity.y = -0x4000;
         mUnk_57e = 0;
         mCurrentFuncStep = mCurrentFuncStep + 1;
     } else if (step != FUNC_STEP_EXIT) {
+        // Pipe-generated beetles fall vertically onto the moving lift
+        // before walking. Newer's release speed is 0x900 per tick.
+        if (mPipeLandingTicks && (mMainTileContact.mContactFlags & TILE_CONTACT_TOP_MASK)) {
+            --mPipeLandingTicks;
+            mVelocity.x = mFacing ? -0x901 : 0x900;
+        }
         AdvanceVelocityY();
         AdvancePositionByAngle();
         RefreshSurfaceVelocity();
@@ -141,6 +180,27 @@ void Met::StartSlideFromStriker(SlotPlayer *striker) {
 }
 
 BOOL Met::AdvanceSlideState() {
+    // Clear the leading edge before the stock side probe reverses the
+    // shell. The two-high brick tunnels in G05_3 need both rows cleared.
+    const int size = BeetleSize(mCreationParam);
+    if (size > 1 && gTileMapView) {
+        const int x = ((mPos.x >> 12) + (mFacing ? -18 : 18) * (size - 1)) & ~15;
+        for (int row = 0; row < size; ++row) {
+            const int y = ((~mPos.y >> 12) - 15 - 16 * row) & ~15;
+            if (x < 0 || x > 65535 || y < 0 || y > 65535) continue;
+            const u32 tile = GetTileValueAt(x, y);
+            const bool brick = ((tile >> 20) & 15) == 1;
+            const unsigned type = (tile >> 16) & 15;
+            if (brick || (type == 8 && !(tile & 15))) {
+                gTileMapView->WriteTileValueFromTable(x, y, 0, 0);
+                AddBreakTransientAndScore(x * 4096, -y * 4096, 0, 0, 0, -1, brick ? 0 : 3);
+            } else if (type == 2) {
+                gTileMapView->WriteTileValueFromTable(x, y, 0, 0);
+                TryAddCoin(mOwnerSlot);
+                StartSoundId(SE_OBJ_GET_COIN, &mPos);
+            }
+        }
+    }
     ReactiveObject::AdvanceSlideState();
     if (mTargetVelocity.x == 0 && (mMainTileContact.mContactFlags & TILE_CONTACT_TOP_MASK) != 0) {
         mVelocity.x = gMetSlideVelocityXByFacing[mFacing];
@@ -153,7 +213,7 @@ BOOL Met::AdvanceMoveAlongCeiling(s32 funcArgument) {
     s8 step = mCurrentFuncStep;
     if (step == FUNC_STEP_ENTER) {
         mModelKind = MET_MODEL_KIND_CEILING_BODY;
-        mMetBodyNsbmdAndMetNsbca.StartAnimation(0, 0, 0x1c00, 0);
+        mMetBodyNsbmdAndMetNsbca.StartAnimation(0, 0, BeetleWalkRate(mCreationParam), 0);
         mVelocity.x = gMetMoveVelocityXByFacing[mFacing];
         mRotation.mAngleY = gMetCeilingYawByFacing[mFacing];
         mVerticalTarget = 0x4000;
@@ -204,6 +264,24 @@ const TileBoundsRecord gMetCeilingSlideTopBounds = {0x1, -0x3000, 0x2000, {0x0}}
 
 void Met::StartSlide() {
     ReactiveObject::StartSlide();
+    ResizeBeetle(*this, true);
+    // A group exiting a pipe together can overlap the same oversized
+    // shell on the kick frame. Protect those contacts for the same brief
+    // interval as the kicker, so one kick starts one slide.
+    const int size = BeetleSize(mCreationParam);
+    if (size > 1) {
+        for (int slot = 0; slot < coop_players; ++slot) {
+            SlotPlayer *p = GetObjectBySlot(slot);
+            if (!p || slot == mOwnerSlot) continue;
+            const int dx = (p->mPos.x - mPos.x) >> 12;
+            const int dy = (p->mPos.y - mPos.y) >> 12;
+            const int reach = size * 8 + 8;
+            if (dx >= -reach && dx <= reach && dy >= -32 && dy <= size * 16 &&
+                mSlotContactBlockRemaining[slot] < mSlotContactBlockRemaining[mOwnerSlot]) {
+                mSlotContactBlockRemaining[slot] = mSlotContactBlockRemaining[mOwnerSlot];
+            }
+        }
+    }
     MetFn ceilingFunc = &Met::AdvanceMoveAlongCeiling;
     BOOL isCeilingFunc = mCurrentFunc == ceilingFunc;
     if (isCeilingFunc != 0) {
@@ -319,6 +397,7 @@ BOOL Met::AdvanceUpsideDownUntilRecovered(s32 funcArgument) {
     s8 step = mCurrentFuncStep;
     if (step == FUNC_STEP_ENTER) {
         mModelKind = MET_MODEL_KIND_SHELL;
+        ResizeBeetle(*this, true);
         mFlags = mFlags & 0xfffe;
         mUnk_57e = 0x1ff;
         mVerticalAcceleration = -0x300;
@@ -358,7 +437,7 @@ BOOL Met::AdvanceUpsideDownUntilRecovered(s32 funcArgument) {
 BOOL Met::AdvanceFlipFacingAndRotateYaw(s32 funcArgument) {
     s8 step = mCurrentFuncStep;
     if (step == FUNC_STEP_ENTER) {
-        mMetBodyNsbmdAndMetNsbca.StartAnimation(0, 0, 0x1c00, 0);
+        mMetBodyNsbmdAndMetNsbca.StartAnimation(0, 0, BeetleWalkRate(mCreationParam), 0);
         mFacing = mFacing ^ 1;
         mVelocity.x = 0;
         mCurrentFuncStep = mCurrentFuncStep + 1;
@@ -391,6 +470,11 @@ BOOL Met::AdvanceFlipFacingAndRotateYaw(s32 funcArgument) {
 }
 
 BOOL LoadMetBodyMetShellNsbmdAndMetNsbca(void) {
+    if (newer::enabled()) {
+        AcquireHeapFileInActiveSlots(0x59a, 0); // noko_shell_red.nsbmd
+        AcquireHeapFileInActiveSlots(0x59b, 0); // nokonoko.nsbca
+        AcquireHeapFileInActiveSlots(0x59c, 0); // nokonoko.nsbmd
+    }
     AcquireHeapFileInActiveSlots(FILE_ENEMY_MET_BODY_NSBMD, 0);
     AcquireHeapFileInActiveSlots(FILE_ENEMY_MET_SHELL_NSBMD, 0);
     AcquireHeapFileInActiveSlots(FILE_ENEMY_MET_NSBCA, 0);
@@ -398,6 +482,11 @@ BOOL LoadMetBodyMetShellNsbmdAndMetNsbca(void) {
 }
 
 BOOL Met::TryCreateModelsOrLocateTexture() {
+    if (UsesKoopaModel(mCreationParam)) {
+        return mMetBodyNsbmdAndMetNsbca.TryInitModelAndAnm(FindSlotFileData(0x59c),
+            FindSlotFileData(0x59b), 0, 0, 0) &&
+            mMetShellNsbmd.InitModelRenderObject(FindSlotFileData(0x59a), 0, 0);
+    }
     if (mMetBodyNsbmdAndMetNsbca.TryInitModelAndAnm(FindSlotFileData(FILE_ENEMY_MET_BODY_NSBMD),
                                                     FindSlotFileData(FILE_ENEMY_MET_NSBCA), 0, 0, 0) == 0) {
         return FALSE;
@@ -411,15 +500,19 @@ s32 Met::TryInitOnCreate() {
     }
     mCarryKind = 1;
     mThrowKind = 1;
-    mScale.x = 0x1000;
-    mScale.y = 0x1000;
-    mScale.z = 0x1000;
+    const int size = BeetleSize(mCreationParam);
+    mScale.x = mScale.y = mScale.z = 0x1000 * size;
+    if (size > 1) {
+        mEndBoundsSize.mX = mEndBoundsSize.mY = 53 * size;
+        mViewBoundsSize.mX = mViewBoundsSize.mY = 53 * size;
+    }
     mFacing = GetNearestHorizontalSignBit(this, &mPos);
     mCenterOffset.x = 0;
     mCenterOffset.y = 0x8000;
     mCenterOffset.z = 0;
     mStompSoundId = 0x6f;
     mModelKind = mCreationParam & 3;
+    mPipeLandingTicks = newer::layout119() && (mCreationParam & 0xf000) ? 2 : 0;
     if ((mModelKind & MET_MODEL_KIND_CEILING_BODY) != 0) {
         mIsUpsideDown = 1;
         mRotation.mAngleX = -ANGLE_HALF_TURN;
@@ -430,9 +523,15 @@ s32 Met::TryInitOnCreate() {
     mUndersideBounds = gMetUndersideBounds;
     mTopBounds = gMetTopBounds;
     mSideBounds = gMetSideBounds;
+    mSideBounds.mFirst *= size;
+    mSideBounds.mSecond = size * (UsesKoopaModel(mCreationParam) ? 0x5000 : 0x6000);
     mMainTileContact.SetBoundsFromObject(this, &mTopBounds, &mUndersideBounds, &mSideBounds, NULL);
     mMainTileContact.mPrevPos.mX = mPos.x;
     mColliderParams = gMetColliderParams;
+    if (size > 1) {
+        mColliderParams.mCategoryMask = 0xf3;
+        if (UsesKoopaModel(mCreationParam)) mColliderParams.mSecondCategoryMask = 0xfffe;
+    }
     mCollider.SetupCollider(this, &mColliderParams, 0);
     mCollider.AddToColliderList();
     if ((mModelKind & MET_MODEL_KIND_SHELL) != 0) {
@@ -515,7 +614,7 @@ miss: {
     if (isShellFunc == 0) {
         return;
     }
-    if (TryStartBeingCarriedBy(otherObject) != 0) {
+    if (BeetleSize(mCreationParam) == 1 && TryStartBeingCarriedBy(otherObject) != 0) {
         return;
     }
     ReactiveObject::StartSlideFromStriker(otherObject);

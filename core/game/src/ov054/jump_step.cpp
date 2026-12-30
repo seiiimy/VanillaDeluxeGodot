@@ -1,4 +1,5 @@
 #include "ov054/jump_step.h"
+#include "newer.h"
 #include "fixed12.h"
 #include "main/sound_requests.h"
 #include "ov054/star_coin.h"
@@ -53,6 +54,12 @@ const TileBoundsRecord gJumpStepLargeTopBounds = {1, -49152, 0xc000, {0}};
 const TileBoundsRecord gJumpStepUndersideBounds = {0, 0, 0xf000};
 const u8 gJumpStepCompressFrameCounts[4] = {0x11, 0x21, 0, 0};
 const TileBoundsRecord gJumpStepTopBounds = {0, 0, 0};
+// Newer uses centred vertical probes and a one-pixel inset on each side.
+// Keep these records separate from the original campaign's shared tables.
+static const TileBoundsRecord kNewerLargeTop = {1, 0, 0, {0}};
+static const TileBoundsRecord kNewerLargeUnderside = {1, 0, 0, {0xf000}};
+static const TileBoundsRecord kNewerLargeSide = {1, 0x1000, 0x1f000, {0x10000}};
+static const TileBoundsRecord kNewerSmallSide = {1, 0x1000, 0xf000, {0x8000}};
 
 ProcessKindRecord gJumpStepRecord = {{CreateJumpStep, 0xed, 0x32}, JumpStep::LoadJumpStepNsbmd};
 
@@ -423,27 +430,29 @@ s32 JumpStep::TryInitOnCreate() {
     }
     mSquashScale = 0x1000;
     mInverseSquashScale = mSquashScale;
+    const bool expansion = newer::layout119();
     if (mSizeIndex == 0) {
-        mMainTileContact.SetBoundsFromObject(this, &gJumpStepTopBounds, &gJumpStepUndersideBounds, &gJumpStepSideBounds,
-                                             NULL);
+        mMainTileContact.SetBoundsFromObject(this, &gJumpStepTopBounds, &gJumpStepUndersideBounds,
+                                             expansion ? &kNewerSmallSide : &gJumpStepSideBounds, NULL);
         mScale.x = 0x1000;
         mScale.y = 0x1000;
         mScale.z = 0x1000;
         mCarryKind = 1;
         mThrowKind = 1;
     } else {
-        mMainTileContact.SetBoundsFromObject(this, &gJumpStepLargeTopBounds, &gJumpStepLargeUndersideBounds,
-                                             &gJumpStepLargeSideBounds, NULL);
+        mMainTileContact.SetBoundsFromObject(this, expansion ? &kNewerLargeTop : &gJumpStepLargeTopBounds,
+                                             expansion ? &kNewerLargeUnderside : &gJumpStepLargeUndersideBounds,
+                                             expansion ? &kNewerLargeSide : &gJumpStepLargeSideBounds, NULL);
         mScale.x = 0x2000;
         mScale.y = 0x2000;
         mScale.z = 0x2000;
-        mCarryKind = 2;
-        mThrowKind = 2;
+        mCarryKind = expansion ? 1 : 2;
+        mThrowKind = expansion ? 1 : 2;
     }
     mMainTileContact.mPrevPos.mX = mPos.x;
     mCollider.SetupCollider(this, &gJumpStepColliderParams, 0);
-    mUnsquashedColliderOffsetY = MUL_FIXED12_ROUNDED(mScale.y, 0xc000);
-    mUnsquashedColliderHalfHeight = MUL_FIXED12_ROUNDED(mScale.y, 0xc000);
+    mUnsquashedColliderOffsetY = MUL_FIXED12_ROUNDED(mScale.y, expansion ? 0x8000 : 0xc000);
+    mUnsquashedColliderHalfHeight = mUnsquashedColliderOffsetY;
     mColliderOffsetX = 0;
     mColliderOffsetY = mUnsquashedColliderOffsetY;
     mColliderHalfWidth = MUL_FIXED12_ROUNDED(mScale.x, 0x8000);

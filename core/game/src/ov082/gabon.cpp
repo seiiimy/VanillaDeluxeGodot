@@ -1,4 +1,7 @@
 #include "ov082/gabon.h"
+#include "newer.h"
+#include "ov042/bombhei.h"
+#include "ov121/iron_ball.h"
 #include "autoload_2/process_kinds.h"
 #include "main/sound_requests.h"
 #include "ov000/reactive_object.h"
@@ -57,13 +60,20 @@ const TileBoundsRecord gGabonTopBounds = {0, 0, 0};
 const s32 gGabonCarriedNodeByFacing[2] = {2, 1};
 const s32 gGabonFlightVelocityXByFacing[2] = {-0x480, 0x480};
 
+// The low nibble selects both the thrower model and its ammunition.
+// Existing courses use the original model regardless of their parameter bits.
+static unsigned gabonVariant(u32 param) {
+    unsigned kind = param & 15;
+    return kind <= 2 && newer::layout119() ? kind : 0;
+}
+
 BOOL Gabon::AdvanceHoldThenProjectileFlight() {
     s8 step = mCurrentFuncStep;
     if (step == FUNC_STEP_ENTER) {
         mModel.StartAnimation(0, 0, 0x800, 0);
-        mProjectileScale.x = 0x400;
-        mProjectileScale.y = 0x400;
-        mProjectileScale.z = 0x400;
+        const unsigned variant = gabonVariant(mCreationParam);
+        mProjectileScale.x = mProjectileScale.y = mProjectileScale.z =
+            variant == 1 ? 0xf00 : variant == 2 ? 0xe20 : 0x400;
         mCurrentFuncStep = mCurrentFuncStep + 1;
     } else if (step != FUNC_STEP_EXIT) {
         AdvanceVelocityY();
@@ -205,9 +215,19 @@ BOOL Gabon::AdvanceThrowProjectileState() {
             mIsProjectileShown = 0;
             Vector startPos = mProjectilePos;
             startPos.y = startPos.y - 0x8000;
+            const unsigned variant = gabonVariant(mCreationParam);
+            const int kind = variant == 1 ? PROCESS_KIND_BOMBHEI :
+                             variant == 2 ? PROCESS_KIND_IRON_BALL : PROCESS_KIND_I_YUKIDAMA;
+            const u32 settings = variant == 1 ? 0x30000100u + (((mCreationParam >> 4) & 15) << 8) :
+                                 variant == 2 ? 0x00100001u :
+                                 newer::layout119() ? ((mCreationParam >> 4) & 1) : 0;
             ReactiveObject *createdObject =
-                CreateWithStartValuesAs<ReactiveObject>(PROCESS_KIND_I_YUKIDAMA, 0, &startPos, NULL, NULL, NULL);
+                CreateWithStartValuesAs<ReactiveObject>(kind, settings, &startPos, NULL, NULL, NULL);
             if (createdObject != NULL) {
+                if (variant == 1) {
+                    createdObject->mFacing = mFacing;
+                    createdObject->mRotation.mAngleY = mFacing ? -0x2000 : 0x2000;
+                }
                 createdObject->mVelocity.x = gGabonThrowVelocityXByFacing[mFacing];
                 createdObject->mVelocity.y = 0;
                 createdObject->mVelocity.z = 0;
@@ -219,6 +239,12 @@ BOOL Gabon::AdvanceThrowProjectileState() {
 }
 
 BOOL LoadGabonFilesAndIYukidamaNsbmd(void) {
+    if (newer::layout119()) {
+        AcquireHeapFileInActiveSlots(2604 - 131, 0);
+        AcquireHeapFileInActiveSlots(2605 - 131, 0);
+        LoadBombheiFiles();
+        LoadIronBallNsbmd();
+    }
     AcquireHeapFileInActiveSlots(FILE_ENEMY_GABON_NSBMD, 0);
     AcquireHeapFileInActiveSlots(FILE_ENEMY_GABON_NSBCA, 0);
     AcquireHeapFileInActiveSlots(FILE_ENEMY_I_YUKIDAMA_NSBMD, 0);
@@ -226,12 +252,18 @@ BOOL LoadGabonFilesAndIYukidamaNsbmd(void) {
 }
 
 BOOL Gabon::TryCreateModelsOrLocateTexture() {
-    NNSG3dResFileHeader *modelFile = FindSlotFileData(FILE_ENEMY_GABON_NSBMD);
+    const unsigned variant = gabonVariant(mCreationParam);
+    NNSG3dResFileHeader *modelFile = FindSlotFileData(variant == 1 ? 2604 - 131 :
+                                                     variant == 2 ? 2605 - 131 : FILE_ENEMY_GABON_NSBMD);
     NNSG3dResFileHeader *animationFile = FindSlotFileData(FILE_ENEMY_GABON_NSBCA);
+    const u32 projectileId = variant == 1 ? 0xc70904d1u :
+                            variant == 2 ? FILE_ENEMY_IRON_BALL_NSBMD : FILE_ENEMY_I_YUKIDAMA_NSBMD;
+    NNSG3dResFileHeader *projectile = FindSlotFileData(projectileId);
+    if (!modelFile || !animationFile || !projectile) return FALSE;
     if (mModel.TryInitModelAndAnm(modelFile, animationFile, 0, 0, 0) == 0) {
         return FALSE;
     }
-    return mProjectileModel.InitModelRenderObject(FindSlotFileData(FILE_ENEMY_I_YUKIDAMA_NSBMD), 0, 0) != 0;
+    return mProjectileModel.InitModelRenderObject(projectile, 0, 0) != 0;
 }
 
 s32 Gabon::TryInitOnCreate() {
@@ -331,6 +363,15 @@ s32 Gabon::DrawObject() {
     Vec3 carriedNodeOffset = gGabonCarriedNodeOffset;
     mModel.TryGetNodeMatrix(gGabonCarriedNodeByFacing[mFacing], &nodeMatrix);
     MTX_MultVec43(&carriedNodeOffset, &nodeMatrix, &mCarriedNodePos);
+    const unsigned variant = gabonVariant(mCreationParam);
+    if (variant == 1) {
+        mCarriedNodePos.y -= 0x8000;
+        mCarriedNodePos.z -= 0x12000;
+        mThrowNodePos.y -= 0x9000;
+    } else if (variant == 2) {
+        mThrowNodePos.y -= 0x2000;
+        mThrowNodePos.z -= 0x9000;
+    }
     if (mIsProjectileShown != 0 && mIsOutsideView == 0) {
         drawPos.x = mProjectilePos.x;
         drawPos.y = mProjectilePos.y;

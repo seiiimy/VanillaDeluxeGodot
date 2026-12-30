@@ -11,6 +11,9 @@
 #include "main/sound_ids.h"
 #include "ov010/slot_player.h"
 #include "func_step.h"
+#include "newer.h"
+
+namespace newer { void thunder_impact(int x, int y, int slot); }
 
 #define THUNDER_LIGHTNING_ACTIVE_FRAMES 16
 #define THUNDER_LIGHTNING_END_FRAMES 11
@@ -41,12 +44,13 @@ void ThunderJugemLightning::AdvanceCurrentFunc(s32 funcArgument) {
 }
 
 BOOL ThunderJugemLightning::AdvanceStrike(s32 funcArgument) {
+    const bool cloud = (mCreationParam & 15) == 1 && newer::layout119();
     if (mCurrentFuncStep == FUNC_STEP_ENTER) {
         mAlwaysInView = 1;
         mCollider.SetupCollider(this, &gThunderJugemLightningColliderParams, 0);
         mColliderOffsetX = 0;
         mColliderOffsetY = -0x8000;
-        mColliderHalfWidth = 0x4000;
+        mColliderHalfWidth = cloud ? 0x6000 : 0x4000;
         mColliderHalfHeight = 0x8000;
         mBarHalfHeight = 0x8000;
         mBarOffsetBelow = 0x8000;
@@ -68,11 +72,11 @@ BOOL ThunderJugemLightning::AdvanceStrike(s32 funcArgument) {
     } else {
         u8 previousStrikeTimeout = mStrikeTimeout;
         mStrikeTimeout = 0;
-        mPos.x = mOwner->mPos.x;
+        if (!cloud) mPos.x = mOwner->mPos.x;
         if (mEnding == 0) {
             mActiveTimer--;
             if (mActiveTimer == 0) {
-                mOwner->mLightningContact = 0;
+                if (!cloud) mOwner->mLightningContact = 0;
                 TryStopEmitInSecondManager(mFirstLightningEmitterEntry);
                 TryStopEmitInSecondManager(mSecondLightningEmitterEntry);
                 TryStopEmitInSecondManager(mThirdLightningEmitterEntry);
@@ -103,8 +107,8 @@ BOOL ThunderJugemLightning::AdvanceStrike(s32 funcArgument) {
         if (mImpactEmitterTimer == 0 && mEnding == 0) {
             s32 emitterWord;
             Vector impactPosition(mPos);
-            emitterWord = -0xe0000;
-            impactPosition.y = -0xe0000;
+            emitterWord = cloud ? mPos.y - 128*0x1000 : -0xe0000;
+            impactPosition.y = emitterWord;
             mFirstImpactEmitterEntry = KeepOrCreateSecondEmitterEntry(mFirstImpactEmitterEntry, 0x14, impactPosition,
                                                                       NULL, &emitterWord, NULL, NULL);
             mSecondImpactEmitterEntry = KeepOrCreateSecondEmitterEntry(mSecondImpactEmitterEntry, 0x15, impactPosition,
@@ -119,6 +123,7 @@ BOOL ThunderJugemLightning::AdvanceStrike(s32 funcArgument) {
         mThirdLightningEmitterEntry =
             KeepOrCreateSecondEmitterEntry(mThirdLightningEmitterEntry, 0x13, mPos, NULL, NULL, NULL, NULL);
         if (previousStrikeTimeout != mStrikeTimeout && mStrikeTimeout != 0) {
+            if (cloud) newer::thunder_impact(mPos.x,mPos.y,mOwnerSlot);
             StartShakeOnMatchingSlots(6, mContainingRectId);
         }
         if (mGrowTimer != 0) {
@@ -224,7 +229,8 @@ void ThunderJugemLightning::RecordContactByIndex(Collider *ownCollider, Collider
     lightning->mContactPositions[ownerSlot].x = playerPosition->x;
     lightning->mContactPositions[ownerSlot].y = playerPosition->y;
     lightning->mContactPositions[ownerSlot].z = 0x200000;
-    lightning->mOwner->mLightningContact = 1;
+    if ((lightning->mCreationParam & 15) != 1 || !newer::layout119())
+        lightning->mOwner->mLightningContact = 1;
     StartSoundId(gLightningContactSoundIdBySlot[ownerSlot], &lightning->mContactPositions[ownerSlot]);
 }
 

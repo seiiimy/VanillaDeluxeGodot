@@ -1,5 +1,6 @@
 #include "coop.h"  // PORT: coop
 #include "ov048/surface_rebounder.h"
+#include "newer.h"
 #include "ov048/common.h"
 #include "types.h"
 #include "main/sound_requests.h"
@@ -277,7 +278,10 @@ s32 SurfaceRebounder::DrawObject() {
         AddMainOamEntriesScrolled(gFileTableSlot21Tables0[mImageIndex], drawPos.x, drawPos.y, oamFlags & 0xff, 0, 3,
                                   &scale, mRotation.mAngleX, &rotationCenter, 0);
     }
-    for (u8 i = 0; i < 8; i++) {
+    // The fourth-lowest nibble shortens the visible trail. Zero keeps
+    // all eight sections. Leave the simulation's fixed history intact.
+    const unsigned limit = newer::layout119() ? (mCreationParam >> 12) & 15 : 0;
+    for (u8 i = 0; i < 8 && (!limit || i < limit); i++) {
         if (mTrailIsActive[i] != 0) {
             AddMainOamEntriesScrolled(gFileTableSlot21Tables0[mTrailImageIndices[i] + 7], mTrailPositions[i].x,
                                       mTrailPositions[i].y, oamFlags, 0, 3, &scale, mRotation.mAngleX, &rotationCenter,

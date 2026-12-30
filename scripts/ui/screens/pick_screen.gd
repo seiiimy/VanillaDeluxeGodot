@@ -6,7 +6,7 @@ extends UiScreen
 const ROWS := 8
 const LONGEST := 46                 # letters of a name on a row
 const SAVE_NAME := "New Super Mario Bros"
-const ENDS := {"rom": ["nds", "zip"], "zip": ["zip"], "save_in": SaveVault.ENDS}      # other kinds choose a folder
+const ENDS := {"rom": ["nds", "zip"], "campaign": CampaignPack.INPUTS, "zip": ["zip"], "save_in": SaveVault.ENDS}
 
 static var last := {}               # kind -> folder where the last choice was made
 static var start_places: Array = [] # tests: [[name, path], ...] in place of the player's folders and drives

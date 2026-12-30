@@ -6,6 +6,7 @@
 #include "main/file_slot_loading.h"
 #include "main/sub_oam_entries.h"
 #include "main/main_oam_entries.h"
+#include "newer.h"  // PORT: optional campaign
 
 void CopyBoundsRect(BoundsRect *source, BoundsRect *destination) {
     destination->mOffsetX = source->mOffsetX;
@@ -57,7 +58,23 @@ void RefreshTileIndicesForOffset(FileTableEntry *record, s32 newOffset) {
     for (i = 0; i < tableCount; i++, tables++) {
         entry = *tables;
         while (1) {
-            entry->mT = entry->mT + (newOffset - oldOffset);
+            // PORT: I_score_l_ncg.bin has ten 32x16, 4bpp awards in 1.19.
+            // Rebuild from the award number on each load. The original sheet
+            // has only one wide frame (1UP at index 8), then the 10-point icon.
+            if (record->mFileId == 0x6b7 && tableCount == 10) {
+                const bool wideSheet = newer::layout119();
+                entry->mUnk_00 = wideSheet || i == 8 ? 0x81f040f8 : 0x41f800f8;
+                entry->mT = newOffset + (wideSheet ? i * 2 : i + (i > 8));
+            }
+            // PORT: the 1.19 map has 8-bit tiles instead of 4-bit tiles.
+            // Preserve the allocation base and convert relative indices once.
+            else if (record->mFileId == 0x783 && newer::layout119() && !(entry->mUnk_00 & 0x2000)) {
+                entry->mUnk_00 |= 0x2000;
+                entry->mT = 2 * (entry->mT - oldOffset) + newOffset;
+                entry->mAddendField = 0;
+            } else {
+                entry->mT = entry->mT + (newOffset - oldOffset);
+            }
             if (entry->mUnk_06 & 0x8000) {
                 break;
             }

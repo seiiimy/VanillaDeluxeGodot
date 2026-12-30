@@ -13,6 +13,7 @@
 #include "parent_start_and_heap_forwarding.h"
 #include "heap_block_free_and_resize.h"
 #include "main/file_ids.h"
+#include "newer.h"
 
 u32 AllocPaletteVramOffset(u32 size, u32 fromStart);  // PORT: ov127, see InitEmitterManagers
 
@@ -188,6 +189,16 @@ const SecondResourceRow *FindSecondResourceRow(s32 flatIndex) {
 
 // Returns the file id of the row for the current flat item index, or 0x6c3 when there is none.
 u32 LookupSecondResourceFileId(void) {
+    // H11_2 uses Monty Tank (boss group 8) instead of Dry Bowser.
+    // The intro requests emitters 19-21, beyond the stock bank's 17.
+    if (gCurrentFlatItemIndex == 0xac && newer::layout119()) {
+        return 0x6c7; // spl_b06_tnk.spa
+    }
+    // Newer 5-Castle uses SandWorm in E10_2. Its rise needs emitters 32
+    // and 33 from spl_b02_snw.spa. The stock 5-Castle bank has only 30.
+    if (gCurrentFlatItemIndex == 0x69 && newer::enabled()) {
+        return 0x6c3;
+    }
     const SecondResourceRow *row = FindSecondResourceRow(gCurrentFlatItemIndex);
     if (row != NULL) {
         return row->mFileId;

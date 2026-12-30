@@ -1,5 +1,6 @@
-#include "coop.h"  // PORT: coop
 #include "ov090/spring_mushroom.h"
+#include "newer.h"
+#include "coop.h"
 #include "fixed12.h"
 #include "ov090/mushroom_drawers.h"
 #include "types.h"
@@ -60,12 +61,20 @@ Process *CreateSpringMushroom(void) {
     return new SpringMushroom;
 }
 
+// External file 0x9cc is the alternate cap texture (mounted FAT 2639).
+static const u32 kNewerSpringCap = 0x9cc;
+
 BOOL LoadSpringMushroomFiles(void) {
     LoadSpringMushroomDrawerFiles();
+    if (newer::layout119()) AcquireHeapFileInActiveSlots(kNewerSpringCap, 0);
     return ResetNextZIndex();
 }
 
 BOOL SpringMushroom::TryCreateModelsOrLocateTexture() {
+    if (newer::layout119() && (mCreationParam & 0xf00)) {
+        if (!mDrawer.mCapDrawer.mTextureHolder.LocateTexture(FindSlotFileData(kNewerSpringCap))) return FALSE;
+        return mDrawer.mStalkBand.TryLocateIKinokoKukiTLTexture();
+    }
     return mDrawer.TryLocateTextures();
 }
 
@@ -84,7 +93,7 @@ void SpringMushroom::LaunchPlayersAndStartSpring() {
         SlotPlayer *player = (SlotPlayer *) attachment->mOwner;
         if (player->mGroup == 1) {
             s8 slot = player->mOwnerSlot;
-            if ((u32) slot < (u32) coop_slots()) {  // PORT: coop, was 2
+            if ((u32) slot < (u32) coop_slots()) {
                 u8 *boostWindow = mBoostWindowBySlot[slot];
                 if (player->mMotionFlags & PLAYER_FLAG_SPIN_JUMP) {
                     boostWindow[0] = 0;
@@ -153,7 +162,7 @@ s32 SpringMushroom::TryInitOnCreate() {
     mLine.mLineFlags = lineFlags;
     mLine.AddToList();
     mDrawer.InitSizes(height);
-    MIi_CpuClear32(0, mBoostWindowBySlot, sizeof mBoostWindowBySlot);  // PORT: coop, was 4
+    MIi_CpuClear32(0, mBoostWindowBySlot, sizeof mBoostWindowBySlot);
     mSpringAmplitude = 0;
     mSpringAngle = 0;
     RefreshDisplacement();
@@ -176,12 +185,12 @@ BOOL SpringMushroom::AdvanceNormalState() {
     mLine.RefreshPointsFromOwner();
     s32 slot;
     SlotPlayer *player;
-    u8 *boostWindow = mBoostWindowBySlot[0];
-    for (slot = 0; slot < PLAYER_SLOTS; slot++, boostWindow += 2) {
+    for (slot = 0; slot < PLAYER_SLOTS; slot++) {
+        u8 *boostWindow = mBoostWindowBySlot[slot];
         if (boostWindow[0] != 0) {
             player = GetObjectBySlot(slot);
             if (player != NULL) {
-                if (player->IsJumpKeyPressed() != 0) {
+                if (newer::layout119() ? player->IsJumpKeyDown() : player->IsJumpKeyPressed()) {
                     boostWindow[1] = 1;
                 }
                 boostWindow[0] = boostWindow[0] - 1;

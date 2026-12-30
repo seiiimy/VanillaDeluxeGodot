@@ -1,6 +1,10 @@
 #include "coop.h"
 extern "C" const int *hw_test_seq;
 #include "main/sound_requests.h"
+#ifndef VD_MOBILE_CORE
+#include "newer.h"
+#include "newer_audio.h"
+#endif
 #include "autoload_3/sound_request_state_and_build_time_text.h"
 #include "autoload_3/course_tables_rect_entries.h"
 #include "main/smoothed_value.h"
@@ -398,6 +402,15 @@ void ResetHeapLoadSeqListAndGroupZero(u32 *sequenceIds) {
 
 void LoadGroupWhenIdDiffers(void) {
     s32 groupId;
+
+#ifndef VD_MOBILE_CORE
+    if (newer::layout119() && gSlotEntries[0]) {
+        // Several different rooms reuse the same sequence number. In that
+        // case the normal sequence-number check cannot detect a bank change.
+        if (newer::enter_sound_room(gSlotEntries[0]->mContainingRectId,GetSlotSeqId(0)) &&
+            !gIsSlotSeqLoadPending) StopSeqIfNoRequestAndSetLoadPending(0);
+    }
+#endif
 
     if (gIsPlayerHeapCreated == 0) {
         LoadSlotSeqIfPending();

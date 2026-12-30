@@ -1,4 +1,15 @@
 #include "ov109/path_tile_chain.h"
+#include "newer.h"
+
+// The expansion reuses the existing snake block, with two extra speed
+// settings, automatic movement and a path that can return to node one.
+static bool newerSpikes(PathTileChain *chain) {
+    return newer::layout119() && (chain->mCreationParam & 2);
+}
+
+static bool newerLoop(PathTileChain *chain) {
+    return newer::layout119() && ((chain->mCreationParam >> 28) & 7) == 5;
+}
 #include "main/sound_requests.h"
 #include "neighbor_slope_rules.h"
 #include "main/second_startup_screen.h"
@@ -157,6 +168,8 @@ void PathTileChainEnd::AdvancePathIndex() {
     }
     if (mOwner->mUnk_3f3 == 0) {
         mPathIndex = mPathIndex + 1;
+        if (mPathIndex > mPathIndexReversed && mPathIndexForward > 0 && newerLoop(mOwner))
+            mPathIndex = (u16)mPathIndexForward;
     } else {
         mPathIndex = mPathIndex - 1;
     }
@@ -211,6 +224,7 @@ void PathTileChainEnd::RefreshBoundsAtPos() {
 }
 
 void PathTileChainEnd::RemoveFromListAtPos() {
+    if (mOwner && newerSpikes(mOwner)) return;
     if (mOwner == NULL) {
         return;
     }
@@ -488,10 +502,10 @@ BOOL PathTileChain::IsAtPathEnd() {
 void PathTileChain::WriteEndTiles() {
     Vector *firstEndPosPtr = &mEnds[0].mPos;
     Vector endPos = *firstEndPosPtr;
-    gTileMapView->WriteTileValueFromTable(endPos.x >> 12 & 0xffff, -endPos.y >> 12 & 0xffff, 13, 0);
+    gTileMapView->WriteTileValueFromTable(endPos.x >> 12 & 0xffff, -endPos.y >> 12 & 0xffff, newerSpikes(this) ? 0x85 : 13, 0);
     Vector *secondEndPosPtr = &mEnds[1].mPos;
     endPos = *secondEndPosPtr;
-    gTileMapView->WriteTileValueFromTable(endPos.x >> 12 & 0xffff, -endPos.y >> 12 & 0xffff, 13, 0);
+    gTileMapView->WriteTileValueFromTable(endPos.x >> 12 & 0xffff, -endPos.y >> 12 & 0xffff, newerSpikes(this) ? 0x85 : 13, 0);
     mClearTilesPending = 0;
     mPendingReactions |= PENDING_REACTION_STOMP;
 }
@@ -919,20 +933,26 @@ s32 PathTileChain::TryInitOnCreate() {
     mClearTilesPending = 1;
     InitPathEndHandler();
     mDrawFunc = GetDrawEndsFunc();
-    SetCurrentFunc(&PathTileChain::AdvanceUntilRiddenThenMoveEnds, 0);
+    if (newer::layout119() && !(mCreationParam & 1))
+        SetCurrentFunc(&PathTileChain::AdvanceEndsOrRunPathEndHandler, 0);
+    else
+        SetCurrentFunc(&PathTileChain::AdvanceUntilRiddenThenMoveEnds, 0);
     return TRUE;
 }
 
 void PathTileChain::InitSpeed() {
-    s32 speeds[2] = {0x1000, 0x800};
-    mSpeed = speeds[(mCreationParam >> 24) & 1];
+    static const s32 speeds[] = {0x1000, 0x800, 0x400, 0x2000};
+    mSpeed = speeds[(mCreationParam >> 24) & (newer::layout119() ? 3 : 1)];
 }
 
 void PathTileChain::InitPathEndHandler() {
     PathTileChainVoidNoArgFn handlers[5] = {&PathTileChain::WriteEndTiles, &PathTileChain::EnterReverseXFromParam,
                                             &PathTileChain::ReversePath, &PathTileChain::EnterReverseXThenVelocity,
                                             &PathTileChain::EnterReverseXFromParam};
-    mPathEndHandler = handlers[(mCreationParam >> 28) & 7];
+    const unsigned mode = (mCreationParam >> 28) & 7;
+    // Modes 5..7 have no entry in the original five-handler table.
+    // Loops wrap while advancing. A malformed path finishes on solid tiles.
+    mPathEndHandler = handlers[mode < 5 ? mode : 0];
 }
 
 void PathTileChain::InitEnds() {
@@ -961,8 +981,23 @@ void PathTileChain::InitEnds() {
     forwardIndex = 1;
     reversedIndex = mDirectionCodeCount - (mInnerCount + 1);
     mEnds[1].InitEnd(this, &secondEndStartPos, 1, &forwardIndex, &reversedIndex);
-    mEnds[0].InitFromRecordAndAddToList();
-    mEnds[1].InitFromRecordAndAddToList();
+    if (newerLoop(this) && startIndex + 1 < path->mPointCount) {
+        int dx = (startPoint[1].mX >> 4) - (startPoint[0].mX >> 4);
+        int dy = (startPoint[1].mY >> 4) - (startPoint[0].mY >> 4);
+        int entry = (dx < 0 ? -dx : dx) + (dy < 0 ? -dy : dy);
+        // These forward indices are only used by reversing chains in
+        // the original game. Loops never reverse. Keep the object layout.
+        if (entry > mInnerCount && entry < mDirectionCodeCount) {
+            mEnds[0].mPathIndexForward = entry + 1;
+            mEnds[1].mPathIndexForward = entry - mInnerCount;
+        } else {
+            mEnds[0].mPathIndexForward = mEnds[1].mPathIndexForward = 0;
+        }
+    }
+    if (!newerSpikes(this)) {
+        mEnds[0].InitFromRecordAndAddToList();
+        mEnds[1].InitFromRecordAndAddToList();
+    }
 }
 
 void PathTileChain::InitPositions() {
@@ -1023,7 +1058,7 @@ void PathTileChain::WritePositionTiles() {
     gTileMapView->WriteTileValueFromTable(mPositions[innerCount + 1].mX >> 12 & 0xffff,
                                           -mPositions[innerCount + 1].mY >> 12 & 0xffff, 0, 0);
     for (i = 0; i < innerCount + 1; i++) {
-        gTileMapView->WriteTileValueFromTable(mPositions[i].mX >> 12 & 0xffff, -mPositions[i].mY >> 12 & 0xffff, 13, 0);
+        gTileMapView->WriteTileValueFromTable(mPositions[i].mX >> 12 & 0xffff, -mPositions[i].mY >> 12 & 0xffff, newerSpikes(this) ? 0x85 : 13, 0);
     }
 }
 
@@ -1127,8 +1162,10 @@ void PathTileChain::InitDirectionCodes() {
 }
 
 BOOL PathTileChain::AdvanceNormalState() {
-    mEnds[0].RefreshBoundsAtPos();
-    mEnds[1].RefreshBoundsAtPos();
+    if (!newerSpikes(this)) {
+        mEnds[0].RefreshBoundsAtPos();
+        mEnds[1].RefreshBoundsAtPos();
+    }
     AdvanceCurrentFunc(0);
     return TRUE;
 }
@@ -1167,7 +1204,8 @@ void DrawAtTileCenter(PlaneVector &pos) {
 
 void PathTileChainEnd::DrawAtTileCenter() {
     PlaneVector unitScale(0x1000, 0x1000);
-    AddMainOamEntriesScrolled(gFileTableSlot9Tables5[14], mPos.x + 0x8000, mPos.y - 0x8000, 16, 0, 0, &unitScale, 0,
+    static OamSourceEntry spikes = {0x41f820f8, 0xffff1102};
+    AddMainOamEntriesScrolled(newerSpikes(mOwner) ? &spikes : gFileTableSlot9Tables5[14], mPos.x + 0x8000, mPos.y - 0x8000, 16, 0, 0, &unitScale, 0,
                               NULL, 0);
 }
 

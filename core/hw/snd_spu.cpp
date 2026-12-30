@@ -3,6 +3,9 @@
 // Written from public documentation (GBATEK, "DS Sound"). It only moves when snd_tick lets it run, so its output and
 // its busy bits depend on nothing but the commands and the number of driver steps.
 #include "snd_internal.h"
+#ifdef VD_MOBILE_CORE
+#include "../ios/audio_memory.h"
+#endif
 #include <string.h>
 
 enum { FMT_PCM8, FMT_PCM16, FMT_ADPCM, FMT_PSG };
@@ -39,7 +42,7 @@ struct Channel {
 
 struct Capture {
     uint8_t cnt;
-    uint8_t *dest;
+    uint32_t dest;  // game address, never a truncated host pointer
     uint32_t bytes, pos, count;
     uint8_t block[16];
 };
@@ -74,7 +77,11 @@ static void fetch(Channel &c) {
         for (int i = 0; i < 4; i++) {
             uint32_t w = 0;
             if (c.next < c.words) {
+#ifdef VD_MOBILE_CORE
+                if (auto src = vd_audio_range(c.r.sad, (uint64_t)c.next * 4, 4)) memcpy(&w, src, 4);
+#else
                 if (SND_READABLE(c.r.sad + c.next * 4, 4)) memcpy(&w, (const uint8_t *) (uintptr_t) c.r.sad + c.next * 4, 4);
+#endif
                 c.next++;
                 if (c.next == c.words && ((c.r.cnt >> 27) & 3) != 2) {
                     c.next = c.r.pnt;
@@ -358,7 +365,11 @@ static void capture_sample(Capture &c, int32_t v) {
     }
     if ((c.pos & 15) == 0 || c.pos == c.bytes) {  // memory is written in blocks of 4 words
         uint32_t from = (c.pos - 1) & ~15u;
-        if (c.dest) memcpy(c.dest + from, c.block, c.pos - from);
+#ifdef VD_MOBILE_CORE
+        if (auto dst = vd_audio_range(c.dest, from, c.pos - from)) memcpy(dst, c.block, c.pos - from);
+#else
+        if (c.dest) memcpy((uint8_t *)(uintptr_t)c.dest + from, c.block, c.pos - from);
+#endif
         if (c.pos == c.bytes) {
             c.pos = 0;
             if (c.cnt & 4) c.cnt &= 0x7f;
@@ -369,7 +380,7 @@ static void capture_sample(Capture &c, int32_t v) {
 void spu_capture_setup(int unit, uint8_t cnt, uint32_t address, uint16_t words) {
     Capture &c = sCap[unit & 1];
     c.cnt = cnt & 0x0f;
-    c.dest = (uint8_t *) (uintptr_t) address;
+    c.dest = address;
     c.bytes = (words ? words : 1) * 4;
 }
 

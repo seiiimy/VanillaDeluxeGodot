@@ -1,4 +1,7 @@
 #include "ov009/title_menu.h"
+#include "newer.h"
+#include "story_progress.h"  // PORT: keep deferred co-op credit with a copied file
+#include "platform.h"
 #include "parent_start_and_heap_forwarding.h"
 #include "main/sound_requests.h"
 #include "ov009/s_logo.h"
@@ -1210,6 +1213,8 @@ void TitleMenu::AdvanceSlotPairCopyAfterTimer() {
         if (TryWriteMarkedSlotSaveBlockWrapper(mSlotPairSecond, &gSaveCache) != 1) {
             RequestSaveResetSceneAndClearFlag(17);
             mStateUpdateStopped = 1;
+        } else if (gRequestedKind != 11) {
+            Story::move_record(hw_save, mSlotPairSecond, mSlotPairFirst);
         }
         if (gRequestedKind != 11) {
             mStep = 11;
@@ -2702,6 +2707,8 @@ BOOL TitleMenu::IsAnySlotInUse() {
     return FALSE;
 }
 
+#include "newer_opening.h"
+
 TitleSequence::TitleSequence() {}
 
 TitleSequence::~TitleSequence() {
@@ -2749,7 +2756,7 @@ void TitleSequence::InitVramLoadFilesAndEnterState(TitleMenu *titleMenu) {
     GX_LoadBGPltt(gTitleMenuBgPaletteSource, 0, 2);
     gDispcntLayerBits = 31;
     mFirstCharacterIndex = 0;
-    if (gTitleMenu->mCreationParam != 0) {
+    if (gTitleMenu->mCreationParam != 0 && !newer_opening::active()) {
         mFirstCharacterIndex = gCharacterIndex;
     }
     mBackgroundPriority.ResetPriorities();
@@ -2932,7 +2939,13 @@ void TitleSequence::LoadObjFileTablesAndPalette() {
 
 void TitleSequence::LoadFilesAndInitEmitterManagers() {
     mTransitionRequest.Init();
-    LoadTitleKoopajrFiles();
+    if (newer_opening::active()) {
+        AcquireHeapFileInActiveSlots(FILE_ENEMY_KOOPAJR_DEMO_NSBMD, 0);
+        AcquireHeapFileInActiveSlots(FILE_ENEMY_KOOPAJR_DEMO_NSBCA, 0);
+        AcquireHeapFileInActiveSlots(newer_opening::MessageFile, 0);
+    } else {
+        LoadTitleKoopajrFiles();
+    }
     LoadShellGreenBNsbmd();
     LoadSLogoNsbmd();
     LoadPeachFiles();
@@ -3045,6 +3058,10 @@ void TitleSequence::EnableMainAndSubScreensWrapper() {
 }
 
 void TitleSequence::DrawEmitterManagersAndLogo() {
+    if (newer_opening::active()) {
+        newer_opening::draw(*this);
+        return;
+    }
     DrawEmitterManagers();
     mLogo.Draw();
 }
@@ -3053,6 +3070,11 @@ void TitleSequence::Update() {
     mEmitterManagers.AdvanceEmitterManagers();
     if (gScreenTransitionHolder.mScreenTransition.IsAnySlotNotFadingIn() != 0 &&
         gScreenTransitionHolder.mScreenTransition.IsAnySlotNotFadingOut() != 0) {
+        if (newer_opening::active()) {
+            newer_opening::advance(*this);
+            mScrollingBackground.Advance();
+            return;
+        }
         UpdateState();
         mViewOscillation.Advance();
         AdvanceScroll();

@@ -70,6 +70,7 @@ s32 FSi_TranslateCommand(FSFile *file, u32 command) {
     return e;
 }
 
+#ifndef VD_MOBILE_CORE
 void PXI_InitFifo(void) {
     u32 s;
     s32 i;
@@ -105,3 +106,4 @@ void PXI_SetFifoRecvCallback(s32 fifotag, void (*callback)(u32 fifotag, u32 call
     }
     OS_RestoreInterrupts(s);
 }
+#endif

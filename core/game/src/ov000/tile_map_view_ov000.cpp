@@ -1,5 +1,8 @@
 #include "deluxe.h"  // PORT: Deluxe mode
 #include "coop.h"  // PORT: coop
+#include "newer.h"  // PORT: optional campaign tilesets
+#include "newer_terrain.h"
+#include "newer_camera.h"
 #include "autoload_3/course_tables_rect_entries.h"
 #include "ov000/tile_map_view_ov000.h"
 #include "types.h"
@@ -531,7 +534,7 @@ inline TileMapViewIndexFn TileMapView::HandlerForGroup5(s32 use) {
     return use == HANDLER_REFRESH_BG1_FROM_BOTTOM ? &TileMapView::RefreshBg1FromBottom
                                                   : &TileMapView::RefreshBg1FromBottomAndBg1Control;
 }
-u16 *gTilePages[128];
+u16 *gTilePages[256];  // PORT: Newer 4-1 needs more than 128 pages
 u16 gTileColumnBitMasks[16] = {
     0x8000, 0x4000, 0x2000, 0x1000, 0x800, 0x400, 0x200, 0x100, 0x80, 0x40, 0x20, 0x10, 0x8, 0x4, 0x2, 0x1,
 };
@@ -587,7 +590,7 @@ u16 gBg3CycleImageOffsets[8] = {
     0x30, 0x34, 0x38, 0x3c, 0x70, 0x74, 0x78, 0x7c,
 };
 s32 gViewHeight[PLAYER_PLACES];
-u16 *gAttributePages[128];
+u16 *gAttributePages[256];  // PORT: reserve every byte-sized page ID
 u16 gBg1ScreenIndexBySlot[PLAYER_PLACES];
 u8 gIsAlternateTileMode;
 u32 *gTileFlagTable;
@@ -1635,6 +1638,15 @@ void TileMapView::UpdateHorizontalScroll(ViewTransform *viewTransform, Vector *v
     if (tileMapView->mScrollCatchUps[slotIndex].mHorizontalState != 0) {
         scroll = tileMapView->AdvanceHorizontalCatchUp(scroll, position->x, slotIndex);
     }
+    // H12_3 supplies a moving arena. Player look-ahead must not pull the
+    // horizontal viewport away from it. Still use normal course bounds.
+    int arenaCenter;
+    if (newer::enabled() && newer::final_camera_x(arenaCenter)) {
+        scroll = arenaCenter - 0x80000;
+        tileMapView->mHorizontalLead[slotIndex] = 0;
+        tileMapView->mHorizontalLeadPixels[slotIndex] = 0;
+        tileMapView->mFillOffset[slotIndex] = 0;
+    }
     if ((u8) (gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP) == 0 ||
         tileMapView->mWrapMask < TILE_MAP_VIEW_WRAP_MASK_LIMIT) {
         scroll = ClampHorizontalScrollToBounds(viewTransform, scroll, slotIndex);
@@ -1772,7 +1784,7 @@ void TileMapView::ApproachFollowOffsets(s32 slotIndex) {
             giantCount++;
         }
     }
-    if (gIsAlternateFollowActive[slotIndex] != 0) {
+    if (coop_alternate_follow(slotIndex)) {
         target = mVerticalFollows[slotIndex].mTopAlternateFollowTarget;
         if (giantCount != 0) {
             target += 0x30000;
@@ -3516,6 +3528,7 @@ void TileMapView::GetOrCreateTilePage(TileRectWriter *writer) {
     pageIndexPtr = &mTilePageIndices[pageTableIndex];
     if (*pageIndexPtr == 0) {
         pageIndex = mNextTilePageIndex;
+        if (pageIndex >= 256) { writer->mPageIndex = RECT_WRITER_NO_PAGE; return; }  // PORT
         mTilePageIndices[pageTableIndex] = pageIndex;  // PORT: coop, by name: this object is longer than on the DS
         if (mAttributePageIndices[pageTableIndex] == 0) {
             mAttributePageIndices[pageTableIndex] = pageIndex;
@@ -4443,7 +4456,13 @@ void TileMapView::LoadTileMapFiles(u32 fileIndex) {
     u16 secondWord;
     s32 isLinkSession;
 
-    rectRecords = (u16 *) AllocFromHeapEx(gMainHeap, 0x4000, -4);
+    // PORT: Newer 1.19 has tile layers up to 23,182 bytes. The stock
+    // 16 KiB scratch buffer ends at the top of the arena, next to hw_frame.
+    // Leave the base game's allocation layout unchanged.
+    const bool customLayer = newer::enabled();
+    const u32 layerLimit = customLayer ? 0x8000 : 0x4000;
+    rectRecords = (u16 *) AllocFromHeapEx(gMainHeap, layerLimit, -4);
+    if (!rectRecords) return;
     baseOffsets = (u16 *) AllocFromHeapEx(gMainHeap, 0x400, -4);
     baseEntries = (u8 *) AllocFromHeapEx(gMainHeap, 0x800, -4);
     extraOffsets = (u16 *) AllocFromHeapEx(gMainHeap, 0x800, -4);
@@ -4453,13 +4472,23 @@ void TileMapView::LoadTileMapFiles(u32 fileIndex) {
         noharaOffsets = (u16 *) AllocFromHeapEx(gMainHeap, 0x800, -4);
         noharaEntries = (u8 *) AllocFromHeapEx(gMainHeap, 0x2000, -4);
     }
-    TryLoadIndexedFile(fileIndex, rectRecords);
+    u32 recordWords = layerLimit / 2;
+    if (customLayer) {
+        s32 size = 0;
+        if (fileIndex < 185 && gIndexedFileIds[fileIndex] != FILE_TABLE_ENTRY_END_FILE_ID)
+            size = ReadFileToBufferWithLimit(gIndexedFileIds[fileIndex], rectRecords, layerLimit);
+        // Each full record occupies five words. Never treat a partial
+        // record or the optional two-byte end marker as an object.
+        recordWords = size > 0 ? (u32)size / 2 : 0;
+    } else {
+        TryLoadIndexedFile(fileIndex, rectRecords);
+    }
     ReadFileToBuffer(0xc0010258, baseOffsets);
     ReadFileToBuffer(0xc0000257, baseEntries);
     if (gFileAndHandlerTableIndex != 0xffff &&
         gEntryOffsetsFileIds[gFileAndHandlerTableIndex] != FILE_TABLE_ENTRY_END_FILE_ID) {
-        ReadFileToBuffer(gEntryOffsetsFileIds[gFileAndHandlerTableIndex], extraOffsets);
-        ReadFileToBuffer(gEntryDataFileIds[gFileAndHandlerTableIndex], extraEntries);
+        ReadFileToBuffer(newer::tile_file(gFileAndHandlerTableIndex, newer::Offsets, gEntryOffsetsFileIds[gFileAndHandlerTableIndex]), extraOffsets);
+        ReadFileToBuffer(newer::tile_file(gFileAndHandlerTableIndex, newer::Entries, gEntryDataFileIds[gFileAndHandlerTableIndex]), extraEntries);
     }
     isLinkSession = gLinkSessionKind != 0;
     if (isLinkSession == 0) {
@@ -4468,7 +4497,7 @@ void TileMapView::LoadTileMapFiles(u32 fileIndex) {
     }
     writer.mFlagTableIndex = gFlagTableIndex;
     i = 0;
-    while (rectRecords[i] != 0xffff) {
+    while ((u32)i + 5 <= recordWords && rectRecords[i] != 0xffff) {
         writer.mEntriesId = rectRecords[i];
         writer.mLeft = rectRecords[i + 1];
         writer.mTop = rectRecords[i + 2];
@@ -4575,6 +4604,7 @@ u32 TileMapView::GetOrCreateAttributePage(u16 xPosition, u16 yPosition) {
         pageIndex = mAttributePageIndices[(s64) pageTableIndex];
         if (pageIndex != 1 && pageIndex < 6) {
             nextPageIndex = mNextAttributePageIndex;
+            if (nextPageIndex >= 256) return 1;  // PORT: never wrap into shared pages
             newPageIndex = nextPageIndex;
             pageIndex = newPageIndex;
             mAttributePageIndices[pageTableIndex] = newPageIndex;
@@ -4760,7 +4790,7 @@ u32 TileMapView::GetAttributePageIndex(u16 xPosition, u16 yPosition) {
 }
 
 void TileMapView::SuspendOrResumeMinVerticalTarget(u32 slot) {
-    if (gIsAlternateFollowActive[slot] != 0) {
+    if (coop_alternate_follow(slot)) {
         if (mVerticalFollows[slot].mMinVerticalTarget != 0) {
             mVerticalFollows[slot].mSuspendedMinVerticalTarget = mVerticalFollows[slot].mMinVerticalTarget;
             mVerticalFollows[slot].mMinVerticalTarget = 0;
@@ -4978,6 +5008,10 @@ void TileMapView::UpdateScrollBounds(s32 xPosition, s32 yPosition, u32 slot, s32
     }
     pointValue = yPosition - 1;
     pointRecord.mPointX = xPosition;
+    if (newer::layout119()) {
+        pointRecord.mPointX = newer::liftProbeX(xPosition, yPosition, pointRecord.mLeft, pointRecord.mTop,
+                                                 pointRecord.mRight, pointRecord.mBottom);
+    }
     pointRecord.mPointY = pointValue & 0xfff0;
     pointRecord.mTestMask = TILE_POINT_RECORD_TEST_TOP_BOUND;
     RefreshPointAttribute(&pointRecord);
@@ -6016,7 +6050,7 @@ void TileMapView::LoadTileMap() {
     mNextTilePageIndex = 1;
     MIi_CpuClear32(0, mTilePageIndices, 0x200);
     MIi_CpuClear32(0, mAttributePageIndices, 0x200);
-    for (i = 0; i < 0x80; i++) {
+    for (i = 0; i < 256; i++) {  // PORT: full index range
         gTilePages[i] = NULL;
     }
     page = (u16 *) AllocBufferFromCurrentHeap(0x200);
@@ -6311,7 +6345,7 @@ void TileMapView::RefreshTileFlags(u32 tile) {
     s32 isGiant;
 
     if (tile < 0x100) {
-        tileFlags = gTileFlagsBelow100[tile];
+        tileFlags = newer::terrain_flags(tile, gTileFlagsBelow100[tile]);
         if (gGlobalTimerId != 0) {
             tileFlags = ComputeRemappedTileFlags(tileFlags, tile);
         }
@@ -6364,7 +6398,7 @@ void TileMapView::LoadTileFlagTable() {
     tableIndex = gFileAndHandlerTableIndex;
     if (tableIndex != 0xffff) {
         if (gTileFlagFileIds[tableIndex] != FILE_TABLE_ENTRY_END_FILE_ID) {
-            ReadFileToBuffer(gTileFlagFileIds[tableIndex], gTileFlagTable);
+            ReadFileToBuffer(newer::tile_file(tableIndex, newer::Flags, gTileFlagFileIds[tableIndex]), gTileFlagTable);
         }
     }
     isLinkSession = gLinkSessionKind != 0;
@@ -6690,7 +6724,20 @@ void TileMapView::FillBg3AndBg2Screens() {
     u16 entryOffset = gTileValueTable[0] << 2;
     u16 fillEntry;
 
-    MIi_CpuClear16(0x1ff, G2_GetBG3ScrPtr(), 0x6000);
+    // In 1.19 the view's BG3 byte also selects the block theme. A room
+    // with one BG3 record (ID 0) always uploads to block 20, even if a
+    // previous room left the display pointing at block 28. The clear
+    // covers all three screen pages, so restore its base before it runs.
+    if (newer::layout119() && gTableRecordCounts[4] == 1 &&
+        gCourseTables[4].mBackgroundEntries[0].mBackgroundId == 0) {
+        reg_G2_BG3CNT = (reg_G2_BG3CNT & ~0x1f00) | (20 << 8);
+    }
+
+    // PORT: 1.19 forest art uses tile 511 for branches. Its transparent
+    // tile is 558 (the empty cells in screen 37). Seed the unused scroll
+    // pages with the correct blank so they don't tile branches over the sky.
+    const bool forest = newer::layout119() && gCourseTables[0].mRecord->mBg3CharFileIndex == 37;
+    MIi_CpuClear16(forest ? 0x822e : 0x1ff, G2_GetBG3ScrPtr(), 0x6000);
     fillEntry = gBg2ScreenEntryTable[entryOffset];
     MIi_CpuClear16(fillEntry, G2_GetBG2ScrPtr(), 0x2000);
 }
@@ -6803,6 +6850,12 @@ void TileMapView::ResetBg3Layer(s32 slotIndex) {
     u16 screenIndex;
     u32 backgroundId;
     backgroundId = GetRectBg3BackgroundId(gSlotEntries[slotIndex]->mContainingRectId);
+    // Use the same resolved record for the screen page and the scroll
+    // parameters. A theme of 1 or 2 with only record 0 would otherwise
+    // select stale screen data (4-Castle, D10_1 -> F12_1 -> J02_1).
+    if (newer::layout119() && gTableRecordCounts[4] == 1) {
+        backgroundId = gCourseTables[4].mBackgroundEntries[0].mBackgroundId;
+    }
     screenIndex = GetBg3EntryOrFirst(backgroundId)->mScreenIndex;
     verticalOffset = GetBg3EntryOrFirst(backgroundId)->mVerticalOffset;
     if (verticalOffset & 0x8000) {
@@ -7086,7 +7139,7 @@ void TileMapView::LoadFilesAndUploadBgPalettes() {
     gSecondBg3LineScrollBuffer = NULL;
     gSavedBg3ScreenBySlot[0] = NULL;
     gSavedBg3ScreenBySlot[1] = NULL;
-    for (i = 0; i < 0x80; i++) {
+    for (i = 0; i < 256; i++) {  // PORT: full index range
         gTilePages[i] = NULL;
         if (i < 6) {
             gAttributePages[i] = (u16 *) AcquireHeapBlockInActiveSlots(0x200);
@@ -7137,7 +7190,9 @@ void TileMapView::RefreshViewCenter(Vector *centerPos, u16 slotIndex) {
         return;
     }
     {
-        view->mCenterX = centerPos->x >> 12;
+        int centerX = centerPos->x;
+        if (newer::enabled()) newer::final_camera_x(centerX);
+        view->mCenterX = centerX >> 12;
         view->mCenterY = gVerticalScrolls[slotIndex].mMainScroll >> 12;
         view->mCenterY += 0x60;
         if ((u8) (gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP) == 0) {

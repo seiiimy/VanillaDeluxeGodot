@@ -363,6 +363,15 @@ def write_ninja(opt, ubsan, stubs):
     compile_one("pcc", CORE / "net/tests/net_core_test.cpp", "obj/net_core_test.obj", "net_core_test.cpp", lang="-std=c++17")
     compile_one("pcc", CORE / "net/tests/visit_net_test.cpp", "obj/visit_net_test.obj", "visit_net_test.cpp", lang="-std=c++17")
 
+    # Same game, different renderer. Never replace release objects during
+    # the portable vs SSE frame comparison.
+    portable = list(own)
+    for name in ("gfx2d", "gfx3d", "wide"):
+        obj = f"obj/portable_{name}.obj"
+        portable[portable.index(f"obj/{name}.obj")] = obj
+        compile_one("pcc", CORE / "hw" / (name + ".cpp"), obj, name + " portable",
+                    lang="-std=c++17 -DVD_PORTABLE_SIMD -DVD_SINGLE_THREAD -ffp-contract=off")
+    portable_objs = " ".join(game_objs + portable)
     compile_one("pcc", CORE / "achievements/tests/ra_ahead_test.cpp", "obj/ra_ahead_test.obj", "ra_ahead_test.cpp", lang="-std=c++17")
 
     compile_one("asm", BUILD / "ds_names.S", "obj/ds_names_table.obj", "ds_names.S", defs="")
@@ -374,6 +383,8 @@ def write_ninja(opt, ubsan, stubs):
           f"build core_test.exe | core_test.exe.map core_test.exe.pdb: link {everything} obj/core_test.obj {names}",
           f"  libs = {libpath} libcmt.lib libucrt.lib libvcruntime.lib kernel32.lib dbghelp.lib oldnames.lib ws2_32.lib bcrypt.lib iphlpapi.lib user32.lib",
           f"build coop_test.exe | coop_test.exe.map coop_test.exe.pdb: link {everything} obj/coop_test.obj",
+          f"  libs = {libpath} libcmt.lib libucrt.lib libvcruntime.lib kernel32.lib dbghelp.lib oldnames.lib ws2_32.lib bcrypt.lib iphlpapi.lib user32.lib",
+          f"build portable_test.exe | portable_test.exe.map portable_test.exe.pdb: link {portable_objs} obj/coop_test.obj",
           f"  libs = {libpath} libcmt.lib libucrt.lib libvcruntime.lib kernel32.lib dbghelp.lib oldnames.lib ws2_32.lib bcrypt.lib iphlpapi.lib user32.lib",
           f"build visit_test.exe | visit_test.exe.map visit_test.exe.pdb: link {everything} obj/visit_test.obj obj/visit_boss.obj",
           f"  libs = {libpath} libcmt.lib libucrt.lib libvcruntime.lib kernel32.lib dbghelp.lib oldnames.lib ws2_32.lib bcrypt.lib iphlpapi.lib user32.lib",

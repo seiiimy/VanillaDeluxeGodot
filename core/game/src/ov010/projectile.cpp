@@ -6,6 +6,8 @@
 #include "ov010/common.h"
 #include "ov010/projectile.h"
 #include "deluxe.h"  // PORT
+#include "coop.h"
+#include "newer.h"  // PORT: optional campaign
 #include "ov011/file_table_slot_entry_tables.h"
 #include "main/sound_requests.h"
 #include "main/frame_counter.h"
@@ -90,7 +92,7 @@ const ColliderParams gSlotColliderParams = {0, 0, 0x3000, 0x3000, 7, 1, 0x373, 0
 
 ProjectilePool::ProjectilePool() {
     gProjectilePool = this;
-    for (s32 i = 0; i < 3; i++) {
+    for (s32 i = 0; i < 4; i++) {
         gProjectileCounts[i] = 0;
     }
     gProjectileCounts[4] = gProjectileCounts[5] = 0;  // PORT: coop
@@ -113,6 +115,7 @@ void ProjectilePool::DrawProjectiles() {
     Projectile *projectile = mProjectiles;
     for (; i < 16; i++) {
         if (projectile->mPresent != 0) {
+            if (newer::enabled() && newer::draw_hammer(projectile)) { ++projectile; continue; }  // PORT
             scale.mX = projectile->mScale.x;
             scale.mY = projectile->mScale.y;
             const bool player = BALL_IS_PLAYERS(projectile->mKind);
@@ -260,6 +263,7 @@ BOOL Projectile::SetupAtPosition(s8 kind, Vector *pos, u8 direction, Vector *unu
     mScale.z = 0x1000;
     mEntryTable.SetupEntryTable(gProjectileTransientEntryTables, 0, 1, 0x1000, 0);
     mPoolIndex = poolIndex;
+    if (newer::enabled()) newer::clear_shot(this);  // PORT: reset even on reuse by an enemy
     UpdateTileDrawBits(&mPos);
     gProjectileCounts[mKind] = gProjectileCounts[mKind] + 1;
     if (mKind == 2) {
@@ -315,6 +319,7 @@ BOOL Projectile::AdvanceSlotKind(s32 funcArgument) {
             RemoveFromPool();
             return TRUE;
         }
+        if (newer::enabled() && newer::fly(this)) return TRUE;  // PORT: Hammer
         TileContact *contact = &gProjectileContacts[mPoolIndex];
         LineAttachment *placement = &gProjectilePlacements[mPoolIndex];
         VEC_Add(GetVectorAsVec3(&mPos), &mVelocity, GetVectorAsVec3(&mPos));
@@ -384,6 +389,7 @@ BOOL Projectile::AdvanceSlotKind(s32 funcArgument) {
 }
 
 void Projectile::SetupSlotKind() {
+    if (newer::enabled()) newer::projectile(this);  // PORT: only player shots can become hammers
     if (IsSolidOrInsideAnyBounds(mPos.x, mPos.y) != 0) {
         StartSoundId(SE_OBJ_FIREBALL_DISAPP, &mPos);
         CreateEmittersAndRemove();
@@ -437,6 +443,10 @@ void SlotColliderCallback(Collider *self, Collider *other) {
     }
     ReactiveObject *selfOwner = (ReactiveObject *) self->mOwner;
     ReactiveObject *otherOwner = (ReactiveObject *) other->mOwner;
+    if (otherOwner->mGroup == 1 && newer::enabled() && newer::checking_throw()) {  // PORT: no friendly fire
+        self->mContactCategoryBits &= ~1;
+        return;
+    }
     self->mDisabledBits = self->mDisabledBits | COLLIDER_DISABLED_UNTIL_CONTACTS_CLEARED;
     if (otherOwner->mGroup == WORLD_OBJECT_GROUP_REACTIVE_OBJECT) {
         if ((otherOwner->mPendingReactions & PENDING_REACTION_PROJECTILE) != 0) {

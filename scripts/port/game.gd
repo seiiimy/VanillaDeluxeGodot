@@ -117,6 +117,7 @@ func apply() -> void:
 	root.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR if smooth \
 		else Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_NEAREST
 	root.content_scale_stretch = Window.CONTENT_SCALE_STRETCH_FRACTIONAL if smooth else Window.CONTENT_SCALE_STRETCH_INTEGER
+	if OS.has_feature("ios") or OS.has_feature("android"): return
 	if on("fullscreen"):
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
 	else:

@@ -21,7 +21,7 @@
 
 void coop_toad_draw(CharacterModel *model, Vector *scale, u32 paletteRow, BOOL hidden, u32 diffuse, u32 ambient, BOOL shine);
 
-inline void *ModelRender::operator new(__SIZE_TYPE__ size) {
+void *ModelRender::operator new(__SIZE_TYPE__ size) {
     return ForwardAllocFromCurrentHeap(size);
 }
 

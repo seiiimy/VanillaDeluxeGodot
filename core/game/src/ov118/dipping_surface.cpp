@@ -233,7 +233,7 @@ void DippingSurface::InitControlPoints() {
 void DippingSurface::ResetDips() {
     s32 surfaceY = mPos.y;
     Dip *dip = mDips;
-    Dip *dipsEnd = dip + 2;
+    Dip *dipsEnd = dip + PLAYER_SLOTS;
     do {
         dip->Reset(surfaceY);
         dip++;
@@ -242,7 +242,7 @@ void DippingSurface::ResetDips() {
 
 void DippingSurface::AdvanceDips() {
     Dip *dip = mDips;
-    Dip *dipsEnd = dip + 2;
+    Dip *dipsEnd = dip + PLAYER_SLOTS;
     do {
         (dip->*(dip->mAdvanceFunc))();
         dip++;
@@ -255,7 +255,7 @@ void DippingSurface::LowerSegmentsToDips() {
     s32 lastSegmentIndex;
     Segment *segment;
     Dip *dip = mDips;
-    Dip *dipsEnd = dip + 2;
+    Dip *dipsEnd = dip + PLAYER_SLOTS;
     do {
         PlaneVector dipPos;
         if (dip->TryGetPos(&dipPos)) {
@@ -277,27 +277,25 @@ void DippingSurface::LowerSegmentsToDips() {
                     break;
             }
 
-            segment = &mSegments[segmentIndex];
-            do {
-                if (segmentIndex < segmentCount) {
-                    PlaneVector *localTopLeft = &segment->mBounds.mLocalTopLeft;
-                    PlaneVector top = *localTopLeft;
-                    if (top.mY > dipPos.mY) {
-                        top.mY = dipPos.mY;
-                        PlaneVector *localBottomRight = &segment->mBounds.mLocalBottomRight;
-                        PlaneVector bottom = *localBottomRight;
-                        {
-                            PlaneVector newTopLeft = top;
-                            PlaneVector newBottomRight = bottom;
-                            segment->mBounds.SetLocalBoundsFromVectors(&newTopLeft, &newBottomRight, NULL);
-                        }
-                        segment->mRiseSpeed = 0x200;
-                        segment->mTimer = 0x60;
+            // PORT: a pound at the edge can overlap tiles outside the surface.
+            if (segmentIndex < 0) segmentIndex = 0;
+            for (; segmentIndex <= lastSegmentIndex && (u32)segmentIndex < segmentCount; ++segmentIndex) {
+                segment = &mSegments[segmentIndex];
+                PlaneVector *localTopLeft = &segment->mBounds.mLocalTopLeft;
+                PlaneVector top = *localTopLeft;
+                if (top.mY > dipPos.mY) {
+                    top.mY = dipPos.mY;
+                    PlaneVector *localBottomRight = &segment->mBounds.mLocalBottomRight;
+                    PlaneVector bottom = *localBottomRight;
+                    {
+                        PlaneVector newTopLeft = top;
+                        PlaneVector newBottomRight = bottom;
+                        segment->mBounds.SetLocalBoundsFromVectors(&newTopLeft, &newBottomRight, NULL);
                     }
+                    segment->mRiseSpeed = 0x200;
+                    segment->mTimer = 0x60;
                 }
-                segment++;
-                segmentIndex++;
-            } while (segmentIndex < lastSegmentIndex + 1);
+            }
         }
         dip++;
     } while (dip < dipsEnd);

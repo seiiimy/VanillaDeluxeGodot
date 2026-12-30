@@ -1,6 +1,7 @@
 // Starts the game on the world map (an empty file with the opening, if asked), without the title and the file menu, and gives the screen back when the
 // player leaves for the title. It calls the same game functions as the game's start-up screen and title menu.
 #include "platform.h"
+#include "story_resume.h"
 #include "visit.h"
 #include "coop.h"
 #include "types.h"
@@ -36,6 +37,7 @@ enum { RESET_TO_TITLE = 0x100, RESET_TO_MINIGAMES = 0x10101 };
 enum { TITLE_IS_OPENING = 1 };  // the parameter of the title scene with which it plays the opening and goes on to the map
 
 static BOOL sActive;   // this game was started by core_start
+static BOOL sStoryResume;
 static BOOL sPending;  // the first scene is still to come
 static BOOL sLeft;
 static s32 sFile, sCharacter, sNew, sOpening;
@@ -55,6 +57,7 @@ static int start(u32 value) {
         if (error != 0) return 0x100 + error;
     }
     SYSTEM_WORK_PTR->mUnk_020 = value;
+    sStoryResume = FALSE;
     sActive = TRUE;
     sPending = value == RESET_TO_TITLE;
     sLeft = FALSE;
@@ -64,8 +67,12 @@ static int start(u32 value) {
 }
 
 int core_start(int file, int character, int mode) {
+    const bool resume = (mode & CORE_START_STORY) != 0;
+    if (resume && (file != 0 || (mode & CORE_START_NEW))) return 1;
+    mode &= ~CORE_START_STORY;
     if (file < 0 || file > 2 || character < 0 || character > 3 || mode < 0 || mode > 3) return 1;
     int error = start(RESET_TO_TITLE);
+    sStoryResume = !error && resume;
     sFile = file;
     sCharacter = character > 1 ? 0 : character;      // 2 and 3: the Toads have the movements of Mario
     solo_look = character > 1 ? character - 1 : 0;
@@ -94,7 +101,9 @@ int start_takes_reset(void) {
 
 int core_left(void) { return sLeft; }
 
-void start_reset(void) { sActive = sPending = sLeft = sOpeningRuns = FALSE; }
+int core_story_resume(void) { return sActive && !sLeft && sStoryResume; }
+
+void start_reset(void) { sStoryResume = sActive = sPending = sLeft = sOpeningRuns = FALSE; }
 
 int start_in_opening(void) { return sOpeningRuns; }
 

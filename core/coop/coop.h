@@ -139,6 +139,7 @@ void coop_faces(void);              // in every step: which Toad's face stands f
 extern uint8_t coop_who[COOP_MAX_PLAYERS];    // 1 + figure, 0 = the usual one. Part of the game's memory
 extern uint8_t coop_who_asked[COOP_MAX_PLAYERS];
 extern int hw_paint;                // the 3D pictures: 1 = this is player 3, 2 = player 4 (core/hw/hw.h, coop_toad.cpp)
+int coop_alternate_follow(int slot); // shared scroll follows the active cannon rider
 int coop_zoom(int slot);                  // how far back the picture of all goes, 0x1000 = not at all
 void coop_view_exact(int slot, int *left, int *top);  // the corner of that picture with its fractions. The game cuts them off, and the picture trembles
 int coop_looks_ahead(int slot, int ahead);  // how far the picture looks ahead (tile_map_view_ov000.cpp)

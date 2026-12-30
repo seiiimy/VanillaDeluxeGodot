@@ -1,4 +1,6 @@
 #include "main/save_blocks.h"
+#include "story_progress.h"  // PORT: reset co-op progress for this slot only
+#include "platform.h"
 #include "main/second_startup_screen.h"
 #include "autoload_3/sound_request_state_and_build_time_text.h"
 #include "autoload_3/sleep_and_startup_state.h"
@@ -77,7 +79,9 @@ u32 TryWriteMarkedSlotSaveBlock(u32 slotIndex, SlotSaveBlock *block) {
 
 u32 TryResetAndWriteSlotSaveBlock(u32 slotIndex, SlotSaveBlock *block) {
     ResetSlotSaveBlock(block);
-    return WriteBackupBlockToBothHalves((u8 *) block, 584, slotIndex * 5 + 2) == 0;
+    const u32 ok = WriteBackupBlockToBothHalves((u8 *) block, 584, slotIndex * 5 + 2) == 0;
+    if (ok) Story::move_record(hw_save, slotIndex);
+    return ok;
 }
 
 u32 TryReadSlotSaveBlockIntoCounters(u32 slotIndex, u32 startLives, SlotSaveBlock *block) {

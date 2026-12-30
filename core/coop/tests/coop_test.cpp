@@ -16,6 +16,7 @@
 //   --who N              who they are, CoopRules.who: two bits for each player, how many figures further than usual
 //   --steps N          stops after N steps (default 600)
 //   --shots EVERY PREFIX, --shot STEP FILE     pictures, upper screen first
+//   --main-shots   write only the gameplay framebuffer for explicit --shot frames
 //   --camera W FILE    where the picture W DS pixels wide stands after every step
 //   --lives STEP N     so many lives from this step on (several times)
 //   --put X Y FROM TO  holds the first player at this place of the level (DS pixels) during these steps of the level
@@ -28,6 +29,16 @@
 //   --verbose          prints scene changes
 //   --level W L A      every level start loads this one
 //   --save FILE        save memory at the start (never written)
+//   --story            start file 1 as in a room, assert the first confirmed story, print clears
+//   --personal         start file 1 without a room, print personal course and path flags
+//   --story-out FILE   write the resulting test-only chip for the UI integration tests
+//   --search-from N    try ordinary controller masks after a prefix (headless story only)
+//   --trials FILE      after --steps, compare finite button sequences from the same rollback point
+//   --trial-pipe SEC   accept up to 128 batches on stdin from compare_routes.py, then exit
+//   --sprint           accept a safe forward run before trying all nine inputs
+//   --chase            try waiting and braking before obstacles in scrolling rooms
+//   --platforms        plan through landings and enemy bounces, then replan mid-jump
+//   --pad-out FILE     write one input mask per player per frame
 //   --no-draw          skips drawing
 //   --continue          begins on the map of file 1, as the program and the online game do
 //   --goal PREFIX      pictures of every end of a level, and who took the flag or beat the boss
@@ -50,6 +61,7 @@
 #include <string>
 #include <vector>
 #include "coop.h"
+#include "story_progress.h"
 #include "../../deluxe/deluxe.h"
 #include "platform.h"
 #include "state.h"
@@ -59,6 +71,7 @@
 
 struct Input { int kind, nth, from, to; unsigned pad; int x, y; };
 extern "C" uint8_t hw_main_arena[];
+extern "C" const uint8_t *coop_bot_slot(void);
 static std::vector<Input> sInput[COOP_MAX_PLAYERS];
 
 static unsigned sGrabSeed;
@@ -91,8 +104,8 @@ static bool read_input(const char *path, std::vector<Input> &out) {
     return true;
 }
 
-static void write_bmp(const char *path) {
-    const int w = 256, h = 384;
+static void write_bmp(const char *path, bool mainOnly = false) {
+    const int w = 256, h = mainOnly ? 192 : 384;
     FILE *f = fopen(path, "wb");
     if (!f) return;
     uint8_t head[54] = {'B', 'M'};
@@ -106,7 +119,7 @@ static void write_bmp(const char *path) {
     fwrite(head, 1, 54, f);
     for (int y = 0; y < h; y++) {
         uint32_t row[256];
-        const uint32_t *src = hw_screen[(y < 192) == (hw_top_is_main != 0) ? 0 : 1][y % 192];
+        const uint32_t *src = hw_screen[mainOnly || ((y < 192) == (hw_top_is_main != 0)) ? 0 : 1][y % 192];
         for (int x = 0; x < w; x++) row[x] = (src[x] & 0xff00ff00) | (src[x] >> 16 & 0xff) | (src[x] & 0xff) << 16;
         fwrite(row, 4, w, f);
     }
@@ -208,6 +221,278 @@ static unsigned mash(int player, int step) {
     if (sSpin && next_random(&r) % 4 == 0) pad |= PADB_R;
     return pad;
 }
+
+// Each candidate starts with a tick count followed by four masks per tick.
+// This is for controller planning only. Publish no saves or exit results.
+static bool compare_inputs(FILE *file, int start, int interval, bool pipe) {
+    uint32_t checkpoint = state_save();
+    uint64_t hash = state_hash();
+    if (pipe) {
+        printf("trial-ready %d\n", start);
+        if (fflush(stdout)) return false;
+    }
+    unsigned remaining = 0, batches = 0, advances = 0;
+    for (int test = 0; ; ++test) {
+        bool advance = false;
+        if (pipe && !remaining) {
+            if (batches == 128) return true;
+            int command;
+            int rc = fscanf(file, "%d", &command);
+            if (rc == EOF) return !ferror(file);  // host closed between batches
+            if (rc != 1) return false;
+            if (command == -1) {
+                if (++advances > 128) return false;
+                advance = true;
+            } else {
+                if (command < 1 || command > 128) return false;
+                remaining = command;
+                ++batches;
+            }
+            test = 0;
+        }
+        unsigned duration;
+        const int rc = fscanf(file, "%u", &duration);
+        if (rc == EOF) return !pipe && test > 0 && !ferror(file);
+        if (rc != 1 || !duration || duration > 3600 || test >= 128) return false;
+        // Consume one complete suffix before writing samples. Otherwise
+        // long input and output can fill both anonymous pipes at once.
+        struct Frame { CoopPad pads[COOP_MAX_PLAYERS]; };
+        std::vector<Frame> frames(duration);
+        for (auto &frame : frames) {
+            for (int p = 0; p < 4; ++p) {
+                unsigned mask;
+                if (fscanf(file, "%u", &mask) != 1 || mask >= 4096) return false;
+                frame.pads[p] = {0, -1, -1};
+                frame.pads[p].buttons = mask;
+            }
+        }
+        for (unsigned f = 0; f < duration; ++f) {
+            ++sBeat;
+            coop_step(frames[f].pads);
+            if (!advance && (f + 1 == duration || (interval && f % interval == 0)))
+                printf("trial %d %u %s\n", test, start + f, hw_state_json());
+        }
+        const uint64_t expected = advance ? state_hash() : 0;
+        if (state_load(checkpoint) || state_hash() != hash) return false;
+        if (advance) {
+            // A host can choose only the first few ticks of a trial. Replay
+            // precisely those inputs twice, checking both the old checkpoint
+            // and the new state before accepting any further continuations.
+            for (const auto &frame : frames) coop_step(frame.pads);
+            checkpoint = state_save();
+            hash = state_hash();
+            if (hash != expected) return false;
+            start += duration;
+            printf("trial-advanced %d\n", start);
+            if (fflush(stdout)) return false;
+        } else if (pipe) {
+            --remaining;
+            printf("trial-ok %d\n", test);
+            if (fflush(stdout)) return false;
+        }
+    }
+}
+
+static VOID CALLBACK trial_timeout(PVOID, BOOLEAN) {
+    TerminateProcess(GetCurrentProcess(), 4);
+}
+
+// Search ordinary button inputs. Discarded runs are rolled back using the same
+// machinery as netplay. The resulting trace must be replayed without search.
+struct RouteSearch {
+    static constexpr int span = 60;
+    CoopPad plan[96][COOP_MAX_PLAYERS];
+    bool adaptive = false, stalled = false;
+    int progressArea = -1, highWater = -1000000, lastGain = 0, commitFrames = 0;
+    int next = span;
+    bool climb = false, platforms = false, sprint = false, chase = false;
+    unsigned attempts = 0, decisions = 0;
+    struct Landing { int slot, x, y; };
+    std::vector<Landing> targets;
+    size_t target = 0;
+    int length = 0;
+
+    // Choose a jump using normal controller inputs. Try a short run-up and
+    // braking at several times. Never move a player or change the course.
+    bool jump(int step, CoopPad *out) {
+        if (next >= length && target < targets.size()) {
+            const Landing goal = targets[target++];
+            int32_t v[33];
+            if (!coop_player_numbers(goal.slot, v) || !coop_player_plays(coop_player_object(goal.slot))) return false;
+            const int dir = goal.x < v[0] / 4096 ? PADB_LEFT : PADB_RIGHT;
+            const int reverse = dir == PADB_LEFT ? PADB_RIGHT : PADB_LEFT;
+            const uint32_t start = state_save();
+            const uint64_t hash = state_hash();
+            int best = 10000000;
+            length = 0;
+            for (int delay : {1, 4, 8, 12, 16, 20, 26}) {
+                for (int brake : {40, 27, 21, 15, 9, 4, 0}) {
+                    CoopPad trial[span][COOP_MAX_PLAYERS] = {};
+                    bool airborne = false;
+                    for (int f = 0; f < span; ++f) {
+                        ++sBeat;
+                        for (auto &p : trial[f]) p = {0, -1, -1};
+                        int press = PADB_Y | (f < delay + brake ? dir : reverse);
+                        if (f >= delay && f < delay + 29) press |= PADB_A;
+                        trial[f][goal.slot].buttons = press;
+                        coop_step(trial[f]);
+                        if (state_scene() != 3 || !coop_player_numbers(goal.slot, v) ||
+                            !coop_player_plays(coop_player_object(goal.slot))) break;
+                        if (!(v[14] & 1)) airborne = true;
+                        if (!airborne || !(v[14] & 1) || f < delay + 8) continue;
+                        const int error = abs(v[0] / 4096 - goal.x) + 5 * abs(v[1] / 4096 + goal.y)
+                                          + abs(v[3] / 2048);
+                        if (error < best) {
+                            best = error;
+                            length = f + 1;
+                            memcpy(plan, trial, length * sizeof plan[0]);
+                        }
+                        break;
+                    }
+                    if (state_load(start) || state_hash() != hash) return false;
+                    if (best < 6) break;
+                }
+                if (best < 6) break;
+            }
+            printf("Landing trial step %d length %d error %d\n", step, length, best);
+            if (!length || best > 110) target = targets.size();
+            next = 0;
+        }
+        if (next < length) memcpy(out, plan[next++], sizeof plan[0]);
+        return true;
+    }
+
+    struct Front {
+        int x = -1000000;
+        int active = 0;
+        bool stable = false;
+    };
+    Front front(int count) const {
+        Front result;
+        if (state_scene() != 3) return result;
+        for (int seat = 0; seat < count; ++seat) {
+            int32_t v[33];
+            if (!coop_player_numbers(seat, v) || !coop_player_plays(coop_player_object(seat))) continue;
+            result.active |= 1 << seat;
+            if (v[0] / 4096 > result.x) {
+                result.x = v[0] / 4096;
+                result.stable = (v[14] & 1) || v[4] > 0;
+            }
+        }
+        return result;
+    }
+
+    int score(int count) const {
+        if (state_scene() != 3) return -10000000;
+        int best = -1000000, alive = 0;
+        for (int i = 0; i < count; ++i) {
+            int32_t v[33];
+            if (!coop_player_numbers(i, v) || !coop_player_plays(coop_player_object(i))) continue;
+            ++alive;
+            // Prefer forward travel, a high landing and a grounded or rising runner.
+            int value = v[0] / 4096 + v[1] / 8192 + v[3] / 512 + v[4] / 1024;
+            if (climb) value = v[1] / 4096 + v[4] / 1024;
+            if (v[14] & 1) value += 22;
+            if (value > best) best = value;
+        }
+        return best + alive * 42;
+    }
+
+    bool decide(int count, int step, CoopPad *out) {
+        if (!targets.empty()) return jump(step, out);
+        const int take = platforms ? 48 : span;
+        const int horizon = platforms ? 96 : span;
+        if (next >= (adaptive ? commitFrames : take)) {
+            const Front before = (sprint || chase || adaptive) ? front(count) : Front{};
+            if (adaptive) {
+                // A pipe can lead from the far right to the next area's left edge.
+                // Compare positions only within the same playable area.
+                const int area = coop_bot_area();
+                if (!decisions || (area >= 0 && area != progressArea) || before.x > highWater + 12) {
+                    if (area >= 0) progressArea = area;
+                    highWater = before.x;
+                    lastGain = step;
+                } else if (step - lastGain >= 432) {
+                    printf("stalled: step %d last progress %d x %d\n", step, lastGain, highWater);
+                    stalled = true;
+                    return true;
+                }
+                commitFrames = take;
+            }
+            const uint32_t start = state_save();
+            const uint64_t hash = state_hash();
+            ++decisions;
+            int best = -100000000;
+            const int tries = adaptive ? (step - lastGain >= 96 ? 5 : 8) : chase ? 23 : platforms ? 15 : 9;
+            for (int index = 0; index < tries; ++index) {
+                const int attempt = adaptive ? (index * 7 + decisions - 1) % 15 : index;
+                CoopPad trial[96][COOP_MAX_PLAYERS] = {};
+                int value = 0;
+                for (int f = 0; f < horizon; ++f) {
+                    ++sBeat;
+                    for (int i = 0; i < COOP_MAX_PLAYERS; ++i) {
+                        int offset = (attempt * 7 + i * 11 + step / span * 3) % 45;
+                        int held = attempt % 3 == 1 ? 8 : 25;
+                        uint16_t buttons = PADB_RIGHT | PADB_Y;
+                        if (attempt == 7 && f < 10) buttons = PADB_LEFT | PADB_Y;
+                        if (climb) {
+                            // Vertical courses need reversals to land on the next ledge.
+                            bool left = attempt & 1;
+                            if (attempt >= 2 && f >= 12 + (attempt / 2) * 7) left = !left;
+                            if (attempt >= 6 && (i & 1)) left = !left;
+                            buttons = PADB_Y | (left ? PADB_LEFT : PADB_RIGHT);
+                            if (attempt == 8) buttons = PADB_UP;
+                        }
+                        if ((attempt != 8 || climb) && (f + 45 - offset) % 45 < held) buttons |= PADB_A;
+                        if (chase && attempt >= 15) {
+                            // A moving right edge can leave a runner pinned against a
+                            // rotating hazard. Brake, allow the hazard to pass and jump.
+                            const int brake = (attempt - 15) / 2;
+                            const int pause = 16 + brake * 10;
+                            buttons = PADB_Y;
+                            if (f < 6 + 4 * brake) buttons |= PADB_LEFT;
+                            if (f >= pause) buttons |= PADB_RIGHT;
+                            const int leap = (attempt & 1) ? pause - 4 : 3;
+                            if (f >= leap && (f - leap) % 51 < 31) buttons |= PADB_A;
+                        } else if (platforms && attempt >= 9) {
+                            // On an enemy, holding jump through contact makes a higher bounce.
+                            // Also try waiting for a moving platform and walking off a ledge.
+                            buttons = PADB_RIGHT | PADB_Y;
+                            if (attempt == 13 && f < 16) buttons = PADB_Y;
+                            if (attempt == 14 && f < 18) buttons = PADB_LEFT | PADB_Y;
+                            const int press[] = {0, 6, 18, 32, 19, 28};
+                            if (f >= press[attempt - 9] && (f < 69 || f >= 74)) buttons |= PADB_A;
+                        }
+                        trial[f][i] = {buttons, -1, -1};
+                    }
+                    coop_step(trial[f]);
+                    if (f == take / 2 - 1) value = score(count);
+                    if (platforms && f == take - 1) value += 2 * score(count);
+                }
+                ++attempts;
+                value += 3 * score(count);
+                bool enough = false;
+                if (index == 0 || value > best) {
+                    // Fast path only for an uninterrupted run with every active seat
+                    // retained. Obstacles and falling leaders still get a full search.
+                    if ((sprint || chase || adaptive) && before.active) {
+                        const Front after = front(count);
+                        enough = after.stable && (after.active & before.active) == before.active
+                            && after.x - before.x >= (chase ? horizon / 2 : 2 * span);
+                    }
+                    best = value;
+                    if (adaptive && enough) commitFrames = horizon;
+                    memcpy(plan, trial, (adaptive ? commitFrames : take) * sizeof plan[0]);
+                }
+                if (state_load(start) || state_hash() != hash) return false;
+                if (enough) break;
+            }
+            next = 0;
+        }
+        memcpy(out, plan[next++], sizeof plan[0]);
+        return true;
+    }
+};
 
 static int sIce = -1;
 static void ice_pads(int step, CoopPad &pad) {
@@ -360,15 +645,20 @@ int main(int argc, char **argv) {
     auto &r = session.rules;
     int steps = 600, every = 0, files = 0, logEvery = 0, back = 0;
     bool verbose = false, twice = false, watch = false;
+    bool story = false, personal = false;
     int dumpAt = -1;
     std::string dumpPath;
     int hurryAt = -1, stopAt = -1, kill = -1, killAt = -1, killStopped = -1, stopped = 0;
     int power = -1, hold = -1, from = 0, at = 1 << 30;
+    int search = -1;
+    int trialSeconds = 0;
+    RouteSearch route;
     int objectsAt = -1, numbersAt = -1;
-    std::string prefix, hashPath, savePath, goalPrefix, cameraPath;
+    std::string prefix, hashPath, savePath, goalPrefix, storyPath, padPath, trials, cameraPath;
     std::vector<std::pair<int, int>> livesAt;
     int goalAt = -1;
     bool on_map = false;
+    bool sparseShots = false, mainShots = false;
     std::vector<std::pair<int, std::string>> shots;
     for (int i = 2; i < argc; i++) {
         std::string a = argv[i];
@@ -410,9 +700,12 @@ int main(int argc, char **argv) {
         else if (a == "--put-speed") hw_place[4] = atoi(next());
         else if (a == "--put-who") hw_place_slot = atoi(next()) - 1;
         else if (a == "--level") for (int k = 0; k < 3; k++) hw_level_override[k] = atoi(next());
+        else if (a == "--entrance") hw_level_override[4] = atoi(next());
         else if (a == "--kept") hw_level_override[3] = 1 | atoi(next()) << 8;   // the item player 1 has in the box, with --level: 5 = Mega Mushroom
         else if (a == "--beat") coop_hash_beat = 1;                  // what the enemies hop to is compared too
         else if (a == "--save") savePath = next();
+        else if (a == "--main-shots") mainShots = true;
+        else if (a == "--shot-only") sparseShots = true;
         else if (a == "--no-draw") hw_no_draw = 1;
         else if (a == "--continue") on_map = true;
         else if (a == "--alone") r.alone = 1;
@@ -437,11 +730,37 @@ int main(int argc, char **argv) {
         else if (a == "--power") power = atoi(next());
         else if (a == "--tour") for (char *w = strtok((char *) next(), ","); w; w = strtok(nullptr, ",")) sTour.push_back(atoi(w));
         else if (a == "--twice") twice = true;
+        else if (a == "--climb") route.climb = true;
+        else if (a == "--land") {
+            RouteSearch::Landing t = {atoi(next()), atoi(next()), atoi(next())};
+            if (t.slot < 0 || t.slot >= COOP_MAX_PLAYERS || t.x < 0 || t.x > 65535 || t.y < 0 || t.y > 65535) return 1;
+            route.targets.push_back(t);
+        }
+        else if (a == "--platforms") route.platforms = true;
+        else if (a == "--adaptive") route.adaptive = route.platforms = true;
+        else if (a == "--chase") route.chase = route.platforms = true;
+        else if (a == "--sprint") route.sprint = true;
+        else if (a == "--search-from") search = atoi(next());
+        else if (a == "--trials") trials = next();
+        else if (a == "--trial-pipe") {
+            char *end;
+            trialSeconds = strtol(next(), &end, 10);
+            if (*end || trialSeconds < 1 || trialSeconds > 1800 ||
+                GetFileType(GetStdHandle(STD_INPUT_HANDLE)) != FILE_TYPE_PIPE)
+                return fprintf(stderr, "Trial pipe needs redirected stdin and 1 to 1800 seconds.\n"), 1;
+        }
+        else if (a == "--story") story = true;
+        else if (a == "--story-out") storyPath = next();
+        else if (a == "--pad-out") padPath = next();
+        else if (a == "--personal") personal = true;
         else if (a == "--rollback") back = atoi(next());
         else if (a == "--from") from = atoi(next());
         else if (a == "--at") at = atoi(next());
         else return fprintf(stderr, "unknown option %s\n", a.c_str()), 1;
     }
+    const bool comparing = trialSeconds || !trials.empty();
+    if (comparing && (search >= 0 || session.players != 4 || !storyPath.empty() || !padPath.empty()))
+        return fprintf(stderr, "Trials need four seats and no search or output saves.\n"), 1;
     auto load = [](const char *path) {
         std::vector<uint8_t> d;
         if (FILE *f = fopen(path, "rb")) {
@@ -457,8 +776,16 @@ int main(int argc, char **argv) {
         auto save = load(savePath.c_str());
         hw_save_set(save.data(), (uint32_t) save.size());
     }
-    DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &sMain, 0, FALSE, DUPLICATE_SAME_ACCESS);
-    CreateThread(nullptr, 0, watchdog, nullptr, 0, nullptr);
+    if (trialSeconds) {
+        // A single hard deadline covers startup, simulation and blocked
+        // reads/writes even if the caller stops responding.
+        HANDLE deadline;
+        if (!trials.empty() || !CreateTimerQueueTimer(&deadline, nullptr, trial_timeout, nullptr,
+                                                     trialSeconds * 1000, 0, WT_EXECUTEONLYONCE)) return 1;
+    } else {
+        DuplicateHandle(GetCurrentProcess(), GetCurrentThread(), GetCurrentProcess(), &sMain, 0, FALSE, DUPLICATE_SAME_ACCESS);
+        CreateThread(nullptr, 0, watchdog, nullptr, 0, nullptr);
+    }
     void *first = nullptr;
     int passes = twice ? 2 : 1, bad = 0;
     std::vector<uint8_t> chip;
@@ -469,7 +796,13 @@ int main(int argc, char **argv) {
     int e = hw_boot(rom.data(), (uint32_t) rom.size());
     if (!pass) chip.assign(hw_save, hw_save + sizeof hw_save);
     else memset(bots, 0, coop_bot_memory(nullptr));  // the bots begin anew, too
-    if (e || (on_map && (e = core_start(0, 0, CORE_START_CONTINUE))) || (e = coop_start(&session))) return fprintf(stderr, "start failed: %d\n", e), 1;
+    if (!e && (story || personal)) {
+        session.mode = story ? COOP_CAMPAIGN : COOP_OFF;
+        session.start = COOP_START_MAP;
+        e = core_start(0, 0, CORE_START_CONTINUE);
+    }
+    if (e || (on_map && !story && !personal && (e = core_start(0, 0, CORE_START_CONTINUE))) || (e = coop_start(&session))) return fprintf(stderr, "start failed: %d\n", e), 1;
+    if (story) Story::begin(hw_save);
     if (twice && !back) state_open(2);  // makes the list of the pages that are compared
     static void *begin = nullptr;
     if (twice && !pass) begin = state_copy();
@@ -478,19 +811,49 @@ int main(int argc, char **argv) {
         printf("left from the first game: %d bytes %s\n", state_compare(begin, left, sizeof left), left);
     }
     FILE *log = hashPath.empty() ? nullptr : fopen(hashPath.c_str(), "wb");
+    FILE *record = padPath.empty() ? nullptr : fopen(padPath.c_str(), "wb");
+    if (!padPath.empty() && !record) return 1;
+    if (!route.targets.empty() && (search < 0 || route.platforms || route.climb)) return 1;
+    for (const auto &t : route.targets) if (t.slot >= session.players) return 1;
+    if (route.sprint && (search < 0 || route.climb || route.platforms || !route.targets.empty()))
+        return fprintf(stderr, "--sprint requires a horizontal search.\n"), 1;
+    if (route.platforms && (route.climb || search < 0))
+        return fprintf(stderr, "--platforms requires a non-climbing search.\n"), 1;
+    if ((search >= 0 || comparing) && (back || twice || !hw_no_draw || !story || sBot || sGrabSeed || sMash ||
+                        !livesAt.empty() || !cameraPath.empty() || sWear || sFlowers || !sTour.empty() || power >= 0 || state_open(2)))
+        return fprintf(stderr, "Search needs a headless story without other input generators or overrides.\n"), 1;
     FILE *cameraLog = cameraPath.empty() ? nullptr : fopen(cameraPath.c_str(), "wb");
     if (back) state_open(back + 2);
     struct Kept { uint32_t save; CoopPad pads[COOP_MAX_PLAYERS]; };
     std::vector<Kept> kept;
+    if (sparseShots && (shots.empty() || hw_no_draw || comparing || search >= 0 || every || !goalPrefix.empty()))
+        return fprintf(stderr, "--shot-only requires an explicit frame list for replay.\n"), 1;
     sScene.kind = -1;
     for (int step = 0; step < steps; step++) {
+        if (sparseShots) {
+            hw_no_draw = 1;
+            for (const auto &shot : shots)
+                if (shot.first == step) hw_no_draw = 0;
+        }
         sBeat++;
         if (r.deluxe) watch_extras(step);
         if (sFlowers) flowers(step);
         if (sBalls) balls(step, session.players);
         CoopPad pads[COOP_MAX_PLAYERS];
         pads_for(step, pads);
+        if (search >= 0 && step >= search && state_scene() == 3 && !route.decide(session.players, step, pads))
+            return fprintf(stderr, "Route restore mismatch at %d\n", step), 1;
+        if (route.stalled) {
+            steps = step;
+            break;
+        }
         if (sIce >= 0) ice_pads(step, pads[0]);
+        if (record) for (int i = 0; i < session.players; ++i) {
+            unsigned sample = pads[i].buttons;
+            if (pads[i].touch_x >= 0)
+                sample |= 0x8000u | ((unsigned)pads[i].touch_x << 16) | ((unsigned)pads[i].touch_y << 24);
+            fprintf(record, "%u%c", sample, i + 1 == session.players ? '\n' : ' ');
+        }
         if (back) {
             Kept k;
             k.save = state_save();
@@ -561,12 +924,12 @@ int main(int argc, char **argv) {
             fprintf(log, " %08x", (unsigned) state_checksum());      // what online co-op compares, net_ahead.cpp
             fputs("\n", log);
         }
+        if (!trialSeconds && logEvery && step % logEvery == 0) printf("step %d %s\n", step, hw_state_json());
         if (cameraLog && wide_frame() && (wide_frame()->flags & WIDE_LEVEL)) {
             const WideFrame *w = wide_frame();
             const WideView v = {wide_wanted, 1, 1, 1, WIDE_SIDES_MIRROR, WIDE_HUD_KEEP, 0};
             fprintf(cameraLog, "%d %d %d %d %.2f %.2f %.2f %d %d %d\n", step, w->world, w->level, w->area, w->camera.x / 4096.0, w->camera.y / 4096.0, wide_origin(&v, nullptr, nullptr), w->camera.zoom, w->camera.room_left, w->camera.room_right);
         }
-        if (logEvery && step % logEvery == 0) printf("step %d %s\n", step, hw_state_json());
         if (step == numbersAt || (numbersAt == -7 && state_scene() == 3))
             for (int p = 0; p < session.players; p++) {
                 static const char *const names[] = {"x", "y", "z", "vx", "vy", "vz", "power", "func", "action", "anim", "motion", "flags", "status", "extra", "contact", "safe", "blocked", "left", "top", "wide", "high", "zoom", "rect", "bottom", "override", "topbound", "scroll", "toplimit", "bottomlimit", "center", "catchup", "water", "surface"};
@@ -599,7 +962,7 @@ int main(int argc, char **argv) {
                        o[i].lifecycle, o[i].x, o[i].y, o[i].vx, o[i].vy);
         }
         for (auto &s : shots)
-            if (s.first == step) write_bmp(s.second.c_str());
+            if (s.first == step) write_bmp(s.second.c_str(), mainShots);
         if (!goalPrefix.empty()) {
             if (sScene.kind != 3) goalAt = -1;
             else if (goalAt < 0 && gCourseEndFlags & 3) goalAt = step, printf("goal at step %d by player %d\n", step, gSharedSlotIndex + 1);
@@ -611,6 +974,46 @@ int main(int argc, char **argv) {
             write_bmp((prefix + name).c_str());
         }
     }
+    if (comparing) {
+        FILE *file = trialSeconds ? stdin : fopen(trials.c_str(), "rb");
+        if (!file) return fprintf(stderr, "Could not open controller trials.\n"), 1;
+        bool ok = compare_inputs(file, steps, logEvery, trialSeconds != 0);
+        fclose(file);
+        if (log) fclose(log);
+        if (!ok) return fprintf(stderr, "Invalid trial or rollback mismatch.\n"), 1;
+        return 0;
+    }
+    if (story) {
+        if (!Story::tagged(hw_save + Story::BASE, 'N') || hw_save[Story::BASE + 4] != 1 ||
+            !(hw_save[Story::SNAPSHOT + 4] & 1)) {
+            fprintf(stderr, "The map published no valid story.\n");
+            bad++;
+        }
+        printf("confirmed map world %d node %d, %d chip writes\n", hw_save[Story::SNAPSHOT + 0x20],
+               hw_save[Story::SNAPSHOT + 0x28], hw_save_writes);
+        for (int n = 0; n < Story::CELLS; ++n)
+            if (hw_save[Story::BASE + 8 + n]) printf("earned world %d node %d mask %02x\n",
+                n / 25, n % 25, hw_save[Story::BASE + 8 + n]);
+    }
+    if (personal) {
+        const uint8_t *d = coop_bot_slot();
+        const unsigned w = d[0x20];
+        if (w >= 8 || state_scene() != 9) return fprintf(stderr, "personal map unavailable\n"), 1;
+        printf("personal world %u node %u courses ", w, d[0x28]);
+        for (int i = 0; i < 25; ++i) printf("%02x", d[0x70 + w * 25 + i]);
+        printf(" paths ");
+        for (int i = 0; i < 30; ++i) printf("%02x", d[0x138 + w * 30 + i]);
+        putchar('\n');
+    }
+    if (story && !storyPath.empty() && !bad) {
+        FILE *out = fopen(storyPath.c_str(), "wb");
+        if (!out || fwrite(hw_save, 1, sizeof hw_save, out) != sizeof hw_save || fclose(out))
+            return fprintf(stderr, "cannot write test chip\n"), 1;
+    }
+    if (route.platforms) printf("platform search: %u trials in %u decisions\n", route.attempts, route.decisions);
+    if (route.sprint) printf("sprint: %u trials in %u decisions (full search %u)\n",
+                              route.attempts, route.decisions, 9u * route.decisions);
+    if (record) fclose(record);
     if (log) fclose(log);
     if (cameraLog) fclose(cameraLog);
     if (!back && !twice) state_open(2);

@@ -267,6 +267,15 @@ void GX_SetBankForSubBG(s32 subBg) {
     GX_VRAMCNT_SetLCDC_(gVramBankMasks.mUnk_00);
 }
 
+// PORT: World-map sprites on D leave bank I for the extended palette.
+void newer_map_banks(void) {
+    GX_SetBankForSubOBJ(8);
+    gVramBankMasks.mUnk_00 &= ~0x100;
+    gVramBankMasks.mUnk_18 = 0x100;
+    reg_GX_VRAMCNT_I = 0x83;
+    GX_VRAMCNT_SetLCDC_(gVramBankMasks.mUnk_00);
+}
+
 void GX_SetBankForSubOBJ(s32 subObj) {
     gVramBankMasks.mUnk_00 = ~subObj & (gVramBankMasks.mUnk_00 | gVramBankMasks.mUnk_14);
     gVramBankMasks.mUnk_14 = subObj;

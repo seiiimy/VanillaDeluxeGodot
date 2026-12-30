@@ -1,5 +1,17 @@
 #pragma once
 #include "types.h"
+#include "main/file_ids.h"
+#include "newer.h"
+
+// Both suspended block variants use the same model pair. Keep acquisition
+// and lookup on identical external IDs (mounted 1.19 FAT 2684 and 2685).
+inline u32 SuspendedBlockNormalFile() {
+    return newer::layout119() ? 0x9f9 : FILE_ENEMY_I_HATENA_NORMAL_NSBMD;
+}
+
+inline u32 SuspendedBlockUsedFile() {
+    return newer::layout119() ? 0x9fa : 0xc50b0528;
+}
 
 class BulgeCurveBlock;
 

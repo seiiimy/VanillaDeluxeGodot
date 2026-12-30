@@ -50,6 +50,8 @@ s32 gEntranceTypeOffsets[22][4] = {{0, -65536, 0x8000, 0},  // PORT: C++ linkage
                                               {0, 0, 0x8000, 0},
                                               {0, 0, 0x8000, 0}};
 
+#ifndef VD_MOBILE_CORE
+// Transition, save, sequence and link state are not linked on mobile yet.
 u32 SetFlatItemIndexAndEntryIdFromId(u32 entryId) {
     CourseEntry *entries = GetEntries();
 
@@ -240,6 +242,7 @@ u32 StopSeqAndRequestEntryFadeOut(void) {
     return 0;
 }
 
+#endif
 Vector ComputeEntryPositionAndSetSlotBit(u32 entryId, s32 slot) {
     CourseEntry *entry = GetEntryById(entryId);
     Vector position;
@@ -264,6 +267,7 @@ Vector ComputeEntryPositionAndSetSlotBit(u32 entryId, s32 slot) {
     return position;
 }
 
+#ifndef VD_MOBILE_CORE
 Vector SetSlotEntryAndComputePosition(s32 slot) {
     Vector position;
     u8 entryId;
@@ -289,6 +293,7 @@ Vector SetSlotEntryAndComputePosition(s32 slot) {
     return position;
 }
 
+#endif
 u8 LookupEntryEntranceTypeValue(s32 entryId) {
     u8 result = 0;
     CourseEntry *entry = GetEntryById(entryId);
@@ -352,6 +357,7 @@ void SetSlotEntryById(s32 entryId, s32 slot) {
     gSlotEntries[slot] = entries + index;
 }
 
+#ifndef VD_MOBILE_CORE
 void SetupSlotEntryAtPosition(s32 positionX, s32 positionY, s32 slot, u8 entranceType, s32 flagBits, u8 rectId) {
     u8 flags = flagBits | 0xc0;
     if (positionX & 0x8000) {
@@ -386,6 +392,7 @@ void SetupSlotEntryAtPosition(s32 positionX, s32 positionY, s32 slot, u8 entranc
     gFlatItemIndex = gCurrentFlatItemIndex;
 }
 
+#endif
 u16 GetSlotRectTop(s32 slot) {
     if (gSlotEntries[slot]->mContainingRectId == COURSE_ENTRY_CONTAINING_RECT_ID_NONE) {
         return 0xffff;
@@ -430,6 +437,7 @@ u16 GetSlotRectRight(s32 slot) {
     return rect->mLeft + rect->mWidth;
 }
 
+#ifndef VD_MOBILE_CORE
 s32 GetSlotSeqId(s32 slot) {
     s32 isLinkSessionKindSet = gLinkSessionKind != 0;
     if (isLinkSessionKindSet) {
@@ -467,6 +475,7 @@ void SetSlotPositionAndCopyFlag(s32 slot, s32 positionX, s32 positionY) {
     }
 }
 
+#endif
 u8 gIsSlotPathReversed[4];
 u8 gEntryId;
 u8 gSlotFlags[4];
@@ -475,5 +484,7 @@ s32 gFlatItemIndex;
 CourseEntry *gSlotEntries[PLAYER_PLACES];
 CourseEntry gSlotPositionEntries[PLAYER_PLACES];
 u8 gSlotEntryIds[4];
+#ifndef VD_MOBILE_CORE
 PlaneVector gSlotPositions[PLAYER_PLACES];
+#endif
 u8 gSlotPathIds[4];

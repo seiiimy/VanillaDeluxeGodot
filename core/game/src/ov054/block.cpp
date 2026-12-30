@@ -1,4 +1,6 @@
 #include "ov054/block.h"
+#include "course_object_params.h"
+#include "newer.h"
 #include "main/smoothed_value.h"
 #include "ov010/bulge_curve_strip.h"
 #include "main/common.h"
@@ -873,9 +875,9 @@ s32 Block::TryInitOnCreate() {
         mDurationTens = 0;
     }
     if (mKind < BLOCK_KIND_TILE_BLOCK) {
-        if (halfCellShift != 0) {
-            mPos.x += 0x8000;
-        }
+        const course_objects::SwitchOffset offset(halfCellShift, newer::layout119());
+        mPos.x += offset.x;
+        mPos.y += offset.y;
     }
     u8 alreadyUsed = 0;
     mContactFrames = 0;
@@ -995,7 +997,7 @@ s32 Block::DrawObject() {
         rotationCenter.mCenterY = -8;
         AddMainOamEntriesScrolled(
             gImageIndexOamEntries[gBlockSequenceImageIndices[(mSequenceRow << 2) + mSequenceIndex]], mPos.x, mPos.y,
-            0x10, 0, 0, (&imageScale), rotation.mAngleZ, &rotationCenter, 0);
+            0x10, newer::layout119() ? 4 : 0, 0, (&imageScale), rotation.mAngleZ, &rotationCenter, 0);
     }
     return TRUE;
 }

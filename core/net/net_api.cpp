@@ -126,7 +126,9 @@ DWORD WINAPI pump_thread(void *) {
         if (sOwnRoom) {
             sRoom.tick(now);
             // Co-op in one picture for all goes on as an open game: whoever leaves does not end it, and others can come. visit_net.h
-            if (sRoom.started() && !sSession && sRoom.settings.find("\"mode\":\"coop\"") != std::string::npos && sRoom.settings.find("\"own_camera\":true") == std::string::npos) {
+            // Shared adventures require a confirmed input stream and a save on every peer.
+            // Open games use the visit protocol and a single authoritative save instead.
+            if (sRoom.started() && !sSession && sRoom.settings.find("\"story\":") == std::string::npos && sRoom.settings.find("\"mode\":\"coop\"") != std::string::npos && sRoom.settings.find("\"own_camera\":true") == std::string::npos) {
                 RoomPlayer who[MAX_PLAYERS];
                 for (int s = 0; s < sRoom.players(); s++) {
                     const int p = sRoom.place_of(s);

@@ -1,5 +1,9 @@
 #include "deluxe.h"  // PORT
 #include "coop.h"  // PORT: coop
+#include "platform.h"
+#include "story_checkpoint.h"
+#include "newer.h"
+#include "newer_map_routes.h"
 #include "ov008/world_map.h"
 #include "main/save_blocks.h"
 #include "ov008/common.h"
@@ -514,6 +518,52 @@ WorldMap::WorldMap() {}
 
 WorldMap::~WorldMap() {}
 
+// PORT: room progress is independent of the local DS file. A personal file
+// remembers only the exits physically taken, not all routes the host had open.
+static bool ApplyStoryCredit(unsigned node) {
+    const unsigned w = gSaveCache.mWorldIndex;
+    if (node >= (unsigned) gCurrentNodeCount || node >= 25 || w >= 8) return false;
+    const u8 credit = Story::earned(hw_save, gSaveCache.mSlotIndexBlock.mSlotIndex, w, node);
+    if (!(credit & (Story::NORMAL | Story::SECRET))) return false;
+    const bool cannon = gCurrentNodes[node].mKind == WORLD_MAP_NODE_KIND_FIRST_KIND_HIGH_SET;
+    if ((credit & Story::CANNON) && (!cannon || (credit & 31) != Story::NORMAL ||
+        (unsigned)(credit >> Story::DEST_SHIFT) <= w)) return false;
+    if (cannon && (credit & Story::CANNON))
+        gSaveCache.mWorldFlags.mWords[credit >> Story::DEST_SHIFT] |= WORLD_FLAG_MAP_ENTERED;
+    u8 &flags = gSaveCache.mFirstEntryFlags.mFlagsByEntry[w][node];
+    flags |= 0xc0 | ((credit & Story::NORMAL) ? 0x10 : 0);
+    // Credit opens the next world in the selector without moving this file.
+    // Old records at split castles lack the earned branch, so never guess it.
+    if (w < 7 && (gCurrentNodes[node].mBits & WORLD_MAP_NODE_BIT_NEXT_WORLD_TRAVEL)) {
+        if (!newer::layout119() && (w == 1 || w == 4)) {
+            if (credit & Story::STANDARD_ROUTE) gSaveCache.mWorldFlags.mWords[w+1] |= WORLD_FLAG_MAP_ENTERED;
+            if (credit & Story::MINI_ROUTE) gSaveCache.mWorldFlags.mWords[w+2] |= WORLD_FLAG_MAP_ENTERED;
+        } else {
+            const unsigned next = ComputeNextWorldIndex(w);
+            if (next < 8) gSaveCache.mWorldFlags.mWords[next] |= WORLD_FLAG_MAP_ENTERED;
+        }
+    }
+    // The final castle has no next map path. Apply its completion flags
+    // only when this file reaches the castle, like the ordinary exit above.
+    if (w == 7 && node == 12 && (credit & Story::NORMAL)) {
+        gSaveCache.mWorldFlags.mWords[w] |= WORLD_FLAG_SET_WITH_SCENE_REQUEST;
+        gSaveCache.mProgressFlags |= PROGRESS_FLAG_CHOICE_STARTED;
+    }
+    for (unsigned exit = 0; exit < 2; ++exit) {
+        if (!(credit & (Story::NORMAL << exit))) continue;
+        for (unsigned i = 0; i < 4; i++) {
+            const unsigned path = gCurrentNodePositionsAndReveals[node].mRevealPathIndices[exit][i];
+            if (path == 0) break;
+            if (path < (unsigned) gCurrentPathCount && path < 30 &&
+                !(gCurrentPaths[path].mBits & WORLD_MAP_PATH_BIT_COUNT_GATED))
+                gSaveCache.mSecondEntryFlags.mFlagsByEntry[w][path] |= 0xc0;
+        }
+    }
+    RefreshWorldConnections();
+    RefreshEntryTotalsAndFlags();
+    return true;
+}
+
 s32 WorldMap::TryInitOnCreate() {
     s32 worldIndex;
     u8 courseIndex;
@@ -873,8 +923,14 @@ s32 WorldMap::TryInitOnCreate() {
         if (mIsPathRevealPending != 0) {
             mFocusNodeIndex =
                 gCurrentNodePositionsAndReveals[courseIndex].mRevealFocusNodeIndices[gRevealSetIndices[0]];
+            if (newer::layout119()) {
+                mFocusNodeIndex = newer::map119::reveal_focus(worldIndex, courseIndex, gRevealSetIndices[0],
+                                                              mFocusNodeIndex);
+            }
         }
     }
+    // PORT: only apply personal credit at the course the player has reached.
+    if (ApplyStoryCredit(courseIndex)) RefreshNodePointIndices(0);
     for (i = 0; i < 30; i++) {
         mPathNodeIndices[i] = -1;
     }
@@ -957,6 +1013,8 @@ s32 WorldMap::TryInitOnCreate() {
     } else {
         mIsTreeAnimationPaused = 1;
     }
+    // PORT: the map now contains the confirmed exit and its path. No DS save prompt.
+    Story::checkpoint(gSaveCache);
     gSceneStateFlags = 0;
     gRevealSetIndices[0] = 0;
     return 1;
@@ -1699,6 +1757,13 @@ void WorldMap::AdvanceTravel() {
     if (AdvanceCursorFrameAndEmitters(3) == 0) {
         return;
     }
+    // PORT: make previously earned paths available on arrival, including after restarting.
+    if (ApplyStoryCredit(mDestinationNode)) {
+        RefreshNodePointIndices(0);
+        for (int path = 0; path < gCurrentPathCount; ++path)
+            if (gSaveCache.mSecondEntryFlags.mFlagsByEntry[gSaveCache.mWorldIndex][path] & 0x40)
+                mPathAlphas[path] = 30;
+    }
     s32 exitCount = 0;
     if (mState == WORLD_MAP_STATE_TRAVEL &&
         (u16) (gCurrentNodes[mDestinationNode].mBits & WORLD_MAP_NODE_BIT_COUNTS_OPEN_EXITS) != 0) {
@@ -1726,6 +1791,7 @@ void WorldMap::AdvanceTravel() {
     FinishCursorFrame();
     SetState(WORLD_MAP_STATE_INPUT);
     gSaveCache.mCourseIndex = mDestinationNode;
+    Story::checkpoint(gSaveCache);  // PORT: co-op resume
     SetNodeKindFromNode(this, mDestinationNode);
     RefreshRoamingKindAndEnableHandlers();
     gWorldMapFlags = gWorldMapFlags & ~0x20;
@@ -2661,6 +2727,7 @@ void WorldMap::AdvanceRemoveDragon() {
                 mTimer = 40;
                 gSaveCache.mSecondEntryFlags.mFlagsByEntry[gSaveCache.mWorldIndex][(u8) mDragonNodeIndex] |= 0xa0;
                 gSaveCache.mSecondTotal = ComputeSecondTotalAndCombineFlags();
+                Story::checkpoint(gSaveCache);  // PORT: paid path
                 CountSecondHighBitsAndCombineFlags();
                 mStep = REMOVE_DRAGON_UNTIL_CAMERA_TIMER;
             }

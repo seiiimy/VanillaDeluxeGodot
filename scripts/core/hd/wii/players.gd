@@ -14,6 +14,7 @@ const Feed := preload("res://scripts/core/hd/render/hd_feed.gd")
 const Frozen := preload("frozen.gd")
 const LivePose := preload("live_pose.gd")
 const CarryPose := preload("carry_pose.gd")
+const HammerParts := preload("hammer_parts.gd")
 
 const MODEL := 12                 # numbers per row of d3_model, see core/ext/host/host_lists.cpp
 const PAINT := 11                 # column of d3_model: player 3 (1, Yellow Toad) or player 4 (2, Blue Toad)
@@ -40,6 +41,8 @@ var swapped := 0                  # models swapped in the last step, for tests
 var left := {}                    # why something was not swapped -> how often, for tests
 var _palettes := {}               # DS body and palette -> true = fire colours
 var _parts := {}                  # "key|n" -> {character, ...}
+var _gear_revision := -1
+var _hammer := {}                 # local equipment by body, null when incomplete
 
 
 static func is_player(n: String) -> bool:
@@ -80,6 +83,9 @@ func _has_fire(feed: HdFeed, pictures: Dictionary) -> bool:
 
 
 func step(feed) -> void:
+	if _gear_revision != HammerParts.Assets.gear_revision:
+		_gear_revision = HammerParts.Assets.gear_revision
+		_hammer.clear()
 	swapped = 0
 	for p in _parts.values(): p.character.visible = false; p.on = false
 	var l: Dictionary = feed.lists
@@ -150,6 +156,7 @@ func step(feed) -> void:
 		if star.size() and Feed.is_star(parts_now, i - 10): shining[parts_now[i]] = true
 	var flash: Color = HdPieces.fog_of(l) if not hit.is_empty() else Color(0, 0, 0, 0)
 	var hide := {}; var used := {}
+	var dressed := {}
 	var rows := HdRow.of(feed) if flat else {}
 	for b in bodies:
 		if imported_only and feed.inside.has(m[b.row * MODEL + 2]): continue
@@ -163,6 +170,13 @@ func step(feed) -> void:
 		var gone := not drawn.has(b.row)  # not in this picture, or
 		# inside the blue shell the DS shows nothing of the player
 		gone = gone or b.power == SHELL and _in_shell(b)
+		var equipment = null
+		if flat and not gone and b.power == SHELL and b.live and not b.toad and b.name in ["mario_model", "luigi_model"] and feed.newer and library.source_of(b.key) == "wiiu" and (imported_only or CoreOptions.deluxe_style().begins_with("N_wiiu")):
+			if not _hammer.has(b.key):
+				var original = library._ds_model(b.name)
+				_hammer[b.key] = HammerParts.load_pair(b.name, library._models.get(b.key), original.data) if original else null
+			equipment = _hammer[b.key]
+			if equipment: dressed[m[b.row * MODEL + 2]] = true
 		var now := _shift(feed, b.now.origin.z, false) if flat else Vector3.ZERO; var last := _shift(feed, b.last.origin.z, true) if flat else Vector3.ZERO
 		if feed.inside.has(m[b.row * MODEL + 2]): now += feed.inside[m[b.row * MODEL + 2]]; last += feed.inside[m[b.row * MODEL + 2]]
 		if b.name == "mario_shell" and m[b.row * MODEL + PAINT] > 0 and bodies.any(func(o: Dictionary) -> bool: return m[o.row * MODEL + 2] == m[b.row * MODEL + 2] and _in_shell(o)):
@@ -176,6 +190,12 @@ func step(feed) -> void:
 				continue
 			used[r.key] = used.get(r.key, 0) + 1
 			var id := "%s|%d%s" % [r.key, used[r.key], "|small" if r.get("small", false) and r.name.ends_with("_cap") else "|bare" if r.toad and WITH_CAP.has(r.name) else "|toad" if r.name == "mario_shell" and r.paint > 0 else ""]      # bare: the DS counts its bones anew
+			if equipment:
+				id += "|%d|hammer" % _gear_revision
+				if r.row == b.row: r.equipment = equipment
+				if r.name in ["mario_cap", "luigi_cap"]:
+					hide[r.row] = true
+					continue
 			hide[r.row] = true; r.id = id
 			if r.live:
 				var part_now := now; var part_last := last
@@ -217,6 +237,10 @@ func step(feed) -> void:
 				for x in kinds[k]: p.character.picture(x, "_a0", kinds.get(m[r.row * MODEL + 3], {}).get(x, ""))
 			_note(p, m[r.row * MODEL + 2], feed)
 	for b in bodies:                  # parts the better body already has
+		if b.name == "mario_shell" and dressed.has(m[b.row * MODEL + 2]):
+			hide[b.row] = true
+			if b.has("id"): _parts[b.id].character.visible = false
+			continue
 		var whole: String = Library.Table.INSIDE.get(b.name, "")
 		if whole == "" or not hide.has(b.row): continue
 		for o in bodies:
@@ -456,13 +480,14 @@ func _live(id: String, r: Dictionary, l: Dictionary, m: PackedInt32Array, now: V
 			else: by = 0.9834 if r.name.begins_with("s_") or r.name.begins_with("small") or r.name.ends_with("_cap") and not e.has("bone") and r.get("small", false) else 1.8
 		c.on_feet = r.toad and body and r.name.begins_with("s")      # the big ones stand right as they are
 		c.setup(library._models[r.key], ds.data, not body and not r.enemy and not e.has("rounded"), by, Library.Table.SAME_BONES.get(r.name, {}).get("names", {}))
+		if r.has("equipment"): HammerParts.attach(c, r.equipment)
 		add_child(c)
 		if e.has("worn") and library._models[r.key].data.source == "wiiu":
 			for part: String in e.picture: c.picture(part, e.picture[part])
 		_parts[id] = {"character": c, "live": true, "look": ""}
 		c.own_root = r.toad and not body
 		if e.has("bone") and not r.toad:  # with a cap the hair under it is not shown
-			c.hide_part("mat_player_hat", e.get("bare", 0) == 1)
+			c.hide_part("mat_player_hat", e.get("bare", 0) == 1 or id.ends_with("|hammer"))
 			c.hide_part("mat_player_hair", e.get("bare", 0) != 1)
 	var p: Dictionary = _parts[id]
 	p.on = true; p.key = r.key
