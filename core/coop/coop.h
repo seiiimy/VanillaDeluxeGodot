@@ -135,6 +135,7 @@ int coop_wanted_body(int slot);     // whose body, movements and voice he gets w
 int coop_body(int slot);            // and the one he has now
 void coop_who_wish(int slot, int further, uint32_t here);   // he asks for the figure that is so many further than his usual one. here: bits of who plays
 void coop_who_reset(void);
+void coop_faces(void);              // in every step: which Toad's face stands for which brother's on the DS panels (gfx2d_faces)
 extern uint8_t coop_who[COOP_MAX_PLAYERS];    // 1 + figure, 0 = the usual one. Part of the game's memory
 extern uint8_t coop_who_asked[COOP_MAX_PLAYERS];
 extern int hw_paint;                // the 3D pictures: 1 = this is player 3, 2 = player 4 (core/hw/hw.h, coop_toad.cpp)

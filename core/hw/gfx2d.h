@@ -25,6 +25,9 @@ extern int gfx2d_obj_time_limit;
 // its own: gfx2d_own_colours). The game never sets that bit and keeps the mosaic size at 0. See core/deluxe/deluxe_pictures.cpp.
 extern const uint8_t *gfx2d_own_tiles[2];
 extern const uint16_t *gfx2d_own_colours[2];
+// Whose face stands in place of Mario's [0] and Luigi's [1] on the lower screen, on the card of a level and on the map's panel: 0 = his own, 1 = Yellow
+// Toad, 2 = Blue Toad. The game has no such picture, and knows nothing of it. Set in every step by coop_faces().
+extern int gfx2d_faces[2];
 
 // gfx2d_line with out = NULL draws nothing and only notes the registers of the line, for gfx2d_layers. Much faster.
 
@@ -132,6 +135,8 @@ void gfx2d_bg_pixels(const Gfx2dLayers *f, int bg, int x, int y, int w, int h, u
 void gfx2d_obj_pixels(const Gfx2dLayers *f, int index, uint32_t *out, int pitch);
 // Changes when the sprite's pixels change; equal keys can share one texture.
 uint64_t gfx2d_obj_key(const Gfx2dLayers *f, int index);
+// The same for its dots alone, whatever their colours are now.
+uint64_t gfx2d_obj_shape(const Gfx2dLayers *f, int index);
 
 // The DS keeps 9 bits of x. For a view that shows `extra` more pixels on each side: the x to draw at.
 int gfx2d_wrap_x(int x9, int box_w, int extra);

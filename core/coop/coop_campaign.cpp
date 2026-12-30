@@ -105,6 +105,18 @@ int coop_wanted_body(int slot) {
     const s32 f = coop_figure(slot);
     return f < 2 ? f : (slot ^ gCharacterIndex) & 1;   // a Toad keeps the body of his place: as always the yellow one that of the first brother
 }
+extern "C" int gfx2d_faces[2];
+void coop_faces(void) {
+    gfx2d_faces[0] = gfx2d_faces[1] = 0;
+    if (gLinkSessionKind != 0) return;
+    if (!coop_campaign()) {
+        gfx2d_faces[gCharacterIndex & 1] = solo_look;
+        return;
+    }
+    // The panel is the one of the player it is shown for. The faces on the road of the course are those of the first two
+    for (s32 i = coop_players - 1; i >= 0; i--) if (visit_here(i) && (i < 2 || i == coop_own)) gfx2d_faces[coop_body(i)] = coop_look(i);
+    gfx2d_faces[coop_body(coop_own)] = coop_look(coop_own);
+}
 int coop_body(int slot) { return (u32) slot < COOP_MAX_PLAYERS ? GetSlotCharacter(slot) & 1 : 0; }
 void coop_who_wish(int slot, int further, uint32_t here) {
     if ((u32) slot >= COOP_MAX_PLAYERS) return;

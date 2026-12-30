@@ -1,6 +1,6 @@
 class_name RomVersions
 ## Other versions of the DS game. The port is made from the code of the USA version, and that code knows its files by their number. The
-## Chinese version (iQue, A2DC) has the same files with other texts, pictures and fonts, in another order. When the player chooses it,
+## Chinese version (iQue, A2DC) and the Japanese one (A2DJ) have the same files with other texts, pictures and fonts, in another order. When the player chooses one,
 ## it is put into the order of the USA version once, and the result is what the game keeps and starts. Files are found by their names.
 ##
 ##   var r := RomVersions.to_usa(bytes)      {ok, bytes, notes}. notes: what was not found, for reports\rom.txt. Slow: use a thread
@@ -8,7 +8,8 @@ class_name RomVersions
 ## What lies inside the program of the DS game (menu and text archives, some packed pictures) has other places and sizes there. It gets a
 ## list of its own behind the files: core/platform/sys_romdata.cpp reads it.
 
-const OTHERS := {"A2DC": "iQue, China"}
+const OTHERS := {"A2DC": "iQue, China", "A2DJ": "Japan"}
+const UNTRIED := ["A2DJ"]               # made ready without such a game at hand: the player is told so, and asked to report what is wrong
 const LIST := "res://data/ds_names.json"
 const MARK := 0x1f8                      # in the header, free in every DS game: "VDX1" and the place of the list
 ## Tables of the first program part, see RomStore.OV0_TABLES. They keep their distances in every version, so the first one leads to all.

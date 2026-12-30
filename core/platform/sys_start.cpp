@@ -203,6 +203,7 @@ static void do_who(void) {
 extern "C" void start_options_apply(void) {  // the game's side, main/sound_requests.cpp. The same as its own pages do
     do_wish();
     do_who();
+    coop_faces();
     if (sOptions == 0) return;
     const u32 sound = sOptions >> 17 & 3, layout = sOptions >> 19 & 1;
     sOptions = 0;

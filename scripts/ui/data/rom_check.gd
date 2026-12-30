@@ -1,6 +1,6 @@
 class_name RomCheck
 ## Finds out what a chosen file is and says it in plain words. Also keeps a private copy of the ROM for the core. The Chinese version
-## (iQue) is put into the order of the USA version here, see rom_versions.gd.
+## (iQue) and the Japanese one are put into the order of the USA version here, see rom_versions.gd.
 
 const SHA1 := "a22713711b5cd58dfbafc9688dadea66c59888ce"
 const CODE := "A2DE"

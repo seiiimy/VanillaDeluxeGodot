@@ -6,6 +6,7 @@
 //   --input FILE            lines "from to BUTTONS" (turns, both included). BUTTONS: names joined with +, for example
 //                           RIGHT+B, or TOUCH:x,y for the pen. "#" starts a comment.
 //   --shot TURN OUT.bmp     saves both screens after that turn, upper screen first
+//   --sprites               with --shot: prints every sprite with the fingerprint of its dots
 //   --dump TURN FOLDER      writes palette, sprites, video memory and registers after that turn (names as in the fixtures)
 //   --shots EVERY PREFIX    saves PREFIX00000.bmp and so on
 //   --trace OUT.csv         one line per turn, same columns as the reference traces
@@ -65,6 +66,7 @@
 #include "ds_memory.h"
 #include "cheevo_test.h"
 #include "ds_heap.h"
+#include "gfx2d.h"
 
 extern "C" uint8_t hw_main_arena[0x24fe20];
 extern "C" uint8_t hw_begin_data_own[], hw_end_data_own[], hw_begin_bss_own[], hw_end_bss_own[];
@@ -123,6 +125,7 @@ static bool read_input(const char *path, std::vector<Input> &out) {
     return true;
 }
 
+static bool sSprites;
 static bool write_bmp(const char *path) {
     const int w = 256, h = 384;
     FILE *f = fopen(path, "wb");
@@ -522,7 +525,8 @@ int main(int argc, char **argv) {
         else if (a == "--input") {
             const char *f = next();
             if (!read_input(f, inputs)) return fprintf(stderr, "cannot read %s\n", f), 1;
-        } else if (a == "--shot") {
+        } else if (a == "--sprites") sSprites = true;
+        else if (a == "--shot") {
             int n = atoi(next());
             shots.push_back({n, next()});
         } else if (a == "--dump") {
@@ -848,6 +852,13 @@ int main(int argc, char **argv) {
             }
             for (auto &s : shots)
                 if (s.turn == turn && !write_bmp(s.file.c_str())) fprintf(stderr, "cannot write %s\n", s.file.c_str());
+                else if (s.turn == turn && sSprites)
+                    for (int e = 0; e < 2; e++) {
+                        static Gfx2dLayers l;
+                        gfx2d_layers(e, NULL, &l);
+                        for (int i = 0; i < l.obj_count; i++) if (l.obj[i].on_screen)
+                            printf("sprite turn %d engine %d at %d,%d size %dx%d deep %d shape %016llx\n", turn, e, l.obj[i].x, l.obj[i].y, l.obj[i].w, l.obj[i].h, l.obj[i].depth, (unsigned long long) gfx2d_obj_shape(&l, i));
+                    }
             const bool loads = !reference.rows.empty() && !reference.rows.count(turn);  // the console loads here and needs another number of turns
             const bool with = numbers != randoms.rows.end() && atoi(numbers->second[3].c_str()) == scene;  // --randoms: the original is in the same scene
             if (!cheevosOut.empty() && (!waiting || with) && !loads) cheevos.turn(turn);

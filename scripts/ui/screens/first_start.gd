@@ -236,6 +236,7 @@ func _done(r: Dictionary) -> void:
 		UiSound.play("decide")
 		state = READY
 		_ready_at = now
+		if r.get("from", "") in RomVersions.UNTRIED: app.toast(UiText.t("rom.untried"), 14.0)
 	else:
 		state = WRONG
 		message = UiText.t(key) % r.args if "%s" in UiText.t(key) else UiText.t(key)

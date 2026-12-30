@@ -461,6 +461,44 @@ template <int DEPTH> static inline int sprite_pixel(const ObjSetup &o, const u16
     return c ? pal[c] : -1;
 }
 
+// ---------------------------------------------------------------- the faces of the Toads
+// The DS draws a brother's face out of four sprites, always the same ones (24 x 24 dots). They are known by the fingerprint of their dots.
+int gfx2d_faces[2];
+static u64 shape_of(const ObjSetup &o, u32 base, u32 stride, int w, int h, int depth);
+static const char *const kToad[16] = {    // the same face as in menu_ds_parts.gd, 4 dots from the left and from the top
+    ".....OOOOOO.....", "...OOWSSSSWOO...", "..OWWSSSSSSWWO..", ".OWWWSSSSSSWWWO.", ".OSWWWSSSSWWWSO.", "OSSWWWWWWWWWWSSO", "OSSSWWWWWWWWSSSO", "OSSSWWWWWWWWSSSO",
+    "OGSGWOOOOOOWGSGO", ".OGGOFFFFFFOGGO.", "..OOFFEFFEFFOO..", "...OFFEFFEFFO...", "...OFFFFFFFFO...", "...OLFFMMFFLO...", "....OLFFFFLO....", ".....OOOOOO....."};
+static const u16 kToadColours[2][16] = {   // empty, O and E, W, G, F, L, M, S
+    {0, 3 | 3 << 5 | 4 << 10, 0x7fff, 25 | 25 << 5 | 27 << 10, 31 | 25 << 5 | 19 << 10, 29 | 20 << 5 | 14 << 10, 21 | 9 << 5 | 6 << 10, 31 | 21 << 5 | 3 << 10},
+    {0, 3 | 3 << 5 | 4 << 10, 0x7fff, 25 | 25 << 5 | 27 << 10, 31 | 25 << 5 | 19 << 10, 29 | 20 << 5 | 14 << 10, 21 | 9 << 5 | 6 << 10, 5 | 7 << 5 | 30 << 10}};
+
+// The tiles of the Toad's face for this sprite, or NULL. pal: its colours
+static const u8 *toad_face(const ObjSetup &o, u32 base, u32 stride, int w, int h, const u16 **pal) {
+    static const struct { u8 w, h, x, y; u64 shape[2]; } kPart[4] = {
+        {16, 16, 0, 0, {0x98d4855115cc459eull, 0xab9acc0188c61d1bull}}, {8, 16, 16, 0, {0x36171905cebbe4a6ull, 0x717cabcce4091547ull}},
+        {16, 8, 0, 16, {0x787dae717be1c8c4ull, 0x2b4ed7997cda5eceull}}, {8, 8, 16, 16, {0x153611ea8c6ca839ull, 0x43bf093db3e66efdull}}};
+    static u8 made[4][128];
+    static bool ready;
+    if (!ready) {
+        for (int k = 0; k < 4; k++)
+            for (int y = 0; y < kPart[k].h; y++)
+                for (int x = 0; x < kPart[k].w; x++) {
+                    const int fx = kPart[k].x + x - 4, fy = kPart[k].y + y - 4;
+                    const char q = fx >= 0 && fy >= 0 && fx < 16 && fy < 16 ? kToad[fy][fx] : '.';
+                    const int c = q == 'O' || q == 'E' ? 1 : q == 'W' ? 2 : q == 'G' ? 3 : q == 'F' ? 4 : q == 'L' ? 5 : q == 'M' ? 6 : q == 'S' ? 7 : 0;
+                    made[k][((y >> 3) * (kPart[k].w >> 3) + (x >> 3)) * 32 + (y & 7) * 4 + (x >> 1 & 3)] |= (u8) (c << (x & 1) * 4);
+                }
+        ready = true;
+    }
+    for (int k = 0; k < 4; k++) {
+        if (kPart[k].w != w || kPart[k].h != h) continue;
+        const u64 shape = shape_of(o, base, stride, w, h, 4);
+        for (int who = 0; who < 2; who++)
+            if (gfx2d_faces[who] != 0 && shape == kPart[k].shape[who]) return *pal = kToadColours[gfx2d_faces[who] == 2], made[k];
+    }
+    return NULL;
+}
+
 template <int DEPTH>
 static void draw_sprite_slow(const ObjSetup &o, const Sprite &s, const u16 *pal, u32 base, u32 stride, int ly, int attr, bool mosaic) {
     int first = imax(0, -s.x), last = imin(s.box_w, 256 - s.x);
@@ -562,6 +600,7 @@ static int draw_sprites(int e, int y, u32 dispcnt, int mosaic_w, const Lut *lut)
         } else found |= 1 << s.prio;
         if (s.mode == GFX2D_OBJ_BLEND) attr |= OBJ_SEMI, found |= 16;
         u32 stride, base = sprite_address(e, dispcnt, s, &stride);
+        const u8 *toad = NULL;
         if (s.mode == GFX2D_OBJ_BITMAP) {
             if (!s.pal || (dispcnt & 0x60) == 0x60) continue;  // alpha 0 and the reserved mapping show nothing
             attr |= OBJ_SEMI | s.pal << 2, found |= 16;
@@ -574,6 +613,10 @@ static int draw_sprites(int e, int y, u32 dispcnt, int mosaic_w, const Lut *lut)
             const u16 *pal = o.ext ? o.ext + s.pal * 256 : o.pal;
             if (s.affine || mosaic || s.mode == GFX2D_OBJ_WINDOW) draw_sprite_slow<8>(o, s, pal, base, stride, ly, attr, mosaic);
             else draw_sprite_fast(o, s, pal, base, stride, ly, attr);
+        } else if (const u16 *colours; (gfx2d_faces[0] | gfx2d_faces[1]) != 0 && s.w <= 16 && s.h <= 16 && (toad = toad_face(o, base, stride, s.w, s.h, &colours)) != NULL) {
+            ObjSetup own = o;
+            own.own = toad;
+            draw_sprite_slow<4>(own, s, colours, 0, s.w * 4, ly, attr, mosaic);
         } else {
             if (s.affine || mosaic || s.mode == GFX2D_OBJ_WINDOW) draw_sprite_slow<4>(o, s, o.pal + s.pal * 16, base, stride, ly, attr, mosaic);
             else draw_sprite_fast(o, s, NULL, base, stride, ly, attr);
@@ -1265,6 +1308,8 @@ static void sprite_source(const Gfx2dLayers *f, int index, SpriteSource *r) {
     r->o = {e, f->dispcnt, (const u16 *) (hw_pal + e * 0x400 + 0x200), NULL, NULL, q.depth == 8 && q.mosaic ? gfx2d_own_tiles[e] : NULL};
     r->base = sprite_address(e, f->dispcnt, r->s, &r->stride);
     r->pal = r->o.own ? gfx2d_own_colours[e] : q.depth == 4 ? r->o.pal + q.palette * 16 : q.ext_palette ? (const u16 *) mem.obj_ext[e] + q.palette * 256 : r->o.pal;
+    if ((gfx2d_faces[0] | gfx2d_faces[1]) != 0 && q.depth == 4 && q.w <= 16 && q.h <= 16)
+        if (const u8 *toad = toad_face(r->o, r->base, r->stride, q.w, q.h, &r->pal)) r->o.own = toad, r->base = 0, r->stride = q.w * 4;
 }
 
 extern "C" void gfx2d_obj_pixels(const Gfx2dLayers *f, int index, uint32_t *out, int pitch) {
@@ -1303,6 +1348,20 @@ extern "C" uint64_t gfx2d_obj_key(const Gfx2dLayers *f, int index) {
     for (int y = 0; y < q.h / 8; y++)
         for (int x = 0; x < q.w / 8; x++) h = mix(h, r.o.tiles(r.base + y * r.stride + x * tile), tile);
     return mix(h, (const u8 *) r.pal, q.depth == 8 ? 512 : 32);
+}
+
+static u64 shape_of(const ObjSetup &o, u32 base, u32 stride, int w, int h, int depth) {
+    u64 k = 0x2f0b1c5d3e7a9481ull ^ (u32) (w | h << 8 | depth << 16);
+    for (int y = 0; y < h / 8; y++)
+        for (int x = 0; x < w / 8; x++) k = mix(k, o.tiles(base + y * stride + x * depth * 8), depth * 8);
+    return k;
+}
+
+extern "C" uint64_t gfx2d_obj_shape(const Gfx2dLayers *f, int index) {
+    SpriteSource r;
+    sprite_source(f, index, &r);
+    const Gfx2dObj &q = f->obj[index];
+    return q.depth == 16 ? 0 : shape_of(r.o, r.base, r.stride, q.w, q.h, q.depth);
 }
 
 extern "C" int gfx2d_wrap_x(int x9, int box_w, int extra) {

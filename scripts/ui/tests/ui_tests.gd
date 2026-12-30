@@ -888,6 +888,13 @@ func _rom_versions() -> void:
 	var got := NdsRom.new()
 	eq(got.open(r.bytes), "", "the result is a DS game")
 	ok(got.game_code == "A2DE" and RomVersions.is_made(r.bytes), "in the order of the USA version")
+	other[0x0f] = 74                     # A2DJ, GitHub #34
+	var j := RomCheck.check_bytes(other, "japan.nds")
+	ok(j.ok and j.get("from") == "A2DJ" and j.from in RomVersions.UNTRIED and j.bytes.size() == r.bytes.size(), "the Japanese version is taken the same way, and the player hears that it is new")
+	eq(RomVersions.number("/ARCHIVE/menu/title/JPN/vs.bmg"), RomVersions.number("/ARCHIVE/menu/title/USA/vs.bmg"), "its folders have the name of its region")
+	other[0x0f] = 80                     # A2DP
+	ok(not RomCheck.check_bytes(other, "europe.nds").ok, "the European one is not")
+	other[0x0f] = 67
 	ok(usa._paths.keys().all(func(p: String) -> bool: return got._paths.get(p, -1) == usa._paths[p] and got.get_file(p) == usa.get_file(p)), "all %d files have their number and content" % usa._paths.size())
 	eq(RomStore._level_tables(got), RomStore._level_tables(usa), "the tables of level pictures say the same")
 	eq(got.get_font(), usa.get_font(), "the font is found")

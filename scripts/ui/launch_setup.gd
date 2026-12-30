@@ -79,7 +79,7 @@ func _take_game(path: String) -> String:
 	if again:
 		path = RomCheck.keep_path
 		if not FileAccess.file_exists(path):
-			return "Choose your own New Super Mario Bros. for Nintendo DS (USA or iQue)."
+			return "Choose your own New Super Mario Bros. for Nintendo DS (USA, Japan or iQue)."
 	_say(0.05, "Checking your DS game")
 	var r := RomCheck.check(path)
 	if r.key != "" and not (again and r.key == "rom.changed"):       # the player has said yes to the kept one
