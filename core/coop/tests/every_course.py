@@ -6,6 +6,7 @@ around, the Mega Mushroom out of the box, and the suits of Deluxe mode. BUTTONS:
 
 The first run of this test (30 Dec 2026) found five causes that random games in a few levels had never shown: the size of the other player's picture
 (1-3), what belongs to a room but was set up for the shown player only (World 7), the volcano (World 8), haze, and the 1-Ups after a Mega Mushroom.
+The sixth took a second look: the music came back at another time on the PC that shows Luigi, and Koopas dance to it. So the beat is compared, too.
 
 Settings by the environment: PLAYERS (2 to 4), SHARED=1 (one picture for all), WORKERS, STEPS, HOW (0 to 3: only this way), ONLY ("0,2 6,7": only these
 courses), ROOMS=1 (the first room of each course only)."""
@@ -36,7 +37,7 @@ def play(job):
     dice = random.Random(game * 100000 + world * 1000 + course * 10 + room)
     how = int(os.environ.get("HOW", game % 4))
     line = [EXE, ROM, "--mode", "campaign", "--players", str(PLAYERS), "--start", "map", "--continue", "--save", SAVE, "--level", str(world), str(course), str(room),
-            "--steps", STEPS, "--no-draw", "--p", START, "--mash", str(dice.randint(1, 10 ** 6))]
+            "--steps", STEPS, "--no-draw", "--beat", "--p", START, "--mash", str(dice.randint(1, 10 ** 6))]
     line += [] if SHARED else ["--own-camera"]
     line += ["--grab", str(dice.randint(1, 10 ** 6))] if how in (0, 3) else []
     line += ["--kept", "5"] if how == 2 else []
@@ -78,7 +79,8 @@ with tempfile.TemporaryDirectory() as FOLDER, ThreadPoolExecutor(int(os.environ.
         if result is None:
             continue
         (world, course, room, game), text = result
-        print("world %d course %d room %d game %d: %s" % (world + 1, course + 1, room + 1, game, text), flush=True)
+        # as in the names of the level files, and in brackets what --level takes: counted from 0
+        print("%c%02d_%d (--level %d %d %d) game %d: %s" % (65 + world, course + 1, room + 1, world, course, room, game, text), flush=True)
         not_played += "difference" not in text
         wrong += "difference" in text
         stops += "STOPS" in text

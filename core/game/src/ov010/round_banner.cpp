@@ -121,6 +121,9 @@ s32 RoundBanner::TryInitOnCreate() {
     mScale.x = 0x1000;
     mScale.y = 0x1000;
     mScale.z = 0x1000;
+    // PORT: coop. The number holds the character of the shown player, and only Mario's stops the music from coming back before the level goes on. With
+    // Luigi's picture on the other PC it came back sooner there, and enemies that dance to it were in other places. Player 1 decides for all.
+    if (coop_campaign()) argument = (argument & ~0x10) | (GetSlotCharacter(0) & 1) << 4;
     if (argument == 0) {
         if (IsLinkSessionActive() == 0) {
             gIsSeqResumeAllowed = 0;
