@@ -66,7 +66,7 @@ func open(rom: PackedByteArray) -> void:
 	add_child(models)
 	models.add_child(camera); models.add_child(light); models.add_child(stage); models.add_child(tiles_node)
 	light.show_finish(false)
-	light.environment.background_color = Color.TRANSPARENT
+	light.environment.background_color = Color(0, 0, 0, 0)   # not Color.TRANSPARENT: that is white, and every edge got a light rim from it
 	light.environment.glow_enabled = false
 	light.environment.volumetric_fog_enabled = false
 	stage.add_child(actors)
