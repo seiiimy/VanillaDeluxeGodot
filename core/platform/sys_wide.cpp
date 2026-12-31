@@ -819,7 +819,7 @@ extern "C" void wide_draw_pass(void) {  // hook: right before the game draws
             const s32 world = gSaveCache.mWorldIndex & 7, along = gClampedCameraHorizontal - GetTargetMinHorizontal(world);
             const s32 left = imin(128 << 12, (kRoom[world] << 12) + (along > 0 ? along / 16 * 9 : 0));
             // The same at the right end. The models of World 3, 7 and 8 go on beyond every picture
-            static const u8 kRight[8] = {28, 34, 128, 28, 27, 18, 128, 128};
+            static const u8 kRight[8] = {27, 34, 128, 28, 27, 18, 128, 128};
             const s32 before = GetTargetMaxHorizontal(world) - gClampedCameraHorizontal;
             s32 right = imin(128 << 12, (kRight[world] << 12) + (before > 0 ? before / 16 * 9 : 0));
             right = imax(right, imin(128, wide_wanted - 256 - (left >> 12)) << 12);  // 21:9 is wider than some maps: a small dark corner, not bars
