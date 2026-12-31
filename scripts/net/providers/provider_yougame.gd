@@ -136,7 +136,7 @@ func _got_ticket(ok: bool, result: Variant, room: String) -> void:
 			if str(u).begins_with("stun:"):
 				link.command("stun " + str(u).substr(5).get_slice("?", 0))
 	OpenPlay.prepare(link, player_name)        # co-op becomes an open game
-	link.command("name " + NetLink.clean(player_name))
+	link.command("name " + NetLink.dressed(player_name))
 	_socket = WebSocketPeer.new()
 	_socket.inbound_buffer_size = 1 << 20
 	var url := str(result.url)

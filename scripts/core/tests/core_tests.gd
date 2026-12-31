@@ -77,6 +77,8 @@ func _ready() -> void:
 	test_joints_of_blocks()
 	test_ice_of_other_files()
 	test_mirrored_pictures()
+	test_figures_when_the_camera_steps_back()
+	test_online_line_in_the_log()
 	test_slopes_of_the_newer_games()
 	test_slabs()
 	test_stand_ins()
@@ -167,6 +169,40 @@ func test_sprites_when_the_camera_steps_back() -> void:
 		sprites.queue_free()
 	for r in made:
 		check(r.size() == 1 and (r[0] as Rect2).is_equal_approx(Rect2(184, -116, 32, 32)), "a flat sprite keeps its size and place in the level when the camera steps back: %s" % [r])
+
+
+## The same for the figures that stand there in place of these pictures: a Goomba hung in the air and was too small as soon as two players went
+## away from each other (reports of 30 Dec, 1-1)
+func test_figures_when_the_camera_steps_back() -> void:
+	const C := HdSprites.Col
+	var actors = load("res://scripts/core/hd/wii/actors.gd").new(); add_child(actors)
+	actors._reader = FakeReader.new()
+	var made := []
+	for zoom: float in [1.0, 1.25, 1.5]:
+		var feed := HdFeed.new(); feed.zoom = zoom; feed.last_zoom = zoom; feed.has_level_lists = true
+		var s := PackedInt32Array(); s.resize(C.SIZE)
+		for pair in [[C.OBJECT, 77], [C.KIND, 0x53], [C.W, 32], [C.H, 32], [C.BOX_W, 32], [C.BOX_H, 32], [C.FLAGS, HdSprites.Flag.AFFINE if zoom != 1.0 else 0], [C.PA, int(256 * zoom)], [C.PD, int(256 * zoom)]]: s[pair[0]] = pair[1]
+		for pair in [[C.X, 200.0], [C.LAST_X, 200.0], [C.Y, 464.0], [C.LAST_Y, 464.0]]: s[pair[0]] = int((pair[1] - 16.0 * zoom) * 4096.0)
+		feed.lists = {"w_sprite": s, "w_sprite_key": PackedInt64Array([5])}
+		actors._pictures(feed, {})
+		var r: Dictionary = actors._flat.values()[0]
+		made.append([snappedf(r.place.x, 0.01), snappedf(r.place.y, 0.01), snappedf(r.last_place.y, 0.01), snappedf(r.grow, 0.01)])
+	check(made[0] == made[1] and made[0] == made[2] and is_equal_approx(made[0][1], -480.0), "a Goomba keeps its feet on the ground and its size when the camera steps back: %s" % [made])
+	actors.queue_free()
+
+
+class FakeReader extends "res://scripts/core/hd/wii/sprite_reader.gd":
+	func what(_key: int) -> Array: return ["item", 3, 0, -16, Color.WHITE, 32, 32, ""]
+
+
+func test_online_line_in_the_log() -> void:
+	var report = load("res://tools/package/game/report.gd")
+	var before := {}
+	var status := {"game": {"stalls": 3, "corrections": 40, "repairs": 0, "back": 7, "own": 0, "players": [{"place": 0, "ping": 0.0}, {"place": 1, "ping": 13.2, "loss": 0.01, "ahead": 0.4}]}}
+	check(report.online_line(status, before, 2) == "online: halts 2, stalls 3, corrections 40, repairs 0, guesses up to 7, PC 2 ping 13 ms, loss 1.0 %, ahead 0.4", "what the connection did: %s" % report.online_line(status, {}, 2))
+	status.game.stalls = 5
+	check(report.online_line(status, before, 0).begins_with("online: halts 0, stalls 2, corrections 0"), "the counters say what is new")
+	check(report.online_line({"visit": {"role": "off"}}, {}, 0) == "" and report.online_line(null, {}, 0) == "", "nothing without an online game")
 
 
 ## Low quality takes things away from a style, but it must not put a number where the style keeps a table: Storybook and Anime Sky then

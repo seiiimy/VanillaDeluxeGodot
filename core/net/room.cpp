@@ -7,7 +7,7 @@ namespace net {
 
 namespace {
 enum { ROOM_FULL = 255 };                    // instead of a number of seats: this PC finds none
-enum { SHORT_NAME = 14 };                    // letters of a name that the host tells the others, as many as the menu shows
+enum { SHORT_NAME = 21, LONG_NAME = 40 };    // with the colours in front of it, see clean_name(), letters of a name that the host tells the others, as many as the menu shows
 void write_addresses(Writer &w, const std::vector<Address> &list) {
     const int n = (int) std::min(list.size(), (size_t) 6);
     w.u8((uint32_t) n);
@@ -207,7 +207,7 @@ void Room::tick(Micros now) {
         if (kind == 2) { m.here = false; continue; }
         if (kind != 1) continue;
         RoomMember t;
-        t.name = read_text(r, 32);
+        t.name = read_text(r, LONG_NAME);
         const uint32_t says = r.u8();           // ready, then the wish for a figure plus one
         t.ready = (says & 1) != 0, t.pick = std::min((int) (says >> 1 & 7), 4) - 1;
         t.build = r.u32();
@@ -284,7 +284,7 @@ void Room::tick(Micros now) {
     said_ = now;
     Writer w(d, sizeof d);
     w.u8(1);
-    write_text(w, name, 32);
+    write_text(w, name, LONG_NAME);
     w.u8((ready ? 1u : 0u) | (uint32_t) (pick < 0 || pick > 3 ? 0 : pick + 1) << 1);
     w.u32(build);
     w.u32(rom);

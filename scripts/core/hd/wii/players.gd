@@ -470,7 +470,7 @@ func _live(id: String, r: Dictionary, l: Dictionary, m: PackedInt32Array, now: V
 	c.visible = true
 	if r.suited and r.suit == 2: _propeller(c, r, l)
 	_tint(c, l, r.row)
-	if not r.enemy: OwnColours.put_on(c, -1 if r.toad or "shell" in r.name else 1 if "luigi" in r.name or r.name.begins_with("l_") or r.name.begins_with("s_l_") else 0, Library.entry(r.name).get("player", 0) != 1)
+	if not r.enemy: OwnColours.put_on(c, -1 if r.toad or power == FIRE and not r.suited or "shell" in r.name else 1 if "luigi" in r.name or r.name.begins_with("l_") or r.name.begins_with("s_l_") else 0, Library.entry(r.name).get("player", 0) != 1)
 	c.grip = r.get("grip", false)
 	c.grip_at = r.get("grip_at", [])
 	c.pose(l.d3_bone_f, m[r.row * MODEL + 6] * 24, last, now)

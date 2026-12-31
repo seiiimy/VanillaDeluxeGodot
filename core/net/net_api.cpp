@@ -239,7 +239,7 @@ static int command(const char *line) {
         sThread = CreateThread(nullptr, 0, pump_thread, nullptr, 0, nullptr);
         return 0;
     }
-    if (word == "name") sConfig.name = sRoom.name = rest.substr(0, 32);
+    if (word == "name") sConfig.name = sRoom.name = rest.substr(0, 40);
     else if (word == "build") sBuildText = rest;
     else if (word == "rom") {
         for (size_t i = 0; i < 20 && i * 2 + 1 < rest.size(); i++) sConfig.rom[i] = (uint8_t) strtoul(rest.substr(i * 2, 2).c_str(), nullptr, 16);

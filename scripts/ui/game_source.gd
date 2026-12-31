@@ -88,6 +88,21 @@ func first_player() -> int:
 	for q: Dictionary in g.get("players", []):       # one per PC
 		if int(q.place) < int(g.own): n += maxi(1, int(q.get("seats", 1)))
 	return n
+## Place of a player -> the colours of his clothes, as he sent them (OwnColours.tag)
+func dresses() -> Dictionary:
+	var out := {}
+	if visit.get("role", "off") in ["host", "guest"]:
+		var all: Array = visit.get("dresses", [])
+		for p in all.size(): if all[p] != "": out[p] = all[p]
+	elif online and online.link:
+		var g: Dictionary = online.link.status().get("game", {}); var n := 0
+		var all: Array = g.get("players", []).duplicate()
+		all.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a.place) < int(b.place))
+		for q: Dictionary in all:
+			for k in maxi(1, int(q.get("seats", 1))):
+				if q.get("dress", "") != "": out[n] = q.dress
+				n += 1
+	return out
 ## How many play on this PC. In co-op all of them in one picture.
 func players_here() -> int:
 	if visit.get("role", "off") in ["host", "guest"]: return maxi(1, int(visit.get("count", 1)))

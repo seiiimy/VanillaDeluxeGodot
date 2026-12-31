@@ -674,6 +674,7 @@ func _back_to_game() -> void:
 
 
 func leave_game() -> void:
+	OwnColours.theirs = {}
 	_close_game()
 	front(false, MainMenu.S.GAME)
 
@@ -753,6 +754,7 @@ func _process(delta: float) -> void:
 			if stack.is_empty():
 				view.game.set_paused(false)
 		view.names = open_play.chosen()
+		if Engine.get_process_frames() % 20 == 0 and OwnColours.meet(view.st.crew, view.game.first_player(), view.game.players_here(), view.game.dresses()) and view.game.has_method("dress"): view.game.dress()
 		view.step(delta, stack.is_empty() and not _wait_release)
 		if online_with and online_with.link:
 			online_with.playing()

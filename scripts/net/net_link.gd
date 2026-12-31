@@ -67,6 +67,7 @@ func status() -> Dictionary:
 		var text: String = core.net_status()
 		var parsed: Variant = JSON.parse_string(text) if text != "" else null
 		_status = parsed if parsed is Dictionary else {}
+		if SIGN in text: undress(_status)
 	return _status
 
 
@@ -84,6 +85,36 @@ static func new_key() -> String:
 
 
 ## Letters that every command may carry
+## The colours of somebody's clothes travel in front of his name (OwnColours.tag). Here they are taken off again: next to every "name" stands "dress" then,
+## and next to a list of "names" the list "dresses".
+const SIGN := "\u007f"
+static func undress(v: Variant) -> void:
+	if v is Dictionary:
+		for k: Variant in (v as Dictionary).keys():
+			if v[k] is String and SIGN in v[k]:
+				if k == "name": v.dress = tag_of(v[k])
+				v[k] = plain(v[k])
+			elif k == "names" and v[k] is Array:
+				v.dresses = (v[k] as Array).map(func(n: Variant) -> String: return tag_of(str(n)))
+				v[k] = (v[k] as Array).map(func(n: Variant) -> String: return plain(str(n)))
+			else: undress(v[k])
+	elif v is Array:
+		for q: Variant in v: undress(q)
+
+
+static func tag_of(name: String) -> String: return name.substr(1, 6) if name.begins_with(SIGN) and name.length() >= 7 else ""
+static func plain(text: String) -> String:
+	var i := text.find(SIGN)
+	while i >= 0:
+		text = text.left(i) + text.substr(i + 7)
+		i = text.find(SIGN)
+	return text
+
+
+## A name as the core gets it, with the colours of the own clothes
+static func dressed(name: String) -> String: return OwnColours.tag() + clean(name)
+
+
 static func clean(text: String, most := 32) -> String:
 	var out := ""
 	for c in text.strip_edges():

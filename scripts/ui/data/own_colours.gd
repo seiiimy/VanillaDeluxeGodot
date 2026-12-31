@@ -1,6 +1,6 @@
 class_name OwnColours
-## The colours a player gives to the clothes of Mario and Luigi: cap, shirt and overalls. Only the picture on this PC: the game does not know them,
-## so online everybody sees the ones he chose himself.
+## The colours a player gives to the clothes of Mario and Luigi: cap, shirt and overalls. Only the picture: the game does not know them. Online they
+## travel in front of the name (tag), and everybody sees each brother in the colours of the one who plays him.
 ##
 ## Nothing is painted over: the red or green cloth and the blue one keep their folds and lights and get another colour. Skin, hair, gloves and shoes
 ## stay. In the fire suit the cloth that stays red (or green) goes along with the shirt.
@@ -15,9 +15,34 @@ const PALETTE := [Color(0, 0, 0, 0), Color("e8201c"), Color("ff7a12"), Color("ff
 const NAMES := ["cl.usual", "cl.red", "cl.orange", "cl.yellow", "cl.lime", "cl.green", "cl.teal", "cl.sky", "cl.blue", "cl.purple", "cl.pink", "cl.brown", "cl.white", "cl.grey", "cl.black"]
 
 
-static func number(who: int, part: int) -> int: return clampi(UiSettings.num(KEYS[who & 1][part]), 0, PALETTE.size() - 1)
+## Whoever plays a brother on another PC: 0 Mario, 1 Luigi -> [cap, shirt, legs]
+static var theirs := {}
+
+
+static func number(who: int, part: int) -> int: return theirs[who & 1][part] if theirs.has(who & 1) else own(who, part)
+static func own(who: int, part: int) -> int: return clampi(UiSettings.num(KEYS[who & 1][part]), 0, PALETTE.size() - 1)
 static func colour(who: int, part: int) -> Color: return PALETTE[number(who, part)]
 static func any(who: int) -> bool: return number(who, 0) + number(who, 1) + number(who, 2) > 0
+## The own ones as six letters behind a sign that no name can have. "" = as they always were
+static func tag() -> String:
+	var out := ""
+	for who in 2: for part in 3: out += char(97 + own(who, part))
+	return NetLink.SIGN + out if out != "aaaaaa" else ""
+
+
+## crew: [{slot, character, look}], first and count: the places of this PC, dresses: place -> tag. true = something is different now
+static func meet(crew: Array, first: int, count: int, dresses: Dictionary) -> bool:
+	var now := {}
+	for q: Dictionary in crew:
+		if q.slot >= first and q.slot < first + count or int(q.look) > 0: continue
+		var t: String = dresses.get(int(q.slot), "")
+		now[int(q.character) & 1] = range(3).map(func(k: int) -> int: return clampi(t.unicode_at((int(q.character) & 1) * 3 + k) - 97, 0, PALETTE.size() - 1) if t.length() == 6 else 0)
+	for q: Dictionary in crew: if q.slot >= first and q.slot < first + count and int(q.look) == 0: now.erase(int(q.character) & 1)      # the own one wins
+	if now == theirs: return false
+	theirs = now
+	return true
+
+
 ## Changes when any of them does.
 static func sign_of(who: int) -> String: return "%d.%d.%d" % [number(who, 0), number(who, 1), number(who, 2)]
 

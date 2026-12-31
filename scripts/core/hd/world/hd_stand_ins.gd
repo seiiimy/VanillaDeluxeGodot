@@ -99,6 +99,7 @@ func _show(feed: HdFeed, name: String, row: int, m: PackedInt32Array) -> void:
 			wings.name = "wings"
 			wings.position = Vector3(0, 3.0, -4.5)
 			wings.scale = Vector3.ONE * 1.5
+			wings.rotation.x = 0.5                # seen a little from above: level with the eye they were two thin lines
 			_nodes[k][0].add_child(wings)
 	if WINGS.has(name):
 		var w := f[o + int(WINGS[name]) * 24 + 1]
@@ -118,6 +119,11 @@ func _block(shape: String) -> Node3D:
 		out.add_child(_of.things._one(shape))
 		(out.get_child(0) as MeshInstance3D).layers = HdLight.SCENERY
 		return out
+	if shape == "question@red":                 # with the ? block of the player's Wii U levels around it, painted red (reports of 30 Dec)
+		var picture = MapBlock._wiiu_picture() if _of.get_script() == MapBlock.StyleN else null
+		if picture:
+			MapBlock.cube(out, picture)
+			return out
 	for turn: float in [0.0, -PI / 2, PI / 2]:
 		var face: MeshInstance3D = _of.things._one(shape)
 		face.layers = HdLight.SCENERY         # the light of the blocks around it
@@ -134,8 +140,9 @@ func show_moment(_feed: HdFeed, t: float) -> void:
 		n[0].transform = n[2].interpolate_with(n[1], t)
 		var turned := absf(n[0].transform.basis.x.normalized().z)
 		if n[0].get_child_count() > 2:
-			for i in [1, 2]: n[0].get_child(i).visible = turned > 0.05
+			for i in [1, 2]: if n[0].get_child(i) is MeshInstance3D: n[0].get_child(i).visible = turned > 0.05
 
 
 const HdDoors := preload("hd_doors.gd")
+const MapBlock := preload("../render/hd_map_block.gd")
 const FeatherWings := preload("../wii/feather_wings.gd")

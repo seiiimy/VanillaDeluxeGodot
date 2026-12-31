@@ -94,6 +94,20 @@
 						"z": -10
 					},
 					{
+						"shape": "pillar_tower",
+						"x": 128,
+						"y": 390,
+						"every": 256,
+						"z": -10
+					},
+					{
+						"shape": "pillar_tower",
+						"x": 128,
+						"y": 518,
+						"every": 256,
+						"z": -10
+					},
+					{
 						"shape": "beam_stone",
 						"x": 0,
 						"y": 246,
@@ -123,7 +137,7 @@
 						"y": 76,
 						"every": 256,
 						"every_y": 512,
-						"z": 0
+						"z": 9
 					},
 					{
 						"shape": "glow",
@@ -134,7 +148,7 @@
 						"h": 21,
 						"every": 256,
 						"every_y": 512,
-						"z": 2
+						"z": 11
 					},
 					{
 						"shape": "glow",
@@ -145,7 +159,7 @@
 						"h": 110,
 						"every": 256,
 						"every_y": 512,
-						"z": 1
+						"z": 10
 					},
 					{
 						"shape": "light",
@@ -156,7 +170,7 @@
 						"range": 85,
 						"every": 256,
 						"every_y": 512,
-						"z": 18
+						"z": 27
 					},
 					{
 						"shape": "torch",
@@ -164,7 +178,7 @@
 						"y": 402,
 						"every": 256,
 						"every_y": 512,
-						"z": 0
+						"z": 9
 					},
 					{
 						"shape": "glow",
@@ -175,7 +189,7 @@
 						"h": 21,
 						"every": 256,
 						"every_y": 512,
-						"z": 2
+						"z": 11
 					},
 					{
 						"shape": "glow",
@@ -186,7 +200,7 @@
 						"h": 110,
 						"every": 256,
 						"every_y": 512,
-						"z": 1
+						"z": 10
 					},
 					{
 						"shape": "light",
@@ -197,7 +211,7 @@
 						"range": 85,
 						"every": 256,
 						"every_y": 512,
-						"z": 18
+						"z": 27
 					}
 				]
 			}

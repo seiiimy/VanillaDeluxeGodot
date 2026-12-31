@@ -388,8 +388,8 @@ void Session::take_message(int q, const Message &m, Micros now) {
             uint8_t rom[20], n;
             r.raw(rom, 20);
             n = (uint8_t) r.u8();
-            char name[33] = {};
-            r.raw(name, std::min((int) n, 32));
+            char name[41] = {};
+            r.raw(name, std::min((int) n, 40));
             if (r.bad) return end("The other PC sent something this version does not understand.");
             for (char &c : name)
                 if (c && (uint8_t) c < 32) c = ' ';
@@ -509,7 +509,7 @@ void Session::watch(Micros now) {
         w.u32(PROTOCOL);
         w.u32(config_.build);
         w.raw(config_.rom, 20);
-        const int n = std::min((int) config_.name.size(), 32);
+        const int n = std::min((int) config_.name.size(), 40);
         w.u8((uint32_t) n);
         w.raw(config_.name.data(), n);
         tell_all(MSG_INTRO, b, w.at);

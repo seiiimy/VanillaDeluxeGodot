@@ -71,22 +71,34 @@ static func reddened(c: Color) -> Color:
 	return Color.from_hsv(0.005, minf(c.s * 1.02, 0.95), c.v * 0.93, 1.0) if gold else Color(c, 1.0)
 
 
+static var SIDES: Array[Basis] = [Basis.IDENTITY, Basis(Vector3.RIGHT, -PI / 2), Basis(Vector3.UP, -PI / 2), Basis(Vector3.UP, PI / 2)]
+
+## Front, top and both sides with this picture, 16 wide.
+static func cube(node: Node3D, picture: Texture2D) -> void:
+	for turn: Basis in SIDES:
+		var face := MeshInstance3D.new()
+		face.basis = turn
+		face.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var quad := QuadMesh.new(); quad.size = Vector2(16, 16); quad.center_offset = Vector3(0, 0, 8)
+		var m := StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = picture
+		m.albedo_color = Color.WHITE * (1.0 if turn.z.y > 0.5 else 0.88 if turn.z.z > 0.5 else 0.7); m.albedo_color.a = 1.0
+		quad.material = m
+		face.mesh = quad
+		node.add_child(face)
+
+
 # A block of the level is made to be seen from the front. The camera of the map looks from above: the top has its picture, too.
 func _make(shapes: HdShapes) -> Array:
 	var node := Node3D.new()
 	var picture := _wiiu_picture() if wiiu else null
-	for turn: Basis in [Basis.IDENTITY, Basis(Vector3.RIGHT, -PI / 2), Basis(Vector3.UP, -PI / 2), Basis(Vector3.UP, PI / 2)]:
-		var face := MeshInstance3D.new()
-		face.basis = turn
-		if picture:
-			var quad := QuadMesh.new(); quad.size = Vector2(16, 16); quad.center_offset = Vector3(0, 0, 8)
-			var m := StandardMaterial3D.new()
-			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; m.albedo_texture = picture
-			m.albedo_color = Color.WHITE * (1.0 if turn.z.y > 0.5 else 0.88 if turn.z.z > 0.5 else 0.7); m.albedo_color.a = 1.0
-			quad.material = m
-			face.mesh = quad
-		else: face.mesh = shapes.mesh("question@red")
-		node.add_child(face)
+	if picture: cube(node, picture)
+	else:
+		for turn: Basis in SIDES:
+			var face := MeshInstance3D.new()
+			face.basis = turn
+			face.mesh = shapes.mesh("question@red")
+			node.add_child(face)
 	var wings := FeatherWings.new()
 	wings.position = Vector3(0, 3.0, -4.5)
 	wings.scale = Vector3.ONE * 1.5

@@ -44,6 +44,7 @@ struct Letter {
 enum class Verdict : uint8_t { Come = 0, Full, OtherVersion, NoWay };
 
 std::string clean_name(const std::string &name);            // of a stranger: at most 14 signs, all of them printable
+std::string plain_name(const std::string &name);            // the same without the colours of his clothes
 std::string game_code();                                    // a new one, six letters
 bool is_code(const std::string &text);
 

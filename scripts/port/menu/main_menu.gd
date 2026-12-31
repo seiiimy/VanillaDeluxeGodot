@@ -969,6 +969,15 @@ func _build_who() -> void:
 	if _crew > 1: _hands(_crew)
 	_hints = [["sides", "menu.char"], ["accept", "menu.start" if picked.size() == _crew - 1 else "ok"]]
 
+	if sel < 2: _hints.append(["alt", "opt.clothes"])
+
+
+func _to_clothes() -> void:
+	UiSound.play("decide")
+	clothes.who = sel
+	clothes.from_who = sel
+	_go(S.CLOTHES, 0)
+
 
 ## The next one who is free, from here on.
 func _free_from(at: int) -> int:
@@ -1636,6 +1645,7 @@ func nav(a: StringName, _repeat := false) -> void:
 				_moved()
 			elif a == &"accept":
 				_accept()
+			elif a == &"alt" and sel < 2: _to_clothes()
 		S.ONLINE:
 			online.nav(a)
 		S.LOOK:
@@ -1687,6 +1697,11 @@ func back() -> void:
 			UiSettings.save_file()
 			cat = 0
 			_go(S.OPTIONS, 2)
+		S.CLOTHES when clothes.from_who >= 0:
+			UiSettings.save_file()
+			var again := clothes.from_who
+			clothes.from_who = -1
+			_go(S.WHO, again)
 		S.CLOTHES:
 			UiSettings.save_file()
 			cat = 3

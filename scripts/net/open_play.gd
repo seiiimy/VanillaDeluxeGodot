@@ -62,7 +62,7 @@ static func prepare(to: NetLink, name := "Player") -> void:
 	var space := NetConfig.space()
 	if space != "": to.command("visit space " + space)
 	if NetConfig.book() != "": to.command("visit book " + NetConfig.book())
-	to.command("visit name " + NetLink.clean(name))
+	to.command("visit name " + NetLink.dressed(name))
 	to.command("visit wants %d" % PlayerLook.wish())
 	to.command("visit who " + str(kept().who))
 	to.command("visit upnp %d" % int(NetConfig.upnp()))
@@ -116,7 +116,7 @@ func name_of(name: String, seat: int) -> String:
 
 ## The name was changed: also in the game that runs.
 func renamed() -> void:
-	if link: link.command("visit name " + NetLink.clean(NameScreen.own()))
+	if link: link.command("visit name " + NetLink.dressed(NameScreen.own()))
 
 
 ## Place in the game -> the name its player chose. "" for the own ones, and for those who chose none

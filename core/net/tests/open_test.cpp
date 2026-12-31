@@ -121,6 +121,9 @@ static void test_signatures() {
 }
 static void test_names() {
     CHECK(clean_name("Mario") == "Mario");
+    CHECK(clean_name("\x7f" "abcdef" "Jay\n") == "\x7f" "abcdef" "Jay" && plain_name("\x7f" "abcdef" "Jay\n") == "Jay");        // the colours of his clothes
+    CHECK(clean_name("\x7f" "abcdef") == "\x7f" "abcdef" "Player" && clean_name("\x7f" "abcxyz") == "abcxyz");
+    CHECK(clean_name("\x7f" "abcdef" "abcdefghijklmnopqrstuvwxyz") == "\x7f" "abcdef" "abcdefghijklmn");
     CHECK(clean_name("  a\nb\tc\x7f\x01  ") == "abc");
     CHECK(clean_name("J\xc3\xbcrgen \xe9\xa9\xac\xe9\x87\x8c\xe5\xa5\xa5") == "J\xc3\xbcrgen \xe9\xa9\xac\xe9\x87\x8c\xe5\xa5\xa5");
     CHECK(clean_name("abcdefghijklmnopqrstuvwxyz") == "abcdefghijklmn");
