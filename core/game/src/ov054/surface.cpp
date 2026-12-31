@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov054/surface.h"
 #include "autoload_2/process_kinds.h"
 #include "fixed12.h"
@@ -220,9 +221,24 @@ BOOL Surface::TryCreateModelsOrLocateTexture() {
 }
 
 s32 Surface::TryInitOnCreate() {
+    if (coop_own_cameras()) {  // PORT: coop, two of them in two rooms when each player has his own camera
+        s32 here = 0;
+        for (Process *other = FindNextObjectOfKind(mKindNumber, NULL); other != NULL; other = FindNextObjectOfKind(mKindNumber, other))
+            here += ((Surface *) other)->mContainingRectId == mContainingRectId;
+        if (here >= 2) return 0;
+        const s8 shown = gCurrentSlot;
+        gCurrentSlot = coop_water_slot(mContainingRectId);
+        const s32 result = TryInitKind();
+        gCurrentSlot = shown;
+        return result;
+    }
     if (CountByRegisteredId(this, mKindNumber) >= 2) {
         return 0;
     }
+    return TryInitKind();
+}
+
+s32 Surface::TryInitKind() {
     mAlwaysInView = 1;
     mIsExecuteHoldSkipped = 1;
     switch (mKindNumber) {
@@ -617,6 +633,10 @@ BOOL Surface::AdvanceNormalState() {
         gSurfaceWaves.mHorizontalShift += mPrevViewLeft - viewLeft;
     }
     gSurfaceWaves.Advance();
+    if (coop_own_cameras()) {  // PORT: coop
+        coop_water_spread(mContainingRectId, mKindNumber == PROCESS_KIND_WATER_SURFACE ? 1 : mKindNumber == PROCESS_KIND_LAVA_SURFACE ? 2 : mKindNumber == PROCESS_KIND_POISON_SURFACE ? 4 : 3);
+        UpdateHorizontalPos();  // in the original when it is drawn. Here it must not depend on who is shown
+    }
     return TRUE;
 }
 
@@ -657,6 +677,14 @@ void Surface::UpdateHorizontalPos() {
 }
 
 s32 Surface::DrawObject() {
+    if (coop_own_cameras()) {  // PORT: coop, only for the one who is shown, and only when he is in this room
+        if (gSlotEntries[gCurrentSlot] == NULL || gSlotEntries[gCurrentSlot]->mContainingRectId != mContainingRectId) return 1;
+        const s32 left = mViewLeft;
+        mViewLeft = gViewLeft[gCurrentSlot];
+        DrawByDrawFunc();
+        mViewLeft = left;
+        return 1;
+    }
     UpdateHorizontalPos();
     DrawByDrawFunc();
     return 1;

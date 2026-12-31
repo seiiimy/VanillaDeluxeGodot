@@ -229,20 +229,76 @@ static s32 nearest(const Vector *pos, BOOL noRival = FALSE) {
     return best;
 }
 
+// ---------------------------------------------------------------- water with a camera each
+// The game knows one height of the water per player. With one picture for all it is the one of the first player. With a camera each they can be in different
+// rooms: then each room has its own. Up to 1.0.98 there was one for all: a player in a dry room swam in the water of the other one's room, and when the
+// first one left, the water was gone from the picture of the other, who still swam in it (2-3, report of 30 Dec).
+static s32 sWaterTurn;  // the player whose turn it is, or the one whom the thing belongs to that has its turn: the same one on every console
+int coop_water_now(void) { return coop_own_cameras() ? sWaterTurn : gCurrentSlot; }
+int coop_water_slot(int rect) {
+    for (s32 i = 0; i < coop_players; i++) {
+        SlotPlayer *p = GetObjectBySlot(i);
+        if (p != NULL && p->mContainingRectId == rect) return i;
+    }
+    return 0;
+}
+void coop_water_spread(int rect, int liquid) {  // everybody in this room has the height of the first one there
+    if (!coop_own_cameras()) return;
+    const s32 from = coop_water_slot(rect);
+    if (liquid >= 0) gSurfaceInitValueBySlot[from] = (u8) liquid;
+    for (s32 i = from + 1; i < coop_players; i++) {
+        SlotPlayer *p = GetObjectBySlot(i);
+        if (p == NULL || p->mContainingRectId != rect) continue;
+        gSurfaceInitValueBySlot[i] = gSurfaceInitValueBySlot[from];
+        gSurfaceHeights[i] = gSurfaceHeights[from];
+        gPrevSurfaceHeights[i] = gPrevSurfaceHeights[from];
+    }
+}
+void coop_water_enter(int slot, int sea) {  // he comes into a room, and nothing is known about its water yet: under the sea it is everywhere, else somebody who is there knows it
+    if (!coop_own_cameras()) return;
+    const SlotPlayer *own = GetObjectBySlot(slot);
+    if (sea) gSurfaceHeights[slot] = gPrevSurfaceHeights[slot] = 0;
+    if (sea || own == NULL) return;
+    BOOL here = FALSE;  // without this the height of the level before was handed to and fro when a new one began
+    for (s32 kind = PROCESS_KIND_WATER_SURFACE; kind <= PROCESS_KIND_POISON_SURFACE; kind++)
+        for (Process *w = FindNextObjectOfKind(kind, NULL); w != NULL; w = FindNextObjectOfKind(kind, w)) here |= ((ReactiveObject *) w)->mContainingRectId == own->mContainingRectId;
+    if (!here) return;
+    for (s32 i = 0; i < coop_players; i++) {
+        const SlotPlayer *p = GetObjectBySlot(i);
+        if (i == slot || p == NULL || p->mContainingRectId != own->mContainingRectId) continue;
+        gSurfaceInitValueBySlot[slot] = gSurfaceInitValueBySlot[i];
+        gSurfaceHeights[slot] = gSurfaceHeights[i];
+        gPrevSurfaceHeights[slot] = gPrevSurfaceHeights[i];
+        return;
+    }
+}
+void coop_sea(int rect) {  // a room under the sea
+    for (s32 i = 0; i < coop_players; i++) {
+        const SlotPlayer *p = GetObjectBySlot(i);
+        if (!coop_own_cameras()) { if (i == 0) gSurfaceHeights[0] = gPrevSurfaceHeights[0] = 0; }  // the height of player 1 counts for all
+        else if (p != NULL && p->mContainingRectId == rect) gSurfaceHeights[i] = gPrevSurfaceHeights[i] = 0;
+    }
+}
+
+static void focus(Process *p);
 // Things written for one player ask for the current player. In the campaign that is the nearest one, on every core.
 // Players, banners and panels keep the player whose view is shown.
 void coop_focus(void *process) {
-    Process *p = (Process *) process;
     if (gCurrentKind != 3) return;
+    focus((Process *) process);
+    sWaterTurn = ((Process *) process)->mKindNumber == PLAYER ? ((SlotPlayer *) process)->mOwnerSlot : gCurrentSlot;
+}
+static void focus(Process *p) {
     if (p->mKindNumber >= PROCESS_KIND_WATER_SURFACE && p->mKindNumber <= PROCESS_KIND_POISON_SURFACE) {
         gCurrentSlot = 0;  // water, lava and poison note their height for one player: it is the same one for all
+        if (coop_own_cameras()) gCurrentSlot = gLoopProcNumber == 5 ? coop_own : coop_water_slot(((ReactiveObject *) p)->mContainingRectId);  // or for all in the same room
         return;
     }
     if (visit_on && (p->mKindNumber == PROCESS_KIND_CHECKPOINT_FLAG_OFFSET_X || p->mKindNumber == PROCESS_KIND_CHECKPOINT_FLAG_OFFSET_X + 1)) {
         gCurrentSlot = nearest(&((WorldObject *) p)->mPos, TRUE);  // the flag in the middle of the level is for everybody but a rival
         return;
     }
-    if (p->mKindNumber == PLAYER)
+    if (p->mKindNumber == PLAYER && !coop_own_cameras())
         for (s32 i = 1; i < PLAYER_SLOTS; i++) {
             gSurfaceInitValueBySlot[i] = gSurfaceInitValueBySlot[0];
             gSurfaceHeights[i] = gSurfaceHeights[0];

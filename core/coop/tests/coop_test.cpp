@@ -306,6 +306,7 @@ static int outside(int step, int what, int a, int b, bool again = false) {
     else if (what == 6) coop_bot_turn();
     else if (what == 7) coop_bot_red_coins();
     else if (what == 8) game_set_lives(0, a);
+    else if (what == 9) coop_bot_flag(a);
     else coop_bot_go(a, b);
     return 1;
 }
@@ -372,7 +373,7 @@ int main(int argc, char **argv) {
     int power = -1, hold = -1, from = 0, at = 1 << 30;
     int objectsAt = -1, numbersAt = -1;
     std::string prefix, hashPath, savePath, goalPrefix, cameraPath;
-    std::vector<std::pair<int, int>> livesAt;
+    std::vector<std::pair<int, int>> livesAt, flagsAt;
     int goalAt = -1;
     bool on_map = false;
     std::vector<std::pair<int, std::string>> shots;
@@ -441,7 +442,10 @@ int main(int argc, char **argv) {
         else if (a == "--kill-stopped") kill = atoi(next()), killStopped = atoi(next());  // so many steps after something has stopped the level
         else if (a == "--hold") hold = atoi(next());
         else if (a == "--red-coins") redAt = atoi(next());           // seven are taken
-        else if (a == "--turn") turnAt.push_back(atoi(next()));
+        else if (a == "--flag") {                                  // step and number: a switch of the level
+            const int at = atoi(next());
+            flagsAt.push_back({at, atoi(next())});
+        } else if (a == "--turn") turnAt.push_back(atoi(next()));
         else if (a == "--power") power = atoi(next());
         else if (a == "--tour") for (char *w = strtok((char *) next(), ","); w; w = strtok(nullptr, ",")) sTour.push_back(atoi(w));
         else if (a == "--stay") sTourStay = atoi(next());
@@ -548,6 +552,7 @@ int main(int argc, char **argv) {
         if (step == hurryAt) outside(step, 4, 0, 0);
         if (step == stopAt) outside(step, 5, 0, 0);
         for (int at : turnAt) if (step == at) outside(step, 6, 0, 0);
+        for (auto &f : flagsAt) if (step == f.first) outside(step, 9, f.second, 0);
         if (step == redAt) outside(step, 7, 0, 0);
         if (static int was = -1; !turnAt.empty() && coop_bot_turned() != was) was = coop_bot_turned(), printf("step %d: the room %s\n", step, was < 0 ? "cannot be turned" : was == 0 ? "stands" : was == 1 ? "is turned over" : "turns");
         tour(step);

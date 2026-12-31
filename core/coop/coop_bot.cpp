@@ -172,6 +172,7 @@ extern "C" int coop_bot_kill(int slot) {
 }
 // The switch of World 8 that turns the room over
 extern "C" void coop_bot_red_coins(void) { for (s32 i = 0; i < 8; i++) gRedCoinCounts[i] = 7; }
+extern "C" void coop_bot_flag(int flag) { gFlags ^= 1ull << (flag - 1); }
 extern "C" void coop_bot_turn(void) { gFlags ^= 1ull << 35; }
 // 0 it stands as in the level file, 1 turned over, 2 it is turning. -1: here nothing can be turned
 extern "C" int coop_bot_turned(void) {

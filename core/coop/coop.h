@@ -145,6 +145,11 @@ int coop_looks_ahead(int slot, int ahead);  // how far the picture looks ahead (
 int coop_height_exact(int slot);           // 1 = its height is counted with fractions, too (tile_map_view_ov000.cpp)
 extern int coop_view_nudge[2];            // so much they were added to: the ground is drawn by registers of its own (display_and_geometry_init.cpp)
 int coop_view_of(int slot);         // whose view shows this player: with one picture for all the first one's
+int coop_water_now(void);           // whose water counts for what is done now
+int coop_water_slot(int rect);      // the player who stands for this room: the first one in it
+void coop_water_spread(int rect, int liquid);  // the water of this room has moved: for all in it. liquid as in gSurfaceInitValueBySlot, -1 = as it was
+void coop_water_enter(int slot, int sea);      // a player comes into a room, sea: all of it is under water
+void coop_sea(int rect);            // this room is under the sea
 int coop_own_cameras(void);         // 1 = the campaign with a camera for each player
 int coop_draws_for_both(void);      // 1 = a camera each, and the game draws now: what one of the two sees is drawn by both
 int coop_panel(int slot);           // 1 = the lower screen of this console is the one of this player: the campaign has one for all
@@ -194,6 +199,7 @@ int coop_first_there(void *player);            // 0 = he only comes after anothe
 int coop_others_arrive(void);     // 1 = somebody still comes out of a pipe: a platform that starts under the first one waits
 int coop_waits_inside(void *player);           // 1 = the one before him is not out yet
 void coop_stands_beside(void *player);  // the level begins: he gets a place of his own beside the first one
+void coop_nobody_follows(void *player);   // he went into a passage that is shut after him
 int coop_waits_in_pipe(void *player);     // 1 = the first one waits in the pipe for the others
 int coop_pipe_stops_nobody(int slot);     // 1 = the world goes on while he goes into a pipe
 // The flag, coop_goal.cpp. Returns 0 when it is not the campaign for several
@@ -218,6 +224,7 @@ int coop_bot_kill(int slot);            // tests: this player loses a life now
 void coop_bot_hurry(void);              // tests: the time is almost up
 int coop_bot_turned(void);
 void coop_bot_red_coins(void);    // tests: seven of the eight are taken, the next one is the last
+void coop_bot_flag(int flag);     // tests: a switch of the level, by the number that its things have in the level file
 void coop_bot_turn(void);         // the room is turned over, as by the switch in World 8
 void coop_bot_stop(void);               // tests: everything in the level stands still, and nobody ends it
 int coop_bot_stopped(void);             // tests: which kinds of things of the level stand still

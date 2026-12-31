@@ -360,6 +360,11 @@ BOOL SlotPlayer::AdvanceCoopGoal(s32 unused) {
 }
 
 // ---------------------------------------------------------------- pipes and doors
+// The passages at the end of a room take one and are shut for everybody after him. Waiting for the others was in vain there: they ran against the end of the
+// room for 100 steps, and players gave up ("2-3 is impossible with several", report of 31 Dec). They are taken along at once.
+static int sAlone;  // bits: he went into one that nobody can follow him into
+void coop_nobody_follows(void *player) { if (coop_campaign()) sAlone |= 1 << ((SlotPlayer *) player)->mOwnerSlot; }
+
 // One is in the pipe: 1 = the picture does not change yet. The others can come after him, and those who do not are taken along.
 int coop_waits_in_pipe(void *player) {
     SlotPlayer *p = (SlotPlayer *) player;
@@ -367,12 +372,13 @@ int coop_waits_in_pipe(void *player) {
     if (!coop_campaign() || coop_rules.alone || coop_rules.camera != COOP_CAMERA_SHARED || slot >= COOP_MAX_PLAYERS) return 0;
     if ((gCourseEndFlags & COURSE_END_SLOT_BITS) != 0) return 1;  // another one has the flag: this level is over
     sPipe[slot]++;
-    if (sPipe[slot] <= PIPE_WAIT)
+    if ((sAlone >> slot & 1) == 0 && sPipe[slot] <= PIPE_WAIT)
         for (s32 i = 0; i < coop_players; i++) {
             SlotPlayer *q = GetObjectBySlot(i);
             if (i != slot && q != NULL && coop_player_plays(q) && sPipe[i] == 0) return 1;
         }
     for (s32 i = 0; i < COOP_MAX_PLAYERS; i++) sPipe[i] = 0;
+    sAlone = 0;
     return 0;
 }
 

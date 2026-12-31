@@ -908,6 +908,7 @@ void TileMapView::ResetSlot(Vector *position, s32 slot, BOOL isInitOnCreate) {
     mBg3Layers[slot].mHorizontalMode = horizontalMode;
     gSurfaceHeights[slot] = 0xff000000;
     gPrevSurfaceHeights[slot] = 0xff000000;
+    coop_water_enter(slot, (u8) GetBg1EntryOrFirst(bg1BackgroundId)->mScreenIndex == 5 || (u8) GetBg1EntryOrFirst(bg1BackgroundId)->mScreenIndex == 0x39);  // PORT: coop
     i = GetBg3EntryOrFirst(bg3BackgroundId)->mScreenIndex;
     if ((slot == gOwnParticipantIndex || isInitOnCreate != 0) && i != 0xffff) {
         if (gBg3ScreenResetHandlers[(u8) i] != 0) {

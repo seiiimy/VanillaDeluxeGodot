@@ -6791,9 +6791,8 @@ void TileMapView::ResetBg1Layer(s32 slotIndex) {
     backgroundId = (u32) backgroundId;
     reg_G2_BG1CNT = reg_G2_BG1CNT & 0x43 | 0xc080 | backgroundId << 8 | 0x2008;
     if (screenIndex == 5 || screenIndex == 0x39) {
-        gSurfaceHeights[slotIndex] = 0;
-        gPrevSurfaceHeights[slotIndex] = 0;
-        if (coop_campaign()) gSurfaceHeights[0] = 0, gPrevSurfaceHeights[0] = 0;  // PORT: coop, the height of player 1 counts for all, whoever is shown
+        if (!coop_own_cameras()) gSurfaceHeights[slotIndex] = gPrevSurfaceHeights[slotIndex] = 0;  // PORT: coop, else coop_water_enter: this here is only done for the one who is shown
+        if (coop_campaign() && !coop_own_cameras()) gSurfaceHeights[0] = 0, gPrevSurfaceHeights[0] = 0;  // PORT: coop, the height of player 1 counts for all, whoever is shown
     }
 }
 
