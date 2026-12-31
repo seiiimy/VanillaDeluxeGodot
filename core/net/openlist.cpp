@@ -487,7 +487,7 @@ void OpenList::tick(Micros now) {
             char t[256] = {};
             const int size = (int) r.u8();
             r.raw(t, size);
-            if (r.bad || version != 1 || verdict > (uint32_t) Verdict::NoWay) continue;
+            if (r.bad || version != 1 || verdict > (uint32_t) Verdict::OtherGame) continue;
             got.verdict = (Verdict) verdict;
             got.card.assign(t, (size_t) size);
             answers_.push_back(got);

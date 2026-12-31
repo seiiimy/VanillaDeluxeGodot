@@ -14,7 +14,7 @@ const STEPS := 8                   # pictures the change is sent for
 static var player: CorePlayer      # the game that runs, set by it
 static var _sent := {}             # {sound, buttons} on the way to the game
 static var _left := 0
-enum Wish { TO_MAP = 1, SAVE = 2 } # what our menu asks the game for, in place of the DS menu
+enum Wish { TO_MAP = 1, SAVE = 2, AUTO_SAVE = 3 } # what our menu asks the game for, in place of the DS menu. AUTO_SAVE: as soon as the map stands still
 static var _wish := 0
 static var _wish_left := 0
 static var _who := -1               # another character for the one who plays alone, on the map: 0 Mario, 1 Luigi, 2 Yellow Toad, 3 Blue Toad
@@ -29,6 +29,13 @@ static func become(who: int) -> void:
 static func ask(what: Wish) -> void:
 	if _playing() and not player.online:
 		_wish = what
+		_wish_left = STEPS
+
+
+## The map was reached: the game saves by itself. The buttons of the first player go to every PC of an online game, so all of them do the same
+static func auto_save() -> void:
+	if _playing() and _wish == 0:
+		_wish = Wish.AUTO_SAVE
 		_wish_left = STEPS
 
 

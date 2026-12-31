@@ -6,6 +6,10 @@
 //   --open N             the game is open from step N on (default 1). -1 = never: the original for one player
 //   --come SEED          visitors come and go at random moments. --rivals: player 4 is a rival
 //   --partners           a room of friends: everybody's progress counts, and player 1 comes and goes, too
+//   --pause SEAT STEP    this player opens the pause menu then. With --visit SEAT FROM TO: he leaves while it is open, and it has to close by itself
+//   --write-save FILE    the save chip at the end
+//   --auto-save          the map saves by itself, as the program asks for it. Says when the progress changes and when it is written
+//   --place X Y FROM TO SPEED   the player is held there, e.g. at a flag
 //   --gone STEP          with --partners: player 1 leaves at this step, the others play on
 //   --visit P FROM TO [R]  player P (2 to 4) is there during these steps, R = 1: a rival. More than once is possible
 //   --level W L A        every level start loads this one
@@ -61,6 +65,7 @@ static const Tap *sTap;
 static void step(const Pads &p) {            // as the program does it, core/ext/host/host_ahead.cpp
     visit_input(p.pad);
     if (!coop_campaign()) return hw_step(p.pad[0] & 0x3fffff, sTap ? sTap->x : -1, sTap ? sTap->y : -1);
+    start_options(p.pad[0]);
     CoopPad c[4];
     for (int i = 0; i < 4; i++) c[i] = {(uint16_t) (p.pad[i] & 0x7fff), -1, -1};
     if (sTap) c[0].touch_x = (int16_t) sTap->x, c[0].touch_y = (int16_t) sTap->y;
@@ -71,7 +76,11 @@ struct Visit { int player, from, to, rival; };
 static std::vector<Visit> sVisits;
 static bool sMash, sHostMash, sRivals, sPartners;
 static uint32_t sSeed;
-static int sGone = 1 << 30;
+static int sGone = 1 << 30, sPauseSeat = -1, sPauseAt;
+extern "C" uint8_t gMenuOpen;
+static bool sAuto;
+static std::string sWriteSave;               // the save chip as it is at the end
+extern uint8_t save_cache[584] __asm__("_gSaveCache");
 struct Wish { int player, figure, from; };
 static std::vector<Wish> sWishes;
 static uint32_t sWhoSeed;
@@ -167,6 +176,10 @@ static Pads buttons(int n, int open) {         // by the turns of the game: a re
         if (sSeed && others && n % 700 == 0) away = rnd(3) == 0;
         if ((away || n >= sGone) && others) p.pad[0] = 0;
     }
+    static int map_since;
+    map_since = state_scene() == 9 ? map_since + 1 : 0;
+    if (sAuto && map_since >= 1 && map_since <= 8) p.pad[0] |= 3u << 20;
+    if (sPauseSeat >= 0 && n >= sPauseAt && n < sPauseAt + 6) p.pad[sPauseSeat] |= 8;
     return p;
 }
 
@@ -357,6 +370,10 @@ int main(int argc, char **argv) {
         else if (a == "--rivals") sRivals = true;
         else if (a == "--partners") sPartners = true;
         else if (a == "--gone") sGone = atoi(next());
+        else if (a == "--auto-save") sAuto = true;
+        else if (a == "--write-save") sWriteSave = next();
+        else if (a == "--place") for (int k = 0; k < 5; k++) hw_place[k] = atoi(next());
+        else if (a == "--pause") sPauseSeat = atoi(next()) - 1, sPauseAt = atoi(next());
         else if (a == "--who") { Wish w; w.player = atoi(next()) - 1, w.figure = atoi(next()), w.from = atoi(next()); sWishes.push_back(w); }
         else if (a == "--who-seed") sWhoSeed = (uint32_t) atoi(next());
         else if (a == "--put-who") hw_place_slot = atoi(next()) - 1;
@@ -464,6 +481,20 @@ int main(int argc, char **argv) {
         for (auto &t : sTaps) if (n >= t.step && n < t.step + 8) sTap = &t;
         if (back) saves.push_back(state_save()), kept.push_back(p), tapped.push_back(sTap);
         step(p);
+        if (sAuto) {
+            static uint8_t cache[584], chip[584];
+            static int was, on_map;
+            const int here = state_scene();
+            on_map = here == 9 ? was == 9 ? on_map + 1 : 1 : 0, was = here;
+            const uint8_t *now = hw_save + 2 * 0x80 + 10;
+            if (memcmp(cache, save_cache, 584)) printf("step %d, map step %d: progress %d points, 1-1 %02x, open %02x%02x%02x\n", n, on_map, *(int *) (save_cache + 0x14), save_cache[0x71], save_cache[0x139], save_cache[0x13a], save_cache[0x13b]), memcpy(cache, save_cache, 584);
+            if (memcmp(chip, now, 584)) printf("step %d, map step %d: WRITTEN %d points, 1-1 %02x, open %02x%02x%02x\n", n, on_map, *(const int *) (now + 0x14), now[0x71], now[0x139], now[0x13a], now[0x13b]), memcpy(chip, now, 584);
+        }
+        if (sPauseSeat >= 0) {
+            static int open_, since_;
+            if (gMenuOpen != open_) printf("step %d: the pause menu is %s\n", n, gMenuOpen ? "open" : "closed"), open_ = gMenuOpen, since_ = n;
+            if (n == steps - 1 && open_) printf("still open after %d steps\n", n - since_), bad++;
+        }
         if (!snd_muted) {
             static int quiet, heard;
             static int16_t part[4096];
@@ -526,6 +557,7 @@ int main(int argc, char **argv) {
         }
     }
     sStop = 1;
+    if (!sWriteSave.empty()) if (FILE *f = fopen(sWriteSave.c_str(), "wb")) fwrite(hw_save, 1, sizeof hw_save, f), fclose(f);
     t0 = all0;
     const double took = ms();
     printf("end: scene %d, %d levels, %d visits, rivals lost %d and won %d, %d restarts of %.1f ms (at most %.1f), %.3f ms a step, checksum %08x, %d bad rollbacks\n", state_scene(), levels, visits, wins[1], wins[2], restarts,

@@ -547,7 +547,9 @@ static void fill_beside(u16 *map, const WideCamera *c, s32 left, s32 right) {
             while (row > y - 5 * 16 && row >= y0 - 16 && pipe(level_tile(last, row))) row -= 16;
             const BOOL wall = row >= 0 && solid(last, row) && !pipe(level_tile(last, row));
             // Beside a pipe the wall was drawn in every second column only: 2-3 and 3-3 began with strips of ground that stood alone (report of 30 Dec)
-            const BOOL thick = wall && solid(next, row) && drawn(level_tile(next, row));
+            // Numbers below 256 are the blocks of every level: a ? block that hangs at the wall is no wall (1-Tower, 30 Dec 2026)
+            const s32 second = level_tile(next, row);
+            const BOOL thick = wall && solid(next, row) && drawn(second) && (second >= 256 || second == level_tile(last, row));
             const BOOL top = wall && !thick && row >= 16 && !solid(last, row - 16);
             const s32 source = (far & 1) != 0 && thick ? next : last, filling = !wall || thick ? -1 : inside(before, top);
             const u16 *whole = filling > 0 ? &gBg2ScreenEntryTable[filling << 2] : NULL;

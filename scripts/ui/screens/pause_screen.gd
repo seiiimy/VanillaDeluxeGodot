@@ -33,7 +33,7 @@ func build() -> void:
 		list.insert(1, ["join", Color8(30, 150, 110), func(): app.push(JoinScreen.new())])
 	if app.can_change_who(): list.insert(1, ["who", Color8(230, 130, 30), _who])
 	if app.can_states(): list.insert(1, ["states", Color8(200, 150, 20), func(): app.push(StateScreen.new())])
-	if app.leave_text() != "pause.leave": note = 52.0
+	if not app.leave_text() in ["pause.leave", "pause.leave.auto"]: note = 52.0
 	row = minf(ROW, (MenuDraw.H - 106.0 - 136.0 - note) / _rows(list.size()))      # the line of the buttons below stays free, also in a 16:10 window
 	for e in list:
 		add(UiItem.make(e[0], UiText.t("pause." + e[0]), e[1], e[2]))

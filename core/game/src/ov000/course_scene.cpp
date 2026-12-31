@@ -626,6 +626,7 @@ void CourseScene::AdvancePauseMenuState() {
     if (mMenuScale != 0x1000) {
         return;
     }
+    if (coop_campaign() && visit_nobody(mMenuSlot)) mCloseRequested = 1;  // PORT: coop, whoever opened it has left the game: nobody else could close it (report of 30 Dec)
     if (mMenuInputEnabled != 0) {
         BOOL isLinkSession = gLinkSessionKind != 0;
         u8 menuPage = gMenuPage;

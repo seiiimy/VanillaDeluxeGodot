@@ -142,15 +142,16 @@ extern "C" int start_minigames_page(void) {
 }
 
 static u32 sOptions;
-static u32 sWish, sWishHeld, sWishFor;  // what our menu asks for: 1 back to the map, 2 save. How long it has waited for its moment
+static u32 sWish, sWishHeld, sWishFor;  // what our menu asks for: 1 back to the map, 2 save, 3 save by itself on the map. How long it has waited for its moment
 static u32 sSaves;
+static s32 sCalm;                       // so many steps the progress has not changed on the map
 static u32 sWho, sWhoFor;               // another character for the one who plays alone: 1 + (0 Mario, 1 Luigi, 2 and 3 the Toads)
 enum { WISH_WAITS = 180 };
 
 void start_options(uint32_t pad_bits) {
     if ((pad_bits & 0x10000) != 0) sOptions = pad_bits;
     const u32 wish = pad_bits >> 20 & 3;
-    if (wish != 0 && sWishHeld == 0) sWish = wish, sWishFor = 0;
+    if (wish != 0 && wish != sWishHeld) sWish = wish, sWishFor = 0, sCalm = 0;
     sWishHeld = wish;
     if (!visit_on && (pad_bits >> 22 & 1) != 0) sWho = 1 + (pad_bits >> 23 & 3), sWhoFor = 0;       // in an open game these bits are VISIT_WHO
 }
@@ -164,8 +165,34 @@ uint32_t start_menu_may(void) {
 }
 uint32_t start_menu_saves(void) { return sSaves; }
 
+// The DS asks for the first time at the first tower, and who closed the window before it began anew each time (report of 30 Dec: "the sixth time").
+// So the map saves by itself, exactly the same block as its own Save. After a level the progress goes on changing for three to four seconds, while the
+// path opens: it is written when it has not changed for half a second. Into the save chip and not only into the file: after a Game Over the game
+// reads it from there
+enum { CALM = 30 };
+static SlotSaveBlock sLast;
+static void do_auto_save(void) {
+    if (gCurrentKind != KIND_MAP || gLinkSessionKind != 0) {
+        sWish = 0;
+        return;
+    }
+    const SlotSaveBlock &now = gSaveCache;
+    if (__builtin_memcmp(&sLast, &now, sizeof sLast) != 0) {
+        __builtin_memcpy(&sLast, &now, sizeof sLast);
+        sCalm = 0;
+        return;
+    }
+    if (++sCalm != CALM) return;      // once for every change, and on as long as he is on the map
+    TryWriteMarkedSlotSaveBlockWrapper(gSaveCache.mSlotIndexBlock.mSlotIndex, &gSaveCache);
+    __builtin_memcpy(&sLast, &now, sizeof sLast);      // writing marks the block as written
+}
+
 static void do_wish(void) {
     if (sWish == 0) return;
+    if (sWish == 3) {
+        do_auto_save();
+        return;
+    }
     if (++sWishFor > WISH_WAITS || (sWish & start_menu_may()) == 0) {
         sWish = 0;
         return;

@@ -206,6 +206,7 @@ func _cursor() -> void:
 
 
 func first_screen() -> void:
+	if RomVersions.made(RomCheck.keep_path) < RomVersions.MADE: RomCheck.mend()
 	if not RomCheck.remembered() and not RomCheck.mend():
 		show_only(FirstStart.new())
 		if LaunchSetup.value("--game") != "":
@@ -493,7 +494,8 @@ func playing_minigames() -> bool: return _minigames or online_with != null and o
 ## What leaving does: in a campaign the others play on, a match ends for both. When everybody else has left, it is like a game alone.
 func leave_text() -> String:
 	if open_play.company(): return "pause.leave.open"
-	return "pause.leave.online" if online_with and not open_play.on() else "pause.leave"
+	if online_with and not open_play.on(): return "pause.leave.online"
+	return "pause.leave" if UiSettings.num("autosave") == 0 else "pause.leave.auto"
 
 
 ## One press: somebody's open game, or after a short search the own one, open for others. code: a friend's running game instead.

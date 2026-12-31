@@ -898,6 +898,37 @@ func _rom_versions() -> void:
 	ok(j.ok and j.get("from") == "A2DJ" and j.from in RomVersions.UNTRIED and j.bytes.size() == r.bytes.size(), "the Japanese version is taken the same way, and the player hears that it is new")
 	eq(RomVersions.number("/ARCHIVE/menu/title/JPN/vs.bmg"), RomVersions.number("/ARCHIVE/menu/title/USA/vs.bmg"), "its folders have the name of its region")
 	eq(RomVersions.missing(bytes), 0, "the game has all its files")
+	# The same game, copied by another program: without filler, with the start of the program in cipher, or both
+	var bare := bytes.slice(0, 0x13a5720 + 0x88)
+	var closed := bytes.duplicate()
+	for i in range(0x4000, 0x4800): closed[i] = i * 31 & 255
+	var both := closed.slice(0, 0x13a5720)
+	for w: Array in [[bare, "without filler"], [closed, "in cipher"], [both, "without filler and in cipher"]]:
+		var c := RomCheck.check_bytes(w[0], "x.nds")
+		ok(c.ok and c.key == "" and c.bytes.size() == bytes.size(), "the game %s is the USA version" % w[1])
+		ok(c.bytes.slice(0x4800, 0x13a5720) == bytes.slice(0x4800, 0x13a5720), "every part has its place")
+		eq(RomVersions.same_game(c.bytes), RomVersions.same_game(bytes), "and may play with the others")
+	var changed := bytes.duplicate()
+	changed[0x1000000] ^= 1
+	ok(RomVersions.same_game(changed) != RomVersions.same_game(bytes), "another game may not")
+	var long := other.duplicate(); var cut := other.slice(0, 0x13a5720)
+	ok(RomCheck.check_bytes(long, "j.nds").bytes == RomCheck.check_bytes(cut, "j.nds").bytes, "the Japanese version comes out the same, however it was copied")
+	# A copy that 1.0.97 kept in another form is put right once
+	var kept_was := RomCheck.keep_path
+	RomCheck.keep_path = UiSettings.path.get_base_dir() + "/kept2.nds"
+	var old_way: PackedByteArray = RomVersions.to_usa(both).bytes
+	var list_at := old_way.decode_u32(RomVersions.MARK + 4)
+	eq(old_way.decode_u32(list_at + 4), RomVersions.MADE_ROW, "the first row says how it was made")
+	old_way.encode_u32(list_at + 8, 2)
+	var out_old := FileAccess.open(RomCheck.keep_path, FileAccess.WRITE)
+	out_old.store_buffer(old_way)
+	out_old.close()
+	eq(RomVersions.made(RomCheck.keep_path), 2, "made by an older version")
+	ok(RomCheck.mend(), "it is made once more")
+	eq(RomVersions.same_game(FileAccess.get_file_as_bytes(RomCheck.keep_path)), RomVersions.USA_GAME, "and is the USA version now")
+	ok(RomVersions.made(RomCheck.keep_path) == RomVersions.MADE and not RomCheck.mend(), "only once")
+	DirAccess.remove_absolute(RomCheck.keep_path)
+	RomCheck.keep_path = kept_was
 	var mod := bytes.duplicate()         # some files have other names now, as in a mod with levels of its own
 	var from := mod.decode_u32(0x40); var gone := 0
 	for i in range(from + 64, from + mod.decode_u32(0x44) - 12):
@@ -905,7 +936,7 @@ func _rom_versions() -> void:
 	ok(gone > 100 and RomVersions.missing(mod) == gone, "%d files are missed" % gone)
 	var refused := RomCheck.check_bytes(mod, "mod.nds")
 	ok(not refused.ok and refused.key == "rom.mod" and refused.bytes.is_empty(), "a mod with other files is not started, with words")
-	var few := bytes.duplicate(); few[few.size() - 1] ^= 1
+	var few := bytes.duplicate(); few[0x13a5000] ^= 1
 	eq(RomCheck.check_bytes(few, "translated.nds").key, "rom.changed", "one that only has other contents can still be tried")
 	other[0x0f] = 80                     # A2DP
 	ok(not RomCheck.check_bytes(other, "europe.nds").ok, "the European one is not")
@@ -981,7 +1012,7 @@ func _rom_archives(usa: PackedByteArray, folder: String) -> void:
 	ok(r.ok and not "is not there" in FileAccess.get_file_as_string(RomCheck.notes_path), "nothing is missing in its archives")
 	var was := RomVersions.restored(r.bytes)
 	was[0x0f] = 74
-	ok(was == japan, "the game as it was can be made again from the copy")
+	ok(was.slice(0, 0x13a5720) == japan.slice(0, 0x13a5720), "the game as it was can be made again from the copy")
 	ok(RomVersions.restored(usa).is_empty() and RomVersions.restored(PackedByteArray()).is_empty(), "nothing is done with one that was not made")
 	var old: PackedByteArray = r.bytes.duplicate()
 	var places := old.decode_u32(RomVersions.MARK + 4)
@@ -990,7 +1021,7 @@ func _rom_archives(usa: PackedByteArray, folder: String) -> void:
 	var keep := RomCheck.keep_path
 	RomCheck.keep_path = folder + "/old.nds"
 	FileAccess.open(RomCheck.keep_path, FileAccess.WRITE).store_buffer(old)
-	ok(RomVersions.is_whole(RomCheck.keep_path) and not RomCheck.mend(), "an older copy with all pictures stays as it is")
+	ok(RomVersions.is_whole(RomCheck.keep_path) and RomCheck.mend() and FileAccess.get_file_as_bytes(RomCheck.keep_path) == r.bytes, "an older copy with all pictures only gets the form that all have")
 	for i in old.decode_u32(0x4c) / 8:   # it wrote them behind the game, one picture of each is empty
 		var row := old.decode_u32(0x48) + i * 8; var a := old.decode_u32(row)
 		if old.slice(a, a + 4).get_string_from_ascii() != "NARC": continue
@@ -4467,9 +4498,18 @@ func _join_flow() -> void:
 	core.visit.events.append({"n": 2, "what": "out", "seat": 1, "name": "Cora"})
 	await get_tree().create_timer(0.25).timeout
 	ok(not game.company, "she left")
-	eq(app.leave_text(), "pause.leave", "leaving now ends it for nobody else")
+	eq(app.leave_text(), "pause.leave.auto", "leaving now ends it for nobody else, and the map has saved")
+	UiSettings.put("autosave", 0)
+	eq(app.leave_text(), "pause.leave", "without autosave: what came after the last save is lost")
+	var st := GameState.new(); st.scene = "map"
+	ok(not PlayView.saves_itself(["scene"], st, 0), "switched off: only where the DS asks")
+	UiSettings.put("autosave", 1)
+	ok(PlayView.saves_itself(["scene"], st, 0) and not PlayView.saves_itself([], st, 0), "the map saves once it is reached")
+	ok(not PlayView.saves_itself(["scene"], st, 1), "a visitor leaves it to the first player")
+	st.scene = "level"
+	ok(not PlayView.saves_itself(["scene"], st, 0), "a level does not save")
 	app.online_with = NetProvider.new()
-	eq(app.leave_text(), "pause.leave", "also in a room of friends whom everybody has left")
+	eq(app.leave_text(), "pause.leave.auto", "also in a room of friends whom everybody has left")
 	app.open_play.seen = {}
 	eq(app.leave_text(), "pause.leave.online", "a match ends for both")
 	app.online_with = null

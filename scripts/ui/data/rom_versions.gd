@@ -13,7 +13,7 @@ const UNTRIED := ["A2DJ"]               # made ready without such a game at hand
 const LIST := "res://data/ds_names.json"
 const FILES := 1957                      # of the USA version, without the parts of the program
 const MARK := 0x1f8                      # in the header, free in every DS game: "VDX1" and the place of the list
-const MADE := 2                          # which state of to_usa() made a file, in row MADE_ROW of the list. 2: with the pictures of the minigames (1.0.96)
+const MADE := 3                          # which state of to_usa() made a file, in row MADE_ROW of the list. 2: with the pictures of the minigames (1.0.96), 3: without filler (1.0.98)
 const MADE_ROW := 1000                   # the core looks for its rows by number and passes over this one
 ## Tables of the first program part, see RomStore.OV0_TABLES. They keep their distances in every version, so the first one leads to all.
 const TABLE_FIRST := "unt_hd"
@@ -24,6 +24,7 @@ const BUTTONS := [27, 22, 35, 30, 17, 33, 34, 29, 28, 24, 25, 8, 32, 31, 39, 38,
 
 
 static func to_usa(rom: PackedByteArray) -> Dictionary:
+	rom = tidy(rom)                      # the new parts have the same places then, whoever copied the game
 	var notes := PackedStringArray()
 	var out := {"ok": false, "bytes": PackedByteArray(), "notes": notes}
 	var from := NdsRom.new()
@@ -198,6 +199,63 @@ static func fits(path: String) -> bool:
 	var rows := f.get_32() / 8
 	f.seek(0x54)
 	return rows == FILES + f.get_32() / 32
+
+
+## The same game copied by two programs is not the same file: behind the last part stands filler, or nothing, and the first 2 KB of the program are
+## readable in one and in the console's cipher in the other. The port never looks at either. But online every PC goes on with the memory of the
+## host, and in it is written where the files lie: so all must have the same places, and a room compares same_game() (Discord, 30 Dec 2026).
+const USA_GAME := "d872222617978fcdacc24b2c4692f1a05ea8d675"
+const USA_SIZE := 0x2000000
+const CIPHER := [0x4000, 0x4800]
+
+
+## Where the last part of the game ends. All of the file when that is not clear.
+static func _end(rom: PackedByteArray) -> int:
+	if rom.size() < CIPHER[1] or is_made(rom): return rom.size()
+	var end := rom.decode_u32(0x80); var fat := rom.decode_u32(0x48); var rows := rom.decode_u32(0x4c) / 8
+	if end < CIPHER[1] or rows > 65536 or fat + rows * 8 > rom.size(): return rom.size()
+	for i in rows: end = maxi(end, rom.decode_u32(fat + i * 8 + 4))
+	return mini(end, rom.size())
+
+
+## The game without filler, up to the next 512 bytes.
+static func tidy(rom: PackedByteArray) -> PackedByteArray:
+	var end := _end(rom)
+	return _filled(rom.slice(0, end), end + 511 & ~511)
+
+
+static func _filled(rom: PackedByteArray, size: int) -> PackedByteArray:
+	if size <= rom.size(): return rom
+	var rest := PackedByteArray()
+	rest.resize(size - rom.size())
+	rest.fill(255)
+	rom.append_array(rest)
+	return rom
+
+
+## The number two PCs compare before they play together.
+static func same_game(rom: PackedByteArray) -> String:
+	var d := rom.slice(0, _end(rom))
+	for i in range(CIPHER[0], mini(CIPHER[1], d.size())): d[i] = 0
+	return _sum(d)
+
+
+## The USA version as every PC keeps it, when this is that game, however it was copied. Else empty.
+static func usa(rom: PackedByteArray) -> PackedByteArray:
+	return _filled(rom.slice(0, _end(rom)), USA_SIZE) if same_game(rom) == USA_GAME else PackedByteArray()
+
+
+## Which state of to_usa() made the kept file. MADE when it did not come from there.
+static func made(path: String) -> int:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null or f.get_length() < 0x200: return MADE
+	f.seek(MARK)
+	if f.get_buffer(4).get_string_from_ascii() != "VDX1": return MADE
+	f.seek(f.get_32())
+	for i in mini(f.get_32(), 64):
+		var row := f.get_buffer(12)
+		if row.size() == 12 and row.decode_u32(0) == MADE_ROW: return row.decode_u32(4)
+	return 1
 
 
 ## Made by to_usa().

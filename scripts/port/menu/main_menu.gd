@@ -1181,6 +1181,7 @@ func _all_rows(c: int) -> Array[Dictionary]:
 			add_row.call("import", [UiText.t("save.go")], alone, _import)
 			add_row.call("undo", [UiText.t("save.undo.do")], alone and SaveVault.has_undo(GAMES[game]), func(): _sure("save.undo.sure", func(): _changed(SaveVault.undo(GAMES[game]))))
 			add_row.call("erase", [UiText.t("save.erase.do")], alone and not SaveVault.is_blank(b), func(): _sure("save.erase.sure", func(): _changed(SaveVault.erase(GAMES[game]))))
+			add_row.call("autosave", t.call(["off", "on"]))
 	return out
 
 

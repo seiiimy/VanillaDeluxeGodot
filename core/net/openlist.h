@@ -41,7 +41,7 @@ struct Letter {
     int wants = -1;              // who his first player would like to be: 0 Mario, 1 Luigi, 2 Yellow Toad, 3 Blue Toad. -1: no wish
     std::string card;            // his addresses, card.h
 };
-enum class Verdict : uint8_t { Come = 0, Full, OtherVersion, NoWay };
+enum class Verdict : uint8_t { Come = 0, Full, OtherVersion, NoWay, OtherGame };
 
 std::string clean_name(const std::string &name);            // of a stranger: at most 14 signs, all of them printable
 std::string plain_name(const std::string &name);            // the same without the colours of his clothes

@@ -581,14 +581,15 @@ void hear_letter(const OpenList::Ask &a, Micros now) {
     // Somebody whom we have lost, with a new program or a new address: he takes the place of his old self
     for (int k = 0; k < HUB_PEERS; k++) if (sGuest[k].on && is_somebody(pass_mark) && same_who(sGuest[k].pass, pass_mark)) drop_guest(k, now);
     for (auto &g : sGone) if (is_somebody(pass_mark) && same_who(g.pass, pass_mark) && now - g.at < 600000000) seat = g.seat, leads |= g.leads && sHost.partners;
-    if (a.letter.build != state_program_id() || a.letter.rom != sRom) v = Verdict::OtherVersion;
+    if (a.letter.build != state_program_id()) v = Verdict::OtherVersion;
+    else if (a.letter.rom != sRom) v = Verdict::OtherGame;
     else if (is_blocked(who, c.all()) || free_seats() == 0 || (sHost.open == 0 && seat < 0)) v = Verdict::Full;      // whoever is blocked does not learn it
     else if (sHost.open == 1 && a.letter.code != sCode) v = Verdict::Full;
     else if (a.letter.rival && (!sHost.rivals || has_rival())) v = Verdict::Full;
     else if (is_hard(sHub.router().kind) && is_hard(c.router.kind) && !is_open() && !c.open) v = Verdict::NoWay;
     for (int k = HUB_PEERS - 1; k > 0 && v == Verdict::Come; k--) if (!sGuest[k].on) peer = k;
     if (v == Verdict::Come && peer < 0) v = Verdict::Full;
-    note("a letter: %s", v == Verdict::Come ? "he may come" : v == Verdict::Full ? "no place" : v == Verdict::NoWay ? "no way between two difficult routers" : "another version");
+    note("a letter: %s", v == Verdict::Come ? "he may come" : v == Verdict::Full ? "no place" : v == Verdict::NoWay ? "no way between two difficult routers" : v == Verdict::OtherGame ? "another game file" : "another version");
     sList.answer(a, v, v == Verdict::Come ? own_card(true) : "");
     if (v != Verdict::Come) return;
     Guest &g = sGuest[peer];
@@ -1030,7 +1031,7 @@ void seek_tick(Micros now) {
                 sHub.peer_router(t.peer, c.router);
             } else {
                 give_up(i--);
-                if (sSeek.by_code && sSeek.tries.empty()) sError = b.verdict == Verdict::OtherVersion ? "version" : b.verdict == Verdict::NoWay ? "no_way" : "full";
+                if (sSeek.by_code && sSeek.tries.empty()) sError = b.verdict == Verdict::OtherVersion ? "version" : b.verdict == Verdict::NoWay ? "no_way" : b.verdict == Verdict::OtherGame ? "rom" : "full";
             }
             break;
         }

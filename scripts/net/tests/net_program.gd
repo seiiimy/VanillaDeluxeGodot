@@ -214,7 +214,7 @@ func _play() -> void:
 		o.press_room()                                   # start
 	if what in ["version", "rom"]:
 		if role == "host":
-			var word: String = {"version": "another version", "rom": "another game file"}[what]
+			var word: String = {"version": "another version", "rom": "another DS game"}[what]
 			await until("the host is told why", 30.0, func() -> bool: return word in o.problem)
 			say("message: " + o.problem)
 			check(app.view.game == null, "no game runs")
