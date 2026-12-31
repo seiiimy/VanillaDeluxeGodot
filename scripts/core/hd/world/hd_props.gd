@@ -439,6 +439,15 @@ func _each(group: Dictionary, box: Rect2i, what: Callable) -> void:
 
 
 func _ring(group: Dictionary, box: Rect2i) -> void:
+	var own: Mesh = own_shape.call("donut") if own_shape.is_valid() else null
+	if own:
+		_each(group, box, func(x: float, y: float, _id: int, _c: Vector2i) -> void:
+			var node := MeshInstance3D.new()
+			node.mesh = own
+			node.position = Vector3(x + 8.0, -y - 8.0, 0)
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_node.add_child(node))
+		return
 	_with("gold")
 	_each(group, box, func(x: float, y: float, _id: int, _c: Vector2i) -> void:
 		# the shape of _donut in wii/small_things.gd: that is the same block while somebody stands on it, red as on the DS

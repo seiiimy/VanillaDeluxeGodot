@@ -45,7 +45,7 @@
 			"materials": { "gold": { "mirror_sky": "#f6faff", "mirror_ground": "#50565e" } } }
 	},
 	"colours": {
-		"gold": "#ffc21f", "gold_dark": "#d98a0b", "gold_red": "#f02a1e", "gold_dark_red": "#a01210", "mark_side_red": "#6a0a0c", "mark": "#fffdf2", "mark_side": "#a85a08",
+		"gold": "#ffc21f", "gold_dark": "#d98a0b", "used_red": "#a8281c", "used_dark_red": "#5e100c", "gold_red": "#f02a1e", "gold_dark_red": "#a01210", "mark_side_red": "#6a0a0c", "mark": "#fffdf2", "mark_side": "#a85a08",
 		"coin_blue": "#2fc8c0", "coin_blue_mark": "#c4fff4", "coin_red": "#ff2a1c", "coin_red_mark": "#ffb4a4", "runner": "#12b81e", "runner_edge": "#0a6a12", "runner_eye": "#043a08", "red_block": "#e8261c", "red_block_edge": "#8c0f0c", "used": "#a5532a", "used_dark": "#7a3617",
 		"bridge": "#e2521a", "bridge_dark": "#9c2408", "brick": "#cb6d20", "mortar": "#5e2a12",
 		"block": "#d9ae5e", "block_dark": "#a87a38",
@@ -57,7 +57,7 @@
 		"toadstool": "#b8702a", "toadstool_spot": "#ffe08a", "toadstool_stem": "#f3dcae", "gill": "#f2d9a0", "mushroom_stem": "#cfa95e",
 		"wood": "#b98150", "wood_light": "#d09a66", "wood_dark": "#8a5530", "nail": "#6b6f7a", "iron": "#4a3f3c", "statue": "#8a5a86", "door_red": "#b52a16", "door_orange": "#ef6a22", "door_iron": "#3a3440", "statue_foot": "#6d6a94", "ledge": "#e0a03c", "pyramid": "#4f8f9c", "metal": "#b4b4c0", "palm_leaf": "#6fa83c", "palm_bark": "#b8986c",
 		"column": "#9a93a4", "column_trim": "#b9b2ba", "arch": "#7a7490", "column_back": "#5a5470", "curtain": "#b0202c", "dusk_low": "#ffb45a", "dusk_high": "#9a6ac8",
-		"reef_rock": "#5a7f86", "reef_green": "#5fae6a", "reef_violet": "#9a6fb8", "sand": "#d9c08a", "shell": "#f4d9c4", "coral_stem": "#4c8f9a", "coral_a": "#c77fae", "coral_b": "#e0a86a", "coral_c": "#5fb48c", "weed": "#9ac24a", "weed_low": "#2f6a4a", "warm": "#ffa850", "bark": "#6b4a32", "pebble": "#8f8a80",
+		"reef_rock": "#5a7f86", "reef_green": "#5fae6a", "reef_violet": "#9a6fb8", "sand": "#d9c08a", "shell": "#f4d9c4", "coral_stem": "#4c8f9a", "coral_a": "#c77fae", "coral_b": "#e0a86a", "coral_c": "#5fb48c", "weed": "#9ac24a", "weed_low": "#2f6a4a", "warm": "#ffa850", "ember": "#ff7888", "bark": "#6b4a32", "pebble": "#8f8a80",
 		"fort": "#c4703a", "fort_light": "#dd8d4a", "fort_dark": "#7c3a22", "pole": "#f2f4ff", "pole_ball": "#2fd02c",
 		"wall": "#f4f3ee", "wall_trim": "#c9d8ea", "roof": "#e0414b", "roof_trim": "#f2c14e", "flag": "#f0526a",
 		"window": "#3c5fa8", "door": "#9a5a34", "glass_frame": "#fff2c8", "glass_a": "#7fd0ff", "glass_b": "#ff9ec4",
@@ -91,6 +91,8 @@
 		"mortar": {},
 		"rim_stone": { "shader": "solid", "rough": 0.8, "gloss": 0.3, "grain": 0.5, "blotch": 0.25 },
 		"flame": { "shader": "glow", "kind": 0, "power": 1.6 },
+		"red_flame": { "shader": "glow", "kind": 0, "inner": "#ffa0a0", "outer": "#e8285a", "power": 1.7 },
+		"red_halo": { "shader": "glow", "kind": 2, "inner": "#ff5070", "outer": "#a01840", "power": 0.34 },
 		"beam": { "shader": "glow", "kind": 1, "inner": "#ffd08a", "outer": "#d07a6a", "power": 0.35 },
 		"lamp_glow": { "shader": "glow", "kind": 2, "inner": "#ffc070", "outer": "#c0602a", "power": 0.5 },
 		"halo": { "shader": "glow", "kind": 2, "inner": "#ffb060", "outer": "#b04a20", "power": 0.32 },

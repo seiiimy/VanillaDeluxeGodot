@@ -99,6 +99,7 @@ func own_shape(name: String, size := 0.0) -> Mesh:
 		"vine_head": return Fixed.vine_head()
 		"wood": return Fixed.board(roundi(size))
 		"fire": return Fixed.fire()
+		"donut", "donut_red": return Fixed.donut(name == "donut_red")
 		"flag", "flag_red", "flag_win": return Fixed.flag(name, roundi(size))
 	return null
 
@@ -244,6 +245,10 @@ func _back_is(name: String) -> bool:
 func _dark_arches(layer: Dictionary) -> void:
 	layer.items = layer.items.filter(func(i: Dictionary) -> bool: return i.get("look", "") != "beam")
 	for i: Dictionary in layer.items:
+		# The fire of a tower is red on the DS (report of 30 Dec)
+		if i.get("look", "") == "flame": i.merge({"w": i.w * 1.45, "h": i.h * 1.1, "y": i.y - i.h * 0.1}, true)
+		if i.get("look", "") in ["flame", "halo"]: i.look = "red_" + i.look
+		if i.get("colour", "") == "warm": i.merge({"colour": "ember", "power": i.power * 0.7}, true)
 		if i.shape == "window_evening": i.merge({"shape": "niche", "size": 0.56, "y": i.y - 7}, true)
 		if i.shape == "block_wall": i.merge({"seed": 5, "colours": i.colours.map(func(c: String) -> String: return "#" + Color(c).darkened(0.30).to_html(false))}, true)
 

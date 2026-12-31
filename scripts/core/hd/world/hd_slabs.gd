@@ -14,10 +14,10 @@ const BOARDS := {0xa1: [7, 1, 1], 0xa2: [15, 1, 1], 0xa3: [15, 1, 1], 0xad: [3, 
 const ON_ROPES := 0xb0              # these hang on ropes and pulleys (3-2)
 const SIDES := [[], ["up"], ["down"], ["up", "down"], ["right"], ["left"], ["right", "left"], []]
 const T := 16.0
-const STONE := Color("#9aa888")     # olive on the DS; the lamps of the towers are warm
+const STONE := Color("#96b298")     # olive on the DS; the lamps of the towers are warm
 const DARK := Color("#7d8a63")
-const EDGE := Color("#c4d0b2")
-const LIGHT := Color("#e8f4ea")
+const EDGE := Color("#b2ccb6")
+const LIGHT := Color("#d6f4f0")
 const DEEP := 15.0
 const FRONT := 7.5                  # they slide past in front of the walls
 
@@ -169,26 +169,33 @@ func show_moment(feed: HdFeed, t: float) -> void:
 		n[0].transform = at
 
 
-## The stone around 0, as the DS paints it (report of 30 Dec: it had white pearls all around): an olive face, a narrow pale edge at its sides and below,
-## and white drops that hang over its upper edge, a wide and a narrow one in turn. Steel points on some sides.
+## The stone around 0, as the DS paints it (reports of 30 Dec: it had white pearls all around, then on its upper edge): a flat olive face with a narrow
+## light edge, on top a thin pale band with a wavy lower line, at the bottom small pale teeth. All of it is flat. Steel points on some sides.
 func _mesh(size: Vector2, sides: Array) -> ArrayMesh:
 	var m := HdMesh.new()
-	m.tint = EDGE
-	m.add_round_box(Vector3(size.x - 0.4, size.y - 0.4, DEEP), 1.4, 3)
 	m.tint = DARK
+	m.add_round_box(Vector3(size.x - 0.2, size.y - 0.2, DEEP), 0.8, 2)
 	m.xf.origin = Vector3(0, 0, DEEP / 2)
-	m.add_plate(_corners(size - Vector2(3.4, 3.4), 1.0), 0.8, 0.4, 2)
+	m.tint = EDGE
+	m.add_plate(_corners(size - Vector2(1.6, 1.6), 0.8), 0.7, 0.3, 2)
 	m.tint = STONE
-	m.add_plate(_corners(size - Vector2(5.6, 5.6), 1.0), 1.6, 0.8, 3)
+	m.add_plate(_corners(size - Vector2(5.4, 4.0), 0.8), 1.1, 0.3, 2)
 	m.tint = LIGHT
-	var broad := size.x - 2.0
-	m.xf.origin = Vector3(0, size.y / 2 - 1.0, 0.8)
-	m.add_round_box(Vector3(broad, 2.0, DEEP + 1.6), 0.9, 2)
-	var count := maxi(2, roundi(broad / 6.5))
+	m.xf.origin = Vector3(0, size.y / 2 - 0.8, 0.3)
+	m.add_round_box(Vector3(size.x - 0.8, 1.6, DEEP + 0.8), 0.5, 2)
+	var broad := size.x - 1.6; var count := maxi(1, roundi(broad / 8.0)); var one := broad / count
 	for k in count:
-		var wide := 1.0 if k % 2 == 0 else 0.72
-		m.xf.origin = Vector3(-broad / 2 + (k + 0.5) * broad / count, size.y / 2 - 1.9, DEEP / 2 + 0.6)
-		m.add_blob(Vector3(6.4 * wide, 4.2 * wide, 2.6), 12)
+		var x := -broad / 2 + (k + 0.5) * one
+		var half := one / 2 + 0.3       # they lie a little in each other, no seams
+		var wave := PackedVector2Array([Vector2(half, 0), Vector2(-half, 0)])
+		for q in 7: wave.append(Vector2(-half * cos(PI * q / 6.0), -1.9 - 1.3 * sin(PI * q / 6.0)))
+		m.tint = LIGHT
+		m.xf.origin = Vector3(x, size.y / 2 - 0.9, DEEP / 2 + 0.2)
+		m.add_plate(wave, 1.2, 0.3, 2)
+		m.tint = EDGE.lerp(LIGHT, 0.6)
+		m.xf.origin = Vector3(x, -size.y / 2 + 0.9, DEEP / 2 + 0.2)
+		m.add_plate(PackedVector2Array([Vector2(one * 0.40, 0), Vector2(one * 0.36, 0.8), Vector2(one * 0.10, 2.7), Vector2(-one * 0.10, 2.7), Vector2(-one * 0.36, 0.8), Vector2(-one * 0.40, 0)]), 1.1, 0.3, 2)
+	m.xf.origin = Vector3.ZERO
 	var out := m.build(null, _of.look.material("block"))
 	if sides.is_empty(): return out
 	var s := HdMesh.new()

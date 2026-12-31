@@ -13,16 +13,16 @@ const LEFT_OUT := 4                 # a kind that HdPieces leaves out
 ## name of the model -> which shape, how it hangs on the first bone (that one lies on its side in two of them, and is 16 times as large in others):
 ## turn, size, middle
 const PARTS := {"new_body": ["question", -PI / 2, Vector3.ONE, Vector3.ZERO], "new_head": ["brick", -PI / 2, Vector3.ONE, Vector3(14, 0, 0)], "head1": ["brick", 0.0, Vector3(0.062364, 0.062364, 0.062364), Vector3(0, 8, 0)],
-	"pata_block": ["question@red", 0.0, Vector3.ONE, Vector3.ZERO], "I_hatena_pata": ["question@red", 0.0, Vector3.ONE, Vector3.ZERO],
+	"pata_block": ["question@red", 0.0, Vector3.ONE, Vector3.ZERO], "I_hatena_pata": ["question@red", 0.0, Vector3.ONE, Vector3.ZERO], "I_hatena_block": ["used@red", 0.0, Vector3.ONE, Vector3.ZERO],
 	"seesaw_lift": ["seesaw", 0.0, Vector3(0.0625, 1, 1), Vector3.ZERO],
 	"square_lift": ["frame_square", 0.0, Vector3.ONE, Vector3.ZERO], "rect_lift": ["frame_rect", 0.0, Vector3.ONE, Vector3.ZERO], "tri_lift": ["frame_tri", 0.0, Vector3.ONE, Vector3.ZERO],
 	"rope_end": ["rope_end", 0.0, Vector3.ONE, Vector3.ZERO], "s_pulley": ["pulley", 0.0, Vector3.ONE, Vector3.ZERO],
 	"I_mominoki_eda": ["fir_right", 0.0, Vector3.ONE, Vector3.ZERO], "I_mominoki_eda2": ["fir_left", 0.0, Vector3.ONE, Vector3.ZERO],
 	"I_mominoki_yuki2": ["snow_lump", 0.0, Vector3.ONE, Vector3.ZERO], "I_mominoki_yuki3": ["snow_heap", 0.0, Vector3.ONE, Vector3.ZERO]}
-const WHOLE := ["pata_block", "I_hatena_pata", "seesaw_lift", "square_lift", "rect_lift", "tri_lift", "rope_end", "s_pulley",
+const WHOLE := ["pata_block", "I_hatena_pata", "I_hatena_block", "seesaw_lift", "square_lift", "rect_lift", "tri_lift", "rope_end", "s_pulley",
 	"I_mominoki_eda", "I_mominoki_eda2", "I_mominoki_yuki2", "I_mominoki_yuki3"]     # nothing of these stays
 const ALONE := ["seesaw", "frame_square", "frame_rect", "frame_tri", "rope_end", "pulley", "fir_right", "fir_left", "snow_lump", "snow_heap"]      # shapes that are whole by themselves, no blocks
-const NEAR := ["new_body", "pata", "seesaw", "square_lift", "rect_lift", "tri_lift", "rope_end", "s_pulley", "mominoki"]     # one of these in the list of the models: look closer
+const NEAR := ["new_body", "pata", "I_hatena_block", "seesaw", "square_lift", "rect_lift", "tri_lift", "rope_end", "s_pulley", "mominoki"]     # one of these in the list of the models: look closer
 const WINGS := {"pata_block": 2}    # which bone is its right wing: it beats around z
 
 var _many := {}                     # in this step: object and name -> how many of them were there already. The tall Blockhopper has two bricks
@@ -119,8 +119,8 @@ func _block(shape: String) -> Node3D:
 		out.add_child(_of.things._one(shape))
 		(out.get_child(0) as MeshInstance3D).layers = HdLight.SCENERY
 		return out
-	if shape == "question@red":                 # with the ? block of the player's Wii U levels around it, painted red (reports of 30 Dec)
-		var picture = MapBlock._wiiu_picture() if _of.get_script() == MapBlock.StyleN else null
+	if shape in ["question@red", "used@red"]:   # with the blocks of the player's Wii U levels around it, painted red (reports of 30 Dec)
+		var picture = MapBlock._wiiu_picture(shape == "used@red") if _of.get_script() == MapBlock.StyleN else null
 		if picture:
 			MapBlock.cube(out, picture)
 			return out

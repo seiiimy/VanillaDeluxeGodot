@@ -36,6 +36,7 @@ var map: Image
 var shore: Image
 var buildings: Array[Rect2] = []             # cannon and ghost houses belong to the DS ground: the place they need, see things
 var things := []                             # [name, Vector3]
+var bridges := []                            # log bridges of the DS map: [middle, size (x, z), 0 = one walks along x, 1 = along z]
 var plants := []                             # large mushrooms, palms and bushes of the DS map: ["tree" or "bush", place, height]
 var left := 0.0; var right := 0.0            # where the DS map ends
 
@@ -56,6 +57,7 @@ func read(n: int) -> bool:
 		var bone: String = m.bones[s.bones[0]].name
 		if bone.begins_with("move"):
 			drawn[bone] = true
+			if s.image != null and s.image.get_size() == Vector2i(32, 8): _take_bridge(s.verts)
 			if s.image != null and _flat_area(s.verts) < 20000.0 and _flat_area(s.verts) > looks.get(bone, [0, 0, 0.0])[2]: looks[bone] = path_look(s.image) + [_flat_area(s.verts)]
 			_circle(s.verts)
 			continue
@@ -85,6 +87,15 @@ func read(n: int) -> bool:
 	return not paths.is_empty()
 
 
+# A bridge is a box 8 dots deep whose top is where its picture of a log lies. At a corner the rest of the way hangs on it: only the part 16 wide counts
+func _take_bridge(verts: PackedVector3Array) -> void:
+	var b := AABB(verts[0], Vector3.ZERO)
+	for v: Vector3 in verts: b = b.expand(v)
+	if b.size.y < 6.0: return
+	var along := 0 if b.size.x > b.size.z else 1
+	bridges.append([Vector3(b.get_center().x, 0.0, b.get_center().z), Vector2(b.size.x, b.size.z), along])
+
+
 ## Single plants are one or two upright pictures each, or a trunk and a crown. All of a world are one piece: what touches belongs together.
 func _find_plants(all: Array, kind: String) -> void:
 	var found: Array[AABB] = []
@@ -94,6 +105,7 @@ func _find_plants(all: Array, kind: String) -> void:
 			if kind == "bush" and fposmod(u, 1.0) < 0.5: continue      # the left half of this picture: fence and flowers
 			found.append(AABB(s.verts[t], Vector3.ZERO).expand(s.verts[t + 1]).expand(s.verts[t + 2]))
 	var again := true
+	if kind == "tree" and number == 0: found = _by_stems(all); again = false
 	while again:
 		again = false
 		var rest: Array[AABB] = []
@@ -114,6 +126,31 @@ func _find_plants(all: Array, kind: String) -> void:
 		var p := Vector2(b.get_center().x, b.get_center().z + minf(b.size.z * 0.5, 6.0))
 		if plants.any(func(q: Array) -> bool: return (q[1] as Vector2).distance_to(p) < 9.0): continue
 		plants.append([kind, p, b.size.y, _colour_in(all, b) if kind == "tree" and number == 0 else ""])
+
+
+## The mushrooms of World 1, each around its stem. A large and a small one touch each other beside 1-1, and only one of them was there (report of 30 Dec)
+static func _by_stems(all: Array) -> Array[AABB]:
+	var stems: Array[AABB] = []; var rest := []
+	for s: Dictionary in all:
+		for t in range(0, s.verts.size() - 2, 3):
+			var b := AABB(s.verts[t], Vector3.ZERO).expand(s.verts[t + 1]).expand(s.verts[t + 2])
+			if (s.uvs[t].y + s.uvs[t + 1].y + s.uvs[t + 2].y) / 3.0 < STEM: rest.append(b); continue
+			var at := -1
+			for i in stems.size():
+				var d := stems[i].get_center() - b.get_center()
+				if Vector2(d.x, d.z).length() < 6.0: at = i; break
+			if at < 0: stems.append(b)
+			else: stems[at] = stems[at].merge(b)
+	var out := stems.duplicate()
+	for b: AABB in rest:
+		var best := -1; var near := 24.0
+		for i in stems.size():
+			var c := stems[i].get_center()
+			var d := Vector3(c.x, stems[i].end.y, c.z).distance_to(b.get_center())
+			if d < near: near = d; best = i
+		if best >= 0: out[best] = out[best].merge(b)
+	return out
+const STEM := 0.82             # from here on their picture shows the stem
 
 
 ## The colour of a mushroom of the DS map: what most of the strong colours in its pictures are. "" = red

@@ -14,6 +14,7 @@ const Table := preload("wiiu_map_table.gd")
 const Players := preload("players.gd")
 const Library := preload("library.gd")
 const Cannon := preload("wiiu_map_cannon.gd")
+const Bridge := preload("wiiu_map_bridge.gd")
 const Sign := preload("wiiu_map_sign.gd")
 const SHADERS := {"ground": preload("shaders/wiiu_map_ground.gdshader"), "wall": preload("shaders/wiiu_map_wall.gdshader"), "rim": preload("shaders/wiiu_map_rim.gdshader"),
 	"thing": preload("shaders/wiiu_map_thing.gdshader"), "sea": preload("shaders/wiiu_map_sea.gdshader"), "mark": preload("shaders/wiiu_map_mark.gdshader")}
@@ -168,6 +169,7 @@ static func build(files: String, number: int, spots: Array) -> Dictionary:
 	_add_arrow(marks)
 	for n: String in marks.things: thing(marks, n, pack.light)      # all that may appear later is made now, not while the game runs
 	for t: Array in ground.things: _put(node, marks, Cannon.NAME if t[0] == "cannon" else t[0], t[1] + Vector3(0, Ground.LIFT, -BEHIND.get(t[0], 0.0)), K, pack.light)
+	for b: Array in ground.bridges: _put(node, marks, Bridge.add(marks, K, b[1], b[2]), b[0] + Vector3(0, Ground.LIFT, 0), K, pack.light)
 	var states := PackedByteArray()
 	states.resize(64)
 	var kinds := Image.create_empty(64, 1, false, Image.FORMAT_RGBA8)      # of what a path is made: colour, and in the last part plain, boards or stones

@@ -45,25 +45,26 @@ func show_moment(t: float) -> void:
 		if b[0].visible: b[0].transform = (b[3] as Transform3D).interpolate_with(b[2], t)
 
 
-static var _red: ImageTexture
+static var _red := {}
 
 ## The ? block of the player's Wii U levels in red. Its material in the levels presses everything into one plane, so here it lies on a cube.
-static func _wiiu_picture() -> ImageTexture:
-	if _red: return _red
+static func _wiiu_picture(used := false) -> ImageTexture:
+	if _red.has(used): return _red[used]
 	var tiles = StyleN.Ground.of(StyleN.root(), "1-1", 1)
 	if tiles == null or tiles.texture(0) == null: return null
 	var all: Image = tiles.texture(0).get_image()
 	if all == null or all.is_compressed() and all.decompress() != OK: return null
-	var spot: Rect2 = tiles.spot(49)
+	var spot: Rect2 = tiles.spot(50 if used else 49)
 	var img := all.get_region(Rect2i(Rect2(spot.position * Vector2(all.get_size()), spot.size * Vector2(all.get_size()))))
 	img.clear_mipmaps(); img.convert(Image.FORMAT_RGBA8)
 	for y in img.get_height():
 		for x in img.get_width():
 			var c := img.get_pixel(x, y)
-			if c.a > 0.0: img.set_pixel(x, y, reddened(c))
+			# its cut corners were light spots where two sides of the block meet (report of 30 Dec)
+			img.set_pixel(x, y, Color("#5c0a08").lerp(reddened(Color(c, 1.0)), c.a))
 	img.generate_mipmaps()
-	_red = ImageTexture.create_from_image(img)
-	return _red
+	_red[used] = ImageTexture.create_from_image(img)
+	return _red[used]
 
 
 static func reddened(c: Color) -> Color:

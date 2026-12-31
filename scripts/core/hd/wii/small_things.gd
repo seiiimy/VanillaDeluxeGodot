@@ -307,6 +307,7 @@ func _mesh(shape: String) -> Mesh:
 		var m := HdMesh.new()
 		m.add_blob(Vector3.ONE, 28)
 		return m.build(null, _flames[how])
+	if shape == "donut" and world and world.own_shape("donut_red"): return world.own_shape("donut_red")
 	if shape.begins_with("vine_") and world and world.own_shape("vine_head"): return world.own_shape("vine_head")
 	var m := HdMesh.new()
 	call("_" + shape.get_slice("_", 0), m, shape.get_slice("_", 1) if "_" in shape else "")

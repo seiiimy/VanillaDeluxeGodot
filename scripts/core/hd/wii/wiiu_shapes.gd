@@ -24,7 +24,7 @@ static var _lock := Mutex.new()
 ## The files are small, but reading them takes longer than a picture. So it is done when a level begins, on a thread of the engine.
 static func prepare() -> void:
 	WorkerThreadPool.add_task(func() -> void:
-		for archive: String in ["block_tsuta", "lift_han_wood", "goal_set"]: _read(archive)
+		for archive: String in ["block_tsuta", "lift_han_wood", "goal_set", "obj_chikuwa_block"]: _read(archive)
 		_lock.lock()
 		if _fire == null:
 			var root := Library._find_root("wiiu")
@@ -179,6 +179,20 @@ static func board(tiles: int) -> ArrayMesh:
 		for i in tiles:
 			for p: Array in models.get(WOOD[0 if i == 0 else 2 if i == tiles - 1 else 1], []):
 				_take(by, p, Transform3D(Basis.from_scale(Vector3(1, 1, 0.45)), Vector3((i + 0.5 - tiles * 0.5) * 16.0, 0, 0)))
+		_made[key] = _mesh(by)
+	return _made[key]
+
+
+## The block that falls when one stands on it, its middle is 0. red: somebody does (3-4, reports of 30 Dec: it looked like a coin that lies on its side)
+static func donut(red := false) -> ArrayMesh:
+	var key := "donut red" if red else "donut"
+	if not _made.has(key):
+		var by := {}
+		for p: Array in _read("obj_chikuwa_block").get("obj_chikuwa_block", []):
+			var q := p.duplicate()
+			if red: q[0] = "red " + q[0]
+			_take(by, q, Transform3D.IDENTITY)
+			if red and not _paints.has(q[0]): _paint(q[0], q[1], q[6], q[8]).set_shader_parameter("glow", Color(0.93, 0.10, 0.07, 0.93))
 		_made[key] = _mesh(by)
 	return _made[key]
 
