@@ -184,6 +184,11 @@ void coop_trip_reset(void);       // a new level
 void coop_watch(int slot);         // a camera each: who has no life left watches a friend
 void coop_trip_step(void);        // once per step: the picture goes along when the first player is not there
 void coop_in_pipe(void *player, int lies);     // he sits in the pipe he will come out of. lies: it lies on its side
+int coop_waits_at_door(void *player);          // 1 = somebody else comes out of the same door before him
+int coop_door_stays_open(void *player);        // 1 = somebody comes after him, who closes it
+int coop_one_place(int entrance);              // 1 = all begin in the same place there: doors, vines, pipes
+int coop_first_there(void *player);            // 0 = he only comes after another one, after coop_in_pipe
+int coop_others_arrive(void);     // 1 = somebody still comes out of a pipe: a platform that starts under the first one waits
 int coop_waits_inside(void *player);           // 1 = the one before him is not out yet
 void coop_stands_beside(void *player);  // the level begins: he gets a place of his own beside the first one
 int coop_waits_in_pipe(void *player);     // 1 = the first one waits in the pipe for the others

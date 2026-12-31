@@ -197,6 +197,58 @@ static func donut(red := false) -> ArrayMesh:
 	return _made[key]
 
 
+## The blue shell as a prize, so wide, its middle is 0: the shell of the Koopas of that game, painted blue as everywhere else
+static func shell(wide: float) -> ArrayMesh:
+	if not _made.has("shell"):
+		var by := {}; var parts: Array = _read("nokonokoA").get("nokonoko_shell", [])
+		var box := AABB()
+		for p: Array in parts:
+			for v: Vector3 in p[2]: box = AABB(v, Vector3.ZERO) if box == AABB() else box.expand(v)
+		if parts.size() and box.size.x > 0.0:
+			var size := wide / box.size.x
+			for p: Array in parts:
+				var q := p.duplicate()
+				q[0] = "shell " + q[0]
+				q[1] = _in_blue(p[1])
+				_take(by, q, Transform3D(Basis.from_scale(Vector3.ONE * size), -box.get_center() * size))
+		_made["shell"] = _mesh(by)
+	return _made["shell"]
+
+
+static func _in_blue(from: Image) -> Image:
+	if from == null: return null
+	var img := from.duplicate() as Image
+	if img.is_compressed() and img.decompress() != OK: return from
+	img.clear_mipmaps(); img.convert(Image.FORMAT_RGBA8)
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			if c.s > 0.4 and (c.h > 0.18 or c.h < 0.04): img.set_pixel(x, y, Color.from_hsv(0.615, minf(c.s, 0.82), minf(c.v * 1.15, 1.0), c.a))
+	img.generate_mipmaps()
+	return img
+
+
+## A prize as the picture that game has of it, so high. null = it has none
+static func item(name: String, high: float) -> ArrayMesh:
+	var key := "item %s %.0f" % [name, high]
+	if not _made.has(key):
+		_made[key] = null
+		var root := Library._find_root("wiiu")
+		var path := Library.folder_of("wiiu", root).get_base_dir().get_base_dir().get_base_dir().path_join("menu/%s.png" % name) if root != "" else ""
+		var img := Image.load_from_file(path) if path != "" and FileAccess.file_exists(path) else null
+		if img:
+			img = img.get_region(img.get_used_rect()); img.convert(Image.FORMAT_RGBA8); img.generate_mipmaps()
+			var quad := QuadMesh.new(); quad.size = Vector2(high * img.get_width() / img.get_height(), high)
+			var m := ArrayMesh.new()
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, quad.get_mesh_arrays())
+			var paint := StandardMaterial3D.new()
+			paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; paint.albedo_texture = ImageTexture.create_from_image(img)
+			m.surface_set_material(0, paint)
+			_made[key] = m
+	return _made[key]
+
+
 # One part of a model into the mesh. between: only what lies there (lowest, highest; along: 0 x, 1 y), the rest is cut off.
 static func _take(by: Dictionary, p: Array, at: Transform3D, between := Vector2(-INF, INF), along := 1) -> void:
 	var into: Array = by.get_or_add(p[0], [p[1], PackedVector3Array(), PackedVector3Array(), PackedVector2Array(), p[6], p[8]])

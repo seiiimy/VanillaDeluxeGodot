@@ -11,6 +11,8 @@ const EDGES := 0xa8                 # DamagingEdgeMover: its first word has the 
 const LIFTS := {0xa5: 7, 0xa6: 15, 0xa7: 15}     # VerticalMover, HorizontalMover: which bits are the width
 ## The platforms -> [which bits of the first word are the length, what is added, times so many tiles]; 0 bits = always so many
 const BOARDS := {0xa1: [7, 1, 1], 0xa2: [15, 1, 1], 0xa3: [15, 1, 1], 0xad: [3, 1, 2], 0xae: [15, 1, 1], 0xb0: [15, 0, 1], 0xb2: [0, 4, 1], 0xb6: [0, 4, 1]}
+const WHEEL := 0xaf                 # platforms around a hub (3-4, 3-A): two flat halves each, hub and arms are models and stay
+const LEFT_OUT := 4                 # a kind that HdPieces leaves out
 const ON_ROPES := 0xb0              # these hang on ropes and pulleys (3-2)
 const SIDES := [[], ["up"], ["down"], ["up", "down"], ["right"], ["left"], ["right", "left"], []]
 const T := 16.0
@@ -36,17 +38,22 @@ func step(feed: HdFeed, world: HdWorld) -> Array:
 	var out := []
 	if world and world.look:
 		var b: PackedInt32Array = feed.lists.get("d3_batch", PackedInt32Array())
-		var parts := {}
+		var parts := {}; var wheels := {}; var changed := false
 		for o in range(0, b.size(), B.SIZE):
 			var kind := b[o + B.OBJECT_KIND]
+			if kind == WHEEL and b[o + B.MODEL] < 0 and b[o + B.VERTICES] >= 4:
+				wheels.get_or_add(b[o + B.OBJECT], []).append_array(_quads(feed, b[o], b[o + B.VERTICES]))
+				b[o + B.KIND] = LEFT_OUT; changed = true
+				continue
 			if kind != EDGES and not LIFTS.has(kind) and not BOARDS.has(kind) or b[o + B.OBJECT] == 0 or b[o + B.VERTICES] < 4: continue
-			var place: PackedByteArray = feed.lists.d3_place
-			var list: Array = parts.get_or_add(b[o + B.OBJECT], [])
-			for q in b[o + B.VERTICES] / 4:
-				var at := b[o] + q * 48
-				var corners := PackedVector2Array()
-				for i in 4: corners.append(Vector2(place.decode_float(at + i * 12), place.decode_float(at + i * 12 + 4)))
-				list.append(corners)
+			parts.get_or_add(b[o + B.OBJECT], []).append_array(_quads(feed, b[o], b[o + B.VERTICES]))
+		if changed: feed.lists.d3_batch = b
+		_rest = Vector2.ZERO
+		for id: int in wheels:
+			var i := 0
+			for r: Rect2 in pairs_of(wheels[id]):
+				_place(feed, id << 8 | 1 << 40 | i, [Vector2(r.size.x, T), ["wood"]], Transform3D(Basis(), Vector3(r.get_center().x, r.get_center().y, 14.0)))   # before the arms
+				i += 1
 		if not parts.is_empty():
 			for row in feed.object_count():
 				var id := feed.object(row, HdFeed.Obj.ID)
@@ -61,6 +68,27 @@ func step(feed: HdFeed, world: HdWorld) -> Array:
 		if not n[4] and feed.step - n[3] > 300:
 			n[0].queue_free()
 			_nodes.erase(id)
+	return out
+
+
+static func _quads(feed: HdFeed, from: int, corners: int) -> Array:
+	var place: PackedByteArray = feed.lists.d3_place; var out := []
+	for q in corners / 4:
+		var c := PackedVector2Array()
+		for i in 4: c.append(Vector2(place.decode_float(from + q * 48 + i * 12), place.decode_float(from + q * 48 + i * 12 + 4)))
+		out.append(c)
+	return out
+
+
+## The platforms of a wheel out of their halves: what lies side by side at the same height is one. In the order of the first halves, as the game has them.
+static func pairs_of(quads: Array) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for q: PackedVector2Array in quads:
+		var r := Rect2(q[0], Vector2.ZERO).expand(q[1]).expand(q[2]).expand(q[3])
+		var at := -1
+		for i in out.size(): if absf(out[i].position.y - r.position.y) < 0.6 and out[i].grow(0.6).intersects(r): at = i
+		if at < 0: out.append(r)
+		else: out[at] = out[at].merge(r)
 	return out
 
 

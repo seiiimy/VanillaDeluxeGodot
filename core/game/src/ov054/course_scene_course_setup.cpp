@@ -285,13 +285,13 @@ void CourseScene::InitCourseSetup() {
     *&gSlotEntryPositions[0] = ComputeEntryPositionAndSetSlotBit(gStartEntrySetup.mEntryIds[0], 0);
     if (gStartEntrySetup.mEntryIds[0] == gStartEntrySetup.mEntryIds[1]) {
         *&gSlotEntryPositions[1] = *&gSlotEntryPositions[0];
-        gSlotEntryPositions[1].x -= 0x10000;
+        if (!coop_one_place(GetEntryById(gStartEntrySetup.mEntryIds[0])->mEntranceType)) gSlotEntryPositions[1].x -= 0x10000;  // PORT: coop, one door for all
     } else {
         *&gSlotEntryPositions[1] = ComputeEntryPositionAndSetSlotBit(gStartEntrySetup.mEntryIds[1], 1);
     }
     for (s32 i = 2; coop_campaign() && i < coop_players; i++) {  // PORT: coop, between and just behind the first two: there is ground for sure
         *&gSlotEntryPositions[i] = *&gSlotEntryPositions[0];
-        gSlotEntryPositions[i].x -= i == 2 ? 0x8000 : 0x14000;
+        if (!coop_one_place(GetEntryById(gStartEntrySetup.mEntryIds[0])->mEntranceType)) gSlotEntryPositions[i].x -= i == 2 ? 0x8000 : 0x14000;
     }
     Vector slotPosition;
     s32 entrySlot;

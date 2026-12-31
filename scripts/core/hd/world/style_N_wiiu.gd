@@ -99,6 +99,10 @@ func own_shape(name: String, size := 0.0) -> Mesh:
 		"vine_head": return Fixed.vine_head()
 		"wood": return Fixed.board(roundi(size))
 		"fire": return Fixed.fire()
+		"prize flower": return Fixed.item("im_fireFlower_02", size)
+		"prize mushroom red": return Fixed.item("im_kinoko_02", size)
+		"prize mushroom blue": return Fixed.item("im_mameKinoko_02", size)
+		"prize shell": return Fixed.shell(size)
 		"donut", "donut_red": return Fixed.donut(name == "donut_red")
 		"flag", "flag_red", "flag_win": return Fixed.flag(name, roundi(size))
 	return null

@@ -156,7 +156,11 @@ func _take(name: String, used: Dictionary) -> MeshInstance3D:
 
 # ---------------------------------------------------------------- shapes, middle at the origin
 
+const PRIZES := {"flower": 25.0, "mushroom red": 25.0, "mushroom blue": 17.0, "shell": 25.0}      # with the files of the Wii U game they are its pictures (report of 30 Dec)
+
 func _mesh(name: String) -> ArrayMesh:
+	var own: Mesh = _of.own_shape("prize " + name, PRIZES[name]) if PRIZES.has(name) else null
+	if own: return own
 	var m := HdMesh.new()
 	var look := _of.look
 	var paint := look.material("paint")

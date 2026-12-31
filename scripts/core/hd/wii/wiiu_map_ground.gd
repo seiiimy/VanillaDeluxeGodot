@@ -247,6 +247,9 @@ static func _flat_area(v: PackedVector3Array) -> float:
 func _circle(v: PackedVector3Array) -> void:
 	var b := AABB(v[0], Vector3.ZERO)
 	for p in v: b = b.expand(p)
+	if v.size() == 12 and b.size.x > b.size.z * 1.5:      # two of them in one piece: the start and the crossing of World 3 (report of 30 Dec)
+		for i in 2: _circle(v.slice(i * 6, i * 6 + 6))
+		return
 	if absf(b.size.x - b.size.z) > 2.0 or b.size.x < 60.0 or fposmod(b.end.y, 16.0) > 2.2: return
 	circles.append([Vector2(b.get_center().x, b.get_center().z), 21.0 if b.size.x > 80.0 else 13.0])
 

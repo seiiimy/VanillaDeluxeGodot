@@ -2852,6 +2852,16 @@ BOOL SlotPlayer::AdvanceExitDoor(s32 kind) {
             AdvanceAnimation();
             switch (mActionFuncStep) {
                 case SLOT_PLAYER_EXIT_DOOR_STEP_FIRST:
+                    if (coop_waits_at_door(this)) {  // PORT: coop, the door is open already when it is his turn
+                        if (mUnk_b68 != 1 && mFirstTobira != NULL) mFirstTobira->AdvanceFirstAnimation();
+                        mStatusFlags &= ~(PLAYER_FLAG_DRAW_FIRST_TOBIRA | PLAYER_FLAG_DRAW_SECOND_TOBIRA);
+                        mUnk_b6a = 1;
+                        break;
+                    }
+                    if (mUnk_b6a == 1) {
+                        mUnk_b6a = 0;
+                        if (mUnk_b68 != 1) mStatusFlags |= mUnk_b68 == 2 ? PLAYER_FLAG_DRAW_SECOND_TOBIRA : PLAYER_FLAG_DRAW_FIRST_TOBIRA;
+                    }
                     switch (mUnk_b68) {
                         case 1:
                             mActionFuncStep++;
@@ -2882,6 +2892,11 @@ BOOL SlotPlayer::AdvanceExitDoor(s32 kind) {
                     break;
                 }
                 case SLOT_PLAYER_EXIT_DOOR_STEP_SECOND:
+                    if (coop_door_stays_open(this)) {  // PORT: coop, the last one closes it
+                        mActionFuncStep++;
+                        mStatusFlags &= ~(PLAYER_FLAG_DRAW_FIRST_TOBIRA | PLAYER_FLAG_DRAW_SECOND_TOBIRA);
+                        break;
+                    }
                     switch (mUnk_b68) {
                         case 1:
                             mActionFuncStep++;
@@ -3039,7 +3054,8 @@ BOOL SlotPlayer::AdvancePeaPlantEntrance(s32 funcArgument) {
             StartAnm(PLAYER_ANIMATION_PEA_PLANT, 0, 0, 0x1800, 0);
             mActionFuncTimer = 0x3c;
             SetupPeaPlantEntrance();
-            if (!visit_nobody(mOwnerSlot)) CreateWithStartValuesAtPosition(&mPos);  // PORT: open games
+            coop_in_pipe(this, 0);  // PORT: coop, one behind the other, and one vine for all
+            if (!visit_nobody(mOwnerSlot) && coop_first_there(this)) CreateWithStartValuesAtPosition(&mPos);  // PORT: open games
             BlockActions();
             break;
         case -1:
@@ -3048,6 +3064,7 @@ BOOL SlotPlayer::AdvancePeaPlantEntrance(s32 funcArgument) {
         default:
             switch (mActionFuncStep) {
                 case SLOT_PLAYER_PEA_PLANT_STEP_TIMER:
+                    if (coop_waits_inside(this)) break;  // PORT: coop
                     if (DecrementTimer() != 0) {
                         mActionFuncStep++;
                         mActionFuncTimer = 0x5f;

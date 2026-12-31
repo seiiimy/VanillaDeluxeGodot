@@ -610,11 +610,30 @@ int coop_falls_free(void *player) {
 static struct { s32 step, mask, first, to; } sTrip;   // to: the player whom somebody watches, -1 = everybody goes to the entrance
 enum { TRIP_NONE = 0, TRIP_CLOSES, TRIP_PLACES, TRIP_OPENS };
 
+static s32 sArrives[COOP_MAX_PLAYERS];                      // see arrivals_step
+enum { ARRIVES_STEPS = 150 };
 static struct { s32 on, x, y; } sWatch[COOP_MAX_PLAYERS];   // where the picture of one without a life is
 
 void coop_trip_reset(void) {
     sTrip = {};
-    for (s32 i = 0; i < COOP_MAX_PLAYERS; i++) sWatch[i] = {};
+    for (s32 i = 0; i < COOP_MAX_PLAYERS; i++) sWatch[i] = {}, sArrives[i] = 0;
+}
+
+// Somebody is on his way out of a pipe, or in the air behind it. It ends when he stands somewhere, at the latest after so many steps
+static void arrivals_step(void) {
+    for (s32 i = 0; i < coop_players; i++) {
+        if (sArrives[i] <= 0) continue;
+        SlotPlayer *p = GetObjectBySlot(i);
+        --sArrives[i];
+        if (p == NULL || !coop_player_plays(p) || (!p->mActionsBlocked && (p->mContactFlags & SLOT_PLAYER_CONTACT_NEGATIVE_Y_BLOCKED) != 0)) sArrives[i] = 0;
+    }
+}
+
+// The platform behind the red pipe of 2-6 drives off under the first one who lands on it, and all others came out above nothing (report of 30 Dec 2026)
+int coop_others_arrive(void) {
+    if (!coop_campaign()) return 0;
+    for (s32 i = 0; i < coop_players; i++) if (sArrives[i] > 0) return 1;
+    return 0;
 }
 
 static void trip_begins(s32 mask, s32 to) {
@@ -634,6 +653,7 @@ static void trip_begins(s32 mask, s32 to) {
 }
 
 void coop_trip_step(void) {
+    arrivals_step();
     if (sTrip.step == TRIP_NONE || gCurrentKind != 3) {
         sTrip.step = TRIP_NONE;
         return;
@@ -774,15 +794,43 @@ static void push(SlotPlayer *p, s32 x) {
 // New Super Mario Bros. U they come out one after the other, and stand side by side.
 enum { OUT_STEPS = 22, PLACE = 15 * PIXEL };
 static s32 sInside[COOP_MAX_PLAYERS];  // steps until he comes out of the pipe
+static Vector sPipe[COOP_MAX_PLAYERS]; // where he sat in it
+
+// At an entrance everybody has a place of his own, 8 dots apart. Out of a pipe that lies on its side they came out that much less far, stuck in its rim,
+// and were thrown up into the air. For all of them it begins where it does for the first one.
+static void same_place(SlotPlayer *p, s32 first, int lies) {
+    if (!lies) {
+        p->mPos.x = sPipe[first].x;
+        return;
+    }
+    p->mPos.y = sPipe[first].y;
+    p->mTargetPos.x += sPipe[first].x - p->mPos.x;
+    p->mPos.x = sPipe[first].x;
+}
 
 static BOOL takes_turns(const SlotPlayer *p) {
     return coop_campaign() && coop_rules.camera == COOP_CAMERA_SHARED && !coop_rules.alone && gSlotEntries[p->mOwnerSlot] != NULL;
+}
+
+// A camera each: they arrive when they like, and only who comes out of the same pipe right now goes first (2-4, report of 30 Dec 2026)
+static void turns_apart(SlotPlayer *p, int lies) {
+    const s32 slot = p->mOwnerSlot;
+    for (s32 i = 0; i < coop_players; i++) {
+        const SlotPlayer *q = GetObjectBySlot(i);
+        if (i == slot || q == NULL || !coop_player_plays((void *) q) || gSlotEntryIds[i] != gSlotEntryIds[slot] || gSlotEntries[i] == NULL) continue;
+        if (q->mActionFunc != p->mActionFunc || q->mActionFuncStep <= 0) continue;
+        if (sInside[i] + OUT_STEPS > sInside[slot]) sInside[slot] = sInside[i] + OUT_STEPS;
+        same_place(p, i, lies);
+    }
 }
 
 void coop_in_pipe(void *player, int lies) {
     SlotPlayer *p = (SlotPlayer *) player;
     const s32 slot = p->mOwnerSlot;
     sInside[slot] = 0;
+    sPipe[slot] = p->mPos;
+    if (coop_campaign()) sArrives[slot] = ARRIVES_STEPS;
+    if (coop_campaign() && coop_rules.camera != COOP_CAMERA_SHARED && !coop_rules.alone) turns_apart(p, lies), sPipe[slot] = p->mPos;
     if (!takes_turns(p)) return;
     const SlotPlayer *first = NULL;
     for (s32 i = 0; i < slot; i++) {
@@ -792,9 +840,36 @@ void coop_in_pipe(void *player, int lies) {
         sInside[slot] += OUT_STEPS;
     }
     if (first == NULL) return;
-    if (lies) p->mPos.y = first->mPos.y;  // through the middle of the pipe, all of them
-    else p->mPos.x = first->mPos.x;
+    same_place(p, first->mOwnerSlot, lies);  // through the middle of the pipe, all of them
+    sPipe[slot] = p->mPos;
 }
+
+// A door: whoever comes out first opens it, the last one closes it, and in between it stays open. 1 = somebody goes before him
+static BOOL same_door(const SlotPlayer *p, const SlotPlayer *q) {
+    return q != NULL && q != p && coop_player_plays((void *) q) && q->mActionFunc == p->mActionFunc && q->mActionFuncStep > 0 &&
+           gSlotEntryIds[q->mOwnerSlot] == gSlotEntryIds[p->mOwnerSlot];
+}
+
+int coop_waits_at_door(void *player) {
+    const SlotPlayer *p = (SlotPlayer *) player;
+    if (!coop_campaign() || coop_rules.alone) return 0;
+    for (s32 i = 0; i < p->mOwnerSlot; i++) if (same_door(p, GetObjectBySlot(i))) {
+        if (GetObjectBySlot(i)->mActionFuncStep <= 2) return 1;      // SLOT_PLAYER_EXIT_DOOR_STEP_COLOR: he still steps out
+    }
+    return 0;
+}
+
+int coop_door_stays_open(void *player) {
+    const SlotPlayer *p = (SlotPlayer *) player;
+    if (!coop_campaign() || coop_rules.alone) return 0;
+    for (s32 i = p->mOwnerSlot + 1; i < coop_players; i++) if (same_door(p, GetObjectBySlot(i)) && GetObjectBySlot(i)->mActionFuncStep <= 2) return 1;
+    return 0;
+}
+
+// At doors, vines and pipes there is one place for all: everybody had a vine and a door of his own, 16 dots apart (2-Tower, 4-2, reports of 30 Dec 2026)
+int coop_one_place(int entrance) { return coop_campaign() && !coop_rules.alone && ((entrance >= 2 && entrance <= 6) || (entrance >= 13 && entrance <= 21)); }
+
+int coop_first_there(void *player) { return !coop_campaign() || sInside[((SlotPlayer *) player)->mOwnerSlot] <= 0; }
 
 int coop_waits_inside(void *player) {
     s32 *left = &sInside[((SlotPlayer *) player)->mOwnerSlot];

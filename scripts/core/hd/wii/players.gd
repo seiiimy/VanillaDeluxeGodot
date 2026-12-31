@@ -469,8 +469,6 @@ func _live(id: String, r: Dictionary, l: Dictionary, m: PackedInt32Array, now: V
 		c.on_feet = r.toad and body and r.name.begins_with("s")      # the big ones stand right as they are
 		c.setup(library._models[r.key], ds.data, not body and not r.enemy and not e.has("rounded"), by, Library.Table.SAME_BONES.get(r.name, {}).get("names", {}))
 		add_child(c)
-		if e.has("worn") and library._models[r.key].data.source == "wiiu":
-			for part: String in e.picture: c.picture(part, e.picture[part])
 		_parts[id] = {"character": c, "live": true, "look": ""}
 		c.own_root = r.toad and not body
 		if e.has("bone") and not r.toad:  # with a cap the hair under it is not shown

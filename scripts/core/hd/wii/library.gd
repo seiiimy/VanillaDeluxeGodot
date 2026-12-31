@@ -309,7 +309,6 @@ func _read(key) -> void:
 				clips.push_front(x[1])
 			else: clips.append(x[1])
 		if data != null and at.source == "wiiu": _steps(data, files, at.model)
-		if data != null and entry(key).has("worn"): data = worn(data, _ds_model(key))
 		if data != null and entry(key).has("tiles"):
 			for m in data.materials: m.cutout = true; m.soft = false; m.cull = 0
 		if data != null:
@@ -337,33 +336,6 @@ func _read(key) -> void:
 	_lock.lock()
 	_ready[key] = [m]
 	_lock.unlock()
-
-
-## The shell of a Koopa on somebody's back. There it hangs on one bone of the DS model: x up along the back, y to the belly, z to the side. In the file it lies
-## on its belly, y up, the hole for the head at z. It gets the size of the DS model on each side. null = no such model of the DS, then not at all.
-static func worn(data: Data, ds: RefCounted) -> Data:
-	if ds == null or ds.data == null: return null
-	var a := _box_of(data); var b := _box_of(ds.data)
-	if a.size.x * a.size.y * a.size.z == 0.0: return null
-	var turn := Basis(Vector3.BACK, Vector3.DOWN, Vector3.RIGHT)
-	var size := Vector3(b.size.x / a.size.z, b.size.y / a.size.y, b.size.z / a.size.x)
-	for s in data.surfaces:
-		for i in s.pos.size():
-			s.pos[i] = b.get_center() + Vector3(-0.3, -1.3, 0.0) + (turn * (s.pos[i] - a.get_center())) * size * Vector3(0.95, 0.92, 0.80)      # behind the shoulders: the arms of the Wii U figure are thicker, and went through its rim
-			if i < s.nrm.size(): s.nrm[i] = (turn * s.nrm[i] / size).normalized()
-		s.bones.fill(0); s.weights.fill(0); s.bone = 0
-		for i in s.weights.size() / 4: s.weights[i * 4] = 255
-	for n in ["bone_name", "bone_parent", "bone_scale", "bone_rot", "bone_pos", "bone_quat", "bone_comp", "bone_billboard", "bone_shown", "scale_rule", "bind", "bind_inv"]: data.set(n, ds.data.get(n))
-	return data
-
-
-static func _box_of(data: Data) -> AABB:
-	var out := AABB(); var first := true
-	for s in data.surfaces:
-		for p: Vector3 in s.pos:
-			out = AABB(p, Vector3.ZERO) if first else out.expand(p)
-			first = false
-	return out
 
 
 # The programs that draw a Wii U model stand in a file beside it, see wiiu_stages.gd.

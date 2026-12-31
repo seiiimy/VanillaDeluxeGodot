@@ -75,6 +75,7 @@ func _ready() -> void:
 	test_fire_clothes()
 	test_walk()
 	test_joints_of_blocks()
+	test_platforms_of_a_wheel()
 	test_ice_of_other_files()
 	test_mirrored_pictures()
 	test_figures_when_the_camera_steps_back()
@@ -1528,6 +1529,15 @@ func test_open_sides_of_narrow_rooms() -> void:
 	check(not all.has(Vector2i(-1, 8)) and w._open_air.has(Vector2i(-1, 8)), "at the sea its sides stay open")
 	check(all.get(Vector2i(-1, 10), 0) == HdWorld.SHORE and all.get(Vector2i(-1, 11), 0) == HdWorld.EARTH, "and the same land lies at the other side: %s" % [all.get(Vector2i(-1, 10), 0)])
 	w.free()
+
+
+func test_platforms_of_a_wheel() -> void:
+	var Slabs := preload("res://scripts/core/hd/world/hd_slabs.gd")
+	var half := func(x: float, y: float) -> PackedVector2Array: return PackedVector2Array([Vector2(x, y), Vector2(x + 16, y), Vector2(x + 16, y + 16), Vector2(x, y + 16)])
+	var both: Array = Slabs.pairs_of([half.call(0, 0), half.call(100, 40), half.call(50, 90), half.call(16, 0), half.call(116, 40), half.call(66, 90)])
+	check(both == [Rect2(0, 0, 32, 16), Rect2(100, 40, 32, 16), Rect2(50, 90, 32, 16)], "six halves are three platforms: %s" % [both])
+	var Stand := preload("res://scripts/core/hd/world/hd_stand_ins.gd")
+	check(Stand.PARTS.I_hatena_block[0] == "used@red" and "I_hatena_block" in Stand.WHOLE, "the red ? block that somebody has hit is one of ours, too")
 
 
 func test_joints_of_blocks() -> void:
