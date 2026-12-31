@@ -165,6 +165,7 @@ func _p(r: Rect2, slide: int, anim: String, draw: Callable, act := Callable(), h
 
 
 func _show(s: int, animate := true) -> void:
+	OwnColours.theirs = {}      # the menu shows the own ones. The game behind it asks again
 	if animate and pieces.size() > 0:
 		for q in gone:
 			q.part.free()

@@ -516,7 +516,7 @@ static BOOL fetch_those_behind(SlotPlayer *p, BOOL beside) {
     for (s32 i = 0; i < coop_players; i++) {
         SlotPlayer *q = GetObjectBySlot(i);
         if (i == p->mOwnerSlot || q == NULL || !visit_joins(i) || !coop_player_plays(q)) continue;
-        if (visit_leads(i) || q->mActionsBlocked || (beside ? q->mPos.x >= p->mPos.x : q->mPos.y >= p->mPos.y)) return FALSE;
+        if ((visit_on && visit_leads(i)) || q->mActionsBlocked || (beside ? q->mPos.x >= p->mPos.x : q->mPos.y >= p->mPos.y)) return FALSE;
         any = TRUE;
     }
     for (s32 i = 0; any && i < coop_players; i++) {
@@ -562,6 +562,12 @@ void coop_after_player(void *player) {
     if (coop_holds(slot) > EDGE_LIMIT) {
         SlotPlayer *last = NULL;
         const BOOL right = p->mPos.x > gViewLeft[0] + gViewWidth[0] / 2;
+        // He is behind and does nothing himself, the picture only drags him along: then he comes, not the one ahead (report of 30 Dec)
+        if (!right && p->mMoveSpeed == 0 && (gParticipantInputBits[slot].mDownBits & 0xf0) == 0 && !(visit_on && visit_leads(slot)) && !p->mActionsBlocked) {
+            sState[slot].away = 0;
+            p->SetActionFunc(&SlotPlayer::AdvanceCoopReturn, 0);
+            return;
+        }
         for (s32 i = 0; i < coop_players; i++) {
             SlotPlayer *q = GetObjectBySlot(i);
             if (i == slot || q == NULL || !visit_joins(i) || !coop_player_plays(q) || q->mActionsBlocked || (last != NULL && (right ? q->mPos.x >= last->mPos.x : q->mPos.x <= last->mPos.x))) continue;

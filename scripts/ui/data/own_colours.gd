@@ -30,14 +30,17 @@ static func tag() -> String:
 	return NetLink.SIGN + out if out != "aaaaaa" else ""
 
 
-## crew: [{slot, character, look}], first and count: the places of this PC, dresses: place -> tag. true = something is different now
-static func meet(crew: Array, first: int, count: int, dresses: Dictionary) -> bool:
+## who: place -> figure (0 Mario, 1 Luigi, 2 and 3 the Toads), [] = as the places are. first and count: the places of this PC. dresses: place -> tag of
+## everybody who is there, "" = as he always was. true = something is different now
+static func meet(who: Array, first: int, count: int, dresses: Dictionary) -> bool:
 	var now := {}
-	for q: Dictionary in crew:
-		if q.slot >= first and q.slot < first + count or int(q.look) > 0: continue
-		var t: String = dresses.get(int(q.slot), "")
-		now[int(q.character) & 1] = range(3).map(func(k: int) -> int: return clampi(t.unicode_at((int(q.character) & 1) * 3 + k) - 97, 0, PALETTE.size() - 1) if t.length() == 6 else 0)
-	for q: Dictionary in crew: if q.slot >= first and q.slot < first + count and int(q.look) == 0: now.erase(int(q.character) & 1)      # the own one wins
+	var figure := func(place: int) -> int: return int(who[place]) if who.size() == 4 and place < 4 else place
+	for place: int in dresses:
+		var f: int = figure.call(place)
+		if place >= first and place < first + count or f > 1 or now.has(f): continue
+		var t: String = dresses[place]
+		now[f] = range(3).map(func(k: int) -> int: return clampi(t.unicode_at(f * 3 + k) - 97, 0, PALETTE.size() - 1) if t.length() == 6 else 0)
+	for place in range(first, first + count): now.erase(figure.call(place))      # whoever plays the same brother here sees his own
 	if now == theirs: return false
 	theirs = now
 	return true

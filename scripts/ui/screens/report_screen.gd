@@ -61,7 +61,7 @@ func paint(d: MenuDraw) -> void:
 	d.card(b.grow(8), 36)
 	d.fill(b, 28, [[0.0, Color8(40, 66, 138)], [1.0, Color8(22, 34, 82)]])
 	d.line(b, 28, 1.5, Color8(12, 18, 50), Color8(12, 18, 50))
-	d.text(UiText.t("bug.title"), Vector2(V.x / 2.0, b.position.y + 50), 0.72, MenuDraw.ORANGE, 1, 1)
+	d.text(UiText.t("bug.title"), Vector2(b.position.x + 310.0 + (W - 350.0) / 2.0, b.position.y + 50), 0.72, MenuDraw.ORANGE, 1, 1, W - 380.0)      # beside the button with the kind
 	var wide := W - 80.0 - (330.0 if _small else 0.0)
 	var f := Rect2(b.position.x + 40, b.position.y + 96, wide, 238)
 	d.fill(f, 16, [[0.0, Color8(12, 18, 50)], [1.0, Color8(18, 26, 66)]])

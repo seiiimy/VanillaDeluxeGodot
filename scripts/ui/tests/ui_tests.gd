@@ -3767,12 +3767,13 @@ func _clothes() -> void:
 	var told := {"game": {"players": [{"name": tag + "Jay", "place": 1}]}, "visit": {"names": [tag + "Ana", "Bo", "", ""]}, "error": tag + "Jay is not ready."}
 	NetLink.undress(told)
 	eq([told.game.players[0].name, told.game.players[0].dress, told.visit.names, told.visit.dresses, told.error], ["Jay", tag.substr(1), ["Ana", "Bo", "", ""], [tag.substr(1), "", "", ""], "Jay is not ready."], "and are taken off again")
-	var crew := [{"slot": 0, "character": 0, "look": 0}, {"slot": 1, "character": 1, "look": 0}]
-	ok(OwnColours.meet(crew, 0, 1, {1: "aaabcd"}) and not OwnColours.meet(crew, 0, 1, {1: "aaabcd"}), "somebody else's colours are taken once")
+	ok(OwnColours.meet([], 0, 1, {0: "", 1: "aaabcd"}) and not OwnColours.meet([], 0, 1, {0: "", 1: "aaabcd"}), "somebody else's colours are taken once")
 	eq([OwnColours.number(1, 0), OwnColours.number(1, 1), OwnColours.number(1, 2), OwnColours.number(0, 0)], [1, 2, 3, OwnColours.own(0, 0)], "Luigi wears those of the one who plays him, Mario the own ones")
 	eq(OwnColours.own(1, 2), 1, "the own setting stays")
-	OwnColours.meet([{"slot": 0, "character": 1, "look": 0}, {"slot": 1, "character": 1, "look": 0}], 0, 1, {1: "aaabcd"})
+	OwnColours.meet([1, 1, 2, 3], 0, 1, {1: "aaabcd"})
 	eq(OwnColours.number(1, 2), 1, "whoever plays the same brother here sees the own colours")
+	OwnColours.meet([2, 1, 0, 3], 0, 1, {0: "", 1: "", 2: "bcdaaa"})
+	eq([OwnColours.number(0, 0), OwnColours.number(1, 2)], [1, 0], "the third player is Mario; Luigi of somebody without own colours is as he always was")
 	OwnColours.theirs = {}
 	eq(OwnColours.line().split(" ").size(), 7, "six numbers for the game")
 	m.nav(&"alt")
