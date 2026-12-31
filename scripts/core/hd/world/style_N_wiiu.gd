@@ -177,7 +177,7 @@ func _open_distance(files: String) -> void:
 	for word in places(course):
 		if word.begins_with("back_"): own = word.trim_prefix("back_")
 	if PAINT_FAR.has(own): place = place.merged({"paint": PAINT_FAR[own], "power": POWER.get(own, 1.0), "quiet": Color(1, 1, 1, 0)}, true)
-	if course.back == 8: place["castle"] = CASTLE
+	if course.back == 8: place = place.merged({"castle": CASTLE, "morning": 1.0}, true)
 	if n == "Sabaku": place["pyramids"] = "small" if course.back == 53 else "large"
 	if course.back == 52: place = place.merged({"sky_now": [Color(0.17, 0.62, 0.60), Color(0.93, 0.95, 0.80)], "paint": []}, true)      # 2-1, 2-2 and 2-7: turquoise
 	if not d.open(files, n, place) and not (n.begins_with("Isiyama") and d.open(files, "Nohara", place)):      # files that were read before 1.0.5
