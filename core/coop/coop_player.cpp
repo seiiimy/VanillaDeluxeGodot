@@ -416,6 +416,62 @@ void *coop_scene_player(void *player) {
 
 void *coop_near_player(void) { return GetObjectBySlot(coop_campaign() ? gCurrentSlot : 0); }
 
+int coop_gets_prize(int slot, void *finder) {
+    if (!coop_campaign()) return slot == 0;
+    const SlotPlayer *first = (SlotPlayer *) finder;
+    SlotPlayer *p = slot < coop_players ? GetObjectBySlot(slot) : NULL;
+    if (p == NULL || first == NULL) return 0;
+    if (slot == first->mOwnerSlot) return 1;
+    return coop_player_plays(p) && p->mContainingRectId == first->mContainingRectId && (!visit_on || visit_joins(slot) == visit_joins(first->mOwnerSlot));
+}
+
+// A boss appears: the original stops its only player. With several it was the nearest one, and the others ran on: at Bowser in World 1 one of them was at
+// the switch before he had landed, and the bridge fell under the one who waited (report of 30 Dec). Now everybody in the room waits in the same way.
+// Who is in the air comes straight down, so that the boss does not land on him. Over the lava he finishes his jump first.
+static void waits_for_boss(SlotPlayer *p) {
+    if ((gCourseGateFlags & 1) == 0 || in_scene(p) || !coop_player_plays(p)) return;
+    SlotPlayer *first = NULL;
+    for (s32 i = 0; i < coop_players && first == NULL; i++) {
+        SlotPlayer *q = GetObjectBySlot(i);
+        if (q != NULL && coop_player_plays(q) && in_scene(q) && (coop_rules.camera == COOP_CAMERA_SHARED || q->mContainingRectId == p->mContainingRectId)) first = q;
+    }
+    if (first == NULL) return;
+    // The place of the fight gets a wall on its left side now. Who stands there or behind it would be shut out: he comes in his bubble
+    if (!p->mActionsBlocked && !coop_player_carried(p) && gTileMapView->mScrollLimits[p->mOwnerSlot].mLeftLimit != 0 && p->mPos.x < gTileMapView->mScrollLimits[p->mOwnerSlot].mLeftLimit + 16 * PIXEL) {
+        p->SetActionFunc(&SlotPlayer::AdvanceCoopReturn, 0);
+        return;
+    }
+    p->mActionFlags |= PLAYER_FLAG_INPUT_CLEARED;  // for his next turn
+    BOOL floor = FALSE;
+    const auto answer = gTileMapView->mTileFlags;  // the game remembers the last tile it was asked for
+    for (s32 y = p->mPos.y; y > first->mPos.y - 3 * 16 * PIXEL && !floor; y -= 8 * PIXEL) floor = GetTileValueAtFixedPos(p->mPos.x, y) != 0;
+    gTileMapView->mTileFlags = answer;
+    if (floor) p->mMoveSpeed = 0, p->mVelocity.x = 0;
+    if (p->mActionsBlocked || coop_player_carried(p) || (p->mMainTileContact.mContactFlags & TILE_CONTACT_TOP_MASK) == 0) return;
+    s32 funcArgument = 1;
+    p->mMoveSpeed = 0;
+    p->SetCurrentFunc(&SlotPlayer::AdvanceGroundMove, (s32) &funcArgument);
+    p->SetActionFunc(first->mActionFunc, 0);
+}
+
+// The tank of World 6 has no such scene, it only takes the buttons away
+void coop_nobody_moves(void *first) {
+    ((SlotPlayer *) first)->mActionFlags |= PLAYER_FLAG_INPUT_CLEARED;
+    for (s32 i = 0; i < coop_players && coop_campaign(); i++) {
+        SlotPlayer *q = GetObjectBySlot(i);
+        if (q != NULL && q->mContainingRectId == ((SlotPlayer *) first)->mContainingRectId) q->mActionFlags |= PLAYER_FLAG_INPUT_CLEARED;
+    }
+}
+
+// The boss is so big that the one who sees it is startled: the others, too. The game asks for it once
+void coop_all_startled(void *player) {
+    for (s32 i = 0; i < coop_players && coop_campaign(); i++) {
+        SlotPlayer *q = GetObjectBySlot(i);
+        if (q != NULL && q != player && coop_player_plays(q) && q->mActionFunc == &SlotPlayer::AdvanceGoalJumpThenSurprise && q->mActionFuncStep > SLOT_PLAYER_GOAL_JUMP_STEP_JUMP)
+            q->StartAnm(PLAYER_ANIMATION_BT_SURPRISE, 1, 0, 0x1000, 0);
+    }
+}
+
 int coop_scene_over(void *player) {
     if (!coop_campaign()) return 0;
     for (s32 i = 0; i < coop_players; i++) {
@@ -532,6 +588,7 @@ void coop_after_player(void *player) {
     if (!coop_campaign() || visit_after_player(p)) return;
     carry_after_player(p);
     coop_goal_after_player(p);
+    waits_for_boss(p);
     s32 slot = p->mOwnerSlot;
     static s32 sBegan[COOP_MAX_PLAYERS];
     if (gCourseFrames < 4 && sBegan[slot] != gElapsedFrames - gCourseFrames) {  // his first turn in this level

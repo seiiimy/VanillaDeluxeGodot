@@ -3703,6 +3703,7 @@ BOOL SlotPlayer::AdvanceGoalJumpThenSurprise(s32 funcArgument) {
                 } else if (IsSurpriseRequested() != 0) {
                     SetSurpriseRequested(0);
                     StartAnm(PLAYER_ANIMATION_BT_SURPRISE, 1, 0, 0x1000, 0);
+                    coop_all_startled(this);  // PORT: coop
                 }
             }
             AdvanceAnimation();

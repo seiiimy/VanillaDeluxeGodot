@@ -1802,8 +1802,7 @@ const s16 gChorotankAngleSpeedSteps[3][2] = {{-0x6, 0x6}, {-0x5, 0x5}, {-0x4, 0x
 BOOL Chorotank::AdvanceNormalState() {
     mScrollLimitTracker.Update();
     if (mIntroTimer != 0) {
-        SlotPlayer *slotPlayer = ((SlotPlayer *) coop_near_player());  // PORT: coop, was GetObjectBySlot(0)
-        slotPlayer->mActionFlags |= PLAYER_FLAG_INPUT_CLEARED;
+        coop_nobody_moves(coop_near_player());  // PORT: coop, was the flag PLAYER_FLAG_INPUT_CLEARED for GetObjectBySlot(0)
         mIntroTimer--;
         if (mIntroTimer == 0) {
             gIsChorotankIntroActive = 0;

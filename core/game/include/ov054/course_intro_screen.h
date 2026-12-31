@@ -73,6 +73,7 @@ public:
     BOOL AdvanceCollectUntilFlagClear();
     BOOL AdvanceUntilFlagSet();
     void CreateContentByPower();
+    void CreateContentFor(s32 slot);  // PORT: coop
     BOOL TryCollectOnContact();
     void AdvanceCurrentFuncOrDefault();
     BOOL SetCurrentFunc(RedCoinFn *newFuncEntry);

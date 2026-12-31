@@ -304,6 +304,8 @@ static int outside(int step, int what, int a, int b, bool again = false) {
     else if (what == 4) coop_bot_hurry();
     else if (what == 5) coop_bot_stop();
     else if (what == 6) coop_bot_turn();
+    else if (what == 7) coop_bot_red_coins();
+    else if (what == 8) game_set_lives(0, a);
     else coop_bot_go(a, b);
     return 1;
 }
@@ -365,7 +367,7 @@ int main(int argc, char **argv) {
     bool verbose = false, twice = false, watch = false;
     int dumpAt = -1;
     std::string dumpPath;
-    int hurryAt = -1, stopAt = -1, kill = -1, killAt = -1, killStopped = -1, stopped = 0;
+    int hurryAt = -1, stopAt = -1, kill = -1, killAt = -1, killStopped = -1, stopped = 0, redAt = -1;
     std::vector<int> turnAt;
     int power = -1, hold = -1, from = 0, at = 1 << 30;
     int objectsAt = -1, numbersAt = -1;
@@ -438,6 +440,7 @@ int main(int argc, char **argv) {
         else if (a == "--kill") kill = atoi(next()), killAt = atoi(next());          // player and step, from 0
         else if (a == "--kill-stopped") kill = atoi(next()), killStopped = atoi(next());  // so many steps after something has stopped the level
         else if (a == "--hold") hold = atoi(next());
+        else if (a == "--red-coins") redAt = atoi(next());           // seven are taken
         else if (a == "--turn") turnAt.push_back(atoi(next()));
         else if (a == "--power") power = atoi(next());
         else if (a == "--tour") for (char *w = strtok((char *) next(), ","); w; w = strtok(nullptr, ",")) sTour.push_back(atoi(w));
@@ -540,11 +543,12 @@ int main(int argc, char **argv) {
         stopped = coop_bot_stopped() & 0x26 ? stopped + 1 : 0;
         if (verbose && stopped == 1) printf("step %d: the level stands (%x)\n", step, coop_bot_stopped());
         for (auto &l : livesAt)
-            if (l.first == step) game_set_lives(0, l.second);
+            if (l.first == step) outside(step, 8, l.second, 0);
         if ((step == killAt || (killStopped >= 0 && stopped == killStopped + 1 && step > 400)) && outside(step, 3, kill, 0)) printf("step %d: player %d dies\n", step, kill + 1), killStopped = -1;
         if (step == hurryAt) outside(step, 4, 0, 0);
         if (step == stopAt) outside(step, 5, 0, 0);
         for (int at : turnAt) if (step == at) outside(step, 6, 0, 0);
+        if (step == redAt) outside(step, 7, 0, 0);
         if (static int was = -1; !turnAt.empty() && coop_bot_turned() != was) was = coop_bot_turned(), printf("step %d: the room %s\n", step, was < 0 ? "cannot be turned" : was == 0 ? "stands" : was == 1 ? "is turned over" : "turns");
         tour(step);
         if (sTourDone) steps = step < steps - 60 ? step + 60 : steps, sTour.clear();

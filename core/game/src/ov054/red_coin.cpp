@@ -107,12 +107,18 @@ BOOL RedCoin::TryCollectOnContact() {
 }
 
 void RedCoin::CreateContentByPower() {
+    // PORT: coop. The original makes one for its only player. The prize hangs over the player whose number it carries until it falls:
+    // with number 0 for all it hung over the first one, also when he was out of the level. Now each of them gets his own
+    for (s32 slot = 0; slot < PLAYER_SLOTS; slot++) if (coop_gets_prize(slot, coop_near_player())) CreateContentFor(slot);
+}
+
+void RedCoin::CreateContentFor(s32 slot) {
     Vector position(0, 0, 0);
-    SlotPlayer *firstPlayer = ((SlotPlayer *) coop_near_player());  // PORT: coop, was GetObjectBySlot(0)
+    SlotPlayer *firstPlayer = GetObjectBySlot(slot);  // PORT: coop, was GetObjectBySlot(0)
     Vector *playerPosPtr = &firstPlayer->mPos;
     Vector playerPos = *playerPosPtr;
     position.x = playerPos.x & gWrapMask;
-    position.y = -0x2000 - gViewTop[0];
+    position.y = -0x2000 - gViewTop[slot];  // PORT: coop, was 0
     s32 powerClass;
     s8 power = firstPlayer->mPower;
     if (power == 0 || power == 4) {
@@ -125,7 +131,7 @@ void RedCoin::CreateContentByPower() {
     if (powerClass == 2) {
         StartSoundId(SE_SYS_STOCK_ITEM_USE, &mPos);
     }
-    CreateWithStartValues(PROCESS_KIND_CONTENT_OBJECT, gRedCoinContentKinds[powerClass], &position, NULL, NULL, NULL);
+    CreateWithStartValues(PROCESS_KIND_CONTENT_OBJECT, gRedCoinContentKinds[powerClass] | (slot & 3) << 16, &position, NULL, NULL, NULL);
 }
 
 BOOL RedCoin::AdvanceUntilFlagSet() {

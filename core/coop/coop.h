@@ -167,6 +167,9 @@ int coop_player_carried(void *player);  // held up by another player
 // other one when he is not in the level now.
 void *coop_scene_player(void *player);
 void *coop_near_player(void);           // the first player in the original, the nearest one in the campaign for several
+int coop_gets_prize(int slot, void *finder);  // 1 = the red coins are complete, and he gets a prize of his own: everybody who plays in the part of the finder
+void coop_nobody_moves(void *first);     // a boss comes: he and everybody in the same room let go of the buttons for this step
+void coop_all_startled(void *player);    // he is startled by a boss: the others who wait, too
 int coop_scene_over(void *player);      // the scene is over: all who waited go on. 0 = not the campaign for several
 void coop_let_out(int slot);            // what held him still has gone away
 int coop_arms_up(void *player);         // holds another player over the head
@@ -214,6 +217,7 @@ int coop_bot_go(int area, int entry);  // tests: through a door to another area 
 int coop_bot_kill(int slot);            // tests: this player loses a life now
 void coop_bot_hurry(void);              // tests: the time is almost up
 int coop_bot_turned(void);
+void coop_bot_red_coins(void);    // tests: seven of the eight are taken, the next one is the last
 void coop_bot_turn(void);         // the room is turned over, as by the switch in World 8
 void coop_bot_stop(void);               // tests: everything in the level stands still, and nobody ends it
 int coop_bot_stopped(void);             // tests: which kinds of things of the level stand still
