@@ -1,5 +1,6 @@
 // A simple player for tests: runs right, jumps over enemies, walls and holes. Not used by the game.
 #include "coop.h"
+#include "main/smoothed_value.h"
 #include "platform.h"
 #include "types.h"
 #include "autoload_2/object_lists.h"
@@ -169,6 +170,14 @@ extern "C" int coop_bot_kill(int slot) {
     p->SetActionFunc(&SlotPlayer::AdvanceDeath, 0);
     return 1;
 }
+// The switch of World 8 that turns the room over
+extern "C" void coop_bot_turn(void) { gFlags ^= 1ull << 35; }
+// 0 it stands as in the level file, 1 turned over, 2 it is turning. -1: here nothing can be turned
+extern "C" int coop_bot_turned(void) {
+    if (gCurrentKind != 3 || gTileMapView->mBg2Screens[0].mScreenIndex != BG2_SCREEN_INDEX_MIRRORED) return -1;
+    return gMirrorTransitionState != 0 ? 2 : gTileMapView->mMirrorWidth != 0;
+}
+
 extern "C" void coop_bot_hurry(void) { if (gCurrentKind == 3) gTimeRemaining = 0x1000; }
 extern "C" void coop_bot_stop(void) { if (gCurrentKind == 3) gCourseSceneFlags |= 3; }
 extern "C" int coop_bot_stopped(void) { return gCurrentKind == 3 ? gExecuteBlockedMask : 0; }

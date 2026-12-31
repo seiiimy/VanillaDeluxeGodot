@@ -32,10 +32,12 @@
 //   --continue          begins on the map of file 1, as the program and the online game do
 //   --goal PREFIX      pictures of every end of a level, and who took the flag or beat the boss
 //   --watch            fails when a player is held still for ever, nobody plays any more or the clock of the level stands
+//   --turn STEP        the room is turned over then, as by the switch in the last castle (--level 7 9 0). May be given more than once
 //   --hold STEP        player 2 is held still from this step on, for ever: the game must let him go
 //   --power N          both wear this when the level starts
 //   --tour E0,E1,...   goes through all areas of the level by the game's own way through doors, and to the first two again. En is an
 //                      entrance of area n. Prints the least free memory of every area
+//   --stay N           --tour: so many steps in every area (260)
 //   --from STEP        goes back only from this step on
 //   --at STEP          with --twice: also compares after each of the 40 steps from here on
 //   --twice            plays everything a second time and compares the complete memory byte by byte
@@ -301,6 +303,7 @@ static int outside(int step, int what, int a, int b, bool again = false) {
     else if (what == 3) return coop_bot_kill(a);
     else if (what == 4) coop_bot_hurry();
     else if (what == 5) coop_bot_stop();
+    else if (what == 6) coop_bot_turn();
     else coop_bot_go(a, b);
     return 1;
 }
@@ -308,7 +311,7 @@ static int outside(int step, int what, int a, int b, bool again = false) {
 // Doors: 260 steps in every area. The least free memory while it was there.
 static std::vector<int> sTour;
 static uint32_t sFree[4] = {0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff};
-static int sTourAt, sTourSteps, sTourDone;
+static int sTourAt, sTourSteps, sTourDone, sTourStay = 260;
 static void tour_line(const char *what) {
     printf("area %d (now in %d) %s: free %u KB (largest piece %u), for objects %u KB (largest %u)\n", sTourAt % (int) sTour.size(), coop_bot_area(), what, sFree[0] >> 10, sFree[1] >> 10, sFree[2] >> 10, sFree[3] >> 10);
     fflush(stdout);
@@ -323,7 +326,7 @@ static void tour(int step) {
     uint32_t now[4];
     coop_bot_memory_free(now);
     for (int i = 0; i < 4; i++) sFree[i] = now[i] < sFree[i] ? now[i] : sFree[i];
-    if (++sTourSteps % 260) return;
+    if (++sTourSteps % sTourStay) return;
     tour_line("ok");
     if (++sTourAt == (int) sTour.size() + 2 || sTour.size() == 1) sTourDone = 2;  // no door leads into its own area
     else outside(step, 2, sTourAt % (int) sTour.size(), sTour[sTourAt % sTour.size()]);
@@ -363,6 +366,7 @@ int main(int argc, char **argv) {
     int dumpAt = -1;
     std::string dumpPath;
     int hurryAt = -1, stopAt = -1, kill = -1, killAt = -1, killStopped = -1, stopped = 0;
+    std::vector<int> turnAt;
     int power = -1, hold = -1, from = 0, at = 1 << 30;
     int objectsAt = -1, numbersAt = -1;
     std::string prefix, hashPath, savePath, goalPrefix, cameraPath;
@@ -397,7 +401,7 @@ int main(int argc, char **argv) {
             const int at = atoi(next());
             livesAt.push_back({at, atoi(next())});
         } else if (a == "--put") {
-            for (int k = 0; k < 4; k++) hw_place[k] = atoi(next());
+            for (int k = 0, second = hw_place[3] ? 5 : 0; k < 4; k++) hw_place[second + k] = atoi(next());      // given twice: a second place after the first
         } else if (a == "--camera") {
             wide_wanted = atoi(next()), cameraPath = next();
         } else if (a == "--hash-log") hashPath = next();
@@ -434,8 +438,10 @@ int main(int argc, char **argv) {
         else if (a == "--kill") kill = atoi(next()), killAt = atoi(next());          // player and step, from 0
         else if (a == "--kill-stopped") kill = atoi(next()), killStopped = atoi(next());  // so many steps after something has stopped the level
         else if (a == "--hold") hold = atoi(next());
+        else if (a == "--turn") turnAt.push_back(atoi(next()));
         else if (a == "--power") power = atoi(next());
         else if (a == "--tour") for (char *w = strtok((char *) next(), ","); w; w = strtok(nullptr, ",")) sTour.push_back(atoi(w));
+        else if (a == "--stay") sTourStay = atoi(next());
         else if (a == "--twice") twice = true;
         else if (a == "--rollback") back = atoi(next());
         else if (a == "--from") from = atoi(next());
@@ -538,6 +544,8 @@ int main(int argc, char **argv) {
         if ((step == killAt || (killStopped >= 0 && stopped == killStopped + 1 && step > 400)) && outside(step, 3, kill, 0)) printf("step %d: player %d dies\n", step, kill + 1), killStopped = -1;
         if (step == hurryAt) outside(step, 4, 0, 0);
         if (step == stopAt) outside(step, 5, 0, 0);
+        for (int at : turnAt) if (step == at) outside(step, 6, 0, 0);
+        if (static int was = -1; !turnAt.empty() && coop_bot_turned() != was) was = coop_bot_turned(), printf("step %d: the room %s\n", step, was < 0 ? "cannot be turned" : was == 0 ? "stands" : was == 1 ? "is turned over" : "turns");
         tour(step);
         if (sTourDone) steps = step < steps - 60 ? step + 60 : steps, sTour.clear();
         coop_bot_check();  // after the comparison: it asks the game for tiles, and the game remembers the last answer

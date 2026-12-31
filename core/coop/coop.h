@@ -213,6 +213,8 @@ int coop_bot_area(void);                // tests: number of the area in the leve
 int coop_bot_go(int area, int entry);  // tests: through a door to another area of the same level, by the game's own way
 int coop_bot_kill(int slot);            // tests: this player loses a life now
 void coop_bot_hurry(void);              // tests: the time is almost up
+int coop_bot_turned(void);
+void coop_bot_turn(void);         // the room is turned over, as by the switch in World 8
 void coop_bot_stop(void);               // tests: everything in the level stands still, and nobody ends it
 int coop_bot_stopped(void);             // tests: which kinds of things of the level stand still
 void coop_bot_power(int power);         // tests: what both wear when the next level starts
