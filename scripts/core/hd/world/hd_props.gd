@@ -668,15 +668,13 @@ func _board(group: Dictionary, box: Rect2i) -> void:
 	_each(group, box, _step)
 
 
-# What a tile has of a step: the light part of its picture
+# A step is one board, 16 wide, as on the DS. Every second one lies half in its tile and half in the next one: each half was a small stone of its own,
+# with a gap between them (3-Ghost House, report of 30 Dec). The tile with the beam draws all of it: tile -> where it begins
+const STEP_AT := {421: 0, 423: 0, 425: 0, 426: 0, 428: 0, 430: 0, 437: -8, 439: -8, 441: -8, 442: 8, 444: 8, 446: 8}
 func _step(x: float, y: float, id: int, _cell: Vector2i) -> void:
-	if not _out(id): return
-	var one := Image.create_empty(CELL, CELL, false, Image.FORMAT_RGBA8)
-	pictures.paint(id, one, Vector2i.ZERO)
+	if not _out(id) or not STEP_AT.has(id): return
 	_with("block")
-	for a in _light_areas(one, 0.55):
-		var r: Rect2i = a[0]
-		if a[2] > 12: _box(x + r.position.x, y + r.position.y, r.size.x, r.size.y, 5, 12, 1.2, STEP)
+	_box(x + STEP_AT[id], y, 16, 11, 5, 12, 1.6, STEP)
 
 
 # A free standing wall of large blocks, 32 x 16 each
