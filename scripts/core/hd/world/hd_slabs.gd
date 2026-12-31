@@ -14,8 +14,9 @@ const BOARDS := {0xa1: [7, 1, 1], 0xa2: [15, 1, 1], 0xa3: [15, 1, 1], 0xad: [3, 
 const ON_ROPES := 0xb0              # these hang on ropes and pulleys (3-2)
 const SIDES := [[], ["up"], ["down"], ["up", "down"], ["right"], ["left"], ["right", "left"], []]
 const T := 16.0
-const STONE := Color("#a0bca8")     # olive on the DS; the lamps of the towers are warm
-const DARK := Color("#74897a")
+const STONE := Color("#9aa888")     # olive on the DS; the lamps of the towers are warm
+const DARK := Color("#7d8a63")
+const EDGE := Color("#c4d0b2")
 const LIGHT := Color("#e8f4ea")
 const DEEP := 15.0
 const FRONT := 7.5                  # they slide past in front of the walls
@@ -168,26 +169,26 @@ func show_moment(feed: HdFeed, t: float) -> void:
 		n[0].transform = at
 
 
-## The stone around 0: a body, a rim of small light stones along its edge, and steel points on some sides.
+## The stone around 0, as the DS paints it (report of 30 Dec: it had white pearls all around): an olive face, a narrow pale edge at its sides and below,
+## and white drops that hang over its upper edge, a wide and a narrow one in turn. Steel points on some sides.
 func _mesh(size: Vector2, sides: Array) -> ArrayMesh:
 	var m := HdMesh.new()
-	m.tint = DARK
+	m.tint = EDGE
 	m.add_round_box(Vector3(size.x - 0.4, size.y - 0.4, DEEP), 1.4, 3)
-	m.tint = STONE
+	m.tint = DARK
 	m.xf.origin = Vector3(0, 0, DEEP / 2)
-	m.add_plate(_corners(size - Vector2(5.0, 5.0), 1.2), 1.0, 0.5, 2)
-	m.add_plate(_corners(size - Vector2(8.0, 8.0), 1.2), 2.4, 0.8, 3)
+	m.add_plate(_corners(size - Vector2(3.4, 3.4), 1.0), 0.8, 0.4, 2)
+	m.tint = STONE
+	m.add_plate(_corners(size - Vector2(5.6, 5.6), 1.0), 1.6, 0.8, 3)
 	m.tint = LIGHT
-	var h := size / 2 - Vector2(1.25, 1.25)
-	for side in 2:                    # along x, along y
-		var long := (h.x if side == 0 else h.y) * 2.0
-		var count := maxi(2, roundi(long / 4.0))
-		for i in count + (1 if side == 0 else 0):
-			if side == 1 and i == 0: continue       # the corners belong to the others
-			var along := -long / 2 + long * i / count
-			for end: float in [-1.0, 1.0]:
-				m.xf.origin = Vector3(along, end * h.y, 7.2) if side == 0 else Vector3(end * h.x, along, 7.2)
-				m.add_round_box(Vector3(3.3, 2.1, 2.6) if side == 0 else Vector3(2.1, 3.3, 2.6), 0.8, 2)
+	var broad := size.x - 2.0
+	m.xf.origin = Vector3(0, size.y / 2 - 1.0, 0.8)
+	m.add_round_box(Vector3(broad, 2.0, DEEP + 1.6), 0.9, 2)
+	var count := maxi(2, roundi(broad / 6.5))
+	for k in count:
+		var wide := 1.0 if k % 2 == 0 else 0.72
+		m.xf.origin = Vector3(-broad / 2 + (k + 0.5) * broad / count, size.y / 2 - 1.9, DEEP / 2 + 0.6)
+		m.add_blob(Vector3(6.4 * wide, 4.2 * wide, 2.6), 12)
 	var out := m.build(null, _of.look.material("block"))
 	if sides.is_empty(): return out
 	var s := HdMesh.new()

@@ -225,8 +225,8 @@ static func figure(m: Dictionary) -> Dictionary:
 	code += "void fragment() {\n" + body
 	if not body.contains("tex.rgb *= hd_tint.rgb"): code += "\tprev.rgb *= hd_tint.rgb;\n"      # its colour does not come from a picture: a coin
 	code += "\tprev.rgb = hd_star_paint(mix(prev.rgb, hd_flash.rgb, hd_flash.a), NORMAL);\n"
-	# This is the finished colour. Rays put their own light on it: there it is a surface as bright as those of the other figures.
-	code += "\tALBEDO = vec3(0.0); ROUGHNESS = 1.0; SPECULAR = 0.0;\n\tEMISSION = hd_linear(prev.rgb) * mix(1.0, 0.5, hd_rays);\n"
+	# This is the finished colour. Rays know it by the name of this value and leave it nearly as it is, see OWN_LIGHT in rtx_trace.glsl.
+	code += "\tALBEDO = vec3(0.0); ROUGHNESS = 1.0; SPECULAR = 0.0;\n\tEMISSION = hd_linear(prev.rgb) * mix(1.0, 0.98, hd_rays);\n"
 	if m.soft: code += "\tALPHA = clamp(%s, 0.0, 1.0) * (1.0 + hd_m.w);\n" % alpha
 	else: code += "\tif (hd_faded(FRAGCOORD.xy)) discard;\n"
 	return {"shader": code + "}\n", "uniforms": values, "samplers": samplers, "sets": [0], "lit": true, "soft": m.soft}

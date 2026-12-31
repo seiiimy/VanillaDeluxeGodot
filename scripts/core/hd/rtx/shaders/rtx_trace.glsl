@@ -21,7 +21,7 @@ layout(set = 2, binding = 4, rgba16f) uniform restrict writeonly image2D light_o
 layout(set = 2, binding = 5, rgba16f) uniform restrict writeonly image2D gloss_out;
 layout(set = 2, binding = 6, rgba16f) uniform restrict writeonly image2D motion_out;  // from now to before, parts of the picture
 
-const uint THIN = 1u, GLOWS = 2u, SHINY = 4u, MOVES = 8u, GRASS = 16u, FIGURE = 32u;
+const uint THIN = 1u, GLOWS = 2u, SHINY = 4u, MOVES = 8u, GRASS = 16u, FIGURE = 32u, OWN_LIGHT = 64u;
 const uint EVERYTHING = 0xffu, NO_BLADES = 0xfdu;
 const float FAR = 30000.0;
 
@@ -236,7 +236,10 @@ void main() {
 	// Air between here and there: the haze in the surface colour shines by itself, it is not lit like the thing behind it.
 	if (mine && parts[me.part].haze > 0.0) light = mix(light, vec3(s.more.z), clamp(parts[me.part].haze * 1.35, 0.0, 1.0));
 	// Players, enemies and items stay easy to see everywhere: part of their light is a soft neutral one from the front.
-	if ((flags & FIGURE) != 0u) light = light * 0.7 + s.more.w * (0.55 + 0.45 * dot(n, vec3(-0.42, 0.62, 0.66)));
+	// The figures of the Wii U game have its light in their picture. Lit once more they were half as bright as there, with hard shadows in the face
+	// (reports of 30 Dec): rays only make them a little brighter in the sun, and darker where they stand in the shade.
+	if ((flags & OWN_LIGHT) != 0u) light = vec3(0.74) + 0.26 * min(light, vec3(1.8));
+	else if ((flags & FIGURE) != 0u) light = light * 0.7 + s.more.w * (0.55 + 0.45 * dot(n, vec3(-0.42, 0.62, 0.66)));
 	light = min(light, vec3(12.0));
 	light = max(light, s.more.yyy);
 	imageStore(light_out, px, vec4(light, 1.0 / max(reach / float(paths), 1e-4)));

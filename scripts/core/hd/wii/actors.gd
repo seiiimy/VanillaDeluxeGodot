@@ -245,6 +245,7 @@ func _pictures(feed, done: Dictionary) -> void:
 				now = own[0]; last = own[1] if own[1].distance_to(own[0]) < 24.0 else own[0]; r.exact = true
 		if not r.exact and r.get("number_was", w[1]) != w[1]: last = came_from(r.was, now, last)
 		r.last_place = Vector3(last.x, last.y, z); r.place = Vector3(now.x, now.y, z)
+		r.waits = now == last and (now.x > feed.camera.x + 256.0 * feed.zoom + 4.0 or now.x < feed.camera.x - 4.0)
 		r.walter = UiEgg.walters and w[0] == "item" and w[1] == 0 and w[7] != "green"      # the secret: no mushroom
 		if r.walter:
 			_drop(r)
@@ -332,6 +333,8 @@ func shadow_spots() -> Array:
 
 # How far through its pair of steps somebody is. The DS shows each of its few pictures for several steps: a figure that jumped from one to the
 # next stood still in between. So it walks on evenly, for as long as the picture before this one was shown.
+const WAITS := 24                 # steps with the same picture
+const WAITS_LONG := 6.0          # steps for each of its pictures then
 func _walk(r: Dictionary, n: int, all: int) -> float:
 	var was: int = r.get("picture", -1)
 	if was != n:
@@ -342,6 +345,9 @@ func _walk(r: Dictionary, n: int, all: int) -> float:
 			r.picture_by = signi(by)
 		r.picture = n
 		r.picture_from = _step
+	# The game wakes it when it comes into the picture of the DS. The wide picture shows it before, and it stood there like a statue: it marches on the
+	# spot (report of 30 Dec, 1-1)
+	if r.get("waits", false) and _step - r.picture_from > WAITS: return fposmod(n + (_step - r.picture_from - WAITS) / WAITS_LONG, all) / all
 	var part := clampf(float(_step - r.picture_from) / r.get("picture_long", 6.0), 0.0, 1.0)
 	return fposmod(n + part * r.get("picture_by", 1), all) / all
 
