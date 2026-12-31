@@ -64,6 +64,7 @@ func _init() -> void:
 	material = m
 	resized.connect(queue_redraw)
 	_words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_words.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_words.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_words.draw.connect(_draw_words)
 	add_child(_words)

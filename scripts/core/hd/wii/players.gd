@@ -205,6 +205,9 @@ func step(feed) -> void:
 			if alone.is_empty():
 				p.on = true; p.key = r.key; p.name = r.name; p.clips = r.clips; p.more = Library.Table.BY_CLIPS.get(r.name, 0.0)
 				p.now = r.now.translated(now); p.last = r.last.translated(last)
+				if r.name == "koopa_jr":
+					var down := on_belly(r.clips)
+					p.now.origin.y -= down; p.last.origin.y -= down
 				if Library.Table.LIES.has(r.name): _lies(p, r, l, m, now, last)
 			else:
 				p.home = null
@@ -434,6 +437,15 @@ func _cover(r: Dictionary, power: int) -> String:
 	if r.clips.is_empty() and r.by_clips and WAITS.has(r.name):      # the game has not started a movement yet: never the stiff pose the model was built in
 		r.clips.append([WAITS[r.name], 0.0, 0.0, 1.0, 1.0])
 	return ""
+
+
+## Beaten, Bowser Jr. lies on his belly. That of the Wii U model is flatter than the one of the DS, and he hung over the ground (3-Castle, report of
+## 30 Dec). clips: as in _cover. How many dots he lies deeper
+static func on_belly(clips: Array) -> float:
+	for c: Array in clips:
+		if "lose_1" in c[0]: return 3.4 * smoothstep(4.0, 14.0, c[2])
+		if "lose_2" in c[0]: return 3.4 * (1.0 - smoothstep(c[3] - 24.0, c[3] - 8.0, c[2]))
+	return 0.0
 
 
 # A part that follows the DS bones. Its face, colours and cap are those of the DS model it replaces.
