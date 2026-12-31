@@ -72,6 +72,7 @@ func _ready() -> void:
 	test_map_pictures_shown_once()
 	test_blocks_under_run_ahead()
 	test_corrections()
+	test_camera_correction()
 	test_fire_clothes()
 	test_walk()
 	test_joints_of_blocks()
@@ -442,6 +443,36 @@ func _piece_lists(ids: Array) -> Dictionary:
 func _moved(pieces: HdPieces, id: int) -> Vector4:
 	var node: MeshInstance3D = pieces.objects[id].node      # the node carries a part of it, see HdPieces._measure
 	return node.get_instance_shader_parameter("now_place") + Vector4(node.position.x, node.position.y, node.position.z, 0.0)
+
+
+## Online: the camera of all glides to its corrected place. No jump in what is drawn, and soon it is exact.
+func test_camera_correction() -> void:
+	var feed := HdFeed.new()
+	var lens := HdCamera.new()
+	var window := Vector2(1366, 768)
+	feed.has_level_lists = true
+	feed.cut = false
+	feed.camera = Vector2(400, 300); feed.last_camera = Vector2(398, 300); feed.zoom = 1.10; feed.last_zoom = 1.09
+	lens.follow(feed, 1.0, window)
+	var before := lens.position
+	var was := feed.camera; var zoom_was := feed.zoom
+	feed.camera = Vector2(388, 303); feed.last_camera = Vector2(387, 303); feed.zoom = 1.06; feed.last_zoom = 1.055
+	feed.correct_camera(was, zoom_was, 0)
+	lens.follow(feed, 1.0, window)
+	check(lens.position.distance_to(before) < 0.01, "a corrected step does not move the picture at once: %s" % lens.position.distance_to(before))
+	for i in 40: feed.fade_camera(16.7)
+	lens.follow(feed, 1.0, window)
+	var there := lens.position
+	feed.camera_move = Vector2.ZERO; feed.zoom_move = 0.0
+	lens.follow(feed, 1.0, window)
+	check(there.distance_to(lens.position) < 0.1, "and 0.7 s later it is where it belongs")
+	was = feed.camera; zoom_was = feed.zoom
+	feed.last_camera = feed.camera; feed.camera += Vector2(2, 0); feed.last_zoom = feed.zoom
+	feed.correct_camera(was, zoom_was, 1)
+	check(feed.camera_move == Vector2.ZERO and feed.zoom_move == 0.0, "an ordinary step is no correction")
+	feed.correct_camera(feed.camera + Vector2(900, 0), feed.zoom, 0)
+	check(feed.camera_move == Vector2.ZERO, "another place is no correction")
+	lens.free()
 
 
 ## Corrections of run-ahead and online play: who is moved, by how much, and what stays while it is not certain.

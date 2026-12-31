@@ -364,7 +364,7 @@ int main(int argc, char **argv) {
     coop_bot_memory(bots);
     CoopSession session = {COOP_OFF, 2, 0, COOP_START_TITLE, 1, 0};
     auto &r = session.rules;
-    int steps = 600, every = 0, files = 0, logEvery = 0, back = 0;
+    int steps = 600, every = 0, files = 0, logEvery = 0, back = 0, guess = 0;
     bool verbose = false, twice = false, watch = false;
     int dumpAt = -1;
     std::string dumpPath;
@@ -451,6 +451,7 @@ int main(int argc, char **argv) {
         else if (a == "--stay") sTourStay = atoi(next());
         else if (a == "--twice") twice = true;
         else if (a == "--rollback") back = atoi(next());
+        else if (a == "--guess") guess = atoi(next()), hw_no_draw = 1;
         else if (a == "--from") from = atoi(next());
         else if (a == "--at") at = atoi(next());
         else return fprintf(stderr, "unknown option %s\n", a.c_str()), 1;
@@ -493,6 +494,7 @@ int main(int argc, char **argv) {
     FILE *log = hashPath.empty() ? nullptr : fopen(hashPath.c_str(), "wb");
     FILE *cameraLog = cameraPath.empty() ? nullptr : fopen(cameraPath.c_str(), "wb");
     if (back) state_open(back + 2);
+    if (guess) state_open(guess + 2);
     struct Kept { uint32_t save; CoopPad pads[COOP_MAX_PLAYERS]; };
     std::vector<Kept> kept;
     sScene.kind = -1;
@@ -512,6 +514,20 @@ int main(int argc, char **argv) {
             if ((int) kept.size() > back) kept.erase(kept.begin());
         }
         if (sWear && sScene.kind == 3 && step % 300 == 0) for (int p = 0; p < session.players; p++) deluxe_wear(p, sWear);
+        if (guess && sScene.kind == 3) {     // online: so many steps ahead of the last buttons of player 1 that have arrived. Where is the shared picture then?
+            static CoopPad last;
+            const uint32_t here = state_save();
+            for (int i = 0; i < guess; i++) {
+                CoopPad ahead[COOP_MAX_PLAYERS];
+                pads_for(step + i, ahead);
+                ahead[0] = last;
+                coop_step(ahead);
+                int32_t n[40];
+                if (i >= guess - 2 && coop_player_numbers(0, n)) printf("guess %d %d %d %d %d\n", step, i - guess + 1, n[17], n[18], n[21]);  // the last two steps: that is what a picture is drawn from
+            }
+            if (state_load(here)) return fprintf(stderr, "state_load failed at step %d\n", step), 1;
+            last = pads[0];
+        }
         coop_step(pads);
         if (back && step > 60 && step >= from && (int) kept.size() == back) {
             uint64_t want = state_hash();
