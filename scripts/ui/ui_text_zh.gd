@@ -76,7 +76,7 @@ const TABLE := {
 	"online.create.help.text": "会为你复制一份邀请。把它粘贴到聊天里，再复制朋友发回来的回复。",
 	"online.join.help.text": "在聊天里复制朋友的邀请，然后按这里。也可以在菜单的任何页面按 Ctrl + V。",
 	"online.create.help": "打开一个私人房间。你会得到一份简短的邀请，可以发给朋友。", "online.join.help": "收到邀请的人用这里。",
-	"online.own": "（各自镜头）", "online.own.help": "每位玩家的镜头跟随自己的角色。3 或 4 名玩家时共用一个画面。",
+	"online.own": "（各自镜头）", "online.own.help": "每位玩家的镜头跟随自己的角色。适合 2 到 4 名玩家，每台电脑一人。同一台电脑有两人时共用一个画面。",
 	"coop.waits": "没有剩余生命了。拿到 1UP，伙伴就会回来！",
 	"online.versus.help": "和朋友争夺大星星！", "online.coop.help": "2 到 4 人一起冒险。",
 	"online.minigames": "小游戏", "online.minigames.help": "26 个小游戏，2 到 4 人一起玩。",

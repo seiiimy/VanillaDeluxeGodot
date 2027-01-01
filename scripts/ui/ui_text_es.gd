@@ -76,7 +76,7 @@ const TABLE := {
 	"online.create.help.text": "Copia una invitación para ti. Pégala en tu chat y luego copia la respuesta que te envíe tu amigo.",
 	"online.join.help.text": "Copia la invitación de tu amigo en el chat y pulsa esto. O pulsa Ctrl + V en cualquier página del menú.",
 	"online.create.help": "Abre una sala privada. Recibes una invitación corta para enviar a tu amigo.", "online.join.help": "Para quien recibió una invitación.",
-	"online.own": "(Cámara propia)", "online.own.help": "La cámara de cada jugador sigue a su personaje. Con 3 o 4 jugadores todos ven una imagen.",
+	"online.own": "(Cámara propia)", "online.own.help": "La cámara de cada jugador sigue a su personaje. Para 2 a 4 jugadores, uno en cada PC. Con dos en un PC todos ven una imagen.",
 	"coop.waits": "No quedan vidas. ¡Consigue una vida extra para traer de vuelta a tu amigo!",
 	"online.versus.help": "¡Compite con un amigo por las Superestrellas!", "online.coop.help": "Jueguen la aventura juntos, de 2 a 4 jugadores.",
 	"online.minigames": "Minijuegos", "online.minigames.help": "26 minijuegos para 2 a 4 amigos.",

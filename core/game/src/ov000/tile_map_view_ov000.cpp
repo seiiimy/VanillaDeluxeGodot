@@ -2871,18 +2871,21 @@ void TileMapView::AdvanceEruptions() {
     enum { FIRST = 30, AGAIN = 448 };
     static s32 sSteps, sTurn;
     if (!coop_own_cameras()) return;
-    BOOL here[2];
-    for (s32 i = 0; i < 2; i++) {
+    BOOL here[PLAYER_SLOTS] = {}, any = FALSE;
+    const s32 players = GetSlotCount();
+    for (s32 i = 0; i < players; i++) {
         const u16 screen = mBg3Layers[i].mScreenIndex;
         here[i] = GetObjectBySlot(i) != NULL && coop_player_plays(GetObjectBySlot(i)) && (screen == 15 || screen == 16);
+        any |= here[i];
     }
-    if (gCourseFrames < 2 || (!here[0] && !here[1])) {
+    if (gCourseFrames < 2 || !any) {
         sSteps = 0;
         return;
     }
     if (++sSteps % AGAIN != FIRST || (gCourseEndFlags & COURSE_END_SLOT_BITS) != 0) return;
-    sTurn ^= 1;
-    const s32 slot = here[sTurn] ? sTurn : sTurn ^ 1;
+    sTurn = (sTurn + 1) % players;
+    s32 slot = sTurn;
+    while (!here[slot]) slot = (slot + 1) % players;
     const BOOL first = mBg3Layers[slot].mScreenIndex == 15;
     Vector point;
     point.x = (first ? 0x2a000 : 0x38000) - (gHorizontalScrolls[slot].mBg3Scroll & 0xff000) + gHorizontalScrolls[slot].mMainScroll;

@@ -77,7 +77,7 @@ const TABLES := {"en": {
 	"online.create.help.text": "Copies an invitation for you. Paste it into your chat, then copy the answer your friend sends back.",
 	"online.join.help.text": "Copy your friend's invitation in the chat, then press this. Or press Ctrl + V on any page of the menu.",
 	"online.create.help": "Opens a private room. You get a short invitation to send to your friend.", "online.join.help": "For the one who got an invitation.",
-	"online.own": "(Solo cam)", "online.own.help": "Each player's camera follows their own character. With 3 or 4 players all see one picture.",
+	"online.own": "(Solo cam)", "online.own.help": "Each player's camera follows their own character. For 2 to 4 players, one at each PC. With two at one PC all see one picture.",
 	"coop.waits": "No lives left. Get a 1-Up to bring your friend back!",
 	"online.versus.help": "Race a friend to the Big Stars!", "online.coop.help": "Play the adventure together, 2 to 4 players.",
 	"online.minigames": "Minigames", "online.minigames.help": "26 minigames for 2 to 4 friends.",

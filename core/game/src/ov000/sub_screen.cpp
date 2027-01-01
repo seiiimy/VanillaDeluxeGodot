@@ -114,10 +114,12 @@ void SubScreen::InitSubScreen() {
             gBoxAngles[i] = 0;
             gBoxYOffsets[i] = 0;
         }
-        mPanel.mIsContentShown[1] = 1;  // the panel of a view of the second player
-        mPanel.mPanelOffset[1] = mPanel.mPanelOffset[0];
-        mPanel.mHintTimer[1] = 0;
-        gBoxScales[1].SetXY(0x1000, 0x1000);
+        for (s32 i = 1; i < PLAYER_SLOTS; i++) {  // the panels of the views of the others
+            mPanel.mIsContentShown[i] = 1;
+            mPanel.mPanelOffset[i] = mPanel.mPanelOffset[0];
+            mPanel.mHintTimer[i] = 0;
+            gBoxScales[i].SetXY(0x1000, 0x1000);
+        }
     }
     gSelectionScreenState = 0;
     gSubBgScrollHorizontal = 0;

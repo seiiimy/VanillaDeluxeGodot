@@ -2768,10 +2768,9 @@ void CreateEntriesAtEdge(EntryScanRange *scanRange, s32 slot, s32 isZoomUnchange
                 }
             }
             if (hitCount != 0) {
-                if (GetSlotCount() == 2) {
-                    if (IsEntryInSlotView(entryCursor, kindRow, slot ^ 1)) {
-                        hitCount = 0;
-                    }
+                if (GetSlotCount() == 2 || coop_own_cameras()) {  // PORT: coop, the views of all others
+                    for (s32 other = 0; other < GetSlotCount(); other++)
+                        if (other != slot && IsEntryInSlotView(entryCursor, kindRow, other)) hitCount = 0;
                 }
             }
             if (hitCount != 0) {
@@ -3146,12 +3145,10 @@ void CreateEntryObjectsFromRectTable(s32 slot) {
                     }
                 }
                 if (hitCount != 0) {
-                    if (GetSlotCount() == 2) {
-                        if (!((u8) (gScreenTransitionHolder.mScreenTransition.mLevelFlags[slot ^ 1] &
-                                    SCREEN_TRANSITION_FLAGS_BUSY_OR_ENDED))) {
-                            if (IsEntryInSlotView(entryCursor, kindRow, slot ^ 1)) {
-                                hitCount = 0;
-                            }
+                    if (GetSlotCount() == 2 || coop_own_cameras()) {  // PORT: coop, the views of all others
+                        for (s32 other = 0; other < GetSlotCount(); other++) {
+                            if (other == slot || (u8) (gScreenTransitionHolder.mScreenTransition.mLevelFlags[other] & SCREEN_TRANSITION_FLAGS_BUSY_OR_ENDED)) continue;
+                            if (IsEntryInSlotView(entryCursor, kindRow, other)) hitCount = 0;
                         }
                     }
                 }

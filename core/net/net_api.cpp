@@ -458,6 +458,10 @@ int net_players(void) {
     return n;
 }
 int net_own_place(void) { return sFirst; }
+int net_one_each(void) {
+    for (int i = 0; i < sConfig.players; i++) if (sConfig.seats[i] != 1) return 0;
+    return 1;
+}
 int net_own_seats(void) { return sConfig.seats[sConfig.local]; }
 
 int net_playing(void) { return sPlaying; }
