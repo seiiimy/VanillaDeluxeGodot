@@ -140,7 +140,7 @@ static func goal(part: String) -> ArrayMesh:
 			"pole": _pole(by, all, 0.0, 16.0, 1.0)
 			"pole_ball": _pole(by, all, 56.0, 80.0, 1.0)
 		_made[part] = _mesh(by)
-		if part == "fort_front": _made[part].set_meta("back", BACK)
+		if part == "fort_front" and _made[part]: _made[part].set_meta("back", BACK)
 	return _made[part]
 
 

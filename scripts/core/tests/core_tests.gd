@@ -78,6 +78,7 @@ func _ready() -> void:
 	test_joints_of_blocks()
 	test_platforms_of_a_wheel()
 	await test_menu_music()
+	test_no_holes()
 	test_ice_of_other_files()
 	test_mirrored_pictures()
 	test_figures_when_the_camera_steps_back()
@@ -1644,6 +1645,12 @@ func test_walk() -> void:
 	a._step = 130
 	check(is_equal_approx(a._walk(stands, 5, 8), here), "who stands still does not walk on")
 	a.free()
+
+
+## The engine draws the depth first and then only colours the dots whose depth is exactly the same. On one Radeon the two differed by a hair:
+## holes in the leaves and hills of the map, with the background in them (report of 31 Dec). Without this pass the colours bring their own depth.
+func test_no_holes() -> void:
+	check(ProjectSettings.get_setting("rendering/driver/depth_prepass/enable") == false, "no depth pass of its own before the colours")
 
 
 ## The music in our menus is in the player's game file, and its first notes sound
