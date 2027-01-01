@@ -493,6 +493,7 @@ void TileMapView::LoadBgCharFiles() {
         }
         LoadCompressedFileUnlessLoaded(this, fileIndex);
     }
+    newer::load_tile_cycle(gFileAndHandlerTableIndex);  // PORT: Newer's own animated tiles
     bgCharBase = BG1_CHAR_U8();
     // Castle tiles 128..255 precede the two 320-tile scenery banks.
     if (newer::castle_roll()) LoadCompressedFileInto(2868-131,bgCharBase + 0x2000);

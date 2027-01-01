@@ -61,7 +61,8 @@ func layer(factor: float, rise: float, z: float) -> Node3D:
 func look_at_view(camera: Vector3, time := 0.0) -> void:
 	for m in _moving: m[0].position.x = m[1] - fposmod(time * m[2], m[3])
 	for l in _layers:
-		var size: float = (camera.z - l[3]) / camera.z
+		var near := HdCamera.distance_for(192.0)         # far layers keep their distance when the camera goes back, see HdBackground
+		var size: float = (camera.z - l[3]) / (near + l[1] * (camera.z - near))
 		l[0].scale = Vector3.ONE * size
 		l[0].position = Vector3(camera.x + size * l[1] * (128.0 - camera.x), camera.y - size * l[2] * (camera.y - _home), l[3])
 

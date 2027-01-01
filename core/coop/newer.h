@@ -22,6 +22,8 @@ unsigned roll_hash();
 bool spawn_cannonball(int x, int y, unsigned settings);
 enum TilePart { Image, Palette, Screen, Flags, Entries, Offsets };
 unsigned tile_file(unsigned index, unsigned part, unsigned fallback);
+void load_tile_cycle(unsigned set);
+void step_tile_cycle(unsigned char *chars, bool coinPicture);
 void begin_area();
 void reset_dragon_coins();
 struct VisitMidpoint {
@@ -37,6 +39,7 @@ int boosted_speed(SlotPlayer *p);
 unsigned chase_hash();
 bool ride(SlotPlayer *p);
 bool riding(int slot);
+void ride_coins(SlotPlayer *p);
 bool carry_locked(SlotPlayer *p);
 void release_for_script(SlotPlayer *carrier);
 bool cart_view(int &x, int &y, int width, int height);

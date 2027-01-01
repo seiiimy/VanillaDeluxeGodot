@@ -2330,6 +2330,7 @@ void TileMapView::CopyBg2FrameImages(s32 frameIndex) {
     u8 *charData;
     u16 imageIndex;
     charData = BG2_CHAR_U8();
+    newer::step_tile_cycle(charData, true);  // PORT: as below
     if (mBg2CopyFlags & 1) {
         MIi_CpuCopy16(gBg2CharSourceBlock + ((u16) ((s64) (frameIndex << 1)) << 6), charData + 0x380, 0x80);
         MIi_CpuCopy16(gBg2CharSourceBlock + ((u32) ((u16) ((s64) (frameIndex << 1))) + 8 << 6), charData + 0x400, 0x80);
@@ -3039,6 +3040,7 @@ void TileMapView::CycleThemeTileImages() {
             (this->*gBg3ScreenHandlers[screenIndex])();
         }
     }
+    newer::step_tile_cycle(BG2_CHAR_U8(), false);  // PORT: Newer's own animated tiles
     RefreshAlternateImagePair();
     RefreshAlternateImage();
     cycleFrameIndex = gCycleFrameIndex;

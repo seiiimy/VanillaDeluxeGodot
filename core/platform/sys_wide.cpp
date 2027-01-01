@@ -576,13 +576,18 @@ static void fill_columns(s32 left, s32 right) {
     const s32 slot = gCurrentSlot;
     if (gMirrorTransitionState != 0 || view->mBg2Screens[slot].mScreenIndex == BG2_SCREEN_INDEX_MIRRORED) return;
     const BOOL ring = (gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP) != 0;
-    const s32 first = ((gViewLeft[slot] >> 12) - left - 24) & ~15, last = (gViewLeft[slot] >> 12) + (gViewWidth[slot] >> 12) + right + 24;
+    // A column and a half to spare on each side. Farther back (1.3 times and more) that is more than the ring holds: then only what is seen,
+    // otherwise nothing was filled at all and the borders showed other places of the level
+    s32 spare = 24;
+    if (left + right + (gViewWidth[slot] >> 12) + 2 * spare + 15 > 512) spare = imax(0, (512 - 15 - left - right - (gViewWidth[slot] >> 12)) / 2);
+    const s32 first = ((gViewLeft[slot] >> 12) - left - spare) & ~15, last = (gViewLeft[slot] >> 12) + (gViewWidth[slot] >> 12) + right + spare;
     s32 filledLeft = (s16) view->mFilledLeft + 16, filledRight = (s16) view->mFilledRight;
     s32 partMax = 0;
     if (gRegionPartNumber[slot] != 0)
         partMax = (view->mRegionRecords[view->mRegionIndex[slot]].mParts[(u8) (gRegionPartNumber[slot] - 1)].mBounds.mHorizontalMax >> 12) & 0xfff0;
     for (s32 x = first; x < last; x += 16) {
-        if (x >= filledLeft && x < filledRight) continue;
+        // Filled by the game, and not written over since by the column 512 dots farther on, which has the same place in the ring
+        if (x >= filledLeft && x < filledRight && x + 512 >= filledRight && x - 512 < filledLeft) continue;
         if (last - first > 512) continue;  // farther out than the map is wide: cannot be shown
         s32 from = 0, to = x;
         if (ring) to &= view->mWrapMask;

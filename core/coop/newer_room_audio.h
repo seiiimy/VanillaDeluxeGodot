@@ -72,9 +72,15 @@ extern "C" int newer_read_sound_file(u32 id, void *buffer, u32 bytes, u32 offset
     return 0;
 }
 
+// A room that follows its riders keeps its own tempo in a course that starts
+// below the hurry-up limit. Otherwise the game and the room would replace each
+// other's tempo on every step, and the restarted jingle would mute the music.
+bool room_sets_tempo() {
+    return audio.tempo && (gCourseTables[0].mRecord->mStartTime < 100 || gTimeRemaining > 100*Unit);
+}
+
 static void step_room_tempo() {
-    if (!audio.tempo || (gCourseEndFlags & COURSE_END_SLOT_BITS)) return;
-    if (gCourseTables[0].mRecord->mStartTime >= 100 && gTimeRemaining <= 100*Unit) return;
+    if (!room_sets_tempo() || (gCourseEndFlags & COURSE_END_SLOT_BITS)) return;
     // Use the fastest active rider in the room, independent of whose view
     // the machine displays. Leave the game's hurry-up tempo in control.
     int speed = -1;

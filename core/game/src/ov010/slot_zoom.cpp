@@ -280,6 +280,12 @@ void UpdateZoom(void) {
                 if (factorTarget > gZoomFactorMax[i]) {
                     factorTarget = gZoomFactorMax[i];
                 }
+                // PORT: coop. The level's map in memory is a ring of 512 dots. Together with a zoom of the level itself (1.25 in many
+                // rooms) the picture went back farther than a wide view can be filled: black and wrong tiles at its sides
+                if (together > 0x1000 && ((s64) gZoomBeforeFactor[i] * factorTarget >> 12) > COOP_ZOOM_TOGETHER) {
+                    factorTarget = (s32) (((s64) COOP_ZOOM_TOGETHER << 12) / gZoomBeforeFactor[i]);
+                    if (factorTarget < 0x1000) factorTarget = 0x1000;
+                }
                 if (factorTarget != gZoomFactor[i]) {
                     ApproachTargetValue(&gZoomFactor[i], factorTarget, 0x40);
                     changed = 1;

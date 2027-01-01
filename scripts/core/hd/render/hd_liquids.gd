@@ -105,18 +105,28 @@ func show_moment(feed: HdFeed, t: float, camera: Vector3) -> void:
 	for m: ShaderMaterial in _materials: m.set_shader_parameter("clock", lerpf(feed.last_time, feed.time, t))
 
 
+## Lava and poison hide what is behind them, and say so: without their own depth the blur of the distance took them for the sky
+## behind a pit, blurred there and sharp before the ground.
+static var _hides: Shader
+static func _solid() -> Shader:
+	if _hides == null:
+		_hides = Shader.new()
+		_hides.code = SHADER.code.replace("depth_draw_never", "depth_draw_always")
+	return _hides
+
+
 func _make(look: int) -> MeshInstance3D:
 	if _mesh == null: _mesh = _build()
 	while _materials.size() < 3:
 		var m := ShaderMaterial.new()
-		m.shader = SHADER
 		var n := _materials.size()
+		m.shader = SHADER if n == 0 else _solid()
 		m.set_shader_parameter("kind", n)
 		m.set_shader_parameter("noise", HdTheme.noise())
 		m.set_shader_parameter("light", [Color("#ffe6c0"), Color("#ffe070"), Color("#ff9af0")][n])
 		m.set_shader_parameter("body", [Color("#3f9cc0"), Color("#f0500c"), Color("#a020a0")][n])
 		m.set_shader_parameter("deep", [Color("#1c4c84"), Color("#7a1404"), Color("#3c0c58")][n])
-		m.set_shader_parameter("clear", [0.42, 1.0, 0.86][n])
+		m.set_shader_parameter("clear", [0.42, 1.0, 1.0][n])   # poison was 0.86: a bright sky behind a pit came through and made it pale there
 		m.render_priority = 20
 		_materials.append(m)
 	var node := MeshInstance3D.new()

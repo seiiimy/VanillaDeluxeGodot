@@ -422,6 +422,12 @@ func can_show() -> bool:
 	return (feed.in_level() and world != null or _on_map) and _is_settled() and _far_is_there()
 
 
+## Newer DS brings its own pictures for the ground and the distance: 171 of its 176 rooms. The scenery here is made for those of the original
+## and belongs to the numbers of its tile sets, so 1-1 became a crystal cave and rails became pipes. There the campaign's own art is shown,
+## drawn finely (CoreView), until it has scenery of its own.
+func no_scenery() -> bool: return feed.in_level() and feed.newer
+
+
 ## Is there scenery for this place, or is it being made?
 func comes() -> bool: return feed.in_level() and (world != null or _tasks.has(_area)) or on_map()
 
@@ -535,7 +541,7 @@ func step(core: RefCounted) -> void:
 		map.step(feed)
 		panel.update(feed, sprites)
 	_choose_place(here and map.can_show)
-	if here:
+	if here or no_scenery():
 		return
 	feed.changes = world.course.all_around(feed.tiles_unlike(world.course.cells, world.course.behaviour)) if world else {}
 	if actors and "small" in actors:
@@ -699,6 +705,9 @@ func _open_area() -> void:
 		remove_child(world)
 		world = null
 	pieces.hide_blocks = false
+	if no_scenery():
+		_forget_worlds()
+		return
 	if _area == "":
 		_keep_one_level(_left_area)
 		return
@@ -821,6 +830,7 @@ func _look_ahead(core: RefCounted) -> void:
 	if _rom == null: return
 	if _ready_world: _is_settled()        # asks again and again until the shaders are there
 	var s: Dictionary = core.get_state()
+	if s.get("newer", false): return           # see no_scenery
 	var row: PackedInt32Array = feed.lists.get("state", PackedInt32Array())
 	if row.size() <= HdFeed.State.AREA: return
 	# The files are named after the game's own number of the course (sys_wide.cpp), not after the places of the map: "level" and "node" are others.

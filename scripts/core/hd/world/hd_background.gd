@@ -89,6 +89,8 @@ func anchor(zone: Rect2i) -> void:
 
 
 ## time: seconds since the level began, moves the clouds.
+## The layers keep their distance when the camera goes back for players who are far apart: what is far away hardly gets smaller then.
+## They went along with it before, and hills and clouds slid over the sky as fast as the ground shrank.
 func look_at_view(camera: Vector3, time := 0.0) -> void:
 	if tiles == null:
 		for m in _moving: m[0].position.x = m[1] - fposmod(time * m[2], m[3])
@@ -96,7 +98,7 @@ func look_at_view(camera: Vector3, time := 0.0) -> void:
 		var node: Node3D = l[0]
 		var k: float = l[1]
 		node.scale = Vector3.ONE / k
-		node.position = Vector3(_left + 128.0, camera.y - l[2] * (camera.y - _home) / k, -camera.z * (1.0 / k - 1.0))
+		node.position = Vector3(_left + 128.0, camera.y - l[2] * (camera.y - _home) / k, -HdCamera.distance_for(192.0) * (1.0 / k - 1.0))
 	if tiles: _show_sheets(camera, time)
 	for m in _mist: m[0].position = Vector3(camera.x, camera.y + m[1], m[0].position.z)
 	_sky.position = Vector3(camera.x, camera.y, -11000.0)
@@ -185,9 +187,10 @@ func _show_sheets(camera: Vector3, time: float) -> void:
 		var move := -fposmod(time * x[2], x[3]) if x[3] > 0.0 else 0.0
 		var z: float = x[4]
 		s.node_out.transform = layer.transform.translated_local(Vector3(move, 0, z))
+		var far := 1.0 + k * (half / 96.0 - 1.0)         # the camera went back, the layer did not
 		var middle := Vector2(camera.x - s.node_out.position.x, camera.y - s.node_out.position.y) * k
 		var more := 1.0 - z / camera.z                 # a card farther back shows more of itself
-		tiles.show_part(s, Rect2(middle.x - wide * more, middle.y - half * more, wide * 2.0 * more, half * 2.0 * more))
+		tiles.show_part(s, Rect2(middle.x - wide / half * 96.0 * far * more, middle.y - 96.0 * far * more, wide / half * 192.0 * far * more, 192.0 * far * more))
 
 
 func _layer(l: Dictionary, width: float) -> void:

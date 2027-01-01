@@ -17588,6 +17588,7 @@ BOOL SlotPlayer::AdvanceOnExecute() {
                 mStatusFlags &= ~PLAYER_FLAG_NO_ICE_EMITTERS;
                 if (newer::enabled() && newer::ride(this)) {  // PORT: both seats follow the same cart
                     RefreshCollidersByAnimation(0);
+                    newer::ride_coins(this);
                 } else {
                     UpdateFacingAndAdvanceCurrentFunc(0);
                     RefreshCollidersByAnimation(0);

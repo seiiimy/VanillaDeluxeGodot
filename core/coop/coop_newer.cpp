@@ -14,6 +14,8 @@
 #include "course_object_params.h"
 #include "newer_enemy_cart.h"
 #include "newer_dragon_coins.h"
+#include "main/file_loading.h"
+#include "cpu_copy_clear_16.h"
 #include "main/sound_ids.h"
 #include "coop.h"
 #include "platform.h"
@@ -234,6 +236,8 @@ unsigned tile_file(unsigned index, unsigned part, unsigned fallback) {
     return 3137 - 131 + 6 * (index - 68) + part;
 }
 
+#include "newer_tiles.h"
+
 static Rails<Path, PathPoint> tracks() {
     // The loader has rebased all object paths onto block 11's points.
     return {gCourseTables[10].mPaths, gCourseTables[11].mPathPoints,
@@ -442,7 +446,9 @@ static void textures(unsigned file, Texture *out, int count) {
     for (int i = 0; i < count; ++i) {
         u32 image, palette;
         // The underground triple block reuses the active palette after a hit.
-        const int pal = file == 2669 ? 0 : i;
+        // In the daylight one the active picture has no palette (direct color),
+        // so the only palette of the file belongs to the spent picture.
+        const int pal = file == 2668 || file == 2669 ? 0 : i;
         if (TryReadTextureImageParam(tex, i, &image) && TryReadTexturePaletteBase(tex, pal, &palette))
             out[i] = {image, palette};
     }
@@ -1053,6 +1059,45 @@ bool ride(SlotPlayer *p) {
     if (region < 32) p->mContainingRectId = region;
     p->mContactFlags &= ~SLOT_PLAYER_CONTACT_NEGATIVE_Y_BLOCKED;
     return true;
+}
+
+// A rider skips the normal tile and object contact step, and with it every
+// coin. Coins laid along a rail sit at the height of the cart's body, below
+// all seats, so the cart itself picks them up for its first rider.
+static void take_coins(SlotPlayer *p, int x, int y, int halfWidth, int halfHeight) {
+    const auto kept = p->mCollider.mParams;
+    auto &area = p->mCollider.mParams;
+    area.mOffsetX = x - p->mPos.x;
+    area.mOffsetY = y - p->mPos.y;
+    area.mHalfWidth = halfWidth;
+    area.mHalfHeight = halfHeight;
+    p->mCollider.ProbeTilesInRect(0x100000, 0, p->mOwnerSlot, 0);
+    p->mCollider.mParams = kept;
+    // Placed coin objects between the tiles.
+    x &= gWrapMask;
+    for (Bounds *b = gBoundsListHead; b != NULL; b = b->mNext) {
+        if (!(b->mTileValue & TILE_VALUE_COIN) || (b->mScanFlags & BOUNDS_SCAN_FLAGS_EXCLUDED)) continue;
+        if (x + halfWidth < b->mTopLeft.mX || x - halfWidth > b->mBottomRight.mX ||
+            y - halfHeight > b->mTopLeft.mY || y + halfHeight < b->mBottomRight.mY) continue;
+        if (b->mTileValue != 0x20002) {
+            Vector pos(b->mTopLeft.mX, b->mTopLeft.mY, 0);
+            TryAddCoin(p->mOwnerSlot);
+            AddScore(p->mOwnerSlot, 100);
+            CreateCoinTileEmitter(pos, 0);
+            StartSoundId(SE_OBJ_GET_COIN, &pos);
+        }
+        b->mContactFlags |= BOUNDS_CONTACT_FLAG_COIN_COLLECTED;
+        b->mScanFlags |= BOUNDS_SCAN_FLAG_COIN_COLLECTED;
+    }
+}
+
+void ride_coins(SlotPlayer *p) {
+    if (!riding(p->mOwnerSlot) || !ready(p)) return;
+    const auto body = p->mCollider.mParams;
+    take_coins(p, p->mPos.x + body.mOffsetX, p->mPos.y + body.mOffsetY, body.mHalfWidth, body.mHalfHeight);
+    if (s.seats & ((1u << p->mOwnerSlot) - 1)) return;
+    const Cart &c = s.vehicles[s.active - 1].car;
+    take_coins(p, c.x + 24 * Unit, c.y + 12 * Unit, 14 * Unit, 14 * Unit);
 }
 
 // Vertices use sixteenths of a pixel before applying the matrix scale.

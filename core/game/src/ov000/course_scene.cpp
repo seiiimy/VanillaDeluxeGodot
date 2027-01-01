@@ -2,6 +2,7 @@
 #include "story_progress.h"
 #include "coop.h"  // PORT: coop
 #include "newer.h"  // PORT: optional campaign
+#include "newer_audio.h"
 #include "deluxe.h"  // PORT: cheats
 #include "autoload_3/course_node_bits.h"
 #include "main/display_and_geometry_init.h"
@@ -489,7 +490,7 @@ void CourseScene::AdvanceActiveState() {
                             if (gTimeRemaining <= 0) {
                                 gTimeRemaining = 0;
                                 gCourseGateFlags |= 4;
-                            } else if (((gTimeRemaining + 0xfff) >> 12) <= 100) {
+                            } else if (((gTimeRemaining + 0xfff) >> 12) <= 100 && !newer::room_sets_tempo()) {  // PORT: 75-second Rainbow Road
                                 if (gTempoRatio != 0x166) {
                                     TrySetTempoRatio(0x166);
                                     StartSoundId(SE_SYS_HURRY_UP, NULL);

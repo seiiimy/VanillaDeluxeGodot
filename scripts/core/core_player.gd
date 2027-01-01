@@ -469,8 +469,9 @@ func _choose_picture() -> void:
 		var hybrid := UiStyles.chosen() == UiStyles.HYBRID and consoles < 2 and not only_ds and not wanted and ClassicDraw.available()
 		view.hybrid_rom = _rom if hybrid else PackedByteArray()
 		var wide := not ready and view.wants_wide()
+		var bare: bool = wanted and deluxe != null and deluxe.no_scenery()      # a level that Deluxe has no scenery for: as wide as the picture that is shown
 		var parts := hybrid or wide or not ready and CoreOptions.classic_look() > 0 and ClassicDraw.available()
-		core.set_output((LISTS if (wanted and deluxe) or hybrid else 0) | (0 if ready else PICTURES) | (CLASSIC if parts else 0), WIDE if wanted else CoreView.WIDEST if wide else 256 if parts else 0)
+		core.set_output((LISTS if (wanted and deluxe) or hybrid else 0) | (0 if ready else PICTURES) | (CLASSIC if parts else 0), WIDE if wanted and not bare else CoreView.WIDEST if wide else 256 if parts else 0)
 
 
 ## Between two places the 3D picture goes away, and the wide picture of the DS needs a few steps until it is there: only the small one is.
