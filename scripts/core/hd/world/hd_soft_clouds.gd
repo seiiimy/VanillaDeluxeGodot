@@ -70,8 +70,12 @@ func step(feed: HdFeed, world: HdWorld) -> Array:
 	return out
 
 
-## The game cuts the strip off at the edge of the picture. How long the cloud really is follows from its first word. ring: width of a level without ends
+## The game cuts the strip off at the edge of the picture. How long the cloud really is follows from its first word. x: where the object stands, always
+## so far to the right of the left end, whatever its length. Taken for the end itself, the floor lay over the gap of the bonus room of 1-1 as soon as its
+## left end was outside (1 Jan 2027). ring: width of a level without ends
+const TO_THE_LEFT := 272.0           # kindRow->mPosOffsetX, and mViewBounds of CloudPlatform
 static func extent(x: float, word: int, seen: Vector2, ring: float) -> Vector2:
+	x -= TO_THE_LEFT
 	var long := ((word & 15) + 1) * 32.0 + 32.0
 	if ring > 0.0: x += roundf((seen.x + seen.y - 2.0 * x - long) / 2.0 / ring) * ring
 	if seen.x < x - 2.0 or seen.y > x + long + 2.0: return seen      # not what we think it is
