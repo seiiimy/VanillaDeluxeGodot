@@ -104,7 +104,7 @@ enum {
     EDGE_LIMIT = 90,         // steps the edge of the picture holds one back for somebody who does nothing
     HELD_LIMIT = 1800,       // steps held still while the level runs: whatever held him is gone
     DROP_KEYS = 0xc03,       // A B X Y
-    BUBBLE_KEY = 4,          // Select
+    BUBBLE_KEYS = 0x300,     // L and R together. Not Select: on controllers it opens the menu
     GRAB_REACH = 22 * PIXEL, // distance between the two when one picks up the other
     GRAB_LEVEL = 10 * PIXEL, // and how much higher or lower the other may stand
     GRAB_KEY = 8,            // steps a press of the run button counts
@@ -649,8 +649,8 @@ void coop_after_player(void *player) {
     else if (sState[slot].touched == 0) sState[slot].soft = 0;
     if (sState[slot].touched > 0) sState[slot].touched--;
     if (sState[slot].squash > 0) sState[slot].squash = (sState[slot].squash + 1) % SQUASH_STEPS;
-    // Into the bubble with Select, when he cannot follow (wish of 1 Jan 2027)
-    if ((gParticipantInputBits[slot].mPressedBits & BUBBLE_KEY) != 0 && coop_rules.camera == COOP_CAMERA_SHARED && !coop_rules.alone && coop_player_plays(p) && !p->mActionsBlocked &&
+    // Into the bubble with L and R, when he cannot follow (wish of 1 Jan 2027)
+    if ((gParticipantInputBits[slot].mPressedBits & BUBBLE_KEYS) != 0 && (gParticipantInputBits[slot].mDownBits & BUBBLE_KEYS) == BUBBLE_KEYS && coop_rules.camera == COOP_CAMERA_SHARED && !coop_rules.alone && coop_player_plays(p) && !p->mActionsBlocked &&
         !coop_player_carried(p) && p->mPower != SLOT_PLAYER_STATE_POWER_GIANT && p->mPower == p->mRequestedPower && coop_others_play(slot) && partner_of(slot) != NULL &&
         !(visit_on && visit_leads(slot)) && (gCourseEndFlags & COURSE_END_SLOT_BITS) == 0 && (gCourseGateFlags & 1) == 0) {
         p->SetActionFunc(&SlotPlayer::AdvanceCoopReturn, 0);

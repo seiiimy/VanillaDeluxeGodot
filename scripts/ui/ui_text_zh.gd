@@ -255,7 +255,7 @@ const TABLE := {
 	"ctl.use_item.help": "使用储存的道具，在地图上打开世界列表，在小游戏里点按指针的位置。",
 	"ctl.swap_screens.help": "显示原来的下屏。在小游戏里改变屏幕大小。",
 	"ctl.menu.help": "打开带有选项的菜单。这里没有按键时，由 Select 打开。",
-	"ctl.select.help": "原来的游戏不使用 Select。菜单没有按键时，用它打开菜单。",
+	"ctl.l.help": "L：向左看。多人共用一个画面时，同时按 L 和 R 会进入泡泡。", "ctl.r.help": "R：向右看。多人共用一个画面时，同时按 L 和 R 会进入泡泡。", "ctl.select.help": "原来的游戏不使用 Select。菜单没有按键时，用它打开菜单。",
 	"ctl.keyboard": "键盘", "ctl.port": "GC 接口 %d", "ctl.gc": "GameCube", "ctl.xbox": "Xbox", "ctl.playstation": "PlayStation",
 	"ctl.switch": "Switch", "ctl.other": "手柄", "ctl.device": "设备", "ctl.set": "设置", "ctl.clear": "清除",
 	"ctl.graphics": "经典或 Deluxe", "ctl.graphics.help": "在经典和 Deluxe 画面之间切换。F8 也可以。",

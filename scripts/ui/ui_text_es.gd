@@ -255,7 +255,7 @@ const TABLE := {
 	"ctl.use_item.help": "Usa el objeto guardado, abre la lista de mundos en el mapa y toca donde está el puntero en los minijuegos.",
 	"ctl.swap_screens.help": "Muestra la pantalla inferior original. En los minijuegos cambia el tamaño de las pantallas.",
 	"ctl.menu.help": "Abre el menú con Opciones. Si aquí no hay botón, lo abre Select.",
-	"ctl.select.help": "El juego original no hace nada con Select. Abre el menú mientras Menú no tenga botón.",
+	"ctl.l.help": "L: mirar a la izquierda. Jugando juntos con una sola imagen, L y R a la vez te meten en tu burbuja.", "ctl.r.help": "R: mirar a la derecha. Jugando juntos con una sola imagen, L y R a la vez te meten en tu burbuja.", "ctl.select.help": "El juego original no hace nada con Select. Abre el menú mientras Menú no tenga botón.",
 	"ctl.keyboard": "Teclado", "ctl.port": "Puerto GC %d", "ctl.gc": "GameCube", "ctl.xbox": "Xbox", "ctl.playstation": "PlayStation",
 	"ctl.switch": "Switch", "ctl.other": "Mando", "ctl.device": "Dispositivo", "ctl.set": "Fijar", "ctl.clear": "Quitar",
 	"ctl.graphics": "Clásico o Deluxe", "ctl.graphics.help": "Cambia entre gráficos clásicos y Deluxe. F8 también lo hace siempre.",

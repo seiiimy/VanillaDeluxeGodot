@@ -1,6 +1,6 @@
 """The bubble and the houses of the Toads with several players (wishes of 1 Jan 2027).
 
-Select puts a player into his bubble. He stays there until he presses jump or a friend touches him, also after he has lost a life. In a house of the Toads
+L and R together put a player into his bubble. He stays there until he presses jump or a friend touches him, also after he has lost a life. In a house of the Toads
 everybody waits while the Toad shows what there is, and everybody gets the prize.
 
     py -3.12 bubble.py coop_test.exe ROM SAVE KEYS      last line: "bubble: good" or "bubble: BAD"
@@ -33,17 +33,17 @@ def run(players, level, more, *keys):
 def inside(rows, who): return [k for k, r in enumerate(rows) if r[who]["returns"]]
 
 
-def own():                                   # Select, 500 steps of nothing, then jump
-    rows, bad = run(2, "0 0 0", ["--steps", "1150"], [], ["100 103 SELECT", "700 703 B"])
+def own():                                   # L and R, 500 steps of nothing, then jump
+    rows, bad = run(2, "0 0 0", ["--steps", "1150"], [], ["100 103 L+R", "700 703 B"])
     at = inside(rows, 1)
-    if not at or at[0] > 110: return bad + ["Select does nothing"]
+    if not at or at[0] > 110: return bad + ["L and R do nothing"]
     if at[-1] < 690: bad.append("out of it by himself after %d steps" % (at[-1] - at[0]))
     if at[-1] > 740: bad.append("jump does not let him out")
     return bad
 
 
 def friend():                                # player 1 jumps into it
-    rows, bad = run(2, "0 0 0", ["--steps", "1150"], ["500 530 B"], ["100 103 SELECT"])
+    rows, bad = run(2, "0 0 0", ["--steps", "1150"], ["500 530 B"], ["100 103 L+R"])
     at = inside(rows, 1)
     return bad + ([] if at and 490 < at[-1] < 560 else ["touched at 500 to 530, in the bubble %s" % (at[:1] + at[-1:])])
 

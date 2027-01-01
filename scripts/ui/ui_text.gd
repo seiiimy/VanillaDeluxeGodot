@@ -256,7 +256,7 @@ const TABLES := {"en": {
 	"ctl.use_item.help": "Uses the stored item, opens the world list on the map, and touches at the pointer in minigames.",
 	"ctl.swap_screens.help": "Shows the original bottom screen. In minigames it changes the screen sizes.",
 	"ctl.menu.help": "Opens the menu with Options. Without a button here, Select opens it.",
-	"ctl.select.help": "The original game does nothing with Select. It opens the menu while Menu has no button.",
+	"ctl.l.help": "L: Look Left. Playing together with one shared picture, L and R at the same time put you into your bubble.", "ctl.r.help": "R: Look Right. Playing together with one shared picture, L and R at the same time put you into your bubble.", "ctl.select.help": "The original game does nothing with Select. It opens the menu while Menu has no button.",
 	"ctl.keyboard": "Keyboard", "ctl.port": "GC Port %d", "ctl.gc": "GameCube", "ctl.xbox": "Xbox", "ctl.playstation": "PlayStation",
 	"ctl.switch": "Switch", "ctl.other": "Controller", "ctl.device": "Device", "ctl.set": "Set", "ctl.clear": "Clear",
 	"ctl.graphics": "Classic or Deluxe", "ctl.graphics.help": "Switches between Classic and Deluxe graphics. F8 always does it too.",
