@@ -1113,6 +1113,8 @@ func _all_rows(c: int) -> Array[Dictionary]:
 			if UiSettings.classic_looks():
 				add_row.call("classic", t.call(["opt.classic.0", "opt.classic.1", "opt.classic.2", "opt.classic.3"]))
 				add_row.call("picture", t.call(["opt.picture.0", "opt.picture.1"]), UiSettings.num("layout") in [0, 4])
+			elif not deluxe and RenderingServer.get_rendering_device() == null:      # old cards: the row was missing, and players looked for the wide picture (report of 31 Dec)
+				add_row.call("picture", [UiText.t("opt.picture.1")], false, Callable(), UiText.t("opt.picture.card"))
 			add_row.call("layout", t.call(["opt.layout.one", "opt.layout.stack", "opt.layout.side", "opt.layout.big", "opt.layout.wide"]))
 			add_row.call("scale", t.call(["opt.scale.pixel", "opt.scale.fill", "opt.scale.smooth"]))
 			add_row.call("window", t.call(["opt.window.full", "opt.window.border", "opt.window.window"]))

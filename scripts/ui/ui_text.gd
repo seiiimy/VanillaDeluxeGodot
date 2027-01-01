@@ -153,6 +153,7 @@ const TABLES := {"en": {
 	"opt.dots": "DS Textures", "opt.dots.help": "For everything in the 3D styles that still has its picture from the DS game. Sharp keeps the square pixels, Smooth draws them as curves.",
 	"opt.dots.0": "Sharp Pixels", "opt.dots.1": "Smooth",
 	"opt.picture": "Classic Picture", "opt.picture.help": "Wide shows more of the level at the sides, in Classic graphics. DS (4:3) is the original picture.",
+	"opt.picture.card": "The wide picture needs Vulkan or Direct3D 12. This graphics card runs with OpenGL here.",
 	"opt.picture.0": "Wide", "opt.picture.1": "DS (4:3)",
 	"opt.quality": "Deluxe Quality", "opt.quality.help": "Shadows, smooth edges and lighting of the Deluxe graphics. Until you choose, it adapts to your PC.",
 	"opt.render": "Render Resolution", "opt.render.help": "Internal size of the 3D picture. Below 100 % runs faster on a slow graphics card, above it has finer edges and needs a strong one. Menus stay sharp. Automatic fits it to your PC.",

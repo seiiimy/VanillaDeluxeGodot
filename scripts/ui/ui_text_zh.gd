@@ -152,6 +152,7 @@ const TABLE := {
 	"opt.dots.0": "清晰像素", "opt.dots.1": "平滑",
 	"opt.classic.0": "原始像素", "opt.classic.1": "平滑", "opt.classic.2": "高清（重绘）", "opt.classic.3": "像素＋清晰 3D",
 	"opt.picture": "经典画面比例", "opt.picture.help": "宽屏会在两侧显示更多关卡内容。DS（4:3）是原来的画面。",
+	"opt.picture.card": "宽屏画面需要 Vulkan 或 Direct3D 12，而这块显卡在这里只能使用 OpenGL。",
 	"opt.picture.0": "宽屏", "opt.picture.1": "DS（4:3）",
 	"opt.quality": "Deluxe 画质", "opt.quality.help": "Deluxe 画面的阴影、平滑边缘和光照。在你选择之前，会自动适应你的电脑。",
 	"opt.render": "渲染分辨率", "opt.render.help": "3D 画面的内部大小。低于 100 % 在慢的显卡上更流畅，高于 100 % 边缘更细腻，但需要强的显卡。菜单保持清晰。“自动”会适应你的电脑。",

@@ -50,6 +50,14 @@ void scale_by(s32 factor) {
 void send(const u32 *p, u32 count, bool on_bones) {
     const u32 *end = p + count;
     u32 colour = ~0u, bone = ~0u;
+    if (hw_hidden) {  // a step that is only played again and never seen: his shape took most of the time of such a step, with four players the game stood still for a moment at every correction
+        for (; on_bones && p < end; p += (*p >> 8) * 3 + 1) if (*p >> 8) bone = p[(*p >> 8) * 3 - 1] >> 16 & 31;
+        op1(0x40, 2);
+        op(0x41, 0, 0);
+        if (bone != ~0u) op1(0x14, bone);   // as after the whole shape
+        NNS_G3dGeFlushBuffer();
+        return;
+    }
     op1(0x2a, 0);  // no picture, but a colour of hw_solid
     NNS_G3dGeFlushBuffer();
     hw_solid = &COLOURS[0][0];
@@ -120,6 +128,13 @@ void send_own(const HostToads *toads, bool head) {
     const u32 *p = shape.words, *end = p + shape.count;
     u32 bone = ~0u;
     NNS_G3dGeFlushBuffer();
+    if (hw_hidden) {  // as in send()
+        for (; !head && p < end; p += 2 + p[1] * 4) if (p[1]) bone = p[2 + (p[1] - 1) * 4 + 1] >> 16;
+        direct(0x40, 0);
+        direct(0x41, 0);
+        if (bone != ~0u) direct(0x14, bone), own_shift(toads, bone);
+        return;
+    }
     hw_paint |= HW_SOLID;
     while (p < end) {
         const u32 slot = p[0] & 255, turned = p[0] >> 8 & 3, corners = p[1];  // turned: 1 its picture goes on mirrored across, 2 down

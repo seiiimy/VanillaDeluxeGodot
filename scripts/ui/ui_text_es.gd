@@ -152,6 +152,7 @@ const TABLE := {
 	"opt.dots": "Texturas de DS", "opt.dots.help": "Para todo lo que en los estilos 3D aún tiene su imagen de DS. Nítido conserva los píxeles cuadrados, Suave los dibuja como curvas.",
 	"opt.dots.0": "Píxeles nítidos", "opt.dots.1": "Suave",
 	"opt.picture": "Imagen clásica", "opt.picture.help": "Ancha muestra más del nivel a los lados, con gráficos clásicos. DS (4:3) es la imagen original.",
+	"opt.picture.card": "La imagen ancha necesita Vulkan o Direct3D 12. Esta tarjeta gráfica funciona aquí con OpenGL.",
 	"opt.picture.0": "Ancha", "opt.picture.1": "DS (4:3)",
 	"opt.quality": "Calidad Deluxe", "opt.quality.help": "Sombras, bordes suaves e iluminación de los gráficos Deluxe. Hasta que elijas, se adapta a tu PC.",
 	"opt.render": "Resolución interna", "opt.render.help": "Tamaño interno de la imagen 3D. Por debajo de 100 % va más rápido en una gráfica lenta; por encima tiene bordes más finos y pide una potente. Los menús siguen nítidos. Automático lo ajusta a tu PC.",

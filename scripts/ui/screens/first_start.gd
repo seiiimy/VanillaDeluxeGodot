@@ -94,6 +94,13 @@ func paint(d: MenuDraw) -> void:
 	_paint_card(d, 1, UiText.t("start.wiiu.head"), body, wiiu)
 
 
+## Size and line height with which this text ends above the buttons of the card. The last line of the first card touched Choose File
+static func body_fit(body: String) -> Vector2:
+	var fit := Vector2(0.34, 33.0)
+	while fit.x > 0.26 and MenuDraw.lines_of(body, fit.x, CARD.x - 56).size() * fit.y > CARD.y - 74.0 - 92.0 - 10.0: fit -= Vector2(0.01, 1.0)
+	return fit
+
+
 func _paint_card(d: MenuDraw, n: int, head: String, body: String, how: int) -> void:
 	var r := _card(n)
 	d.soft(Rect2(r.position + Vector2(0, 6), r.size), 28, 24, Color(0, 0.03, 0.1, 0.45))
@@ -105,7 +112,8 @@ func _paint_card(d: MenuDraw, n: int, head: String, body: String, how: int) -> v
 	else:
 		d.text(str(n + 1), badge, 0.5, MenuDraw.WHITE2, 1, 1)
 	d.text(head, r.position + Vector2(88, 46), 0.52, BAD if how == WRONG else (MenuDraw.GREEN if how == READY else MenuDraw.GOLD), 0, 1, CARD.x - 110)
-	d.text_box(body, r.position + Vector2(28, 92), 0.34, CARD.x - 56, 33, MenuDraw.WHITE2)
+	var fit := body_fit(body)
+	d.text_box(body, r.position + Vector2(28, 92), fit.x, CARD.x - 56, fit.y, MenuDraw.WHITE2)
 	if how == CHECK:
 		for i in 8:      # eight lights, one after the other
 			var on := posmod(int(now * 10.0) - i, 8)

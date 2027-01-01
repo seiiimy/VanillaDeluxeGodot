@@ -602,10 +602,15 @@ func stars_on_map() -> bool:
 
 # --- World map ----------------------------------------------------------------------------------
 
+const DS_NAME := 24.0        # rows of the DS picture: the name of the world ends there
+
 func _map(d: MenuDraw, v: Vector2) -> void:
 	var y := EDGE + 16.0
 	# With the level he stands on, as the DS writes it at the top. Where its picture is shown it does so itself
-	_hud_text(d, level_name() if counters and picking < 0 else UiText.t("mode.world") % st.world, Vector2(EDGE, y), 0.5, MenuDraw.ORANGE, 0, _room(d), "title")
+	# In a tall window ours lies on that picture, and the two names lay on each other (30 Dec): then there is only the one of the DS, and the rest begins below it
+	var below := not counters and how != "side" and picking < 0 and not measure
+	if below: y = area.size.y * DS_NAME / 192.0 / d.k - 48.0 + 20.0
+	else: _hud_text(d, level_name() if counters and picking < 0 else UiText.t("mode.world") % st.world, Vector2(EDGE, y), 0.5, MenuDraw.ORANGE, 0, _room(d), "title")
 	if stars_on_map():
 		y += 44.0
 		for i in 3: d.icon("im_collectionCoin_01" if st.star_coins[i] else "im_collectionOff_00", Vector2(EDGE + 20 + i * 38, y), 33, Color.WHITE)

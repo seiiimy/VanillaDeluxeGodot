@@ -2277,6 +2277,12 @@ func _styles_flow() -> void:
 
 
 func _first_start_flow() -> void:
+	for l: Dictionary in [UiText.TABLES.en, UiTextEs.TABLE, UiTextZh.TABLE]:
+		for k in ["start.body", "start.ready", "start.wiiu.body", "start.wiiu.kept"]:
+			if not l.has(k): continue
+			var fit := FirstStart.body_fit(l[k])
+			var low: float = 92.0 + MenuDraw.lines_of(l[k], fit.x, FirstStart.CARD.x - 56).size() * fit.y
+			ok(low <= FirstStart.CARD.y - 74.0 - 8.0, "%s ends above the buttons: %s, %s" % [k, low, l[k].left(12)])
 	await _make(Vector2i(1280, 720))
 	RomStore.forget_rom()
 	app.first_screen()
@@ -3729,6 +3735,19 @@ func _display_parts() -> void:
 		hud.draw_with(MenuDraw.recorder(1.0))
 		var lives: Rect2 = hud.parts.lives
 		ok(hud.parts.has("coins"), "%s: there are coins" % id)
+		if style == UiStyles.NEW_UI:                       # the map in a tall window: the DS writes the name of the world into its picture itself
+			var there: String = hud.st.scene
+			hud.st.scene = "map"; hud.counters = false
+			var name_of: String = UiText.t("mode.world") % hud.st.world
+			var tall := MenuDraw.recorder(1.0)
+			hud.draw_with(tall)
+			ok(not tall.texts.any(func(t: Dictionary) -> bool: return t.text == name_of), "%s: no second name over that of the DS" % id)
+			ok(tall.texts.all(func(t: Dictionary) -> bool: return t.text.length() < 2 or not t.text.begins_with("x") or t.px.position.y >= 1080.0 * 22.0 / 192.0), "%s: and the lives stand below it" % id)
+			hud.how = "side"; hud.gap = 300.0
+			var beside := MenuDraw.recorder(1.0)
+			hud.draw_with(beside)
+			ok(beside.texts.any(func(t: Dictionary) -> bool: return t.text == name_of), "%s: beside the picture there is ours" % id)
+			hud.st.scene = there; hud.counters = true; hud.how = "over"; hud.gap = 0.0
 		key(KEY_C)
 		ok(HudView.gone("coins") and not HudView.gone("lives"), "%s: one press hides them, and only them" % id)
 		hud.measure = false

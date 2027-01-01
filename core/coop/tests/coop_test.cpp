@@ -421,6 +421,7 @@ int main(int argc, char **argv) {
         else if (a == "--beat") coop_hash_beat = 1;                  // what the enemies hop to is compared too
         else if (a == "--save") savePath = next();
         else if (a == "--no-draw") hw_no_draw = 1;
+        else if (a == "--hidden") hw_no_draw = hw_hidden = 1;     // what a step costs that is only played again
         else if (a == "--continue") on_map = true;
         else if (a == "--alone") r.alone = 1;
         else if (a == "--goal") goalPrefix = next();
@@ -537,9 +538,11 @@ int main(int argc, char **argv) {
                 if (i) kept[i].save = state_save();
                 int draw = hw_no_draw;
                 hw_no_draw = 1;
+                hw_hidden = back - 1 - i > 2;    // as in host_ahead.cpp
                 if (const int at = step - back + 1 + i; sWear && sScene.kind == 3 && at % 300 == 0) for (int p = 0; p < session.players; p++) deluxe_wear(p, sWear);
                 coop_step(kept[i].pads);
                 hw_no_draw = draw;
+                hw_hidden = 0;
                 for (size_t k = i + 1 < back ? sOutside.size() : 0; k > 0 && sOutside[k - 1].step >= step - back + 1 + i;)
                     if (const Outside &o = sOutside[--k]; o.step == step - back + 1 + i) outside(o.step, o.what, o.a, o.b, true);
             }

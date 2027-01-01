@@ -60,6 +60,7 @@ static void before(uint32_t step, int shown) {
     // Lists compare a picture with the one before it, and that needs the step before. Earlier ones need nothing.
     wide_shown = shown;
     wide_skip_pass = ahead_to_go() > 2;
+    hw_hidden = ahead_to_go() > 2;
 }
 
 extern "C" void host_partner_after(uint32_t step, uint32_t want);  // host_partner.cpp
