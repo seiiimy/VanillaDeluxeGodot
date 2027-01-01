@@ -19,6 +19,10 @@ const VOICES := ["SE_VOC_MA_PRPL_JUMP", "SE_VOC_LU_PRPL_JUMP"]      # a copy wit
 const TOADS := ["SE_VOC_KO_", "SE_VOC_KO2_"]
 const TOAD_WORDS := ["JUMP_2ND", "JUMP_3RD", "WALL_KICK", "CLEAR_NORMAL", "DAMAGE_ELEC", "DAMAGE_FIRE", "ROPE_RELEASE", "CLIFF_UP", "CLIFF_DOWN", "ROPE_CATCH", "CANNON_SHOT", "PRPL_JUMP"]
 const TOAD_MORE := ["CS_COURSE_IN_MULTI", "DAMAGE_EATEN"]      # since 1.0.95: a pack made before that is still good
+const TOAD_NEW := ["FLOOR_FALL", "CANNON_SHOT_S", "GET_STAR", "QUAKE"]      # since 1.0.991: nothing of a brother's voice is left
+## The Wii U game chooses between several recordings of a word each time. So many of each are made: NAME, NAME~2, NAME~3
+const TAKES := 3
+const ONE_TAKE := ["CANNON_SHOT", "GET_STAR"]                # of these there is only one
 const PACK := "suit_sounds.bin"
 const MARK := 0x31535644          # "DVS1"
 ## Attacks of the fastest settings, 127 down to 109
@@ -40,10 +44,18 @@ static func enough(found: Dictionary) -> bool: return NAMES.all(func(n: String) 
 ## Made before the Toads had voices?
 static func has_toads(found: Dictionary) -> bool: return TOADS.all(func(t: String) -> bool: return TOAD_WORDS.all(func(w: String) -> bool: return found.has(t + w)))
 static func has_more(found: Dictionary) -> bool: return TOADS.all(func(t: String) -> bool: return TOAD_MORE.all(func(w: String) -> bool: return found.has(t + w)))
+static func has_takes(found: Dictionary) -> bool: return TOADS.all(func(t: String) -> bool: return TOAD_NEW.all(func(w: String) -> bool: return found.has(t + w)) and found.has(t + "CLEAR_NORMAL~2"))
 static func names() -> Array:
 	var out := NAMES.duplicate()
 	for t: String in TOADS:
-		for w: String in TOAD_WORDS + TOAD_MORE: out.append(t + w)
+		for w: String in TOAD_WORDS + TOAD_MORE + TOAD_NEW: out.append(t + w)
+	return out
+## All that is made: [name in the archive, take]
+static func jobs() -> Array:
+	var out := []
+	for n: String in names():
+		var takes := TAKES if TOADS.any(func(t: String) -> bool: return n.begins_with(t) and n.trim_prefix(t) not in ONE_TAKE) else 1
+		for k in takes: out.append([n, k + 1])
 	return out
 
 
@@ -54,8 +66,9 @@ static func make(archive: PackedByteArray, to: String) -> bool:
 	var f := FileAccess.open(to + ".new", FileAccess.WRITE)
 	if f == null: return false
 	f.store_32(MARK)
-	for n: String in names():
-		var v: PackedVector2Array = s.sound(n)
+	for job: Array in jobs():
+		var n: String = job[0] if job[1] == 1 else "%s~%d" % job
+		var v: PackedVector2Array = s.sound(job[0], job[1])
 		if v.is_empty(): continue
 		var b := PackedByteArray()
 		b.resize(v.size() * 4)
@@ -268,10 +281,11 @@ func _voice_of(b: PackedByteArray, waves: int, n: int, more: Dictionary) -> Dict
 
 # ---------------------------------------------------------------- one sound
 
-func sound(name: String) -> PackedVector2Array:
+## take: which of its recordings, where it has several
+func sound(name: String, take := 1) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	if not _names.has(name): return out
-	_chance.seed = 1
+	_chance.seed = take
 	var row: int = _tables[0x2100][_names[name]]
 	var b := _file(_u(d, row))
 	var o := row + _to(d, row + 0xc)

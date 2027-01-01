@@ -778,7 +778,7 @@ struct VoiceOfThisPlayer {
         mKept = gSoundCharacterIndex;
         if (coop_campaign()) gSoundCharacterIndex = brother;
     }
-    ~VoiceOfThisPlayer() { gSoundCharacterIndex = mKept; coop_voice_pitch = 0; }
+    ~VoiceOfThisPlayer() { gSoundCharacterIndex = mKept; coop_voice_over(); }
 };
 
 void SlotPlayerState::StartSoundUnlessRunning(u32 soundId, Vector *position) {

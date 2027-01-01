@@ -103,6 +103,7 @@ func _ready() -> void:
 	await _frames(2)   # the menu actions it sent must not reach the next test
 	test_audio_amount()
 	test_suit_sounds()
+	test_toad_voices()
 	await test_controls_screen()
 	if CoreNative.available():
 		await test_native()
@@ -1062,6 +1063,36 @@ func test_suit_sounds() -> void:
 		if per == 1: first = count
 		check(count.get("SE_PLY_MSSB_FLYING") == 2 and count.get("SE_PLY_PRPL_JUMP") == 1 and count.get("SE_PLY_THROW_ICEBALL") == 1, "%d steps per picture: %s" % [per, count])
 		check(count.size() == first.size() and count.keys().all(func(n: String) -> bool: return count[n] <= first[n]), "no sound more often than at full speed")
+
+
+## Every word of a Toad comes from his own recordings, several of them in turn, and an older pack still has something for each.
+class ToadCore extends SuitCore:
+	func set_toad_voices(_on: bool) -> void: pass
+	func get_lists() -> Dictionary: return {"voices": rows}
+
+func test_toad_voices() -> void:
+	const Voice := preload("res://scripts/core/suit_voice.gd")
+	const Sounds := preload("res://scripts/core/hd/wii/suit_sounds.gd")
+	var full := {}; var old := {}
+	for job: Array in Sounds.jobs(): full[job[0] if job[1] == 1 else "%s~%d" % job] = AudioStreamWAV.new()
+	for n: String in Sounds.NAMES: old[n] = AudioStreamWAV.new()
+	for t: String in Sounds.TOADS: for w: String in Sounds.TOAD_WORDS: old[t + w] = AudioStreamWAV.new()
+	check(Voice._worth(full) == 4 and Voice._worth(old) == 2, "a pack of before is known as one: %d %d" % [Voice._worth(full), Voice._worth(old)])
+	var words := FileAccess.get_file_as_string("res://core/coop/coop_voices.cpp").get_slice("enum Voice {", 1).get_slice("}", 0).split(",")
+	check(words.size() - 1 == Voice.WORDS.size(), "each voice of the core has a word: %d, %d" % [words.size() - 1, Voice.WORDS.size()])
+	for streams: Dictionary in [full, old]:
+		var v := Voice.new(); add_child(v)
+		v._streams = streams; v.ready_now = true
+		var c := ToadCore.new(); var heard := []
+		Voice.told = func(n: String, on: bool) -> void: if on: heard.append(n)
+		for toad in [1, 2]:
+			for what: int in Voice.WORDS:
+				heard.clear()
+				for again in 6:
+					c.rows = PackedInt32Array([what | toad << 8, 0]); v.step(c, 1.0, 40)
+				check(heard.size() == 6 and heard.all(func(n: String) -> bool: return n.begins_with(Sounds.TOADS[toad - 1])), "voice %d of Toad %d: %s" % [what, toad, heard])
+				if streams == full and Voice.WORDS[what] not in Sounds.ONE_TAKE: check(range(5).all(func(i: int) -> bool: return heard[i] != heard[i + 1]), "not the same recording twice: %s" % [heard])
+		Voice.told = Callable(); v.free()
 
 
 func test_controls_screen() -> void:

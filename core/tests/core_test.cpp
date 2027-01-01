@@ -60,6 +60,7 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+#include "../coop/coop.h"
 #include "platform.h"
 #include "host_sound.h"
 #include "wide.h"
@@ -490,6 +491,7 @@ int main(int argc, char **argv) {
         return 1;
     }
     int turns = 600, every = 0, boots = 1, randomTurn = -1;
+    int soundAt = -1, soundId = 0, soundToad = 0, soundQuiet = 0;
     unsigned randomShared = 0, randomParticle = 0;
     std::string prefix, tracePath, savePath, wavPath;
     std::vector<Input> inputs;
@@ -638,6 +640,7 @@ int main(int argc, char **argv) {
         else if (a == "--wav") wavPath = next(), snd_muted = 0;  // written to the file only, nothing is played
         else if (a == "--watch") watches.push_back({next(), nullptr, 0});
         else if (a == "--check-player-fire") checkPlayerFire = true;
+        else if (a == "--sound") soundAt = atoi(next()), soundId = atoi(next()), soundToad = atoi(next()), soundQuiet = atoi(next());  // for --wav: TURN SOUND TOAD QUIET
         else if (a == "--no-draw") hw_no_draw = 1;
         else if (a == "--ds-dump") {
             sDumps.push_back({atoi(next()), ""});
@@ -732,6 +735,7 @@ int main(int argc, char **argv) {
                 hw_no_draw = r == sPictures.end() || r->first > turn + 3;
             }
             if (turn == sceneAt) state_request_scene(sceneKind, sceneParam);
+            if (turn == soundAt) solo_look = soundToad, toad_quiet = soundQuiet, coop_voice_start(0, soundId, nullptr);
             if (turn == optionsAt) pad |= options;
             hw_step(pad, x, y);
             if (auto s = shifts.find(turn); s != shifts.end()) {

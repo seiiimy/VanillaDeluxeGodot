@@ -20,6 +20,8 @@ const PAINT := 11                 # column of d3_model: player 3 (1, Yellow Toad
 const POWER := 40                 # column of the "state" list
 const FIRE := 2
 const TOAD_SHELL := 1.2        # a Toad is wider than Mario: the shell of the DS was a small plate on the back (2-6, report of 29 Dec)
+## Who has narrower shoulders than Mario gets a narrower shell, in hundredths. His arms stayed inside of it, and only those of Mario came out of the holes (report of 31 Dec)
+const SIDES := {"luigi": 78, "toad": 83}
 const SHELL_LIES := 3.2        # so much higher when he is in it: it is larger on all sides
 const SHELL := 5
 ## Face pictures of the DS (mario_eye.1 open, 2 half, 3 closed, 4 hurt) -> number of the newer game's picture.
@@ -157,6 +159,7 @@ func step(feed) -> void:
 		for r in b.group:
 			r.suit = (b.worn >> 8 if b.worn >= 0 else suits.get(m[b.row * MODEL + 2], 0)) if b.power == FIRE else 0
 			r.paint = m[b.row * MODEL + PAINT]
+			if r.name == "mario_shell": r.sides = SIDES.toad if r.paint > 0 else SIDES.luigi if bodies.any(func(o: Dictionary) -> bool: return m[o.row * MODEL + 2] == m[b.row * MODEL + 2] and "luigi" in o.name) else 100
 			var why := _cover(r, b.power)
 			if why != "": left[why] = left.get(why, 0) + 1; ok = false; break
 		if not ok: continue
@@ -398,7 +401,7 @@ func _cover(r: Dictionary, power: int) -> String:
 	var rounded: bool = Library.entry(r.name).has("rounded")       # the DS model itself, only smoother
 	var better: bool = library._models.get(base) != null and (library._models[base].data.source != "ds" or rounded)
 	if not better and not from_ds or r.toad and not better: return "no model for " + base
-	r.key = base + ("#fire" if power == FIRE and not better else "")
+	r.key = base + ("#fire" if power == FIRE and not better else "#%d" % r.sides if r.get("sides", 100) != 100 else "")
 	if r.toad:
 		var worn := "%s%%%d" % [head, r.suit]
 		if r.suit >= 2 and Library.Table.TOAD.has(r.suit) and Library.Table.toad_part(r.name) < 2 and not library.find(worn).is_empty():
