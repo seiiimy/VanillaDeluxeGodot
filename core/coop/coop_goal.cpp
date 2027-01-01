@@ -226,8 +226,11 @@ void coop_goal_after_player(void *player) {
         return;
     }
     if (sGoal.broken || p->mPos.x < sGoal.x - 9 * PIXEL || p->mPos.x > sGoal.x + 12 * PIXEL || p->mPos.y < sGoal.bottom - 24 * PIXEL) return;
+    // Thrown over the pole he held on to the air above it (report of 1 Jan 2027). He falls past it, or comes down to its top
+    if (p->mPos.y > sGoal.top + 20 * PIXEL) return;  // so far up the ball at its top reaches
     sGoal.of[slot].rank = ++sGoal.count;
     award(p);
+    if (p->mPos.y > sGoal.top) p->mPos.y = sGoal.top;
     p->mStompChainCount = 0;
     p->SetActionFunc(&SlotPlayer::AdvanceCoopGoal, 0);
 }

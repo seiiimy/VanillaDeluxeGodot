@@ -38,7 +38,8 @@ static func of(feed: HdFeed) -> Dictionary:
 		for b: int in at:
 			var d: Vector3 = (at[a] - at[b]).abs()
 			if a != b and d.x < NEAR.x and d.y < NEAR.y and not (out.has(a) and out[a].z < -FIRST * 2.0):
-				out[a] = Vector4(1.0, middle(feed, at[a].z), FIRST - number[a] * LAYER, 0.0)
+				# in a pipe he stays there: pulled to the place of the others all of them were seen in front of it (report of 1 Jan 2027)
+				out[a] = Vector4(1.0, middle(feed, at[a].z) + (feed.inside[a] as Vector3).z if feed.inside.has(a) else middle(feed, at[a].z), FIRST - number[a] * LAYER, 0.0)
 				break
 	return out
 

@@ -329,7 +329,7 @@ BOOL SlotPlayer::AdvanceCoopCarried(s32 unused) {
 static BOOL can_carry(SlotPlayer *p) {
     return coop_player_plays(p) && !p->mActionsBlocked && p->mLinkedObject == NULL && p->mActionFunc == &SlotPlayer::AdvanceDefaultAction &&
            (p->mActionFlags & PLAYER_FLAG_CARRYING) == 0 && (p->mStatusFlags & PLAYER_FLAG_START_BOSS_KEY_GET) == 0 && (p->mContactFlags & SLOT_PLAYER_CONTACT_NEGATIVE_Y_BLOCKED) != 0 &&
-           (p->mContactFlags & SLOT_PLAYER_CONTACT_CENTER_UNDER_SURFACE) == 0;
+           (p->mContactFlags & SLOT_PLAYER_CONTACT_CENTER_UNDER_SURFACE) == 0 && p->mPower == p->mRequestedPower && p->mPowerChangeState == 0;  // on the hands a change would never end
 }
 
 static void try_grab(SlotPlayer *p) {

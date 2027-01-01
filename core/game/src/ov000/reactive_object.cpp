@@ -2797,8 +2797,12 @@ void CreateEntryObjectsForSlotView(s32 slot) {
     s32 edgeX = 0x27e3914;
     s32 viewLeftInt = viewLeft >> 12;
     s32 viewTopInt = viewTop >> 12;
-    s32 scanLeft = (viewLeftInt - 32) >> 4;
-    s32 scanRight = ((viewWidth >> 12) + 48 + viewLeftInt) >> 4;
+    // PORT: coop. A wide screen shows a sixth of the width more on each side. When the shared picture goes back for several players that is more than
+    // these borders, and enemies appeared in the picture (report of 1 Jan 2027). They are taken away at 80 dots, so never that far
+    s32 wider = coop_campaign() && !coop_own_cameras() && viewWidth > 0x100000 ? (viewWidth >> 12) / 6 + 16 - 48 : 0;
+    wider = wider < 0 ? 0 : wider > 24 ? 24 : wider;
+    s32 scanLeft = (viewLeftInt - 32 - wider) >> 4;
+    s32 scanRight = ((viewWidth >> 12) + 48 + wider + viewLeftInt) >> 4;
     s32 scanTop = (viewTopInt - 16) >> 4;
     s32 scanBottom = ((viewHeight >> 12) + 32 + viewTopInt) >> 4;
     s32 viewLeftDelta;
