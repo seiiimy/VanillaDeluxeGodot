@@ -362,7 +362,7 @@ const TABLES := {"en": {
 	"bug.kind.0": "Kind: any", "bug.kind.1": "Kind: picture", "bug.kind.2": "Kind: game", "bug.kind.3": "Kind: slow", "bug.kind.4": "Kind: online", "bug.kind.5": "Kind: idea", "bug.menu.on": "Show Menu", "bug.menu.off": "Hide Menu",
 	"bug.mark": "Draw or Cut", "mark.draw": "Draw", "mark.cut": "Cut Out", "mark.undo": "Undo", "mark.done": "Done", "mark.pen": "Pen down / up",
 	"mark.how.draw": "Drag over the picture to draw on it.", "mark.how.cut": "Drag a frame around the part that matters.",
-	"opt.menuvol": "Menu Sounds", "opt.menuvol.help": "Loudness of the sounds in these menus. The game stays as it is.",
+	"opt.menusong": "Menu Music", "opt.menusong.help": "The music of the original main menu in these menus.", "opt.menuvol": "Menu Sounds", "opt.menuvol.help": "Loudness of the sounds and the music in these menus. The game stays as it is.",
 	"new.button": "%s is out", "new.toast": "Version %s is out. F2 puts it in.",
 	"update.ask": "Version %s is out, you have %s. The game can load it by itself (%d MB), check it and start again. Your saves, your files and your options stay.",
 	"update.now": "Update Now", "update.what": "What Is New", "update.page": "Open the Page",

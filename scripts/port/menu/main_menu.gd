@@ -1131,6 +1131,7 @@ func _all_rows(c: int) -> Array[Dictionary]:
 			add_row.call("music", tens, UiSettings.SPLIT_SOUND, Callable(), "" if UiSettings.SPLIT_SOUND else UiText.t("opt.split.later"))
 			add_row.call("effects", tens, UiSettings.SPLIT_SOUND, Callable(), "" if UiSettings.SPLIT_SOUND else UiText.t("opt.split.later"))
 			add_row.call("menuvol", tens)
+			add_row.call("menusong", t.call(["off", "on"]))
 			add_row.call("dssound", t.call(["opt.dssound.0", "opt.dssound.1", "opt.dssound.2"]), CoreDsOptions.can_change())
 			add_row.call("mute", t.call(["opt.mute.play", "opt.mute.quiet"]))
 			add_row.call("mic", t.call(["off", "on"]))
@@ -1499,6 +1500,8 @@ func _play_song() -> void:
 		_stop_song()
 	else:
 		_playing = songs[row]
+		MenuMusic.hush = true
+		PortSound.music_db = 0.0
 		if DisplayServer.get_name() != "headless":
 			if _snd == null:
 				UiSound.wait()               # both work with the same tables
@@ -1513,6 +1516,7 @@ func _stop_song() -> void:
 	if _snd:
 		_snd.stop_bgm(false)
 	_playing = ""
+	MenuMusic.hush = false
 
 
 # --- Input --------------------------------------------------------------------------------------

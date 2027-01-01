@@ -188,6 +188,7 @@ enum { COOP_CARRY_NUMBERS = 6 };
 int coop_carry_list(int32_t *out);      // returns the number of players, 0 = nobody carries
 void *coop_player_object(int slot);
 void coop_after_player(void *player);
+int coop_hops_out(void *player);         // he has fallen into a pit: 1 = he is seen once more
 int coop_falls_free(void *player);
 int coop_edges(int slot, int32_t x, int32_t *edges);   // 1 = he is at the edge of the picture of all, and it holds him: its left and right border
 int coop_holds(int slot);         // steps that the edge has held him back

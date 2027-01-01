@@ -77,6 +77,7 @@ func _ready() -> void:
 	test_walk()
 	test_joints_of_blocks()
 	test_platforms_of_a_wheel()
+	await test_menu_music()
 	test_ice_of_other_files()
 	test_mirrored_pictures()
 	test_figures_when_the_camera_steps_back()
@@ -1643,3 +1644,26 @@ func test_walk() -> void:
 	a._step = 130
 	check(is_equal_approx(a._walk(stands, 5, 8), here), "who stands still does not walk on")
 	a.free()
+
+
+## The music in our menus is in the player's game file, and its first notes sound
+func test_menu_music() -> void:
+	if not RomStore.is_ready() and OS.get_environment("VD_ROM") != "": RomStore.load_rom_path(OS.get_environment("VD_ROM"))
+	for i in 600:
+		if RomStore.is_ready() or OS.get_environment("VD_ROM") == "": break
+		await get_tree().process_frame
+	if not RomStore.is_ready() and OS.get_environment("VD_ROM") != "": RomStore.load_rom_path(OS.get_environment("VD_ROM"))
+	for i in 600:
+		if RomStore.is_ready() or OS.get_environment("VD_ROM") == "": break
+		await get_tree().process_frame
+	if not RomStore.is_ready(): return
+	check(PortSound.ensure_loaded() and PortSound._seq_names.has(MenuMusic.SONG), "the music of the menus is in the game file")
+	var s := PortSound.new(); add_child(s); s.play_bgm(MenuMusic.SONG)
+	var most := 0
+	for i in 90:
+		await get_tree().create_timer(0.02).timeout
+		most = maxi(most, s._voices.filter(func(v: Dictionary) -> bool: return v.on).size())
+	check(most > 1, "%d voices of it sound" % most)
+	s.stop_bgm(false)
+	check(s._voices.all(func(v: Dictionary) -> bool: return not v.on), "and it is silent at once when a game begins")
+	s.queue_free()

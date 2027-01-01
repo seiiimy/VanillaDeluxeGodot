@@ -83,6 +83,7 @@ var veil := Control.new()          # between them: what lies behind the lower sc
 var walters := Control.new()       # a secret (UiEgg): Walter in place of every Super Mushroom, over the Classic picture
 var over := Control.new()          # pointer, on top of everything
 var help := Control.new()          # help bar, above the pictures
+var on_level := Callable()           # a level begins
 var course_card := CourseCard.new()  # "World 1-1" before a level, in the 3D styles
 var peek := false                  # bottom screen shown on request
 var peek_wide := false             # in a 3D style: the DS picture alone and wide. The next press shows both screens, the one after that the 3D again
@@ -560,6 +561,7 @@ func refresh() -> void:
 	# Messages in the words of the game. And beside the lower screen of the DS its upper one: the scene in 3D fills the window, it was black there
 	game.show_over(fixed, hud.menu_here and st.page[0] > 3 or st.scene in ["level", "map"] and (peek or UiSettings.num("layout") != 0))
 	if ev.has("scene"):
+		if st.scene == "level" and on_level.is_valid(): on_level.call()
 		if not peek_wide or not can_peek_wide(): peek = false; peek_wide = false      # who plays on in the wide DS picture keeps it in the next place
 		hud.picking = -1
 	var follow := follows() or game.main_on_top()

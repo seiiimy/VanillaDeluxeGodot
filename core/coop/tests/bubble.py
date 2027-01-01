@@ -54,6 +54,12 @@ def lost():                                  # a lost life ends in the bubble, t
     return bad + ([] if at and at[-1] == len(rows) - 1 else ["he lost a life and came back by himself: %s of %d" % (at[:1] + at[-1:], len(rows))])
 
 
+def pit():                                   # whoever falls into a pit is seen once more, and comes back in the bubble
+    rows, bad = run(2, "0 0 0", ["--steps", "1100", "--put-who", "2", "--put", "3560", "440", "30", "330", "--put", "3600", "440", "331", "400", "--put-speed", "60"], ["%d %d B" % (k, k + 6) for k in range(40, 1040, 40)])
+    hop = [r[1]["y"] >> 12 for r in rows if r[1]["animation"] == 94 and not r[1]["plays"]]
+    return bad + ([] if hop and max(hop) > -475 and inside(rows, 1)[-1:] == [len(rows) - 1] else ["hop %s, bubble %s" % (hop and max(hop), inside(rows, 1)[-1:])])
+
+
 def house(level):
     rows, bad = run(3, level, ["--steps", "1400"], ["30 1200 RIGHT"], ["30 1200 RIGHT"], ["30 1200 LEFT"])
     x = [[p["x"] >> 12 for p in r] for r in rows]
@@ -72,7 +78,7 @@ def prize():
     return bad
 
 
-JOBS = [("own button", own, ()), ("a friend", friend, ()), ("a lost life", lost, ()), ("all look on, 1", house, ("8 0 0",)), ("all look on, 2", house, ("8 1 0",)), ("prize for all", prize, ())]
+JOBS = [("own button", own, ()), ("a friend", friend, ()), ("a lost life", lost, ()), ("a pit", pit, ()), ("all look on, 1", house, ("8 0 0",)), ("all look on, 2", house, ("8 1 0",)), ("prize for all", prize, ())]
 with ThreadPoolExecutor(3) as pool: results = list(pool.map(lambda j: (j[0], j[1](*j[2])), JOBS))
 for what, bad in results: print(what, ":", "; ".join(bad) or "ok")
 print("bubble:", "BAD" if any(b for _, b in results) else "good")

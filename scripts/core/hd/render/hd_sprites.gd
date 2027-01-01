@@ -6,7 +6,7 @@ extends Node3D
 
 enum Col { ID, OBJECT, KIND, PART, FLAGS, X, Y, LAST_X, LAST_Y, W, H, BOX_W, BOX_H, PRIORITY, PALETTE, ALPHA, TILE, PA, PB, PC, PD, SLOT, PIXELS,
 	POWER, SIZE }       # POWER: what a flower of the Deluxe mode is, 1 to 3
-enum Flag { SCREEN = 1, NEW = 2, JUMP = 4, AFFINE = 8, HFLIP = 16, VFLIP = 32, BLEND = 64, WINDOW = 128, PLAYER_FIRE = 256 }
+enum Flag { SCREEN = 1, NEW = 2, JUMP = 4, AFFINE = 8, HFLIP = 16, VFLIP = 32, BLEND = 64, WINDOW = 128, PLAYER_FIRE = 256, POINTS = 512 }      # POINTS: times figure + 1, of somebody who plays with others
 
 const SHADER := preload("shaders/hd_sprite.gdshader")
 const Packs := preload("../wii/packs.gd")
@@ -64,7 +64,7 @@ func update(feed: HdFeed) -> void:
 		var node := _pool[n]
 		node.material_override = _pictures[key[i]]
 		node.visible = not _said.has(key[i])
-		if _said.has(key[i]): _write(_said[key[i]][0], n, _said[key[i]][1])
+		if _said.has(key[i]): _write(_said[key[i]][0], n, _said[key[i]][1], flags / Flag.POINTS & 7)
 		var w := s[o + Col.W]
 		var h := s[o + Col.H]
 		var basis := Basis.from_scale(Vector3(-w if flags & Flag.HFLIP else w, -h if flags & Flag.VFLIP else h, 1.0))
@@ -126,7 +126,8 @@ func show_moment(feed: HdFeed, t: float) -> void:
 
 
 # A number of points in letters that are sharp at any size: white up to 800, golden from 1000 on, with a dark edge as on the DS.
-func _write(what: String, sprite: int, middle: Vector3) -> void:
+const WHOSE := [Color8(255, 120, 110), Color8(120, 230, 110), Color8(255, 226, 90), Color8(120, 190, 255)]      # as their name tags: Mario, Luigi, the Toads
+func _write(what: String, sprite: int, middle: Vector3, whose := 0) -> void:
 	var i := _label_at.size()
 	if i == _labels.size():
 		var l := Label3D.new()
@@ -146,6 +147,7 @@ func _write(what: String, sprite: int, middle: Vector3) -> void:
 	l.text = what
 	l.set_meta("middle", middle)
 	l.modulate = Color8(120, 236, 96) if what == "1UP" else Color8(255, 92, 72) if what.length() == 1 else Color8(255, 222, 74) if what.length() > 3 else Color.WHITE
+	if whose > 0: l.modulate = WHOSE[clampi(whose - 1, 0, 3)]
 	l.pixel_size = (13.0 if what == "1UP" or what.length() == 1 else 10.5) / 96.0
 	l.visible = true
 	_label_at.append(sprite)

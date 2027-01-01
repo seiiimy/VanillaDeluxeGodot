@@ -181,10 +181,15 @@ BOOL TransientPool::AddTransient(s32 kind, Vector *pos, u32 unreadValue, s16 dir
     return FALSE;
 }
 
+extern "C" void wide_points_of(u16 first, u16 second, s32 figure);  // PORT
 void TransientPool::DrawTransients() {
     s8 i = 0;
     for (; i < mActiveCount; i++) {
-        mTransients[mActiveIndices[i]].Draw();
+        const u16 first = gMainFirstNextIndex, second = gMainSecondNextIndex;
+        Transient &one = mTransients[mActiveIndices[i]];
+        one.Draw();
+        // PORT: coop, for the display only: the 3D looks give points the colour of the one who made them (wish of 1 Jan 2027)
+        if (one.mKind <= 9 && coop_campaign() && coop_players > 1 && one.mSlotIndex >= 0 && one.mSlotIndex < coop_players) wide_points_of(first, second, coop_figure(one.mSlotIndex));
     }
 }
 

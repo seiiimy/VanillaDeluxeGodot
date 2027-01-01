@@ -14530,7 +14530,7 @@ void SlotPlayer::StartDeathAtFixedDepthBelowView() {
     if (IsDeathStarted(mOwnerSlot) != 0) {
         return;
     }
-    if (coop_falls_free(this)) return;  // PORT: coop
+    if (coop_falls_free(this) || coop_hops_out(this)) return;  // PORT: coop
     SetActionFunc(HandlerForGroup1(HANDLER_ADVANCE_DEATH_AT_FIXED_DEPTH), 0);
 }
 

@@ -304,6 +304,8 @@ BOOL SlotPlayer::AdvanceCoopGoal(s32 unused) {
     s.steps++;
     if (s.award != 0 && s.award_y < sGoal.top - 24 * PIXEL) s.award_y += 0x1800;
     const s32 at = first != NULL && first->mActionFunc == &SlotPlayer::AdvanceGoalPole ? first->mActionFuncStep : 0;
+    // He runs: nobody stays behind to take off his cap first, they stood there until he was in the castle (report of 31 Dec 2026)
+    if (mActionFuncStep >= GOAL_LAND && mActionFuncStep < GOAL_WAIT && runs_home(first)) mActionFuncStep = GOAL_WAIT;
     switch (mActionFuncStep) {
         case GOAL_HOLD:
             if (at != 0 && at <= SLOT_PLAYER_POLE_STEP_ANIMATION_END) break;  // all together
@@ -361,6 +363,7 @@ BOOL SlotPlayer::AdvanceCoopGoal(s32 unused) {
             break;
         case GOAL_WAIT:
             if (!runs_home(first)) break;
+            if (mActionFuncTimer > s.rank * 6) mActionFuncTimer = s.rank * 6;  // close behind each other
             if (DecrementSignedHalfwordUnlessZero(&mActionFuncTimer) != 0 && s.rank != 0) break;
             mActionFuncStep++;
             StartRunToRight(mPower == SLOT_PLAYER_STATE_POWER_BLUE_SHELL);

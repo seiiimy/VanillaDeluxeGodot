@@ -46,6 +46,7 @@ const DEFAULTS := {
 	"kept": {},         # what the player changed in each style
 	"lang": 0,          # words of the menus: 0 like Windows, 1 English, 2 Simplified Chinese, 3 Spanish
 	"styles_of": 0,     # which version the first settings of the styles are from, see UiStyles.renew
+	"menusong": 1,      # the music of the DS menu in our menus, see MenuMusic
 	"menuvol": 10,      # loudness of the sounds of our menus, not of the game
 	"newver": 1,        # the main menu says when a new version is out, see NewVersion
 	"discord": 1,       # friends on Discord see what is played, see DiscordStatus
@@ -60,7 +61,7 @@ const DEFAULTS := {
 	"powers": 1,        # Deluxe files: 1 with the new power-ups, 0 only the original ones. Counts from the next start of a file
 	"more": 0,          # options: 0 only what most players look for, 1 everything
 }
-const TOP := {"autosave": 1, "viewkey": 1, "window": 2, "size": 4, "monitor": 15, "smooth": 1, "music": 10, "effects": 10, "mute": 1, "confirm": 2, "pics": 4,
+const TOP := {"menusong": 1, "autosave": 1, "viewkey": 1, "window": 2, "size": 4, "monitor": 15, "smooth": 1, "music": 10, "effects": 10, "mute": 1, "confirm": 2, "pics": 4,
 	"pointer": 10, "wall": 2, "touch": 3, "boot": 1, "file": 2, "who": 9, "crew": 3, "cl_m_cap": 14, "cl_m_shirt": 14, "cl_m_legs": 14, "cl_l_cap": 14, "cl_l_shirt": 14, "cl_l_legs": 14, "mic": 1, "micgain": 10, "hudsize": 2, "hudshow": 2, "split": 1, "look": 5, "look_wanted": 5, "powers": 1, "more": 1, "hinted": 1, "deluxe_told": 1, "wiiu_asked": 99, "menuvol": 10, "newver": 1, "discord": 1, "join": 2, "rivals": 1, "met": 1, "nicked": 1, "nametags": 1, "showfps": 1, "cheat_lives": 1, "cheat_safe": 1, "cheat_time": 1, "cheat_jump": 1, "lang": 3, "styles_of": 9999}
 
 ## Cheats, in the order of their bits in core/deluxe/deluxe.h.

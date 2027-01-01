@@ -125,6 +125,7 @@ static struct {
     s32 lift;        // carrier: steps since he took hold
     s32 letting;     // carrier: steps since the throw began, 0 = none
     s32 from_x;      // where the other one stood
+    s32 was_x, was_y;  // carrier: where he was a step ago
     s32 soft, touched;  // he has just appeared: goes through the others until they are apart. In contact with somebody, steps
     s32 wish;        // in the bubble: steps since he or a friend wanted him out of it
     s32 squash;      // steps since somebody jumped on his head, 0 = nobody
@@ -289,6 +290,32 @@ static void leave_hands(SlotPlayer *p, SlotPlayer *carrier) {
     sState[p->mOwnerSlot].no_grab = GRAB_PAUSE;
 }
 
+// Coins, Star Coins and what comes out of blocks are there for the one on the hands, too (two wishes of 1 Jan 2027). Nothing else touches him. A mushroom
+// counts when he stands on his own feet again
+enum { THINGS_TO_TAKE = 6 };                      // ColliderParams.mCategory of all of them, enemies have others
+static u16 sTouches[COOP_MAX_PLAYERS];            // what he touches otherwise
+static void takes_things(SlotPlayer *p, BOOL on) {
+    u16 &mask = p->mCollider.mParams.mCategoryMask;
+    const u16 only = 1 << THINGS_TO_TAKE;
+    if (on && mask != only) sTouches[p->mOwnerSlot] = mask, mask = only;
+    else if (!on && mask == only) mask = sTouches[p->mOwnerSlot];
+}
+static void takes_coins(SlotPlayer *p) {
+    const s32 high = p->mPower == 0 ? 20 : 30;
+    for (s32 y = 4; y <= high; y += 8)
+        for (s32 x = -5; x <= 5; x += 10) {
+            s32 at = p->mPos.x + x * PIXEL;
+            if ((u8) (gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP) != 0) at &= gWrapMask;
+            const s32 up = p->mPos.y + y * PIXEL;
+            const u16 column = (u16) (at >> 12), row = (u16) (-up >> 12);
+            if (up >= 0) continue;
+            const s32 value = GetTileValueAtFixedPos(at, up);
+            if ((value & TILE_VALUE_COIN) == 0) continue;
+            Vector middle((column & 0xfff0) * PIXEL + 8 * PIXEL, -(row & 0xfff0) * PIXEL - 8 * PIXEL, 0);
+            p->mMainTileContact.CollectCoinTile(column, row, value, &middle);
+        }
+}
+
 BOOL SlotPlayer::AdvanceCoopCarried(s32 unused) {
     s32 slot = mOwnerSlot;
     SlotPlayer *carrier = carrier_of(this);
@@ -296,6 +323,7 @@ BOOL SlotPlayer::AdvanceCoopCarried(s32 unused) {
         if (carrier != NULL) TryUnlinkObject(carrier, (ColliderObject *) this);
         mStatusFlags &= ~PLAYER_FLAG_NO_SLOT_CONTACT;
         mCollider.mDisabledBits &= ~COLLIDER_DISABLED_ACTIONS_BLOCKED;
+        takes_things(this, FALSE);
         return TRUE;
     }
     if (mActionFuncStep == 0) {
@@ -304,7 +332,7 @@ BOOL SlotPlayer::AdvanceCoopCarried(s32 unused) {
         s32 argument = 0;
         SetCurrentFunc(&SlotPlayer::AdvanceGroundMove, (s32) &argument);
         UnblockActions();  // the level's clock goes on
-        mCollider.mDisabledBits |= COLLIDER_DISABLED_ACTIONS_BLOCKED;
+        takes_things(this, TRUE);
         mStatusFlags |= PLAYER_FLAG_NO_SLOT_CONTACT;
         StartAnm(PLAYER_ANIMATION_WAIT, 1, 0, 0x1000, 0);  // he stands on the hands
         sState[slot].frames = 0;
@@ -317,6 +345,9 @@ BOOL SlotPlayer::AdvanceCoopCarried(s32 unused) {
     mSecondInvulnerableTimer = 2;  // what hits the pair hits the carrier
     hold_above(this, carrier);
     mRotation.mAngleY = ComputeFacingAngle(mFacing);
+    takes_coins(this);
+    RefreshCollidersByAnimation(0);
+    RefreshDepthFiltersAndAddCollider();
     // He has his hands free: fire and ice fly from up there, too, with the throw of AdvanceAddProjectile (wish of Jay, 31 Dec)
     if (mAnimationIndex == PLAYER_ANIMATION_FIRE_AT && !is_ducking(carrier)) {
         if (DoesAnimationReachFrame(4) != 0) {
@@ -401,6 +432,36 @@ static void let_go(SlotPlayer *p, SlotPlayer *carrier) {
     StartSoundId(SE_EMY_KAME_KERU, &p->mPos);  // he flies off like a kicked shell
 }
 
+// The two are as high as they look: the head of the one above went through blocks and walls (report of 1 Jan 2027). What a ceiling is: TileContact::ProbeUndersideTile
+static BOOL is_ceiling(s32 x, s32 y) {
+    if (y >= 0) return FALSE;
+    if ((u8) (gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP) != 0) x &= gWrapMask;
+    if (gTilePages[gTileMapView->GetTilePageIndex((u16) (x >> 12), (u16) (-y >> 12))] == NULL) return FALSE;
+    const s32 value = GetTileValueAtFixedPos(x, y);
+    if ((value & (TILE_VALUE_COIN | 0x20000000)) != 0 || (value & 0x48990000) == 0) return FALSE;
+    return (value & 0x8000000) == 0 || (value & 0xf & (1 << ((x >> 15 & 1) + ((-y >> 15 & 1) << 1)))) != 0;
+}
+static BOOL bumps(SlotPlayer *p, SlotPlayer *q, s32 x, s32 y) {
+    const s32 feet = y + (p->mPower == 0 ? 20 : 32) * PIXEL, high = (q->mPower == 0 ? 16 : 26) * PIXEL;
+    for (s32 up = 2 * PIXEL; up <= high; up += high / 2 - PIXEL)
+        if (is_ceiling(x - 5 * PIXEL, feet + up) || is_ceiling(x + 5 * PIXEL, feet + up)) return TRUE;
+    return FALSE;
+}
+static void carry_bumps(SlotPlayer *p, SlotPlayer *q) {
+    auto &s = sState[p->mOwnerSlot];
+    const s32 x = p->mPos.x, y = p->mPos.y;
+    const BOOL far = x - s.was_x > 12 * PIXEL || s.was_x - x > 12 * PIXEL || y - s.was_y > 12 * PIXEL || s.was_y - y > 12 * PIXEL;      // he has just begun, or came through a door
+    if (s.lift >= LIFT && !far && !p->mActionsBlocked && !is_ducking(p) && bumps(p, q, x, y) && !bumps(p, q, s.was_x, s.was_y)) {
+        const BOOL beside = !bumps(p, q, s.was_x, y), below = !bumps(p, q, x, s.was_y);
+        if (beside || !below) p->mPos.x = s.was_x, p->mMoveSpeed = 0, p->mVelocity.x = 0;      // a wall
+        if (!beside && y > s.was_y) {                                                          // a ceiling
+            p->mPos.y = s.was_y;
+            if (p->mVelocity.y > 0) p->mVelocity.y = 0;
+        }
+    }
+    s.was_x = p->mPos.x, s.was_y = p->mPos.y;
+}
+
 static void carry_after_player(SlotPlayer *p) {
     s32 slot = p->mOwnerSlot;
     if (coop_rules.no_carry) return;
@@ -415,7 +476,7 @@ static void carry_after_player(SlotPlayer *p) {
     for (s32 i = 0; i < coop_players; i++) {
         SlotPlayer *q = GetObjectBySlot(i);
         if (i == slot || q == NULL || q->mActionFunc != &SlotPlayer::AdvanceCoopCarried) continue;
-        if (q == (SlotPlayer *) p->mLinkedObject) hold_above(q, p);
+        if (q == (SlotPlayer *) p->mLinkedObject) carry_bumps(p, q), hold_above(q, p);
         else if (carrier_of(q) == NULL) let_go(q, p);
     }
     if (p->mActionFunc != &SlotPlayer::AdvanceCoopCarried) try_grab(p);
@@ -712,6 +773,18 @@ int coop_falls_free(void *player) {
     if (!coop_campaign() || coop_rules.camera != COOP_CAMERA_SHARED || !coop_others_play(slot)) return 0;
     if (gViewTop[slot] + gViewHeight[slot] >= gTileMapView->mBottomBound[slot] - 16 * PIXEL) return 0;
     p->SetActionFunc(&SlotPlayer::AdvanceCoopReturn, 0);
+    return 1;
+}
+
+// Into a pit: seen once more, with the hop of a lost life, before the bubble comes. He was simply gone (wish of 1 Jan 2027). Alone it stays as on the DS
+int coop_hops_out(void *player) {
+    SlotPlayer *p = (SlotPlayer *) player;
+    const s32 slot = p->mOwnerSlot;
+    if (!coop_campaign() || coop_rules.alone || !coop_others_play(slot) || p->mPower == SLOT_PLAYER_STATE_POWER_GIANT) return 0;
+    const s32 edge = -(gViewTop[slot] + gViewHeight[slot]) - 8 * PIXEL;
+    if (p->mPos.y < edge) p->mPos.y = edge;
+    p->UnlinkObjectIfLinked();
+    p->SetActionFunc(&SlotPlayer::AdvanceDeath, 0);
     return 1;
 }
 

@@ -201,6 +201,7 @@ struct EntryOwner {
     u32 object;
     u16 kind, part;
     BOOL level, pool, player_fire;
+    u8 points;             // whose points these are: figure + 1, 0 = nobody
 };
 static EntryOwner sOwner[128];
 static BOOL sPass, sOpen;
@@ -223,6 +224,13 @@ extern "C" void wide_level_sprites(int begin) {  // hook: sprites placed in the 
     if (!begin) return;
     sOpen = TRUE;
     sFirst = gMainFirstNextIndex, sSecond = gMainSecondNextIndex;
+}
+
+// The same after a picture of points. figure: coop_figure()
+extern "C" void wide_points_of(u16 first, u16 second, s32 figure) {
+    if (!sPass) return;
+    for (u32 i = first; i < gMainFirstNextIndex && i < 128; i++) sOwner[i].points = (u8) (figure + 1);
+    for (s32 i = second; i > (s16) gMainSecondNextIndex && i >= 0 && i < 128; i--) sOwner[i].points = (u8) (figure + 1);
 }
 
 // Called immediately after a player fireball emits its actual OAM entries.
@@ -250,7 +258,7 @@ static void build_oam(Prepared *f) {
                 side->spr_object[to] = o->object;
                 side->spr_kind[to] = o->kind;
                 side->spr_part[to] = o->part;
-                side->spr_screen[to] = (!o->level ? 1 : 0) | (o->player_fire ? 2 : 0);
+                side->spr_screen[to] = (!o->level ? 1 : 0) | (o->player_fire ? 2 : 0) | o->points << 2;
                 // From a pool of points and coins the numbering says nothing: let the pictures decide
                 side->spr_id[to] = o->object == 0 || (o->pool && o->level) ? 0 : o->object << 8 | (o->part & 0xff);
                 from = gMainEntryPool[from].mUnk_06;

@@ -6,6 +6,7 @@ extends Control
 const TOAST := 2.6                  # seconds
 
 var stack: Array[UiScreen] = []
+var music := MenuMusic.new()
 var view := PlayView.new()
 var nav := UiNav.new()
 var bug := BugReport.new()
@@ -46,7 +47,7 @@ func _ready() -> void:
 	if LaunchSetup.asked():             # set-up without a window: nothing of the program itself starts
 		set_process(false)
 		set_process_input(false)
-		for n: Node in [view, bug, cheevos, discord, open_play, _toast_view, _fps, egg]: n.free()
+		for n: Node in [music, view, bug, cheevos, discord, open_play, _toast_view, _fps, egg]: n.free()
 		add_child(LaunchSetup.new())
 		return
 	# Questions of the game on the map ("Save?", "Saved.") lie in a window of the style, not in the dark box of the DS
@@ -85,11 +86,14 @@ func _ready() -> void:
 	add_child(view)
 	add_child(bug)
 	add_child(cheevos)
+	music.app = self
+	add_child(music)
 	discord.app = self
 	add_child(discord)
 	open_play.app = self
 	add_child(open_play)
 	cheevos.note.connect(func(text: String) -> void: toast(text, 5.0))
+	view.on_level = _tell_cheats             # at every level: four reports of players nobody can hurt were this cheat, forgotten since the day before
 	_toast_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_toast_view.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toast_view.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS

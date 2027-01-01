@@ -361,7 +361,7 @@ const TABLE := {
 	"bug.kind.0": "Tipo: cualquiera", "bug.kind.1": "Tipo: imagen", "bug.kind.2": "Tipo: juego", "bug.kind.3": "Tipo: lentitud", "bug.kind.4": "Tipo: en línea", "bug.kind.5": "Tipo: idea", "bug.menu.on": "Con menú", "bug.menu.off": "Sin menú",
 	"bug.mark": "Dibujar o recortar", "mark.draw": "Dibujar", "mark.cut": "Recortar", "mark.undo": "Deshacer", "mark.done": "Listo", "mark.pen": "Bajar / subir el lápiz",
 	"mark.how.draw": "Arrastra sobre la imagen para dibujar.", "mark.how.cut": "Arrastra un marco alrededor de la parte importante.",
-	"opt.menuvol": "Sonidos del menú", "opt.menuvol.help": "Volumen de los sonidos de estos menús. El juego se queda como está.",
+	"opt.menusong": "Música del menú", "opt.menusong.help": "La música del menú principal original en estos menús.", "opt.menuvol": "Sonidos del menú", "opt.menuvol.help": "Volumen de los sonidos y la música de estos menús. El juego se queda como está.",
 	"new.button": "Ya salió la %s", "new.toast": "Ya salió la versión %s. F2 la instala.",
 	"update.ask": "Ya salió la versión %s, tienes la %s. El juego puede descargarla solo (%d MB), revisarla y volver a empezar. Tus partidas, tus archivos y tus opciones se quedan.",
 	"update.now": "Actualizar ahora", "update.what": "Novedades", "update.page": "Abrir la página",

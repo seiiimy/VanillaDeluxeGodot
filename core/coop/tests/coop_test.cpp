@@ -65,6 +65,7 @@ static std::vector<Input> sInput[COOP_MAX_PLAYERS];
 
 static unsigned sGrabSeed;
 static FILE *rawSound;
+extern "C" int cheats_on;
 static bool read_input(const char *path, std::vector<Input> &out) {
     static const struct { const char *name; unsigned bit; } kNames[] = {
         {"A", PADB_A}, {"B", PADB_B}, {"SELECT", PADB_SELECT}, {"START", PADB_START}, {"RIGHT", PADB_RIGHT},
@@ -412,6 +413,7 @@ int main(int argc, char **argv) {
         } else if (a == "--hash-log") hashPath = next();
         else if (a == "--log") logEvery = atoi(next());
         else if (a == "--verbose") verbose = true;
+        else if (a == "--cheats") cheats_on = atoi(next());       // CHEAT_* of deluxe.h
         else if (a == "--raw") snd_muted = 0, rawSound = fopen(next(), "wb");      // the sound, 16 bits, two channels. Written only, nothing is played
         else if (a == "--created") created = true;                    // prints which things of the level list were ever made: number:kind@x,y in tiles (all_there.py)
         else if (a == "--objects") objectsAt = atoi(next());

@@ -360,7 +360,7 @@ const TABLE := {
 	"bug.kind.0": "类型：任意", "bug.kind.1": "类型：画面", "bug.kind.2": "类型：游戏", "bug.kind.3": "类型：卡顿", "bug.kind.4": "类型：联机", "bug.kind.5": "类型：建议", "bug.menu.on": "显示菜单", "bug.menu.off": "隐藏菜单",
 	"bug.mark": "标记或裁剪", "mark.draw": "画线", "mark.cut": "裁剪", "mark.undo": "撤销", "mark.done": "完成", "mark.pen": "落笔 / 抬笔",
 	"mark.how.draw": "在画面上拖动即可画线。", "mark.how.cut": "拖动方框，圈出重要的部分。",
-	"opt.menuvol": "菜单音效", "opt.menuvol.help": "这些菜单里的音效音量。游戏本身不变。",
+	"opt.menusong": "菜单音乐", "opt.menusong.help": "在这些菜单里播放原版主菜单的音乐。", "opt.menuvol": "菜单音效", "opt.menuvol.help": "这些菜单里的音效和音乐音量。游戏本身不变。",
 	"new.button": "%s 已发布", "new.toast": "新版本 %s 已发布。按 F2 更新。",
 	"update.ask": "新版本 %s 已发布，你现在的版本是 %s。游戏可以自动下载（%d MB）、检查并重新启动。你的存档、文件和选项都会保留。",
 	"update.now": "立即更新", "update.what": "更新内容", "update.page": "打开页面",
