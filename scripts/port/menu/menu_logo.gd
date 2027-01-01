@@ -22,6 +22,22 @@ static var _svg := ""
 static var _tex: ImageTexture
 static var _shadow: ImageTexture
 static var _px := 0.0
+static var broken := false   # the pieces do not fit together: the title is written then
+
+
+## A changed game can have a logo in other pieces than its program says, or than we find there: it came out in stripes (reports of 29 and 30 Dec).
+## A whole logo changes about twice for 100 of its dots from one side to the other, stripes more than ten times.
+const STRIPES := 5.0
+static func in_stripes(img: Image) -> bool:
+	var dots := 0; var edges := 0
+	for y in img.get_height():
+		var before := false
+		for x in img.get_width():
+			var on := img.get_pixel(x, y).a > 0.0
+			dots += int(on)
+			edges += int(x > 0 and on != before)
+			before = on
+	return dots > 0 and 100.0 * edges / dots > STRIPES
 
 
 static func refresh() -> void:
@@ -34,6 +50,10 @@ static func prepare() -> void:
 	if _svg != "" or not RomStore.is_ready():
 		return
 	var whole_picture := K._objs_image(range(6, K.pieces().size()))
+	broken = in_stripes(whole_picture)
+	if broken:
+		_svg = "<g/>"
+		return
 	area = AREA if K.pieces() == K.TITLE_OBJS else AREA.merge(whole_picture.get_used_rect())
 	size = area.size + Vector2(PAD, PAD) * 2.0
 	var src := whole_picture.get_region(Rect2i(area))

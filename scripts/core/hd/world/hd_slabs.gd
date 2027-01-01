@@ -11,12 +11,15 @@ const EDGES := 0xa8                 # DamagingEdgeMover: its first word has the 
 const LIFTS := {0xa5: 7, 0xa6: 15, 0xa7: 15}     # VerticalMover, HorizontalMover: which bits are the width
 ## The platforms -> [which bits of the first word are the length, what is added, times so many tiles]; 0 bits = always so many
 const BOARDS := {0xa1: [7, 1, 1], 0xa2: [15, 1, 1], 0xa3: [15, 1, 1], 0xad: [3, 1, 2], 0xae: [15, 1, 1], 0xb0: [15, 0, 1], 0xb2: [0, 4, 1], 0xb6: [0, 4, 1]}
+const WHEEL := 0xaf                 # platforms around a hub (3-4, 3-A): two flat halves each, hub and arms are models and stay
+const LEFT_OUT := 4                 # a kind that HdPieces leaves out
 const ON_ROPES := 0xb0              # these hang on ropes and pulleys (3-2)
 const SIDES := [[], ["up"], ["down"], ["up", "down"], ["right"], ["left"], ["right", "left"], []]
 const T := 16.0
-const STONE := Color("#a0bca8")     # olive on the DS; the lamps of the towers are warm
-const DARK := Color("#74897a")
-const LIGHT := Color("#e8f4ea")
+const STONE := Color("#96b298")     # olive on the DS; the lamps of the towers are warm
+const DARK := Color("#7d8a63")
+const EDGE := Color("#b2ccb6")
+const LIGHT := Color("#d6f4f0")
 const DEEP := 15.0
 const FRONT := 7.5                  # they slide past in front of the walls
 
@@ -35,17 +38,22 @@ func step(feed: HdFeed, world: HdWorld) -> Array:
 	var out := []
 	if world and world.look:
 		var b: PackedInt32Array = feed.lists.get("d3_batch", PackedInt32Array())
-		var parts := {}
+		var parts := {}; var wheels := {}; var changed := false
 		for o in range(0, b.size(), B.SIZE):
 			var kind := b[o + B.OBJECT_KIND]
+			if kind == WHEEL and b[o + B.MODEL] < 0 and b[o + B.VERTICES] >= 4:
+				wheels.get_or_add(b[o + B.OBJECT], []).append_array(_quads(feed, b[o], b[o + B.VERTICES]))
+				b[o + B.KIND] = LEFT_OUT; changed = true
+				continue
 			if kind != EDGES and not LIFTS.has(kind) and not BOARDS.has(kind) or b[o + B.OBJECT] == 0 or b[o + B.VERTICES] < 4: continue
-			var place: PackedByteArray = feed.lists.d3_place
-			var list: Array = parts.get_or_add(b[o + B.OBJECT], [])
-			for q in b[o + B.VERTICES] / 4:
-				var at := b[o] + q * 48
-				var corners := PackedVector2Array()
-				for i in 4: corners.append(Vector2(place.decode_float(at + i * 12), place.decode_float(at + i * 12 + 4)))
-				list.append(corners)
+			parts.get_or_add(b[o + B.OBJECT], []).append_array(_quads(feed, b[o], b[o + B.VERTICES]))
+		if changed: feed.lists.d3_batch = b
+		_rest = Vector2.ZERO
+		for id: int in wheels:
+			var i := 0
+			for r: Rect2 in pairs_of(wheels[id]):
+				_place(feed, id << 8 | 1 << 40 | i, [Vector2(r.size.x, T), ["wood"]], Transform3D(Basis(), Vector3(r.get_center().x, r.get_center().y, 14.0)))   # before the arms
+				i += 1
 		if not parts.is_empty():
 			for row in feed.object_count():
 				var id := feed.object(row, HdFeed.Obj.ID)
@@ -60,6 +68,27 @@ func step(feed: HdFeed, world: HdWorld) -> Array:
 		if not n[4] and feed.step - n[3] > 300:
 			n[0].queue_free()
 			_nodes.erase(id)
+	return out
+
+
+static func _quads(feed: HdFeed, from: int, corners: int) -> Array:
+	var place: PackedByteArray = feed.lists.d3_place; var out := []
+	for q in corners / 4:
+		var c := PackedVector2Array()
+		for i in 4: c.append(Vector2(place.decode_float(from + q * 48 + i * 12), place.decode_float(from + q * 48 + i * 12 + 4)))
+		out.append(c)
+	return out
+
+
+## The platforms of a wheel out of their halves: what lies side by side at the same height is one. In the order of the first halves, as the game has them.
+static func pairs_of(quads: Array) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	for q: PackedVector2Array in quads:
+		var r := Rect2(q[0], Vector2.ZERO).expand(q[1]).expand(q[2]).expand(q[3])
+		var at := -1
+		for i in out.size(): if absf(out[i].position.y - r.position.y) < 0.6 and out[i].grow(0.6).intersects(r): at = i
+		if at < 0: out.append(r)
+		else: out[at] = out[at].merge(r)
 	return out
 
 
@@ -168,26 +197,33 @@ func show_moment(feed: HdFeed, t: float) -> void:
 		n[0].transform = at
 
 
-## The stone around 0: a body, a rim of small light stones along its edge, and steel points on some sides.
+## The stone around 0, as the DS paints it (reports of 30 Dec: it had white pearls all around, then on its upper edge): a flat olive face with a narrow
+## light edge, on top a thin pale band with a wavy lower line, at the bottom small pale teeth. All of it is flat. Steel points on some sides.
 func _mesh(size: Vector2, sides: Array) -> ArrayMesh:
 	var m := HdMesh.new()
 	m.tint = DARK
-	m.add_round_box(Vector3(size.x - 0.4, size.y - 0.4, DEEP), 1.4, 3)
-	m.tint = STONE
+	m.add_round_box(Vector3(size.x - 0.2, size.y - 0.2, DEEP), 0.8, 2)
 	m.xf.origin = Vector3(0, 0, DEEP / 2)
-	m.add_plate(_corners(size - Vector2(5.0, 5.0), 1.2), 1.0, 0.5, 2)
-	m.add_plate(_corners(size - Vector2(8.0, 8.0), 1.2), 2.4, 0.8, 3)
+	m.tint = EDGE
+	m.add_plate(_corners(size - Vector2(1.6, 1.6), 0.8), 0.7, 0.3, 2)
+	m.tint = STONE
+	m.add_plate(_corners(size - Vector2(5.4, 4.0), 0.8), 1.1, 0.3, 2)
 	m.tint = LIGHT
-	var h := size / 2 - Vector2(1.25, 1.25)
-	for side in 2:                    # along x, along y
-		var long := (h.x if side == 0 else h.y) * 2.0
-		var count := maxi(2, roundi(long / 4.0))
-		for i in count + (1 if side == 0 else 0):
-			if side == 1 and i == 0: continue       # the corners belong to the others
-			var along := -long / 2 + long * i / count
-			for end: float in [-1.0, 1.0]:
-				m.xf.origin = Vector3(along, end * h.y, 7.2) if side == 0 else Vector3(end * h.x, along, 7.2)
-				m.add_round_box(Vector3(3.3, 2.1, 2.6) if side == 0 else Vector3(2.1, 3.3, 2.6), 0.8, 2)
+	m.xf.origin = Vector3(0, size.y / 2 - 0.8, 0.3)
+	m.add_round_box(Vector3(size.x - 0.8, 1.6, DEEP + 0.8), 0.5, 2)
+	var broad := size.x - 1.6; var count := maxi(1, roundi(broad / 8.0)); var one := broad / count
+	for k in count:
+		var x := -broad / 2 + (k + 0.5) * one
+		var half := one / 2 + 0.3       # they lie a little in each other, no seams
+		var wave := PackedVector2Array([Vector2(half, 0), Vector2(-half, 0)])
+		for q in 7: wave.append(Vector2(-half * cos(PI * q / 6.0), -1.9 - 1.3 * sin(PI * q / 6.0)))
+		m.tint = LIGHT
+		m.xf.origin = Vector3(x, size.y / 2 - 0.9, DEEP / 2 + 0.2)
+		m.add_plate(wave, 1.2, 0.3, 2)
+		m.tint = EDGE.lerp(LIGHT, 0.6)
+		m.xf.origin = Vector3(x, -size.y / 2 + 0.9, DEEP / 2 + 0.2)
+		m.add_plate(PackedVector2Array([Vector2(one * 0.40, 0), Vector2(one * 0.36, 0.8), Vector2(one * 0.10, 2.7), Vector2(-one * 0.10, 2.7), Vector2(-one * 0.36, 0.8), Vector2(-one * 0.40, 0)]), 1.1, 0.3, 2)
+	m.xf.origin = Vector3.ZERO
 	var out := m.build(null, _of.look.material("block"))
 	if sides.is_empty(): return out
 	var s := HdMesh.new()

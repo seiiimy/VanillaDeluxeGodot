@@ -34,8 +34,8 @@ static func wide_left(width: float, room: Vector2) -> float:
 
 
 func follow(feed: HdFeed, t: float, window: Vector2) -> void:
-	var zoom := lerpf(feed.last_zoom, feed.zoom, t)
-	var corner := feed.last_camera.lerp(feed.camera, t)
+	var zoom := lerpf(feed.last_zoom, feed.zoom, t) + feed.zoom_move
+	var corner := feed.last_camera.lerp(feed.camera, t) + feed.camera_move
 	var width := minf(DS.y * window.x / maxf(window.y, 1.0), MAX_WIDTH)
 	var middle := Vector2(wide_left(width, feed.last_room.lerp(feed.room, t)) + width * 0.5, DS.y * 0.5) * zoom
 	position = Vector3(corner.x + middle.x, -(corner.y + middle.y), distance_for(DS.y * zoom))

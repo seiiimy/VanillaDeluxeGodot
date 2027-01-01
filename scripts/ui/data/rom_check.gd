@@ -2,7 +2,6 @@ class_name RomCheck
 ## Finds out what a chosen file is and says it in plain words. Also keeps a private copy of the ROM for the core. The Chinese version
 ## (iQue) and the Japanese one are put into the order of the USA version here, see rom_versions.gd.
 
-const SHA1 := "a22713711b5cd58dfbafc9688dadea66c59888ce"
 const CODE := "A2DE"
 
 const BigZip := preload("res://scripts/core/hd/wii/big_zip.gd")
@@ -63,16 +62,14 @@ static func check_bytes(bytes: PackedByteArray, name: String) -> Dictionary:
 		return _bad("rom.region", [name, UiText.t(where if UiText.has(where) else "region.other")])
 	if bytes.size() < 0x1000000:
 		return _bad("rom.small", [name])
-	var h := HashingContext.new()
-	h.start(HashingContext.HASH_SHA1)
-	h.update(bytes)
-	if h.finish().hex_encode() != SHA1:
+	var usa := RomVersions.usa(bytes)
+	if usa.is_empty():
 		if RomVersions.missing(bytes) > 8: return _bad("rom.mod", [name])
 		# A translation or a mod: what it moved is found by its name, like in the other versions
 		var r := RomVersions.to_usa(bytes)
 		keep_notes(r.notes)
 		return {"ok": false, "key": "rom.changed", "args": [name], "bytes": r.bytes if r.ok else bytes}
-	return {"ok": true, "key": "", "args": [name], "bytes": bytes}
+	return {"ok": true, "key": "", "args": [name], "bytes": usa}
 
 
 ## What was found in another version of the game: only names, numbers and sizes. It goes with a bug report.
@@ -131,12 +128,15 @@ static func take(bytes: PackedByteArray) -> String:
 	return ""
 
 
-## The kept copy was made by an older version that did not find all of it: it is made once more from itself. False: ask the player.
+## The kept copy was made by an older version that did not find all of it, or keeps it in another form than other PCs: it is made once more from
+## itself. False: ask the player.
 static func mend() -> bool:
-	if not FileAccess.file_exists(keep_path) or RomVersions.is_whole(keep_path) and RomVersions.fits(keep_path): return false
+	if not FileAccess.file_exists(keep_path) or RomVersions.is_whole(keep_path) and RomVersions.fits(keep_path) and RomVersions.made(keep_path) >= RomVersions.MADE: return false
 	var kept := FileAccess.get_file_as_bytes(keep_path)
 	if RomVersions.missing(kept) > 8: return false
 	var before := RomVersions.restored(kept)      # what to_usa() has sorted once cannot be sorted again
+	var usa := RomVersions.usa(before)
+	if usa.size(): return take(usa) == "" and remembered()
 	var r := RomVersions.to_usa(before if before.size() else kept)
 	keep_notes(r.notes)
 	return r.ok and take(r.bytes) == "" and remembered()

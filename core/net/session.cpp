@@ -388,8 +388,8 @@ void Session::take_message(int q, const Message &m, Micros now) {
             uint8_t rom[20], n;
             r.raw(rom, 20);
             n = (uint8_t) r.u8();
-            char name[33] = {};
-            r.raw(name, std::min((int) n, 32));
+            char name[41] = {};
+            r.raw(name, std::min((int) n, 40));
             if (r.bad) return end("The other PC sent something this version does not understand.");
             for (char &c : name)
                 if (c && (uint8_t) c < 32) c = ' ';
@@ -403,7 +403,7 @@ void Session::take_message(int q, const Message &m, Micros now) {
                 return end(text);
             }
             if (memcmp(rom, config_.rom, 20)) {
-                snprintf(text, sizeof text, "%s uses another game file (yours %02x%02x%02x%02x, theirs %02x%02x%02x%02x). Both need the same version of the game.",
+                snprintf(text, sizeof text, "%s plays another DS game, for example the Japanese version or a mod (yours %02x%02x%02x%02x, theirs %02x%02x%02x%02x). Both need the same.",
                          p.name.c_str(), config_.rom[0], config_.rom[1], config_.rom[2], config_.rom[3], rom[0], rom[1], rom[2], rom[3]);
                 return end(text);
             }
@@ -509,7 +509,7 @@ void Session::watch(Micros now) {
         w.u32(PROTOCOL);
         w.u32(config_.build);
         w.raw(config_.rom, 20);
-        const int n = std::min((int) config_.name.size(), 32);
+        const int n = std::min((int) config_.name.size(), 40);
         w.u8((uint32_t) n);
         w.raw(config_.name.data(), n);
         tell_all(MSG_INTRO, b, w.at);

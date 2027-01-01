@@ -15,6 +15,7 @@ struct RoomMember {                          // one PC
     bool ready = false;
     int pick = -1;                           // who its first player would like to be: 0 Mario, 1 Luigi, 2 Yellow Toad, 3 Blue Toad. -1: no wish
     uint32_t build = 0, rom = 0;             // rom: first 4 bytes of its SHA-1
+    uint32_t play = 0;                       // and of what decides how the game goes: the same for a USA and a Japanese game when only texts and pictures differ
     Micros heard = 0;
     std::vector<Address> addresses;
     int wish = 1;                            // how many players it wants to have
@@ -29,7 +30,10 @@ public:
     bool ready = false;
     int pick = -1;                           // the own wish, as RoomMember.pick
     std::string settings;                    // text of the host, up to 900 bytes. For the others: what the host has
-    uint32_t build = 0, rom = 0;
+    uint32_t build = 0, rom = 0, play = 0;
+    // The same file, or co-op in one picture, where only the progress is sent: then other texts and pictures do not matter
+    bool same_game(const RoomMember &m) const;
+    static bool becomes_open(const std::string &settings) { return settings.find("\"story\":") == std::string::npos && settings.find("\"mode\":\"coop\"") != std::string::npos && settings.find("\"own_camera\":true") == std::string::npos; }
 
     int most = 2;                            // host: players in the room, all PCs together. 4 in the minigames and in co-op
     int wish = 1;                            // players on this PC, 1..3. The host gives them seats as long as there are some

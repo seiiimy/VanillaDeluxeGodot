@@ -3,6 +3,7 @@ extends RefCounted
 ##
 ## layers   lowest first: DS ground higher than "above" becomes level land at height y, with cliffs down to "low"
 ##          top: [picture, DS pixels for one picture], wall: [picture, width, height], rim: what hangs over the edge
+## ponds    wide holes in the DS land stay open, and the sea is seen in them
 ## path     picture of the paths ("_spm" beside it: its bright edge), closed: how much a path shows that is not open yet
 ## sea      what lies below: [kind, height, colour, second colour]
 ## things   [names, how many tries, room around it, size, from z, to z, sink]. They only stand where they hide no path, mark or house
@@ -16,14 +17,14 @@ const SCALE := 0.36              # DS pixels for one unit of the Wii U map: mark
 const WORLDS := [
 	{"layers": [{"above": -8.0, "y": 0.0, "low": -46.0, "top": ["Grass_alb", 150.0], "wall": ["Gake_alb", 40.0, 46.0], "rim": "grass"},
 			{"above": 18.0, "y": 26.0, "low": 0.0, "top": ["Grass_alb", 150.0], "wall": ["Gake_alb", 40.0, 46.0], "rim": "grass"}],
-		"path": "RouteW1", "closed": 0.25, "sea": [0, -40.0, Color("#1a30d0"), Color("#5a7cf6")], "bright": Color(1.75, 1.40, 0.86), "edge": Color("#d4ff9a"), "dark": Color("#3f7a2e"), "way": Color(1.08, 1.0, 0.95), "plants": {"tree": "mushroom", "bush": "bush"},
+		"path": "RouteW1", "ponds": true, "closed": 0.25, "sea": [0, -26.0, Color("#1a30d0"), Color("#5a7cf6")], "bright": Color(1.75, 1.40, 0.86), "edge": Color("#d4ff9a"), "dark": Color("#3f7a2e"), "way": Color(1.08, 1.0, 0.95), "plants": {"tree": "mushroom", "bush": "bush"},
 		"things": [[["big_tree"], 6, 74.0, 0.62, -250, -128, 0], [["rocks"], 14, 46.0, 0.9, -230, -92, 34], [["rocks_side"], 10, 46.0, 0.8, -230, 120, 58], [["tree"], 120, 33.0, 0.85, -262, -96, 0], [["tree"], 12, 32.0, 0.72, -60, 130, 0],
 			[["pipe_red"], 3, 24.0, 0.8, -60, 110, 0], [["pipe_yellow"], 4, 18.0, 0.8, -60, 110, 0], [["pipe_green"], 4, 18.0, 0.8, -60, 110, 0], [["pipe_blue"], 4, 18.0, 0.8, -60, 110, 0],
 			[["bush", "bush_b"], 60, 20.0, 0.8, 40, 130, 0], [["bush", "bush_b"], 60, 20.0, 0.85, -140, -60, 0], [["kusa"], 170, 26.0, 0.8, -240, 130, 0], [["flower_a", "flower_b", "flower_c", "flower_d", "flower_e", "flower_f"], 420, 11.0, 0.92, -140, 130, 0]],
 		"sea_things": [[["mushroom"], 10, 60.0, 0.8, 60, 200, 0]]},
 	{"layers": [{"above": -8.0, "y": 0.0, "low": -44.0, "top": ["Sand_alb", 230.0], "wall": ["SandWall_alb", 44.0, 40.0], "rim": "sand"},
 			{"above": 18.0, "y": 25.0, "low": 0.0, "top": ["Sand_alb", 230.0], "wall": ["SandWall_alb", 44.0, 40.0], "rim": "sand"}],
-		"mirror": true, "path": "RouteW2", "closed": 0.45, "sea": [1, -38.0, Color("#f6c23c"), Color("#fff0a0")], "bright": Color(0.93, 0.77, 0.66), "edge": Color("#fff2b0"), "dark": Color("#c87018"), "plants": {"tree": "palm"},
+		"mirror": true, "path": "RouteW2", "ponds": true, "closed": 0.45, "way": Color(1.12, 1.2, 1.05), "sea": [0, -22.0, Color("#0c5c9e"), Color("#58b4e4")], "bright": Color(0.93, 0.77, 0.66), "edge": Color("#b88a3c"), "dark": Color("#c87018"), "plants": {"tree": "palm"},
 		"things": [[["mesa_big"], 6, 90.0, 0.8, -262, -130, 0], [["mesa"], 14, 56.0, 0.9, -262, -100, 0], [["moai"], 12, 46.0, 0.7, -230, 110, 0], [["mesa"], 40, 26.0, 0.8, -250, 130, 0], [["palm"], 40, 26.0, 0.9, -230, 130, 0], [["palm_small"], 110, 22.0, 0.9, -230, 130, 0],
 			[["kohaku"], 160, 15.0, 0.85, -200, 130, 0]],
 		"sea_things": [[["mesa"], 12, 80.0, 0.7, 60, 200, 0]]},

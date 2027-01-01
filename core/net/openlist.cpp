@@ -64,7 +64,20 @@ uint32_t epoch_now() { return (uint32_t) (wall_clock() / 1000 / OpenList::EPOCH)
 const char CODE_LETTERS[] = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";      // as in net_notes.gd: none that look alike
 }  // namespace
 
+// The colours of somebody's clothes come in front of his name: a sign that no name can have, and six letters from a to o (scripts/ui/data/own_colours.gd).
+// Only the other players of his game get them, not the open list
+static bool has_colours(const std::string &name) {
+    if (name.size() < 7 || name[0] != 0x7f) return false;
+    for (int i = 1; i < 7; i++) if (name[(size_t) i] < 'a' || name[(size_t) i] > 'o') return false;
+    return true;
+}
+std::string plain_name(const std::string &name) { return clean_name(has_colours(name) ? name.substr(7) : name); }
+
 std::string clean_name(const std::string &name) {
+    if (has_colours(name)) {
+        const std::string rest = plain_name(name);
+        return name.substr(0, 7) + (rest.empty() ? "Player" : rest);
+    }
     std::string out;
     int signs = 0;
     for (size_t i = 0; i < name.size() && signs < 14;) {
@@ -372,7 +385,7 @@ void OpenList::write(const uint8_t key[32], const Letter &l, uint8_t shared[32])
     shared_key(a.shared, secret, key, own, key);
     crypto_wipe(secret, sizeof secret);
     memcpy(shared, a.shared, 32);
-    const std::string name = clean_name(l.name);
+    const std::string name = plain_name(l.name);
     Writer w(plain, sizeof plain);
     w.u8(1), w.u8(l.rival), w.u32(l.build), w.u32(l.rom), w.raw(l.who, 16), w.raw(l.pass, 16);
     w.u8((uint32_t) name.size()), w.raw(name.data(), (int) name.size());
@@ -474,7 +487,7 @@ void OpenList::tick(Micros now) {
             char t[256] = {};
             const int size = (int) r.u8();
             r.raw(t, size);
-            if (r.bad || version != 1 || verdict > (uint32_t) Verdict::NoWay) continue;
+            if (r.bad || version != 1 || verdict > (uint32_t) Verdict::OtherGame) continue;
             got.verdict = (Verdict) verdict;
             got.card.assign(t, (size_t) size);
             answers_.push_back(got);

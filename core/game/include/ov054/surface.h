@@ -70,6 +70,7 @@ public:
     BOOL TryInitQuad();
     BOOL TryInitPoison();
     BOOL TryInitLava();
+    s32 TryInitKind();  // PORT: coop, the second half of TryInitOnCreate
     BOOL TryInitWater();
     void InitSurface();
     void DrawIfSetAndNotBelowBound();

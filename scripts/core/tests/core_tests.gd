@@ -73,11 +73,15 @@ func _ready() -> void:
 	test_blocks_under_run_ahead()
 	test_player_layers()
 	test_corrections()
+	test_camera_correction()
 	test_fire_clothes()
 	test_walk()
 	test_joints_of_blocks()
+	test_platforms_of_a_wheel()
 	test_ice_of_other_files()
 	test_mirrored_pictures()
+	test_figures_when_the_camera_steps_back()
+	test_online_line_in_the_log()
 	test_slopes_of_the_newer_games()
 	test_slabs()
 	test_stand_ins()
@@ -168,6 +172,40 @@ func test_sprites_when_the_camera_steps_back() -> void:
 		sprites.queue_free()
 	for r in made:
 		check(r.size() == 1 and (r[0] as Rect2).is_equal_approx(Rect2(184, -116, 32, 32)), "a flat sprite keeps its size and place in the level when the camera steps back: %s" % [r])
+
+
+## The same for the figures that stand there in place of these pictures: a Goomba hung in the air and was too small as soon as two players went
+## away from each other (reports of 30 Dec, 1-1)
+func test_figures_when_the_camera_steps_back() -> void:
+	const C := HdSprites.Col
+	var actors = load("res://scripts/core/hd/wii/actors.gd").new(); add_child(actors)
+	actors._reader = FakeReader.new()
+	var made := []
+	for zoom: float in [1.0, 1.25, 1.5]:
+		var feed := HdFeed.new(); feed.zoom = zoom; feed.last_zoom = zoom; feed.has_level_lists = true
+		var s := PackedInt32Array(); s.resize(C.SIZE)
+		for pair in [[C.OBJECT, 77], [C.KIND, 0x53], [C.W, 32], [C.H, 32], [C.BOX_W, 32], [C.BOX_H, 32], [C.FLAGS, HdSprites.Flag.AFFINE if zoom != 1.0 else 0], [C.PA, int(256 * zoom)], [C.PD, int(256 * zoom)]]: s[pair[0]] = pair[1]
+		for pair in [[C.X, 200.0], [C.LAST_X, 200.0], [C.Y, 464.0], [C.LAST_Y, 464.0]]: s[pair[0]] = int((pair[1] - 16.0 * zoom) * 4096.0)
+		feed.lists = {"w_sprite": s, "w_sprite_key": PackedInt64Array([5])}
+		actors._pictures(feed, {})
+		var r: Dictionary = actors._flat.values()[0]
+		made.append([snappedf(r.place.x, 0.01), snappedf(r.place.y, 0.01), snappedf(r.last_place.y, 0.01), snappedf(r.grow, 0.01)])
+	check(made[0] == made[1] and made[0] == made[2] and is_equal_approx(made[0][1], -480.0), "a Goomba keeps its feet on the ground and its size when the camera steps back: %s" % [made])
+	actors.queue_free()
+
+
+class FakeReader extends "res://scripts/core/hd/wii/sprite_reader.gd":
+	func what(_key: int) -> Array: return ["item", 3, 0, -16, Color.WHITE, 32, 32, ""]
+
+
+func test_online_line_in_the_log() -> void:
+	var report = load("res://tools/package/game/report.gd")
+	var before := {}
+	var status := {"game": {"stalls": 3, "corrections": 40, "repairs": 0, "back": 7, "own": 0, "players": [{"place": 0, "ping": 0.0}, {"place": 1, "ping": 13.2, "loss": 0.01, "ahead": 0.4}]}}
+	check(report.online_line(status, before, 2) == "online: halts 2, stalls 3, corrections 40, repairs 0, guesses up to 7, PC 2 ping 13 ms, loss 1.0 %, ahead 0.4", "what the connection did: %s" % report.online_line(status, {}, 2))
+	status.game.stalls = 5
+	check(report.online_line(status, before, 0).begins_with("online: halts 0, stalls 2, corrections 0"), "the counters say what is new")
+	check(report.online_line({"visit": {"role": "off"}}, {}, 0) == "" and report.online_line(null, {}, 0) == "", "nothing without an online game")
 
 
 ## Low quality takes things away from a style, but it must not put a number where the style keeps a table: Storybook and Anime Sky then
@@ -430,6 +468,35 @@ func test_player_layers() -> void:
 	feed.lists.d3_model_f = places
 	check(HdRow.of(feed).is_empty(), "separated players return to normal depth")
 
+## Online: the camera of all glides to its corrected place. No jump in what is drawn, and soon it is exact.
+func test_camera_correction() -> void:
+	var feed := HdFeed.new()
+	var lens := HdCamera.new()
+	var window := Vector2(1366, 768)
+	feed.has_level_lists = true
+	feed.cut = false
+	feed.camera = Vector2(400, 300); feed.last_camera = Vector2(398, 300); feed.zoom = 1.10; feed.last_zoom = 1.09
+	lens.follow(feed, 1.0, window)
+	var before := lens.position
+	var was := feed.camera; var zoom_was := feed.zoom
+	feed.camera = Vector2(388, 303); feed.last_camera = Vector2(387, 303); feed.zoom = 1.06; feed.last_zoom = 1.055
+	feed.correct_camera(was, zoom_was, 0)
+	lens.follow(feed, 1.0, window)
+	check(lens.position.distance_to(before) < 0.01, "a corrected step does not move the picture at once: %s" % lens.position.distance_to(before))
+	for i in 40: feed.fade_camera(16.7)
+	lens.follow(feed, 1.0, window)
+	var there := lens.position
+	feed.camera_move = Vector2.ZERO; feed.zoom_move = 0.0
+	lens.follow(feed, 1.0, window)
+	check(there.distance_to(lens.position) < 0.1, "and 0.7 s later it is where it belongs")
+	was = feed.camera; zoom_was = feed.zoom
+	feed.last_camera = feed.camera; feed.camera += Vector2(2, 0); feed.last_zoom = feed.zoom
+	feed.correct_camera(was, zoom_was, 1)
+	check(feed.camera_move == Vector2.ZERO and feed.zoom_move == 0.0, "an ordinary step is no correction")
+	feed.correct_camera(feed.camera + Vector2(900, 0), feed.zoom, 0)
+	check(feed.camera_move == Vector2.ZERO, "another place is no correction")
+	lens.free()
+
 
 ## Corrections of run-ahead and online play: who is moved, by how much, and what stays while it is not certain.
 func test_corrections() -> void:
@@ -625,6 +692,15 @@ func test_options() -> void:
 		check(read.load(override) == OK and read.get_value("rendering", "rendering_device/driver.windows") == "d3d12" and read.get_value("rendering", "viewport/hdr_2d") == true \
 			and read.get_value("display", "window/hdr/request_hdr_output") == true and read.has_section_key("rendering", "renderer/rendering_method") == (method == GfxStart.SMALL), "HDR: what the engine reads at its start, %s" % method)
 		check(GfxStart._remove_generated(override), "and it is taken away again")
+	for method: String in [GfxStart.FULL, GfxStart.SMALL]:
+		FileAccess.open(override, FileAccess.WRITE).store_string(GfxStart.text_for(method, false, true))
+		var plain := ConfigFile.new()
+		check(plain.load(override) == OK and plain.get_value("rendering", "rendering_device/driver.windows") == "d3d12" and not plain.has_section("display") and not plain.has_section_key("rendering", "viewport/hdr_2d") \
+			and plain.has_section_key("rendering", "renderer/rendering_method") == (method == GfxStart.SMALL), "Direct3D 12 without HDR, %s" % method)
+		check(GfxStart._remove_generated(override), "and back to Vulkan")
+	check(GfxStart.text_for(GfxStart.FULL, true, true) == GfxStart.text_for(GfxStart.FULL, true), "HDR has it already")
+	check(GfxStart.driver_stopped("the program stopped: error c0000005 in amdvlk64.dll at +12f0, reads 8") and not GfxStart.driver_stopped("the program stopped: error c0000005 in ntdll.dll at +12f0"), "and whether the program crashed inside of it")
+	check(GfxStart.driver_stopped("  269.26  ERROR: Vulkan device was lost. This could be due to a driver issue") and not GfxStart.driver_stopped("456.66  page MainMenu"), "the log says whether the driver stopped")
 	GfxHdr.test_screen = 1
 	check(not GfxHdr.should_ask(), "an ordinary screen: nothing is asked")
 	GfxHdr.test_screen = 2
@@ -1445,6 +1521,10 @@ func test_no_jump_when_the_picture_changes() -> void:
 	var Actors := preload("res://scripts/core/hd/wii/actors.gd")
 	check(Actors.came_from(Vector2(100, -50), Vector2(101, -50), Vector2(94, -34)) == Vector2(100, -50), "from where it stood")
 	check(Actors.danced(22, 5) == 0 and Actors.danced(21, 5) == 3 and Actors.danced(41, 15) == 6, "a Koopa dances also when its first picture was left out")
+	var MapGround := preload("res://scripts/core/hd/wii/wiiu_map_ground.gd")
+	check([Color("e83018"), Color("f08010"), Color("b850d0"), Color("30a860"), Color("f8f0d8")].map(func(c: Color) -> String: return MapGround.colour_name(c)) == ["", "orange", "purple", "green", "none"], "the colours of the mushrooms on the map")
+	var Red := preload("res://scripts/core/hd/render/hd_map_block.gd")
+	check(Red.reddened(Color("f0c000")).h < 0.02 and Red.reddened(Color("ffffff")) == Color("ffffff"), "the block of the map is red, its question mark stays white")
 	check(Actors.danced(21, 22) == -1 and Actors.danced(22, 99) == -1 and Actors.danced(7, 6) == -1, "but only once, and not while he walks")
 	check(Actors.came_from(Vector2(400, -50), Vector2(101, -50), Vector2(100, -50)) == Vector2(100, -50), "but not across the level")
 
@@ -1503,6 +1583,15 @@ func test_open_sides_of_narrow_rooms() -> void:
 	check(not all.has(Vector2i(-1, 8)) and w._open_air.has(Vector2i(-1, 8)), "at the sea its sides stay open")
 	check(all.get(Vector2i(-1, 10), 0) == HdWorld.SHORE and all.get(Vector2i(-1, 11), 0) == HdWorld.EARTH, "and the same land lies at the other side: %s" % [all.get(Vector2i(-1, 10), 0)])
 	w.free()
+
+
+func test_platforms_of_a_wheel() -> void:
+	var Slabs := preload("res://scripts/core/hd/world/hd_slabs.gd")
+	var half := func(x: float, y: float) -> PackedVector2Array: return PackedVector2Array([Vector2(x, y), Vector2(x + 16, y), Vector2(x + 16, y + 16), Vector2(x, y + 16)])
+	var both: Array = Slabs.pairs_of([half.call(0, 0), half.call(100, 40), half.call(50, 90), half.call(16, 0), half.call(116, 40), half.call(66, 90)])
+	check(both == [Rect2(0, 0, 32, 16), Rect2(100, 40, 32, 16), Rect2(50, 90, 32, 16)], "six halves are three platforms: %s" % [both])
+	var Stand := preload("res://scripts/core/hd/world/hd_stand_ins.gd")
+	check(Stand.PARTS.I_hatena_block[0] == "used@red" and "I_hatena_block" in Stand.WHOLE, "the red ? block that somebody has hit is one of ours, too")
 
 
 func test_joints_of_blocks() -> void:

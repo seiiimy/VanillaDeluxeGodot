@@ -2,6 +2,7 @@
 #include "coop.h"
 #include "newer.h"
 #include "visit.h"
+#include "../deluxe/deluxe.h"
 #include "platform.h"
 #include "types.h"
 #include "ov010/slot_player_pch.h"
@@ -300,7 +301,20 @@ BOOL SlotPlayer::AdvanceCoopCarried(s32 unused) {
     mSecondInvulnerableTimer = 2;  // what hits the pair hits the carrier
     hold_above(this, carrier);
     mRotation.mAngleY = ComputeFacingAngle(mFacing);
-    if (is_ducking(carrier) != (mAnimationIndex == PLAYER_ANIMATION_STOOP))
+    // He has his hands free: fire and ice fly from up there, too, with the throw of AdvanceAddProjectile (wish of Jay, 31 Dec)
+    if (mAnimationIndex == PLAYER_ANIMATION_FIRE_AT && !is_ducking(carrier)) {
+        if (DoesAnimationReachFrame(4) != 0) {
+            const Vec3 &hand = mCharacterModel.mNodeMatrices[1].mRows[3];
+            Vector from(hand.x, hand.y - 4 * PIXEL, hand.z);
+            if ((u8) (gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP) != 0) from.x &= gWrapMask;
+            if (!deluxe_throw_sound(mOwnerSlot)) StartSoundStacked(0x168, &mPos);
+            AddSlotProjectile(BALL_KIND_OF_SLOT(mOwnerSlot), &from, mFacing);
+        }
+        if (IsAnimationAtEnd() != 0) StartAnm(PLAYER_ANIMATION_WAIT, 1, 0, 0x1000, 0);
+    } else if (mPower == SLOT_PLAYER_STATE_POWER_PROJECTILE && deluxe_throws(mOwnerSlot) && sState[slot].frames > LIFT && !is_ducking(carrier) &&
+               gProjectileCounts[BALL_KIND_OF_SLOT(mOwnerSlot)] < 2 && IsProjectileKeyPressed() != 0) {
+        StartAnm(PLAYER_ANIMATION_FIRE_AT, 0, 0, 0x1000, 0);
+    } else if (is_ducking(carrier) != (mAnimationIndex == PLAYER_ANIMATION_STOOP))
         StartAnm(is_ducking(carrier) ? PLAYER_ANIMATION_STOOP : PLAYER_ANIMATION_WAIT, 1, 0, 0x1000, 0);
     AdvanceAnimation();
     BOOL jump = IsJumpKeyPressed();
@@ -439,6 +453,62 @@ void *coop_scene_player(void *player) {
 
 void *coop_near_player(void) { return GetObjectBySlot(coop_campaign() ? gCurrentSlot : 0); }
 
+int coop_gets_prize(int slot, void *finder) {
+    if (!coop_campaign()) return slot == 0;
+    const SlotPlayer *first = (SlotPlayer *) finder;
+    SlotPlayer *p = slot < coop_players ? GetObjectBySlot(slot) : NULL;
+    if (p == NULL || first == NULL) return 0;
+    if (slot == first->mOwnerSlot) return 1;
+    return coop_player_plays(p) && p->mContainingRectId == first->mContainingRectId && (!visit_on || visit_joins(slot) == visit_joins(first->mOwnerSlot));
+}
+
+// A boss appears: the original stops its only player. With several it was the nearest one, and the others ran on: at Bowser in World 1 one of them was at
+// the switch before he had landed, and the bridge fell under the one who waited (report of 30 Dec). Now everybody in the room waits in the same way.
+// Who is in the air comes straight down, so that the boss does not land on him. Over the lava he finishes his jump first.
+static void waits_for_boss(SlotPlayer *p) {
+    if ((gCourseGateFlags & 1) == 0 || in_scene(p) || !coop_player_plays(p)) return;
+    SlotPlayer *first = NULL;
+    for (s32 i = 0; i < coop_players && first == NULL; i++) {
+        SlotPlayer *q = GetObjectBySlot(i);
+        if (q != NULL && coop_player_plays(q) && in_scene(q) && (coop_rules.camera == COOP_CAMERA_SHARED || q->mContainingRectId == p->mContainingRectId)) first = q;
+    }
+    if (first == NULL) return;
+    // The place of the fight gets a wall on its left side now. Who stands there or behind it would be shut out: he comes in his bubble
+    if (!p->mActionsBlocked && !coop_player_carried(p) && gTileMapView->mScrollLimits[p->mOwnerSlot].mLeftLimit != 0 && p->mPos.x < gTileMapView->mScrollLimits[p->mOwnerSlot].mLeftLimit + 16 * PIXEL) {
+        p->SetActionFunc(&SlotPlayer::AdvanceCoopReturn, 0);
+        return;
+    }
+    p->mActionFlags |= PLAYER_FLAG_INPUT_CLEARED;  // for his next turn
+    BOOL floor = FALSE;
+    const auto answer = gTileMapView->mTileFlags;  // the game remembers the last tile it was asked for
+    for (s32 y = p->mPos.y; y > first->mPos.y - 3 * 16 * PIXEL && !floor; y -= 8 * PIXEL) floor = GetTileValueAtFixedPos(p->mPos.x, y) != 0;
+    gTileMapView->mTileFlags = answer;
+    if (floor) p->mMoveSpeed = 0, p->mVelocity.x = 0;
+    if (p->mActionsBlocked || coop_player_carried(p) || (p->mMainTileContact.mContactFlags & TILE_CONTACT_TOP_MASK) == 0) return;
+    s32 funcArgument = 1;
+    p->mMoveSpeed = 0;
+    p->SetCurrentFunc(&SlotPlayer::AdvanceGroundMove, (s32) &funcArgument);
+    p->SetActionFunc(first->mActionFunc, 0);
+}
+
+// The tank of World 6 has no such scene, it only takes the buttons away
+void coop_nobody_moves(void *first) {
+    ((SlotPlayer *) first)->mActionFlags |= PLAYER_FLAG_INPUT_CLEARED;
+    for (s32 i = 0; i < coop_players && coop_campaign(); i++) {
+        SlotPlayer *q = GetObjectBySlot(i);
+        if (q != NULL && q->mContainingRectId == ((SlotPlayer *) first)->mContainingRectId) q->mActionFlags |= PLAYER_FLAG_INPUT_CLEARED;
+    }
+}
+
+// The boss is so big that the one who sees it is startled: the others, too. The game asks for it once
+void coop_all_startled(void *player) {
+    for (s32 i = 0; i < coop_players && coop_campaign(); i++) {
+        SlotPlayer *q = GetObjectBySlot(i);
+        if (q != NULL && q != player && coop_player_plays(q) && q->mActionFunc == &SlotPlayer::AdvanceGoalJumpThenSurprise && q->mActionFuncStep > SLOT_PLAYER_GOAL_JUMP_STEP_JUMP)
+            q->StartAnm(PLAYER_ANIMATION_BT_SURPRISE, 1, 0, 0x1000, 0);
+    }
+}
+
 int coop_scene_over(void *player) {
     if (!coop_campaign()) return 0;
     for (s32 i = 0; i < coop_players; i++) {
@@ -533,12 +603,29 @@ static void let_go_on(void) {
         if (GetObjectBySlot(i) != NULL) GetObjectBySlot(i)->mPaused = 0;
 }
 
+// Those who are left of this player, or below him, come to him. FALSE: there is nobody who could, or it is the picture of the one who leads
+static BOOL fetch_those_behind(SlotPlayer *p, BOOL beside) {
+    BOOL any = FALSE;
+    for (s32 i = 0; i < coop_players; i++) {
+        SlotPlayer *q = GetObjectBySlot(i);
+        if (i == p->mOwnerSlot || q == NULL || !visit_joins(i) || !coop_player_plays(q)) continue;
+        if ((visit_on && visit_leads(i)) || q->mActionsBlocked || (beside ? q->mPos.x >= p->mPos.x : q->mPos.y >= p->mPos.y)) return FALSE;
+        any = TRUE;
+    }
+    for (s32 i = 0; any && i < coop_players; i++) {
+        SlotPlayer *q = GetObjectBySlot(i);
+        if (i != p->mOwnerSlot && q != NULL && visit_joins(i) && coop_player_plays(q)) q->SetActionFunc(&SlotPlayer::AdvanceCoopReturn, 0);
+    }
+    return any;
+}
+
 // After a player's turn. Shared camera: one who stays outside the picture floats back to the others.
 void coop_after_player(void *player) {
     SlotPlayer *p = (SlotPlayer *) player;
     if (!coop_campaign() || visit_after_player(p)) return;
     carry_after_player(p);
     coop_goal_after_player(p);
+    waits_for_boss(p);
     s32 slot = p->mOwnerSlot;
     static s32 sBegan[COOP_MAX_PLAYERS];
     if (gCourseFrames < 4 && sBegan[slot] != gElapsedFrames - gCourseFrames) {  // his first turn in this level
@@ -569,6 +656,12 @@ void coop_after_player(void *player) {
     if (coop_holds(slot) > EDGE_LIMIT) {
         SlotPlayer *last = NULL;
         const BOOL right = p->mPos.x > gViewLeft[0] + gViewWidth[0] / 2;
+        // He is behind and does nothing himself, the picture only drags him along: then he comes, not the one ahead (report of 30 Dec)
+        if (!right && p->mMoveSpeed == 0 && (gParticipantInputBits[slot].mDownBits & 0xf0) == 0 && !(visit_on && visit_leads(slot)) && !p->mActionsBlocked) {
+            sState[slot].away = 0;
+            p->SetActionFunc(&SlotPlayer::AdvanceCoopReturn, 0);
+            return;
+        }
         for (s32 i = 0; i < coop_players; i++) {
             SlotPlayer *q = GetObjectBySlot(i);
             if (i == slot || q == NULL || !visit_joins(i) || !coop_player_plays(q) || q->mActionsBlocked || (last != NULL && (right ? q->mPos.x >= last->mPos.x : q->mPos.x <= last->mPos.x))) continue;
@@ -589,6 +682,8 @@ void coop_after_player(void *player) {
     sState[slot].away = out ? sState[slot].away + 1 : 0;
     if (sState[slot].away < (coop_rules.alone ? AWAY_LIMIT / 2 : AWAY_LIMIT)) return;
     sState[slot].away = 0;
+    // As in the newer games the one who is behind comes in his bubble, not the one who ran or climbed ahead (report of 30 Dec)
+    if ((x > gViewWidth[slot] + beside || y < -48 * PIXEL) && fetch_those_behind(p, x > gViewWidth[slot] + beside)) return;
     p->SetActionFunc(&SlotPlayer::AdvanceCoopReturn, 0);
 }
 
@@ -609,11 +704,30 @@ int coop_falls_free(void *player) {
 static struct { s32 step, mask, first, to; } sTrip;   // to: the player whom somebody watches, -1 = everybody goes to the entrance
 enum { TRIP_NONE = 0, TRIP_CLOSES, TRIP_PLACES, TRIP_OPENS };
 
+static s32 sArrives[COOP_MAX_PLAYERS];                      // see arrivals_step
+enum { ARRIVES_STEPS = 150 };
 static struct { s32 on, x, y; } sWatch[COOP_MAX_PLAYERS];   // where the picture of one without a life is
 
 void coop_trip_reset(void) {
     sTrip = {};
-    for (s32 i = 0; i < COOP_MAX_PLAYERS; i++) sWatch[i] = {};
+    for (s32 i = 0; i < COOP_MAX_PLAYERS; i++) sWatch[i] = {}, sArrives[i] = 0;
+}
+
+// Somebody is on his way out of a pipe, or in the air behind it. It ends when he stands somewhere, at the latest after so many steps
+static void arrivals_step(void) {
+    for (s32 i = 0; i < coop_players; i++) {
+        if (sArrives[i] <= 0) continue;
+        SlotPlayer *p = GetObjectBySlot(i);
+        --sArrives[i];
+        if (p == NULL || !coop_player_plays(p) || (!p->mActionsBlocked && (p->mContactFlags & SLOT_PLAYER_CONTACT_NEGATIVE_Y_BLOCKED) != 0)) sArrives[i] = 0;
+    }
+}
+
+// The platform behind the red pipe of 2-6 drives off under the first one who lands on it, and all others came out above nothing (report of 30 Dec 2026)
+int coop_others_arrive(void) {
+    if (!coop_campaign()) return 0;
+    for (s32 i = 0; i < coop_players; i++) if (sArrives[i] > 0) return 1;
+    return 0;
 }
 
 static void trip_begins(s32 mask, s32 to) {
@@ -633,6 +747,7 @@ static void trip_begins(s32 mask, s32 to) {
 }
 
 void coop_trip_step(void) {
+    arrivals_step();
     if (sTrip.step == TRIP_NONE || gCurrentKind != 3) {
         sTrip.step = TRIP_NONE;
         return;
@@ -773,15 +888,43 @@ static void push(SlotPlayer *p, s32 x) {
 // New Super Mario Bros. U they come out one after the other, and stand side by side.
 enum { OUT_STEPS = 22, PLACE = 15 * PIXEL };
 static s32 sInside[COOP_MAX_PLAYERS];  // steps until he comes out of the pipe
+static Vector sPipe[COOP_MAX_PLAYERS]; // where he sat in it
+
+// At an entrance everybody has a place of his own, 8 dots apart. Out of a pipe that lies on its side they came out that much less far, stuck in its rim,
+// and were thrown up into the air. For all of them it begins where it does for the first one.
+static void same_place(SlotPlayer *p, s32 first, int lies) {
+    if (!lies) {
+        p->mPos.x = sPipe[first].x;
+        return;
+    }
+    p->mPos.y = sPipe[first].y;
+    p->mTargetPos.x += sPipe[first].x - p->mPos.x;
+    p->mPos.x = sPipe[first].x;
+}
 
 static BOOL takes_turns(const SlotPlayer *p) {
     return coop_campaign() && coop_rules.camera == COOP_CAMERA_SHARED && !coop_rules.alone && gSlotEntries[p->mOwnerSlot] != NULL;
+}
+
+// A camera each: they arrive when they like, and only who comes out of the same pipe right now goes first (2-4, report of 30 Dec 2026)
+static void turns_apart(SlotPlayer *p, int lies) {
+    const s32 slot = p->mOwnerSlot;
+    for (s32 i = 0; i < coop_players; i++) {
+        const SlotPlayer *q = GetObjectBySlot(i);
+        if (i == slot || q == NULL || !coop_player_plays((void *) q) || gSlotEntryIds[i] != gSlotEntryIds[slot] || gSlotEntries[i] == NULL) continue;
+        if (q->mActionFunc != p->mActionFunc || q->mActionFuncStep <= 0) continue;
+        if (sInside[i] + OUT_STEPS > sInside[slot]) sInside[slot] = sInside[i] + OUT_STEPS;
+        same_place(p, i, lies);
+    }
 }
 
 void coop_in_pipe(void *player, int lies) {
     SlotPlayer *p = (SlotPlayer *) player;
     const s32 slot = p->mOwnerSlot;
     sInside[slot] = 0;
+    sPipe[slot] = p->mPos;
+    if (coop_campaign()) sArrives[slot] = ARRIVES_STEPS;
+    if (coop_campaign() && coop_rules.camera != COOP_CAMERA_SHARED && !coop_rules.alone) turns_apart(p, lies), sPipe[slot] = p->mPos;
     if (!takes_turns(p)) return;
     const SlotPlayer *first = NULL;
     for (s32 i = 0; i < slot; i++) {
@@ -794,9 +937,36 @@ void coop_in_pipe(void *player, int lies) {
         sInside[slot] += OUT_STEPS;
     }
     if (first == NULL) return;
-    if (lies) p->mPos.y = first->mPos.y;  // through the middle of the pipe, all of them
-    else p->mPos.x = first->mPos.x;
+    same_place(p, first->mOwnerSlot, lies);  // through the middle of the pipe, all of them
+    sPipe[slot] = p->mPos;
 }
+
+// A door: whoever comes out first opens it, the last one closes it, and in between it stays open. 1 = somebody goes before him
+static BOOL same_door(const SlotPlayer *p, const SlotPlayer *q) {
+    return q != NULL && q != p && coop_player_plays((void *) q) && q->mActionFunc == p->mActionFunc && q->mActionFuncStep > 0 &&
+           gSlotEntryIds[q->mOwnerSlot] == gSlotEntryIds[p->mOwnerSlot];
+}
+
+int coop_waits_at_door(void *player) {
+    const SlotPlayer *p = (SlotPlayer *) player;
+    if (!coop_campaign() || coop_rules.alone) return 0;
+    for (s32 i = 0; i < p->mOwnerSlot; i++) if (same_door(p, GetObjectBySlot(i))) {
+        if (GetObjectBySlot(i)->mActionFuncStep <= 2) return 1;      // SLOT_PLAYER_EXIT_DOOR_STEP_COLOR: he still steps out
+    }
+    return 0;
+}
+
+int coop_door_stays_open(void *player) {
+    const SlotPlayer *p = (SlotPlayer *) player;
+    if (!coop_campaign() || coop_rules.alone) return 0;
+    for (s32 i = p->mOwnerSlot + 1; i < coop_players; i++) if (same_door(p, GetObjectBySlot(i)) && GetObjectBySlot(i)->mActionFuncStep <= 2) return 1;
+    return 0;
+}
+
+// At doors, vines and pipes there is one place for all: everybody had a vine and a door of his own, 16 dots apart (2-Tower, 4-2, reports of 30 Dec 2026)
+int coop_one_place(int entrance) { return coop_campaign() && !coop_rules.alone && ((entrance >= 2 && entrance <= 6) || (entrance >= 13 && entrance <= 21)); }
+
+int coop_first_there(void *player) { return !coop_campaign() || sInside[((SlotPlayer *) player)->mOwnerSlot] <= 0; }
 
 int coop_waits_inside(void *player) {
     s32 *left = &sInside[((SlotPlayer *) player)->mOwnerSlot];

@@ -3,16 +3,18 @@ extends RefCounted
 ## so this one is made here, black with a golden mouth on a golden plate like that of the DS, round and shining like the things around it.
 
 const NAME := "cannon_own"
-const LOOKS := [[Color(0.055, 0.055, 0.075), Color(0.62, 0.68, 0.80)], [Color(0.93, 0.62, 0.07), Color(1.0, 0.95, 0.62)], [Color(0.012, 0.012, 0.02), Color(0.03, 0.03, 0.05)],
-	[Color(0.90, 0.66, 0.16), Color(1.0, 0.88, 0.45)], [Color(0.66, 0.43, 0.08), Color(0.85, 0.62, 0.20)]]
-enum { BLACK, GOLD, HOLE, PLATE, SIDE }
+const LOOKS := [[Color(0.045, 0.045, 0.06), Color(0.62, 0.68, 0.80)], [Color(0.90, 0.72, 0.06), Color(1.0, 0.96, 0.55)], [Color(0.012, 0.012, 0.02), Color(0.03, 0.03, 0.05)],
+	[Color(0.88, 0.70, 0.05), Color(0.98, 0.86, 0.28)], [Color(0.66, 0.50, 0.03), Color(0.92, 0.76, 0.20)], [Color(0.80, 0.42, 0.06), Color(1.0, 0.72, 0.30)], [Color(0.52, 0.55, 0.60), Color(0.92, 0.94, 0.97)]]
+enum { BLACK, GOLD, HOLE, PLATE, SIDE, RING, SILVER }
 const SHINE := 32                 # steps from the plain colour to the light on it
-const ROUND := 28
-const HIGH := 17.0                # middle of the barrel above the ground, in DS pixels
-const LEANS := PI - 0.80          # up and to the left, as on the DS
-## Along the barrel: [place, radius, colour], the same place twice = an edge
-const BARREL := [[-11.0, 0.0, BLACK], [-10.6, 3.2, BLACK], [-9.0, 6.6, BLACK], [-6.2, 9.2, BLACK], [-2.5, 10.6, BLACK], [1.5, 10.8, BLACK], [6.0, 10.0, BLACK], [9.5, 9.4, BLACK],
-	[9.5, 9.4, GOLD], [9.7, 11.2, GOLD], [10.6, 12.2, GOLD], [13.4, 12.4, GOLD], [14.6, 11.6, GOLD], [14.8, 9.4, GOLD], [14.6, 8.4, HOLE], [6.0, 7.8, HOLE], [5.0, 0.0, HOLE]]
+const ROUND := 32
+const HIGH := 15.5                # middle of the ball above the ground, in DS pixels
+const LEANS := PI - 0.72          # up and to the left, as on the DS
+## The fat ball and its short neck, along the barrel: [place, radius, colour], the same place twice = an edge
+const BARREL := [[-11.6, 0.0, BLACK], [-11.2, 3.0, BLACK], [-10.0, 5.9, BLACK], [-8.2, 8.2, BLACK], [-5.8, 10.0, BLACK], [-3.0, 11.2, BLACK], [0.0, 11.6, BLACK], [3.0, 11.2, BLACK], [5.6, 10.1, BLACK], [7.6, 8.6, BLACK],
+	[9.2, 7.0, BLACK], [10.8, 6.2, BLACK], [13.0, 6.0, BLACK], [13.0, 6.0, GOLD], [13.2, 7.6, GOLD], [14.0, 8.4, GOLD], [16.8, 8.4, GOLD], [17.8, 7.7, GOLD], [18.0, 6.0, GOLD], [17.8, 5.2, HOLE], [11.0, 4.8, HOLE], [10.0, 0.0, HOLE]]
+## The ring it lies in, from the plate up
+const SOCKET := [[3.0, 14.4, RING], [6.6, 14.4, RING], [8.0, 13.6, RING], [8.4, 12.4, RING], [8.2, 10.0, RING]]
 
 
 ## Into a pack of wiiu_map_pack.gd: scale = DS pixels for one of its units.
@@ -24,9 +26,18 @@ static func add(pack: Dictionary, scale: float) -> void:
 	pack.pictures[NAME] = {"w": img.get_width(), "h": SHINE, "mips": false, "format": Image.FORMAT_RGBA8, "data": img.get_data()}
 	var p := {"cut": false, "soft": false, "cull": 0, "ref": 0.0, "pos": PackedVector3Array(), "nrm": PackedVector3Array(), "uv": PackedVector2Array(), "col": PackedColorArray(), "bake": PackedVector2Array(),
 		"idx": PackedInt32Array(), "picture": NAME, "wrap": Vector2i.ZERO, "ao": "", "lit": "", "shade": Vector3.ZERO, "power": Vector3.ZERO}
-	_barrel(p)
-	for z: float in [-12.6, 12.6]: _cheek(p, z)
-	_plate(p, Vector3(-20, 0, -17), Vector3(20, 3.4, 17), 1.6)
+	_round(p, BARREL, Basis(Vector3(0, 0, 1), LEANS), Vector3(1.5, HIGH, -1.0))
+	_round(p, SOCKET, Basis(Vector3(0, 0, 1), PI / 2.0), Vector3(1.0, 0.0, -1.0))
+	_plate(p, Vector3(-20, 0, -17), Vector3(20, 4.6, 17), 1.8)
+	var front := {}                                              # the small lid on its front
+	for k in p: front[k] = p[k].slice(0, 0) if p[k] is PackedVector3Array or p[k] is PackedVector2Array or p[k] is PackedColorArray or p[k] is PackedInt32Array else p[k]
+	_lid(front, Vector3(-4.6, -3.4, 0), Vector3(4.6, 3.4, 1.8), GOLD)
+	_lid(front, Vector3(-3.4, -0.9, 1.7), Vector3(3.4, 1.1, 2.5), SILVER)
+	var lies := Transform3D(Basis(Vector3(1, 0, 0), -0.42), Vector3(1.5, HIGH + 3.0, 9.0))
+	var from: int = p.pos.size()
+	for i in front.pos.size(): p.pos.append(lies * front.pos[i]); p.nrm.append(lies.basis * front.nrm[i])
+	p.uv.append_array(front.uv); p.col.append_array(front.col); p.bake.append_array(front.bake)
+	for i: int in front.idx: p.idx.append(i + from)
 	for i in p.pos.size(): p.pos[i] /= scale
 	pack.things[NAME] = [p]
 
@@ -40,48 +51,40 @@ static func _point(p: Dictionary, v: Vector3, n: Vector3, look: int) -> int:
 	return p.pos.size() - 1
 
 
-static func _barrel(p: Dictionary) -> void:
-	var turn := Basis(Vector3(0, 0, 1), LEANS)
+# A line turned once around its axis
+static func _round(p: Dictionary, line: Array, turn: Basis, at: Vector3) -> void:
 	var rows := []
-	for i in BARREL.size():
-		var b: Array = BARREL[i]
-		var edge_before: bool = i > 0 and BARREL[i - 1][2] == b[2]
-		var edge_after: bool = i + 1 < BARREL.size() and BARREL[i + 1][2] == b[2]
-		var from: Array = BARREL[i - 1] if edge_before else b
-		var to: Array = BARREL[i + 1] if edge_after else b
+	for i in line.size():
+		var b: Array = line[i]
+		var edge_before: bool = i > 0 and line[i - 1][2] == b[2]
+		var edge_after: bool = i + 1 < line.size() and line[i + 1][2] == b[2]
+		var from: Array = line[i - 1] if edge_before else b
+		var to: Array = line[i + 1] if edge_after else b
 		var along := Vector2(to[0] - from[0], to[1] - from[1]).normalized()      # place, radius
 		var out := Vector2(-along.y, along.x)
 		var row := []
 		for k in ROUND + 1:
 			var a := TAU * k / ROUND
 			var side := Vector3(0, cos(a), sin(a))
-			row.append(_point(p, turn * (Vector3(b[0], 0, 0) + side * b[1]) + Vector3(1.0, HIGH, 0), turn * (Vector3(out.x, 0, 0) + side * out.y), b[2]))
+			row.append(_point(p, turn * (Vector3(b[0], 0, 0) + side * b[1]) + at, turn * (Vector3(out.x, 0, 0) + side * out.y), b[2]))
 		rows.append(row)
 	for i in rows.size() - 1:
-		if BARREL[i][2] != BARREL[i + 1][2] and BARREL[i][0] == BARREL[i + 1][0]: continue
+		if line[i][2] != line[i + 1][2] and line[i][0] == line[i + 1][0]: continue
 		for k in ROUND: _four(p, rows[i][k], rows[i + 1][k], rows[i + 1][k + 1], rows[i][k + 1])
 
 
 static func _four(p: Dictionary, a: int, b: int, c: int, d: int) -> void: p.idx.append_array([a, b, c, a, c, d])
 
 
-# What holds the barrel on both sides: a plate with a round top
-static func _cheek(p: Dictionary, z: float) -> void:
-	var line := PackedVector2Array([Vector2(-11, 2), Vector2(11, 2)])
-	for k in 13:
-		var a := PI * k / 12.0
-		line.append(Vector2(cos(a) * 6.0 + 1.0, HIGH + sin(a) * 6.0))
-	for s: float in [-1.0, 1.0]:
-		var middle := _point(p, Vector3(0, 9, z + s * 1.6), Vector3(0, 0.25, s), GOLD)
-		var ring := []
-		for q in line: ring.append(_point(p, Vector3(q.x, q.y, z + s * 1.6), Vector3(0, 0.25, s), GOLD))
-		for k in ring.size():
-			var next: int = ring[(k + 1) % ring.size()]
-			p.idx.append_array([middle, ring[k], next] if s > 0.0 else [middle, next, ring[k]])
-	for k in line.size():
-		var q := line[k]; var r := line[(k + 1) % line.size()]
-		var n := Vector3(r.y - q.y, q.x - r.x, 0)
-		_four(p, _point(p, Vector3(q.x, q.y, z + 1.6), n, SIDE), _point(p, Vector3(q.x, q.y, z - 1.6), n, SIDE), _point(p, Vector3(r.x, r.y, z - 1.6), n, SIDE), _point(p, Vector3(r.x, r.y, z + 1.6), n, SIDE))
+static func _lid(p: Dictionary, low: Vector3, high: Vector3, look: int) -> void:
+	var c := [Vector3(low.x, low.y, high.z), Vector3(high.x, low.y, high.z), Vector3(high.x, high.y, high.z), Vector3(low.x, high.y, high.z)]
+	var a: Array = c.map(func(v: Vector3) -> int: return _point(p, v, Vector3(0, 0.2, 1), look))
+	_four(p, a[0], a[1], a[2], a[3])
+	for k in 4:
+		var v: Vector3 = c[k]; var w: Vector3 = c[(k + 1) % 4]
+		var n := Vector3(w.y - v.y, v.x - w.x, 0)
+		var deep := Vector3(0, 0, low.z - high.z)
+		_four(p, _point(p, v, n, look), _point(p, v + deep, n, look), _point(p, w + deep, n, look), _point(p, w, n, look))
 
 
 static func _plate(p: Dictionary, low: Vector3, high: Vector3, cut: float) -> void:

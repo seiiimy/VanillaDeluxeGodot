@@ -290,7 +290,7 @@ void CharacterModel::Draw(MtxFx43 *matrix, Vector *scale, u32 paletteRow, BOOL d
         return;
     }
     const s32 plainPaint = hw_paint, bodyPaint = hw_dressed(mCharacterIndex, HW_BODY), headPaint = hw_dressed(mCharacterIndex, HW_HEAD);  // PORT: clothes in the player's own colours
-    const BOOL ownColours = (bodyPaint | headPaint) != 0 && drawUntexturedPass == 0 && paletteRow != 3;
+    const BOOL ownColours = (bodyPaint | headPaint) != 0 && drawUntexturedPass == 0 && paletteRow != 3 && paletteRow != 1;  // not in the fire suit: it has to be told apart (report of 30 Dec)
     if (ownColours) {
         NNS_G3dGeFlushBuffer();
         hw_paint = plainPaint | bodyPaint;

@@ -48,6 +48,7 @@ void net_show(void (*before)(uint32_t step, int shown), void (*after)(uint32_t s
 uint32_t net_confirmed(int player);
 int net_own_place(void);                        // of the running game: the first player on this PC
 int net_own_seats(void);                        // how many players sit at this PC, 1..3. They have the places after each other
+int net_one_each(void);                         // 1 = one player at every PC
 int net_players(void);                          // how many play it, all PCs together
 
 // Brings the game to its start: called on the game thread, the same on every PC. settings: text of the host. 0 = ok.

@@ -157,7 +157,7 @@ func _friend_notes() -> void:
 	var now := Time.get_ticks_msec()
 	var game := _running()
 	if game.get("code_found", false):            # it runs already. The note of the room may still lie in the book
-		if game.get("error", "") != "": _give_up({"full": "online.code.full", "version": "online.code.other"}.get(game.error, "online.code.no_way"))
+		if game.get("error", "") != "": _give_up({"full": "online.code.full", "version": "online.code.other", "rom": "online.code.rom"}.get(game.error, "online.code.no_way"))
 		return
 	if _place > 0:
 		if answer() != "": notes.put(_joins, "answer %d" % _place, answer())

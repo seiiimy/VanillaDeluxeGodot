@@ -232,6 +232,34 @@ void coop_goal_after_player(void *player) {
     p->SetActionFunc(&SlotPlayer::AdvanceCoopGoal, 0);
 }
 
+// Nobody slides through somebody else: who comes from above stops on the shoulders of the one below him, as in the newer games (wish of Jay, 31 Dec).
+// 0 nobody is there, 1 he goes down with him, 2 he has arrived on him
+static s32 pole_step(SlotPlayer *q) {  // 1 he hangs on the pole, 2 he stands at its foot
+    if (q->mActionFunc == &SlotPlayer::AdvanceGoalPole)
+        return q->mActionFuncStep == SLOT_PLAYER_POLE_STEP_ANIMATION_END || q->mActionFuncStep == SLOT_PLAYER_POLE_STEP_DROP_UNTIL_GROUND ? 1 :
+               q->mActionFuncStep == SLOT_PLAYER_POLE_STEP_TREE_FACING_ANGLE || q->mActionFuncStep == SLOT_PLAYER_POLE_STEP_GOAL_JUMP_TIMER ? 2 : 0;
+    if (q->mActionFunc == &SlotPlayer::AdvanceCoopGoal) return q->mActionFuncStep == GOAL_HOLD || q->mActionFuncStep == GOAL_SLIDE ? 1 : q->mActionFuncStep == GOAL_TURN || q->mActionFuncStep == GOAL_LET_GO ? 2 : 0;
+    return 0;
+}
+int coop_pole_below(void *player) {
+    SlotPlayer *p = (SlotPlayer *) player, *below = NULL;
+    if (!coop_goal_on() || sGoal.broken) return 0;
+    for (s32 i = 0; i < coop_players; i++) {
+        SlotPlayer *q = GetObjectBySlot(i);
+        if (q == NULL || q == p || pole_step(q) == 0) continue;
+        if (q->mPos.y > p->mPos.y || (q->mPos.y == p->mPos.y && q->mOwnerSlot > p->mOwnerSlot)) continue;     // in the same place the one with the smaller number is below
+        if (below == NULL || q->mPos.y > below->mPos.y) below = q;
+    }
+    if (below == NULL) return 0;
+    const s32 top = below->mPos.y + (below->mPower == SLOT_PLAYER_STATE_POWER_TINY ? 7 : below->mPower == 0 ? 14 : 24) * PIXEL;
+    if (p->mPos.y > top) return 0;
+    // They took hold at almost the same height: he stays until the other one is far enough below, and is not thrown up
+    const s32 was = p->mPos.y - p->mVelocity.y;
+    if (was >= top) p->mPos.y = top;
+    else p->mPos.y = was + (pole_step(below) == 2 ? 2 * PIXEL : 0) > top ? top : was + (pole_step(below) == 2 ? 2 * PIXEL : 0);
+    return p->mPos.y == top ? pole_step(below) : 1;
+}
+
 static void stand_still(SlotPlayer *p) {
     p->mMoveSpeed = 0;
     p->mTargetSpeed = 0;
@@ -360,6 +388,11 @@ BOOL SlotPlayer::AdvanceCoopGoal(s32 unused) {
 }
 
 // ---------------------------------------------------------------- pipes and doors
+// The passages at the end of a room take one and are shut for everybody after him. Waiting for the others was in vain there: they ran against the end of the
+// room for 100 steps, and players gave up ("2-3 is impossible with several", report of 31 Dec). They are taken along at once.
+static int sAlone;  // bits: he went into one that nobody can follow him into
+void coop_nobody_follows(void *player) { if (coop_campaign()) sAlone |= 1 << ((SlotPlayer *) player)->mOwnerSlot; }
+
 // One is in the pipe: 1 = the picture does not change yet. The others can come after him, and those who do not are taken along.
 int coop_waits_in_pipe(void *player) {
     SlotPlayer *p = (SlotPlayer *) player;
@@ -367,12 +400,13 @@ int coop_waits_in_pipe(void *player) {
     if (!coop_campaign() || coop_rules.alone || coop_rules.camera != COOP_CAMERA_SHARED || slot >= COOP_MAX_PLAYERS) return 0;
     if ((gCourseEndFlags & COURSE_END_SLOT_BITS) != 0) return 1;  // another one has the flag: this level is over
     sPipe[slot]++;
-    if (sPipe[slot] <= PIPE_WAIT)
+    if ((sAlone >> slot & 1) == 0 && sPipe[slot] <= PIPE_WAIT)
         for (s32 i = 0; i < coop_players; i++) {
             SlotPlayer *q = GetObjectBySlot(i);
             if (i != slot && q != NULL && coop_player_plays(q) && sPipe[i] == 0) return 1;
         }
     for (s32 i = 0; i < COOP_MAX_PLAYERS; i++) sPipe[i] = 0;
+    sAlone = 0;
     return 0;
 }
 

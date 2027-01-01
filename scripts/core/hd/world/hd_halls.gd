@@ -99,12 +99,17 @@ func _curtain() -> ArrayMesh:
 	return m.build(null, s.look.material("cloth"))
 
 
-## Square pillar of the tower: 128 high, repeats. Origin = top.
+## Pillar of the tower: round, out of drums of stone that do not lie quite even, as on the DS (it was a flat row of square stones, reports of 30 Dec).
+## 128 high, repeats. Origin = top.
 func _pillar_tower() -> ArrayMesh:
 	var m := HdMesh.new()
 	for i in 8:
-		HdRock.into(m, "32x16x16x16", i % 5, Transform3D(Basis.IDENTITY, Vector3(0.6 * sin(i * 2.0), -8.0 - i * 16.0, 0)), Color(_c("column").darkened(0.16 * fposmod(i * 0.37, 1.0)), 0.0))
-	return m.build(null, s.look.material("back_stones"))
+		var r := 20.5 + 0.7 * sin(i * 2.4)
+		m.xf = Transform3D(Basis(Vector3.UP, i * 0.9), Vector3(0.5 * sin(i * 2.0), -i * 16.0, -6.0))
+		m.tint = Color(_c("column").darkened(0.04 + 0.13 * fposmod(i * 0.37, 1.0)), 0.0)
+		m.add_lathe(PackedVector2Array([Vector2(r - 1.8, 0.0), Vector2(r - 0.5, -0.7), Vector2(r, -1.8), Vector2(r, -14.2), Vector2(r - 0.5, -15.3), Vector2(r - 1.8, -16.0)]), 32)
+	m.xf = Transform3D.IDENTITY
+	return m.build(null, s.look.material("column"))
 
 
 ## Stone beam on the pillars: 128 wide, repeats, with a capital in the middle. Origin = middle.
@@ -324,6 +329,11 @@ func _torch() -> ArrayMesh:
 	var m := HdMesh.new()
 	m.tint = _c("iron")
 	m.add_lathe(PackedVector2Array([Vector2(3.2, 1.0), Vector2(4.4, 1.0), Vector2(4.4, -0.6), Vector2(3.0, -4.5), Vector2(1.2, -9.0), Vector2(0, -10.5)]), 18)
+	# an arm to a plate on the wall behind it: without them it hung in the air (reports of 30 Dec)
+	for q: Array in [[Vector3(0, -7.0, -5.0), Vector3(1.0, 1.0, 5.5)], [Vector3(0, -10.5, -4.0), Vector3(0.8, 0.8, 5.0)], [Vector3(0, -8.5, -9.5), Vector3(4.2, 8.0, 1.2)], [Vector3(0, -1.6, 0), Vector3(5.0, 1.0, 5.0)]]:
+		m.xf = Transform3D(Basis.IDENTITY, q[0])
+		m.add_blob(q[1], 14)
+	m.xf = Transform3D.IDENTITY
 	return m.build(null, s.look.material("iron"))
 
 

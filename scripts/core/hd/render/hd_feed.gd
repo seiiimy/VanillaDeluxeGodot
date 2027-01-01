@@ -273,6 +273,30 @@ var others := {}                # online: object id -> place in the newest step,
 var _spots := []                # per object with a move, for things without a number: [place now, move]
 
 
+## Online with one picture for all the camera and its zoom follow the friend, too. When a guess about him was wrong they jumped with him, and the whole
+## picture twitched, most of all while it went back or came nearer (report of 30 Dec: "the sky flickers when it zooms"). Now they glide to the right place.
+var camera_move := Vector2.ZERO        # to add to the camera, y down as there, and to the zoom
+var zoom_move := 0.0
+const CAMERA_FADE := 70.0              # milliseconds until a third is left
+const CAMERA_MOST := 48.0              # DS pixels: farther is another place
+
+## was, zoom_was: camera and zoom before update(). steps: how many the picture has gone on since, 0 = the same one with better guesses
+func correct_camera(was: Vector2, zoom_was: float, steps: int) -> void:
+	if cut or not has_level_lists or steps > 1:
+		if cut or not has_level_lists: camera_move = Vector2.ZERO; zoom_move = 0.0
+		return
+	var by := was - (camera if steps == 0 else last_camera)
+	if by.length() > CAMERA_MOST: return
+	camera_move += by
+	zoom_move += zoom_was - (zoom if steps == 0 else last_zoom)
+
+
+func fade_camera(ms: float) -> void:
+	var left := exp(-ms / CAMERA_FADE)
+	camera_move *= left
+	zoom_move *= left
+
+
 ## steer and partner: CoreRunAhead. partner says it for every object but the player's own one.
 func set_corrections(steer: Dictionary, partner: Dictionary) -> void:
 	moves.clear()

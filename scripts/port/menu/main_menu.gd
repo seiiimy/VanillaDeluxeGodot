@@ -166,6 +166,7 @@ func _p(r: Rect2, slide: int, anim: String, draw: Callable, act := Callable(), h
 
 
 func _show(s: int, animate := true) -> void:
+	OwnColours.theirs = {}      # the menu shows the own ones. The game behind it asks again
 	if animate and pieces.size() > 0:
 		for q in gone:
 			q.part.free()
@@ -426,11 +427,17 @@ func _build_title() -> void:
 		d.zoom = 1.0 + 0.035 * sin(maxf(t, 0.0) * 3.2)
 		d.text(UiText.t("title.press"), Vector2(260, 32), 0.6, MenuDraw.WHITE2, 1, 1, 520)
 		d.zoom = 1.0).live = true
-	if RomStore.is_ready() and MenuDraw.skin != "wiiu" and K.pieces() == K.TITLE_OBJS:      # another logo brings its own
+	if RomStore.is_ready() and MenuDraw.skin != "wiiu":
+		_p(Rect2(V.x / 2.0 - 500, 150, 1000, 260), 0, "", func(d: MenuDraw):
+			if not MenuLogo.broken: return
+			d.text("NEW", Vector2(500, 40 - _drop()), 1.0, MenuDraw.GOLD, 1, 1)
+			d.text("SUPER MARIO BROS.", Vector2(500, 150 - _drop()), 1.7, MenuDraw.WHITE2, 1, 1, 1000)).live = true
+	if RomStore.is_ready() and MenuDraw.skin != "wiiu" and K.pieces() == K.TITLE_OBJS and not MenuLogo.broken:      # another logo brings its own
 		_p(Rect2((V.x + MenuLogo.AREA.size.x * LOGO) / 2.0 + 8.0, 62 + 98 * LOGO, 40, 24), 0, "", func(d: MenuDraw):
 			d.snap = false
 			d.text("TM", Vector2(0, 12 - _drop()), 0.3, MenuDraw.WHITE2, 0, 1)).live = true
 	_p(Rect2(V.x / 2.0 - 300, 640, 600, 30), 0, "", func(d: MenuDraw): d.text(UiText.t("title.by"), Vector2(300, 15), 0.36, MenuDraw.GOLD, 1, 1))
+	_p(Rect2(V.x - 220, 14 - y0(), 200, 24), 0, "", func(d: MenuDraw): d.text(NewVersion.here().get_slice(" ", 0), Vector2(200, 12), 0.3, MenuDraw.WHITE2, 2, 1))      # so that everybody can say which one he has
 	_p(Rect2(V.x / 2.0 - 200, 676, 400, 24), 0, "", func(d: MenuDraw): d.text("\u00a92006 Nintendo", Vector2(200, 12), 0.28, MenuDraw.WHITE2, 1, 1))
 	if GfxNative.nvidia_folder() != "":           # NVIDIA's licence asks for this where a program with their DLSS starts
 		_p(Rect2(V.x - 440, 676, 420, 24), 0, "", func(d: MenuDraw): d.text("NVIDIA RTX\u2122  |  uses the NVIDIA DLSS SDK", Vector2(420, 12), 0.22, MenuDraw.WHITE2, 2, 1))
@@ -443,6 +450,9 @@ func _place_logo() -> void:
 		var c := _logo[i]
 		c.visible = on
 		if not on:
+			continue
+		if MenuLogo.broken and MenuDraw.skin != "wiiu":      # _build_title writes it
+			c.visible = false
 			continue
 		if MenuDraw.skin == "wiiu":            # the logo of that game, falling the same way
 			c.visible = i == 1
@@ -522,8 +532,10 @@ func _character(who: int, px: int, cam := 34.0, cam_y := 14.0) -> Dictionary:
 		if not own.is_empty(): return own
 		if not MenuFigure.is_ready(who, look): _early[key] = [who, look]
 	if v.is_empty():
-		var body := RomStore.get_model("/player/%s_model_LZ.bin" % name, 1)
-		var head := RomStore.get_model("/player/%s_head_cap_LZ.bin" % name, 1, {"@texmtx": 1})
+		# The Toads of this project are small ones, and so are the brothers beside them. Toads out of the player's own files are big: then the brothers, too (Jay, 31 Dec)
+		var size := 0 if look == 0 and OwnToads.zip() != "" else 1
+		var body := RomStore.get_model("/player/%s_model_LZ.bin" % name, size)
+		var head := RomStore.get_model("/player/%s_head_cap_LZ.bin" % name, size, {"@texmtx": 1})
 		var anim := RomStore.get_anim("/player/pl_%s_LZ.bin" % name)
 		if body == null or head == null or anim == null:
 			return {}
@@ -1000,6 +1012,15 @@ func _build_who() -> void:
 	if _crew > 1: _hands(_crew)
 	_hints = [["sides", "menu.char"], ["accept", "menu.start" if picked.size() == _crew - 1 else "ok"]]
 
+	if sel < 2: _hints.append(["alt", "opt.clothes"])
+
+
+func _to_clothes() -> void:
+	UiSound.play("decide")
+	clothes.who = sel
+	clothes.from_who = sel
+	_go(S.CLOTHES, 0)
+
 
 ## The next one who is free, from here on.
 func _free_from(at: int) -> int:
@@ -1098,6 +1119,7 @@ func _all_rows(c: int) -> Array[Dictionary]:
 	match CATS[c][0]:
 		"video":
 			add_row.call("look", [UiStyles.title(UiStyles.now())], true, func(): app.push(StyleScreen.make()))
+			add_row.call("viewkey", t.call(["opt.viewkey.0", "opt.viewkey.1"]))
 			var deluxe := UiSettings.num("graphics") == 1
 			var only := "" if deluxe else UiText.t("opt.only.3d")                # why these rows are grey
 			var own_scenery := deluxe and UiStyles.now() == UiStyles.DELUXE        # the Wii U style has its own
@@ -1127,10 +1149,14 @@ func _all_rows(c: int) -> Array[Dictionary]:
 			if HdRtx.possible():
 				add_row.call("rays", t.call(["off", "opt.rays.1", "opt.rays.2", "opt.rays.3"]), deluxe, Callable(), only if only != "" else UiText.t("opt.ready.soon") if GfxReady.waiting() else "")
 			if CoreOptions.hdr() or GfxHdr.on_screen(): add_row.call("hdr", t.call(["off", "on"]), true, Callable(), "" if CoreOptions.hdr() == GfxHdr.started() else UiText.t("opt.hdr.next"))
+			if CoreOptions.d3d12() or GfxCard.name().contains("AMD") and not GfxStart.is_small():      # with HDR it is Direct3D 12 anyway
+				add_row.call("driver", ["Vulkan", "Direct3D 12"], not CoreOptions.hdr(), Callable(), "" if CoreOptions.hdr() or CoreOptions.d3d12() == GfxStart.uses_d3d12() else UiText.t("opt.hdr.next"))
 			add_row.call("dots", t.call(["opt.dots.0", "opt.dots.1"]), deluxe, Callable(), only)
 			if UiSettings.classic_looks():
 				add_row.call("classic", t.call(["opt.classic.0", "opt.classic.1", "opt.classic.2", "opt.classic.3"]))
 				add_row.call("picture", t.call(["opt.picture.0", "opt.picture.1"]), UiSettings.num("layout") in [0, 4])
+			elif not deluxe and RenderingServer.get_rendering_device() == null:      # old cards: the row was missing, and players looked for the wide picture (report of 31 Dec)
+				add_row.call("picture", [UiText.t("opt.picture.1")], false, Callable(), UiText.t("opt.picture.card"))
 			add_row.call("layout", t.call(["opt.layout.one", "opt.layout.stack", "opt.layout.side", "opt.layout.big", "opt.layout.wide"]))
 			add_row.call("scale", t.call(["opt.scale.pixel", "opt.scale.fill", "opt.scale.smooth"]))
 			add_row.call("window", t.call(["opt.window.full", "opt.window.border", "opt.window.window"]))
@@ -1203,6 +1229,7 @@ func _all_rows(c: int) -> Array[Dictionary]:
 			add_row.call("import", [UiText.t("save.go")], alone, _import)
 			add_row.call("undo", [UiText.t("save.undo.do")], alone and SaveVault.has_undo(GAMES[game]), func(): _sure("save.undo.sure", func(): _changed(SaveVault.undo(GAMES[game]))))
 			add_row.call("erase", [UiText.t("save.erase.do")], alone and not SaveVault.is_blank(b), func(): _sure("save.erase.sure", func(): _changed(SaveVault.erase(GAMES[game]))))
+			add_row.call("autosave", t.call(["off", "on"]))
 	return out
 
 
@@ -1680,6 +1707,7 @@ func nav(a: StringName, _repeat := false) -> void:
 				_moved()
 			elif a == &"accept":
 				_accept()
+			elif a == &"alt" and sel < 2: _to_clothes()
 		S.ONLINE:
 			online.nav(a)
 		S.LOOK:
@@ -1731,6 +1759,11 @@ func back() -> void:
 			UiSettings.save_file()
 			cat = 0
 			_go(S.OPTIONS, 2)
+		S.CLOTHES when clothes.from_who >= 0:
+			UiSettings.save_file()
+			var again := clothes.from_who
+			clothes.from_who = -1
+			_go(S.WHO, again)
 		S.CLOTHES:
 			UiSettings.save_file()
 			cat = 3

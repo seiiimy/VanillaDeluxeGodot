@@ -36,7 +36,9 @@ const RED_EARTH := [["7d5526", "a8502b"], ["e6d3a3", "f4c08a"]]
 const STONE := [["8a4a1c", "a3a7c2"], ["f0d98a", "c3d0c6"]]
 const RUIN := [["9aa32a", "9a7cc8"], ["62a01e", "9274c0"], ["1f7a45", "bfa862"], ["c9d2bb", "dccd96"]]
 const MEADOW := [["47c41a", "54e01c"], ["bda26a", "e89c44"], ["6b5058", "8a5236"]]      # the light grass and the orange earth of World 1
-const PAINT := {"nohara": MEADOW, "toride": PURPLE, "toride_boss": PURPLE, "yakata": STONE, "yakata2": STONE, "yakata_boss": [["8a4a1c", "5fa488"], ["f0d98a", "d6d49a"]], "sabaku": RED_EARTH, "sabaku2": RED_EARTH, "kaigan3": SAND_ROCK, "sabaku_boss": RUIN, "kazan": [["a8a27a", "6f5c4c"], ["4f8f80", "3f3532"]], "dokansoto": [["8a4a1c", "b08c30"], ["f0d98a", "e6cf6a"]]}
+const SLATE := [["4fa8c8", "6d7cae"]]      # 1-2: slate with a pale edge, not ice
+const REEF := [["6f8f7c", "443462"], ["c8e4f0", "c9b48c"], ["2a6fd0", "2a6fd0"]]      # the dark rock below the sea
+const PAINT := {"nohara": MEADOW, "chika": SLATE, "suichu": REEF, "toride": PURPLE, "toride_boss": PURPLE, "yakata": STONE, "yakata2": STONE, "yakata_boss": [["8a4a1c", "5fa488"], ["f0d98a", "d6d49a"]], "sabaku": RED_EARTH, "sabaku2": RED_EARTH, "kaigan3": SAND_ROCK, "sabaku_boss": RUIN, "kazan": [["a8a27a", "6f5c4c"], ["4f8f80", "3f3532"]], "dokansoto": [["8a4a1c", "b08c30"], ["f0d98a", "e6cf6a"]]}
 const HALL := [["47423b", "2b3a86"], ["8a2a12", "26337a"], ["d8d2cc", "7d92d8"]]
 const DAY := [["1c56a8", "58b0e8"], ["6a78a4", "d4ecf8"], ["4a2a5e", "63aebd"]]      # the forest of World 5 lies in the sun
 const ROCKS := [["8d97a3", "a8967f"], ["4f9be0", "2fa597"]]
@@ -57,11 +59,11 @@ const PAINT_FAR := {"sabaku": NOON, "sabaku3": NOON, "sabaku4": NOON, "sabaku5":
 const VIEWS := {"": {"eye": Vector3(-3870, -43, 0), "lens": 20.0, "rate": Vector2(1.0, 1.0), "shift": 0.112},
 	"Toride": {"top": 6000.0, "wall": [-423.0, 428.0, -709.0], "quiet": Color(0.60, 0.64, 0.78, 0.45)}, "Obake": {"top": 320.0, "wall": [-3291.0, 2992.0, -709.0]}, "Obake_Soto": {"top": 900.0},
 	"Siro": {"top": 1150.0, "without": ["mado_hikari", "mado_light"]}, "Siro_2": {"top": 900.0}, "Tika": {"top": 200.0}, "Tika_2": {"top": 1200.0}, "Tika_3": {"top": 200.0}, "Suityu": {"top": 780.0},
-	"Mori": {"top": 850.0}, "Mori_2": {"top": 900.0}, "Kaigan_2": {"top": 1560.0}, "Kaigan": {"eye": Vector3(-3310, -43, 0)}, "Isiyama_3": {"top": 2400.0}, "Nohara": {"eye": Vector3(-3870, 118, 0), "shift": 0.36, "meadow": Color("7f9a40")}}
+	"Mori": {"top": 850.0}, "Mori_2": {"top": 900.0}, "Kaigan_2": {"top": 1560.0}, "Kaigan": {"eye": Vector3(-3310, -43, 0)}, "Isiyama_3": {"top": 2400.0}, "Nohara": {"eye": Vector3(-3520, 118, 0), "shift": 0.36, "meadow": Color("7f9a40")}}
 
 ## 1-1 of the DS begins before Peach's castle, with round hills behind it. The hills are in a view of the Wii U game, too, the castle is on its world map:
 ## [where it stands in that view, how large]
-const CASTLE := [Vector3(-3600, 170, -2700), 1.45]
+const CASTLE := [Vector3(-3250, 170, -2700), 1.45]
 
 var _example: RefCounted
 var _far: Distance
@@ -97,6 +99,11 @@ func own_shape(name: String, size := 0.0) -> Mesh:
 		"vine_head": return Fixed.vine_head()
 		"wood": return Fixed.board(roundi(size))
 		"fire": return Fixed.fire()
+		"prize flower": return Fixed.item("im_fireFlower_02", size)
+		"prize mushroom red": return Fixed.item("im_kinoko_02", size)
+		"prize mushroom blue": return Fixed.item("im_mameKinoko_02", size)
+		"prize shell": return Fixed.shell(size)
+		"donut", "donut_red": return Fixed.donut(name == "donut_red")
 		"flag", "flag_red", "flag_win": return Fixed.flag(name, roundi(size))
 	return null
 
@@ -160,7 +167,7 @@ func _open_distance(files: String) -> void:
 	for word in places(course):
 		if word.begins_with("back_"): n = DISTANCE.get(word.trim_prefix("back_"), "")
 	if n == "": n = DISTANCE.get(course.tileset, "")
-	if _back_is("chika3") or _back_is("toride"): n = ""
+	if _back_is("chika3") or _back_is("chika") or _back_is("toride") or _back_is("toride_boss"): n = ""      # heaps of rock, pillars and fires as on the DS: the Wii U game has only plain walls there
 	if n == "": return
 	if course.back == 52: n = "Sabaku"
 	if course.back == 8: n = DISTANCE.nohara_W1_1
@@ -170,7 +177,7 @@ func _open_distance(files: String) -> void:
 	for word in places(course):
 		if word.begins_with("back_"): own = word.trim_prefix("back_")
 	if PAINT_FAR.has(own): place = place.merged({"paint": PAINT_FAR[own], "power": POWER.get(own, 1.0), "quiet": Color(1, 1, 1, 0)}, true)
-	if course.back == 8: place["castle"] = CASTLE
+	if course.back == 8: place = place.merged({"castle": CASTLE, "morning": 1.0}, true)
 	if n == "Sabaku": place["pyramids"] = "small" if course.back == 53 else "large"
 	if course.back == 52: place = place.merged({"sky_now": [Color(0.17, 0.62, 0.60), Color(0.93, 0.95, 0.80)], "paint": []}, true)      # 2-1, 2-2 and 2-7: turquoise
 	if not d.open(files, n, place) and not (n.begins_with("Isiyama") and d.open(files, "Nohara", place)):      # files that were read before 1.0.5
@@ -248,6 +255,10 @@ func _back_is(name: String) -> bool:
 func _dark_arches(layer: Dictionary) -> void:
 	layer.items = layer.items.filter(func(i: Dictionary) -> bool: return i.get("look", "") != "beam")
 	for i: Dictionary in layer.items:
+		# The fire of a tower is red on the DS (report of 30 Dec)
+		if i.get("look", "") == "flame": i.merge({"w": i.w * 1.45, "h": i.h * 1.1, "y": i.y - i.h * 0.1}, true)
+		if i.get("look", "") in ["flame", "halo"]: i.look = "red_" + i.look
+		if i.get("colour", "") == "warm": i.merge({"colour": "ember", "power": i.power * 0.7}, true)
 		if i.shape == "window_evening": i.merge({"shape": "niche", "size": 0.56, "y": i.y - 7}, true)
 		if i.shape == "block_wall": i.merge({"seed": 5, "colours": i.colours.map(func(c: String) -> String: return "#" + Color(c).darkened(0.30).to_html(false))}, true)
 
@@ -262,7 +273,7 @@ func theme(style: String) -> HdTheme:
 				if item.shape == "block_wall": item.merge({"seed": 7, "wide": [16, 16], "high": [8, 8], "depth": 1.4}, true)
 	if _back_is("toride"):
 		for layer: Dictionary in t.list("background"): _dark_arches(layer)
-	if _back_is("chika3"):
+	if _back_is("chika3") or _back_is("chika"):
 		for layer: Dictionary in t.list("background"): layer.items = layer.items.filter(func(i: Dictionary) -> bool: return not i.shape in ["light", "glow", "lantern", "lamp"])
 	return t
 

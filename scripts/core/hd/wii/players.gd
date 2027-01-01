@@ -225,6 +225,9 @@ func step(feed) -> void:
 			if alone.is_empty():
 				p.on = true; p.key = r.key; p.name = r.name; p.clips = r.clips; p.more = Library.Table.BY_CLIPS.get(r.name, 0.0)
 				p.now = r.now.translated(now); p.last = r.last.translated(last)
+				if r.name == "koopa_jr":
+					var down := on_belly(r.clips)
+					p.now.origin.y -= down; p.last.origin.y -= down
 				if Library.Table.LIES.has(r.name): _lies(p, r, l, m, now, last)
 			else:
 				p.home = null
@@ -460,6 +463,15 @@ func _cover(r: Dictionary, power: int) -> String:
 	return ""
 
 
+## Beaten, Bowser Jr. lies on his belly. That of the Wii U model is flatter than the one of the DS, and he hung over the ground (3-Castle, report of
+## 30 Dec). clips: as in _cover. How many dots he lies deeper
+static func on_belly(clips: Array) -> float:
+	for c: Array in clips:
+		if "lose_1" in c[0]: return 3.4 * smoothstep(4.0, 14.0, c[2])
+		if "lose_2" in c[0]: return 3.4 * (1.0 - smoothstep(c[3] - 24.0, c[3] - 8.0, c[2]))
+	return 0.0
+
+
 # A part that follows the DS bones. Its face, colours and cap are those of the DS model it replaces.
 ## Movements in which the hands hold something above the head: a rope, an edge
 static func _by_hands(clip: Array) -> bool:
@@ -482,8 +494,6 @@ func _live(id: String, r: Dictionary, l: Dictionary, m: PackedInt32Array, now: V
 		c.setup(library._models[r.key], ds.data, not body and not r.enemy and not e.has("rounded"), by, Library.Table.SAME_BONES.get(r.name, {}).get("names", {}))
 		if r.has("equipment"): HammerParts.attach(c, r.equipment)
 		add_child(c)
-		if e.has("worn") and library._models[r.key].data.source == "wiiu":
-			for part: String in e.picture: c.picture(part, e.picture[part])
 		_parts[id] = {"character": c, "live": true, "look": ""}
 		c.own_root = r.toad and not body
 		if e.has("bone") and not r.toad:  # with a cap the hair under it is not shown
@@ -495,7 +505,7 @@ func _live(id: String, r: Dictionary, l: Dictionary, m: PackedInt32Array, now: V
 	c.visible = true
 	if r.suited and r.suit == 2: _propeller(c, r, l)
 	_tint(c, l, r.row)
-	if not r.enemy: OwnColours.put_on(c, -1 if r.toad or "shell" in r.name else 1 if "luigi" in r.name or r.name.begins_with("l_") or r.name.begins_with("s_l_") else 0, Library.entry(r.name).get("player", 0) != 1)
+	if not r.enemy: OwnColours.put_on(c, -1 if r.toad or power == FIRE and not r.suited or "shell" in r.name else 1 if "luigi" in r.name or r.name.begins_with("l_") or r.name.begins_with("s_l_") else 0, Library.entry(r.name).get("player", 0) != 1)
 	c.grip = r.get("grip", false)
 	c.grip_at = r.get("grip_at", [])
 	c.pose(l.d3_bone_f, m[r.row * MODEL + 6] * 24, last, now)

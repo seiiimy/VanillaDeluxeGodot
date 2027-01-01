@@ -8,6 +8,7 @@
 #include "../platform/story_resume.h"
 #include "discord_pipe.h"
 #include "screen_light.h"
+#include "fault.h"
 #include "gd.h"
 #include "campaign_archive.h"
 #include "../hw/snd_out.h"
@@ -805,7 +806,14 @@ void screen_light_(void *, const void *const *args, Var &ret) {
     ((double *) out.data())[1] = peak;
     ret = out.var();
 }
-const gd::MethodDef screen_methods[] = {{"light", screen_light_, 1, {VEC2I}, DOUBLES}};
+// The path as UTF-16 with its end
+void fault_watch_(void *, const void *const *args, Var &ret) {
+    const gd::View d(args[0]);
+    const bool fine = d.type == BYTES && d.size >= 4 && d.size % 2 == 0 && ((const wchar_t *) d.data)[d.size / 2 - 1] == 0;
+    if (fine) fault_watch((const wchar_t *) d.data);
+    ret = Var::boolean(fine);
+}
+const gd::MethodDef screen_methods[] = {{"light", screen_light_, 1, {VEC2I}, DOUBLES}, {"watch_faults", fault_watch_, 1, {BYTES}, BOOL}};
 
 // ---------------------------------------------------------------- start and end
 void *make_nothing() { return malloc(1); }  // the objects have no data of their own

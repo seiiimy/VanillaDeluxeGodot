@@ -343,6 +343,7 @@ func step(feed: HdFeed) -> void:
 		_growing.clear()
 		_grown_once = false
 		_back.build(number, _look, _shapes)
+	block.wiiu = wiiu != null
 	block.step(feed, _shapes)
 	if wiiu: _step_wiiu(feed)
 	_step_people(feed)

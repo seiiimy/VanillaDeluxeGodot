@@ -147,6 +147,11 @@ int coop_looks_ahead(int slot, int ahead);  // how far the picture looks ahead (
 int coop_height_exact(int slot);           // 1 = its height is counted with fractions, too (tile_map_view_ov000.cpp)
 extern int coop_view_nudge[2];            // so much they were added to: the ground is drawn by registers of its own (display_and_geometry_init.cpp)
 int coop_view_of(int slot);         // whose view shows this player: with one picture for all the first one's
+int coop_water_now(void);           // whose water counts for what is done now
+int coop_water_slot(int rect);      // the player who stands for this room: the first one in it
+void coop_water_spread(int rect, int liquid);  // the water of this room has moved: for all in it. liquid as in gSurfaceInitValueBySlot, -1 = as it was
+void coop_water_enter(int slot, int sea);      // a player comes into a room, sea: all of it is under water
+void coop_sea(int rect);            // this room is under the sea
 int coop_own_cameras(void);         // 1 = the campaign with a camera for each player
 int coop_draws_for_both(void);      // 1 = a camera each, and the game draws now: what one of the two sees is drawn by both
 int coop_panel(int slot);           // 1 = the lower screen of this console is the one of this player: the campaign has one for all
@@ -169,6 +174,9 @@ int coop_player_carried(void *player);  // held up by another player
 // other one when he is not in the level now.
 void *coop_scene_player(void *player);
 void *coop_near_player(void);           // the first player in the original, the nearest one in the campaign for several
+int coop_gets_prize(int slot, void *finder);  // 1 = the red coins are complete, and he gets a prize of his own: everybody who plays in the part of the finder
+void coop_nobody_moves(void *first);     // a boss comes: he and everybody in the same room let go of the buttons for this step
+void coop_all_startled(void *player);    // he is startled by a boss: the others who wait, too
 int coop_scene_over(void *player);      // the scene is over: all who waited go on. 0 = not the campaign for several
 void coop_let_out(int slot);            // what held him still has gone away
 int coop_arms_up(void *player);         // holds another player over the head
@@ -186,14 +194,21 @@ void coop_trip_reset(void);       // a new level
 void coop_watch(int slot);         // a camera each: who has no life left watches a friend
 void coop_trip_step(void);        // once per step: the picture goes along when the first player is not there
 void coop_in_pipe(void *player, int lies);     // he sits in the pipe he will come out of. lies: it lies on its side
+int coop_waits_at_door(void *player);          // 1 = somebody else comes out of the same door before him
+int coop_door_stays_open(void *player);        // 1 = somebody comes after him, who closes it
+int coop_one_place(int entrance);              // 1 = all begin in the same place there: doors, vines, pipes
+int coop_first_there(void *player);            // 0 = he only comes after another one, after coop_in_pipe
+int coop_others_arrive(void);     // 1 = somebody still comes out of a pipe: a platform that starts under the first one waits
 int coop_waits_inside(void *player);           // 1 = the one before him is not out yet
 void coop_stands_beside(void *player);  // the level begins: he gets a place of his own beside the first one
+void coop_nobody_follows(void *player);   // he went into a passage that is shut after him
 int coop_waits_in_pipe(void *player);     // 1 = the first one waits in the pipe for the others
 int coop_pipe_stops_nobody(int slot);     // 1 = the world goes on while he goes into a pipe
 // The flag, coop_goal.cpp. Returns 0 when it is not the campaign for several
 int coop_goal_begin(int first, int32_t x, int32_t bottom, int32_t top, int broken);
 int coop_goal_on(void);                    // somebody has the flag
 int coop_goal_goes_on(int slot);          // this other player may still come to the pole
+int coop_pole_below(void *player);        // he slides down the pole onto somebody: 1 = and goes on with him, 2 = who has arrived
 int coop_goal_award(int slot, int32_t *x, int32_t *y);
 int coop_goal_waits(int slot);            // this first one still holds the pole for the others
 void coop_squash(int slot, void *scale);  // somebody has jumped on his head: the figure is pressed together for a moment, only in the picture
@@ -210,6 +225,10 @@ int coop_bot_area(void);                // tests: number of the area in the leve
 int coop_bot_go(int area, int entry);  // tests: through a door to another area of the same level, by the game's own way
 int coop_bot_kill(int slot);            // tests: this player loses a life now
 void coop_bot_hurry(void);              // tests: the time is almost up
+int coop_bot_turned(void);
+void coop_bot_red_coins(void);    // tests: seven of the eight are taken, the next one is the last
+void coop_bot_flag(int flag);     // tests: a switch of the level, by the number that its things have in the level file
+void coop_bot_turn(void);         // the room is turned over, as by the switch in World 8
 void coop_bot_stop(void);               // tests: everything in the level stands still, and nobody ends it
 int coop_bot_stopped(void);             // tests: which kinds of things of the level stand still
 void coop_bot_power(int power);         // tests: what both wear when the next level starts

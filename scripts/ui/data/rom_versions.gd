@@ -13,7 +13,7 @@ const UNTRIED := ["A2DJ"]               # made ready without such a game at hand
 const LIST := "res://data/ds_names.json"
 const FILES := 1957                      # of the USA version, without the parts of the program
 const MARK := 0x1f8                      # in the header, free in every DS game: "VDX1" and the place of the list
-const MADE := 2                          # which state of to_usa() made a file, in row MADE_ROW of the list. 2: with the pictures of the minigames (1.0.96)
+const MADE := 3                          # which state of to_usa() made a file, in row MADE_ROW of the list. 2: with the pictures of the minigames (1.0.96), 3: without filler (1.0.98)
 const MADE_ROW := 1000                   # the core looks for its rows by number and passes over this one
 ## Tables of the first program part, see RomStore.OV0_TABLES. They keep their distances in every version, so the first one leads to all.
 const TABLE_FIRST := "unt_hd"
@@ -24,6 +24,7 @@ const BUTTONS := [27, 22, 35, 30, 17, 33, 34, 29, 28, 24, 25, 8, 32, 31, 39, 38,
 
 
 static func to_usa(rom: PackedByteArray) -> Dictionary:
+	rom = tidy(rom)                      # the new parts have the same places then, whoever copied the game
 	var notes := PackedStringArray()
 	var out := {"ok": false, "bytes": PackedByteArray(), "notes": notes}
 	var from := NdsRom.new()
@@ -98,6 +99,7 @@ static func to_usa(rom: PackedByteArray) -> Dictionary:
 	for i in 4: bytes[0x0c + i] = "A2DE".unicode_at(i); bytes[MARK + i] = "VDX1".unicode_at(i)
 	bytes.encode_u32(MARK + 4, places)
 	for v in [[0x40, names_at], [0x44, names.size()], [0x48, fat_at], [0x4c, fat.size()], [0x50, table_at], [0x54, table.size()]]: bytes.encode_u32(v[0], v[1])
+	notes.append("decides the game: %s" % [play_parts(bytes)])       # the USA version: course 54a72fc3, enemy f8dbf3f6, map 66e48d47, player 58ed9764, obj 68912767, BG_chk d1c8d9e8, BG_unt ebf7423d, BG_pnl 025cf03f, music 0149f01b. What is another number there is why the two cannot play together
 	out.ok = true
 	out.bytes = bytes
 	return out
@@ -198,6 +200,111 @@ static func fits(path: String) -> bool:
 	var rows := f.get_32() / 8
 	f.seek(0x54)
 	return rows == FILES + f.get_32() / 32
+
+
+## The same game copied by two programs is not the same file: behind the last part stands filler, or nothing, and the first 2 KB of the program are
+## readable in one and in the console's cipher in the other. The port never looks at either. But online every PC goes on with the memory of the
+## host, and in it is written where the files lie: so all must have the same places, and a room compares same_game() (Discord, 30 Dec 2026).
+const USA_GAME := "d872222617978fcdacc24b2c4692f1a05ea8d675"
+const USA_SIZE := 0x2000000
+const CIPHER := [0x4000, 0x4800]
+
+
+## Where the last part of the game ends. All of the file when that is not clear.
+static func _end(rom: PackedByteArray) -> int:
+	if rom.size() < CIPHER[1] or is_made(rom): return rom.size()
+	var end := rom.decode_u32(0x80); var fat := rom.decode_u32(0x48); var rows := rom.decode_u32(0x4c) / 8
+	if end < CIPHER[1] or rows > 65536 or fat + rows * 8 > rom.size(): return rom.size()
+	for i in rows: end = maxi(end, rom.decode_u32(fat + i * 8 + 4))
+	return mini(end, rom.size())
+
+
+## The game without filler, up to the next 512 bytes.
+static func tidy(rom: PackedByteArray) -> PackedByteArray:
+	var end := _end(rom)
+	return _filled(rom.slice(0, end), end + 511 & ~511)
+
+
+static func _filled(rom: PackedByteArray, size: int) -> PackedByteArray:
+	if size <= rom.size(): return rom
+	var rest := PackedByteArray()
+	rest.resize(size - rom.size())
+	rest.fill(255)
+	rom.append_array(rest)
+	return rom
+
+
+## The number two PCs compare before they play together.
+static func same_game(rom: PackedByteArray) -> String:
+	var d := rom.slice(0, _end(rom))
+	for i in range(CIPHER[0], mini(CIPHER[1], d.size())): d[i] = 0
+	return _sum(d)
+
+
+## What decides how the game goes: levels, enemies and their movements, players, the rules of the tiles, and the notes of the music, because Koopas dance to
+## it. Texts, pictures, menus and voices may be others. With the same numbers here a USA and a Japanese game are the same game online, when only the progress
+## is sent and not the memory of the host: that is co-op with one picture (Seimy, 31 Dec 2026).
+const PLAY_FOLDERS := ["course", "enemy", "map", "player", "obj", "BG_chk", "BG_unt", "BG_pnl"]
+
+static func play_parts(rom: PackedByteArray) -> Dictionary:
+	var out := {}
+	var from := NdsRom.new()
+	if from.open(rom) != "": return out
+	var files := {}                      # folder -> [[number of the name, path]]. The order of the files is another one in each version
+	for p: String in from._paths:
+		var folder := p.trim_prefix("/").get_slice("/", 0)
+		if folder in PLAY_FOLDERS:
+			if not files.has(folder): files[folder] = []
+			files[folder].append([number(p), p])
+	for folder: String in PLAY_FOLDERS:
+		var h := HashingContext.new()
+		h.start(HashingContext.HASH_SHA1)
+		var list: Array = files.get(folder, [])
+		list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		for f: Array in list:
+			var d := from.get_file(f[1])
+			var head := PackedByteArray(); head.resize(16); head.encode_s64(0, f[0]); head.encode_s64(8, d.size())
+			h.update(head)
+			if d.size(): h.update(d)
+		out[folder] = h.finish().hex_encode().left(8)
+	out["music"] = _notes_of(from.get_file("/sound_data.sdat"))
+	return out
+
+
+## The pieces of music in a sound archive, without the instruments
+static func _notes_of(sdat: PackedByteArray) -> String:
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_SHA1)
+	if sdat.size() > 0x28 and sdat.slice(0, 4).get_string_from_ascii() == "SDAT":
+		var fat := sdat.decode_u32(0x20)
+		if fat + 12 <= sdat.size():
+			for i in mini(sdat.decode_u32(fat + 8), (sdat.size() - fat - 12) / 16):
+				var at := sdat.decode_u32(fat + 12 + i * 16); var size := sdat.decode_u32(fat + 16 + i * 16)
+				if size > 4 and at + size <= sdat.size() and sdat.slice(at, at + 4).get_string_from_ascii() == "SSEQ": h.update(sdat.slice(at, at + size))
+	return h.finish().hex_encode().left(8)
+
+
+static func same_play(rom: PackedByteArray) -> String:
+	var parts := play_parts(rom)
+	return _sum(JSON.stringify(parts, "", true).to_utf8_buffer()) if not parts.is_empty() else same_game(rom)
+
+
+## The USA version as every PC keeps it, when this is that game, however it was copied. Else empty.
+static func usa(rom: PackedByteArray) -> PackedByteArray:
+	return _filled(rom.slice(0, _end(rom)), USA_SIZE) if same_game(rom) == USA_GAME else PackedByteArray()
+
+
+## Which state of to_usa() made the kept file. MADE when it did not come from there.
+static func made(path: String) -> int:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null or f.get_length() < 0x200: return MADE
+	f.seek(MARK)
+	if f.get_buffer(4).get_string_from_ascii() != "VDX1": return MADE
+	f.seek(f.get_32())
+	for i in mini(f.get_32(), 64):
+		var row := f.get_buffer(12)
+		if row.size() == 12 and row.decode_u32(0) == MADE_ROW: return row.decode_u32(4)
+	return 1
 
 
 ## Made by to_usa().

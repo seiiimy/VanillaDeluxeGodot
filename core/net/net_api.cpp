@@ -38,6 +38,7 @@ struct CoreGame : Game {      // the scheduler of ahead.h runs the game; the ses
 std::recursive_mutex sLock;             // hub, room and the pointers. The session has its own lock
 Hub sHub;
 Room sRoom(sHub);
+uint32_t sPlay;                         // RoomMember::play of this PC
 Upnp sRouter;
 Upnp::State sRouterWas;
 Address sOutside;
@@ -126,9 +127,7 @@ DWORD WINAPI pump_thread(void *) {
         if (sOwnRoom) {
             sRoom.tick(now);
             // Co-op in one picture for all goes on as an open game: whoever leaves does not end it, and others can come. visit_net.h
-            // Shared adventures require a confirmed input stream and a save on every peer.
-            // Open games use the visit protocol and a single authoritative save instead.
-            if (sRoom.started() && !sSession && sRoom.settings.find("\"story\":") == std::string::npos && sRoom.settings.find("\"mode\":\"coop\"") != std::string::npos && sRoom.settings.find("\"own_camera\":true") == std::string::npos) {
+            if (sRoom.started() && !sSession && Room::becomes_open(sRoom.settings)) {
                 RoomPlayer who[MAX_PLAYERS];
                 for (int s = 0; s < sRoom.players(); s++) {
                     const int p = sRoom.place_of(s);
@@ -241,11 +240,15 @@ static int command(const char *line) {
         sThread = CreateThread(nullptr, 0, pump_thread, nullptr, 0, nullptr);
         return 0;
     }
-    if (word == "name") sConfig.name = sRoom.name = rest.substr(0, 32);
+    if (word == "name") sConfig.name = sRoom.name = rest.substr(0, 40);
     else if (word == "build") sBuildText = rest;
     else if (word == "rom") {
         for (size_t i = 0; i < 20 && i * 2 + 1 < rest.size(); i++) sConfig.rom[i] = (uint8_t) strtoul(rest.substr(i * 2, 2).c_str(), nullptr, 16);
         memcpy(&sRoom.rom, sConfig.rom, 4);
+        const size_t at = rest.find(' ');                                   // the second number, see RoomMember::play
+        sPlay = at == std::string::npos ? sRoom.rom : 0;
+        for (size_t i = 0; at != std::string::npos && i < 4 && at + 3 + i * 2 <= rest.size(); i++) ((uint8_t *) &sPlay)[i] = (uint8_t) strtoul(rest.substr(at + 1 + i * 2, 2).c_str(), nullptr, 16);
+        sRoom.play = sPlay;
     } else if (word == "delay") sConfig.setup.delay = atoi(rest.c_str()) > 3 ? 3 : atoi(rest.c_str());
     else if (word == "lab") Address::parse(rest.c_str(), &Udp::lab);
     else if (word == "display") {
@@ -296,6 +299,7 @@ static int command(const char *line) {
     else if (word == "host-direct" || word == "join-direct") {
         sRoom.build = sConfig.build;
         memcpy(&sRoom.rom, sConfig.rom, 4);
+        sRoom.play = sPlay;
         if (word == "host-direct") sRoom.host_direct();
         else if (!sRoom.join_invitation(rest.c_str())) return fail(sRoom.error.c_str());
         sOwnRoom = true;
@@ -454,6 +458,10 @@ int net_players(void) {
     return n;
 }
 int net_own_place(void) { return sFirst; }
+int net_one_each(void) {
+    for (int i = 0; i < sConfig.players; i++) if (sConfig.seats[i] != 1) return 0;
+    return 1;
+}
 int net_own_seats(void) { return sConfig.seats[sConfig.local]; }
 
 int net_playing(void) { return sPlaying; }

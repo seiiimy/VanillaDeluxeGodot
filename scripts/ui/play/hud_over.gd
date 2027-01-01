@@ -10,6 +10,8 @@ const COUNTERS := 3            # class number of what draws coins and time
 const ROOM := Vector2i(384, 224)      # the DS screen and what sticks out on its sides
 const AT := Vector2i(64, 16)          # its corner in there
 const LEAST := 2.0
+const BANNER := 0x12          # class number of what slides "Mario Clear" in. "Time Up" is of the same class, but grows in the middle
+const CLEAR := "COURSE CLEAR!"      # what the Wii U game says there, whoever it was
 
 ## Like hd_sprite.gdshader: the outline of a small picture is a clean curve at any size, its colours stay as they are.
 const SMOOTH := "shader_type canvas_item;
@@ -48,6 +50,8 @@ var _flat: ImageTexture        # all that is not turned or enlarged, as one pict
 var _turned := []              # [texture, Transform2D, alpha]
 var _canvas: Image
 var _kept := {}                # key -> ImageTexture
+var _said := 0                 # steps since the words of the Wii U game stand there, 0 = they do not
+var _words := Control.new()    # without the outline of small pictures
 
 
 func _init() -> void:
@@ -59,10 +63,15 @@ func _init() -> void:
 	m.shader.code = SMOOTH
 	material = m
 	resized.connect(queue_redraw)
+	_words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_words.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_words.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_words.draw.connect(_draw_words)
+	add_child(_words)
 
 
 ## True while there is something to show.
-func busy() -> bool: return visible and (_flat != null or not _turned.is_empty())
+func busy() -> bool: return visible and (_flat != null or _said > 0 or not _turned.is_empty())
 
 
 func clear() -> void:
@@ -70,6 +79,23 @@ func clear() -> void:
 	_sig = 0
 	_flat = null
 	_turned.clear()
+	_say(false)
+
+
+func _say(there: bool) -> void:
+	var now := mini(_said + 1, 14) if there else 0
+	if now != _said: _words.queue_redraw()
+	_said = now
+
+
+func _draw_words() -> void:
+	if _said == 0: return
+	var d := MenuDraw.on(_words, UiScreen.scale_for(size))
+	var v := size / d.k
+	var t := _said / 14.0
+	var grow := 1.0 + 0.9 * pow(1.0 - t, 3.0) - 0.16 * sin(t * PI)      # it comes from in front and settles
+	d.alpha = minf(1.0, t * 2.5)
+	HudWiiu.say(d, "title", CLEAR, Vector2(v.x / 2.0, v.y * 0.29), Vector2(92, 104) * grow, [Color("fff35a"), Color("ff9a14")], 1, 3.0, v.x - 80.0, [Vector2(0, 5), Color(0, 0, 0, 0.55)])
 
 
 func take(lists: Dictionary) -> void:
@@ -86,16 +112,22 @@ func take(lists: Dictionary) -> void:
 		return
 	var mine := []
 	var sig := hash(lower)
+	var own := HudWiiu.usable() and HudWiiu.has_line("title", CLEAR)
+	var clear_now: bool = false
 	for i in key.size():
 		var o := i * C.SIZE
 		var flags := s[o + C.FLAGS]
 		if flags & HdSprites.Flag.SCREEN == 0 or flags & HdSprites.Flag.WINDOW or s[o + C.KIND] == COUNTERS or not _pictures.has(key[i]): continue
+		if own and s[o + C.KIND] == BANNER and (flags & HdSprites.Flag.AFFINE == 0 or _said > 0):      # in between they swell once
+			clear_now = clear_now or flags & HdSprites.Flag.AFFINE != 0 or s[o + C.X] > 0 and s[o + C.X] + (s[o + C.W] << 12) < 256 << 12
+			continue
 		mine.append(i)
 		for c: int in [C.FLAGS, C.X, C.Y, C.PRIORITY, C.ALPHA, C.PA, C.PB, C.PC, C.PD]: sig = hash([sig, s[o + c]])
 		sig = hash([sig, key[i]])
-	if mine.is_empty():
+	if mine.is_empty() and not clear_now:
 		clear()
 		return
+	_say(clear_now)
 	if sig == _sig:
 		_still += 1
 		if _cut and _still == GONE:

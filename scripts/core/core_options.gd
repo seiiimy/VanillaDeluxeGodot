@@ -25,7 +25,7 @@ const DEFAULTS := {
 	"fps_mode": Fps.MONITOR, "fps_cap": 240, "vsync": true, "layout": Layout.MAIN, "sharp": true, "volume": 1.0, "music": 10, "effects": 10, "direct_sound": false,
 	"late_input": false, "low_delay": 1, "run_ahead": 2, "share_adapter": true, "adapter": true, "rom_path": "",
 	"graphics": Graphics.CLASSIC, "deluxe_quality": 2, "deluxe_style": "clean", "classic_look": 0, "classic_wide": true, "dots": -1, "upscale": 0, "rays": 0, "neural": 0,
-	"asked": 1, "fits_itself": true, "deluxe_share": 100, "own_share": false, "classic_fits": true, "hdr": false, "hdr_asked": false,
+	"asked": 1, "fits_itself": true, "deluxe_share": 100, "own_share": false, "classic_fits": true, "hdr": false, "hdr_asked": false, "d3d12": false,
 }
 ## Who changes one of these chose the graphics himself: GfxFit leaves them alone from then on.
 ## Switching to Deluxe is no such choice: that is when a small PC needs it. Low is none either: it asks for a faster picture, and
@@ -145,6 +145,9 @@ static func set_neural(value: int) -> void: _write("neural", clampi(value, 0, 3)
 ## HDR on a screen that has it, see GfxHdr. Counts from the next start of the program.
 static func hdr() -> bool: return _read("hdr")
 static func set_hdr(on: bool) -> void: _write("hdr", on)
+## Drawn with Direct3D 12 and not with Vulkan. For cards whose Vulkan driver stops (GfxStart.driver_stopped). Counts from the next start.
+static func d3d12() -> bool: return _read("d3d12")
+static func set_d3d12(on: bool) -> void: _write("d3d12", on)
 static func hdr_asked() -> bool: return _read("hdr_asked")
 static func set_hdr_asked() -> void: _write("hdr_asked", true)
 ## Ray traced light for Deluxe (HdRtx.Preset): 0 off, 1 ray traced, 2 path traced, 3 maximum. docs/RTX.md

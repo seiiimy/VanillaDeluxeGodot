@@ -59,6 +59,7 @@ func _build_palms(cells: Dictionary) -> void:
 	for id in d.trunk + d.crown: _own[int(id)] = true
 	for c: Vector2i in cells:
 		if cells[c] != int(d.first): continue
+		if cells.get(c + Vector2i(1, 0), -1) == int(d.first): continue      # beside a room its last column is repeated: that is no palm, only its left leaves (3-3, report of 30 Dec)
 		var n := 0
 		while trunk.has(cells.get(c + Vector2i(1, 3 + n), -1)) or trunk.has(cells.get(c + Vector2i(2, 3 + n), -1)): n += 1
 		var high := (n + 1.7) * CELL

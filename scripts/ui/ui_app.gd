@@ -179,6 +179,7 @@ func _begin() -> void:
 	var kept := get_node_or_null("/root/VdReport")
 	if kept and kept.unclean:
 		toast(UiText.t("bug.last"))
+		driver_stopped = driver_stopped or kept.get("driver_stopped") == true
 	if GfxCard.none(): toast(UiText.t("card.none"), 15.0)
 
 
@@ -240,6 +241,7 @@ func _cursor() -> void:
 
 
 func first_screen() -> void:
+	if RomVersions.made(RomCheck.keep_path) < RomVersions.MADE: RomCheck.mend()
 	if not RomCheck.remembered() and not RomCheck.mend():
 		show_only(FirstStart.new())
 		if LaunchSetup.value("--game") != "":
@@ -357,11 +359,18 @@ func _prepare_deluxe() -> void:
 
 
 var _greeted := false
+var driver_stopped := false          # the last session ended because of the graphics driver
 
 ## In the main menu, once Deluxe is wanted: one line about what was chosen for this PC, and the faster way to draw as an offer.
 ## True while it asks. Deluxe is prepared only after the answer: a program that is still making shaders cannot end in
 ## time, is ended by force (package/report.gd), and then would not start again.
 func _greet() -> bool:
+	if driver_stopped and not _greeted and not CoreOptions.d3d12() and not CoreOptions.hdr():
+		_greeted = true
+		push(AskScreen.choose(UiText.t("opt.driver.ask"), [
+			[UiText.t("yes"), Color8(70, 180, 40), func(): UiSettings.put("driver", 1); GfxStart.again(get_tree())],
+			[UiText.t("no"), Color8(90, 90, 100), _prepare_deluxe]], 0))
+		return true
 	if UiSettings.num("graphics") != 1:       # Classic runs well everywhere: nothing to say before Deluxe is wanted
 		return false
 	var line := GfxFit.greeting()
@@ -536,7 +545,8 @@ func playing_minigames() -> bool: return _minigames or online_with != null and o
 ## What leaving does: in a campaign the others play on, a match ends for both. When everybody else has left, it is like a game alone.
 func leave_text() -> String:
 	if open_play.company(): return "pause.leave.open"
-	return "pause.leave.online" if online_with and not open_play.on() else "pause.leave"
+	if online_with and not open_play.on(): return "pause.leave.online"
+	return "pause.leave" if UiSettings.num("autosave") == 0 else "pause.leave.auto"
 
 
 ## One press: somebody's open game, or after a short search the own one, open for others. code: a friend's running game instead.
@@ -580,10 +590,14 @@ func join_room(code: String) -> void:
 	else: go.call()
 
 
+var _style_before := -1
+
 ## The next style, with the key. In a running level only the picture changes, nothing stops.
 func switch_graphics() -> void:
 	if UiStyles.chosen() < 0 or top() is StyleScreen or top() is FirstStart: return
-	choose_style(UiStyles.next(UiStyles.now()))
+	var was := UiStyles.now()
+	choose_style(UiStyles.other(was, _style_before) if UiSettings.num("viewkey") == 1 else UiStyles.next(was))
+	_style_before = was
 	UiSound.play("cursor")
 	toast(UiText.t("style") + ": " + UiStyles.title(UiStyles.now()))
 
@@ -671,12 +685,14 @@ func report_bug() -> void:
 	if top() is ReportScreen or top() is MarkScreen:
 		return
 	var here := where_now()
+	var paused := _before_menu != null and stack.any(func(s: UiScreen) -> bool: return s is PauseScreen)
+	var menu: Image = BugReport.picture(get_viewport()) if paused else null      # the menu itself can be what is wrong
 	var shot := _before_menu if _before_menu and stack.any(func(s: UiScreen) -> bool: return s is PauseScreen) else BugReport.picture(get_viewport())
 	if view.game and stack.is_empty():
 		view.game.set_paused(true)
 		view.mouse_down = false
 	UiSound.play("pause")
-	push(ReportScreen.make(shot, here))
+	push(ReportScreen.make(shot, here, menu))
 
 
 ## Where the player is, in one line for a bug report.
@@ -711,6 +727,7 @@ func _back_to_game() -> void:
 
 
 func leave_game() -> void:
+	OwnColours.theirs = {}
 	_close_game()
 	front(false, MainMenu.S.GAME)
 
@@ -764,10 +781,29 @@ func _close_game() -> void:
 
 
 ## The runner is a child of this node, so it steps after this function and before PlayView collects the pictures.
+## A PC without memory: the driver cannot make a picture any more, and everything stands still (8 GB, 0.4 free, report of 31 Dec). Said once, and only while
+## a 3D style is on. Free memory is the word of Windows, which counts what it can take back at once.
+const MEMORY_LOW := 500                # MB
+var _memory_told := false
+var _memory_in := 20.0
+
+static func memory_short(free_mb: int, in_3d: bool) -> bool: return free_mb > 0 and free_mb < MEMORY_LOW and in_3d
+
+func _watch_memory(delta: float) -> void:
+	_memory_in -= delta
+	if _memory_told or _memory_in > 0.0: return
+	_memory_in = 10.0
+	var free_mb: int = OS.get_memory_info().get("free", 0) >> 20
+	if memory_short(free_mb, view.game != null and CoreOptions.graphics() == CoreOptions.Graphics.DELUXE):
+		_memory_told = true
+		toast(UiText.t("guard.memory") % free_mb, 14.0)
+
+
 func _process(delta: float) -> void:
 	if touch_controls:
 		touch_controls.set_active(view.game != null and stack.is_empty() and not _wait_release)
 	_read_pads()
+	_watch_memory(delta)
 	_fps.visible = UiSettings.num("showfps") == 1
 	if _fps.visible:
 		_fps.add_theme_font_size_override("font_size", roundi(size.y / 40.0))
@@ -794,6 +830,7 @@ func _process(delta: float) -> void:
 			if stack.is_empty():
 				view.game.set_paused(false)
 		view.names = open_play.chosen()
+		if Engine.get_process_frames() % 20 == 0 and not top() is MainMenu and OwnColours.meet(view.st.keys.get("who") if view.st.keys.get("who") is Array else [], view.game.first_player(), view.game.players_here(), view.game.dresses()) and view.game.has_method("dress"): view.game.dress()
 		view.step(delta, stack.is_empty() and not _wait_release)
 		if online_with and online_with.link:
 			online_with.playing()
@@ -1140,7 +1177,7 @@ func pick_file(kind: String, done: Callable) -> void:
 # --- Rest ---------------------------------------------------------------------------------------
 
 func _setting_changed(key: String) -> void:
-	if key == "hdr" and GfxStart.would_help() and not game_running():
+	if key in ["hdr", "driver"] and GfxStart.would_help() and not game_running():
 		push(AskScreen.choose(UiText.t("opt.hdr.next"), [[tr("Restart Now"), Color8(70, 180, 40), func(): GfxStart.again(get_tree())], [tr("Later"), Color8(40, 120, 220), Callable()]], 1))
 	if key in UiSettings.CHEATS:
 		if view.game: view.game.set_cheats(UiSettings.cheats())

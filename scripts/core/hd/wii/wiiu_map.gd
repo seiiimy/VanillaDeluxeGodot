@@ -14,6 +14,7 @@ const Table := preload("wiiu_map_table.gd")
 const Players := preload("players.gd")
 const Library := preload("library.gd")
 const Cannon := preload("wiiu_map_cannon.gd")
+const Bridge := preload("wiiu_map_bridge.gd")
 const Sign := preload("wiiu_map_sign.gd")
 const SHADERS := {"ground": preload("shaders/wiiu_map_ground.gdshader"), "wall": preload("shaders/wiiu_map_wall.gdshader"), "rim": preload("shaders/wiiu_map_rim.gdshader"),
 	"thing": preload("shaders/wiiu_map_thing.gdshader"), "sea": preload("shaders/wiiu_map_sea.gdshader"), "mark": preload("shaders/wiiu_map_mark.gdshader")}
@@ -163,11 +164,19 @@ static func build(files: String, number: int, spots: Array) -> Dictionary:
 	_scatter(node, pack, table, ground, spots, shade)
 	Cannon.add(marks, K)
 	Sign.add(marks, K)
+	var blocks: String = ground.blocks.add(pack, K)
+	if blocks != "": _put(node, pack, blocks, Vector3(0, Ground.LIFT, 0), K, pack.light)
 	_add_arrow(marks)
 	for n: String in marks.things: thing(marks, n, pack.light)      # all that may appear later is made now, not while the game runs
 	for t: Array in ground.things: _put(node, marks, Cannon.NAME if t[0] == "cannon" else t[0], t[1] + Vector3(0, Ground.LIFT, -BEHIND.get(t[0], 0.0)), K, pack.light)
+	for b: Array in ground.bridges: _put(node, marks, Bridge.add(marks, K, b[1], b[2]), b[0] + Vector3(0, Ground.LIFT, 0), K, pack.light)
 	var states := PackedByteArray()
 	states.resize(64)
+	var kinds := Image.create_empty(64, 1, false, Image.FORMAT_RGBA8)      # of what a path is made: colour, and in the last part plain, boards or stones
+	for i in mini(ground.paths.size(), 64):
+		var look: Array = ground.looks.get(ground.paths[i][0], [Color.WHITE, 0])
+		kinds.set_pixel(i, 0, Color(look[0], look[1] * 0.5))
+	var kind_picture := ImageTexture.create_from_image(kinds)
 	var state_picture := ImageTexture.create_from_image(Image.create_from_data(64, 1, false, Image.FORMAT_L8, states))
 	var map := ImageTexture.create_from_image(ground.map)
 	var shore := ImageTexture.create_from_image(ground.shore)
@@ -178,7 +187,7 @@ static func build(files: String, number: int, spots: Array) -> Dictionary:
 		var top := _picture(pack if l.top.size() < 3 else Pack.open(files, l.top[2]), l.top[0])
 		var bright: Color = l.get("bright", table.bright)
 		_add(node, _mesh({Mesh.ARRAY_VERTEX: ground.tops[i][0], Mesh.ARRAY_INDEX: ground.tops[i][1]}), _material("ground", pack.light, {"top": top, "wide": l.top[1], "path": _picture(pack, table.path + "_alb"),
-			"line": _picture(pack, table.path + "_spm"), "map": map, "number": map, "state": state_picture, "shade": dark, "from": from, "size": size, "bright": _rgb(bright), "way": _rgb(table.get("way", table.bright)), "closed": table.closed,
+			"line": _picture(pack, table.path + "_spm"), "map": map, "number": map, "state": state_picture, "kinds": kind_picture, "shade": dark, "from": from, "size": size, "bright": _rgb(bright), "way": _rgb(table.get("way", table.bright)), "closed": table.closed,
 			"edge": _rgb(table.edge), "dark": _rgb(table.dark), "with_paths": 1.0 if l.above < 10.0 else 0.0, "rows": l.get("rows", 1.0), "mirror": 1.0 if table.has("mirror") else 0.0, "tiles": 1.0 if table.path == "RouteRainbow" else 0.0}))
 		var c: Array = ground.cliffs[i]
 		if c[3].size(): _add(node, _mesh({Mesh.ARRAY_VERTEX: c[0], Mesh.ARRAY_NORMAL: c[1], Mesh.ARRAY_TEX_UV: c[2], Mesh.ARRAY_INDEX: c[3]}), _material("wall", pack.light, {"wall": _picture(pack if l.wall.size() < 4 else Pack.open(files, l.wall[3]), l.wall[0]),
@@ -264,6 +273,33 @@ static func thing(pack: Dictionary, n: String, light: Dictionary) -> Dictionary:
 	return pack.ready[key]
 
 
+## The same thing with its red in another colour: the DS has orange, purple and green mushrooms beside the red ones, the map of the Wii U game only those
+const TINTS := {"orange": 0.075, "purple": 0.82, "green": 0.38}
+static func tinted(pack: Dictionary, n: String, colour: String) -> String:
+	var name := n + "_" + colour
+	if pack.things.has(name): return name
+	var parts := []
+	for p: Dictionary in pack.things[n]:
+		var q := p.duplicate()
+		var had: Dictionary = pack.pictures.get(p.picture, {})
+		if not had.is_empty():
+			var key: String = str(p.picture) + "_" + colour
+			if not pack.pictures.has(key):
+				var img := Image.create_from_data(had.w, had.h, had.get("mips", false), had.format, had.data)
+				if not img.is_compressed() or img.decompress() == OK:
+					img.clear_mipmaps(); img.convert(Image.FORMAT_RGBA8)
+					for y in img.get_height():
+						for x in img.get_width():
+							var c := img.get_pixel(x, y)
+							if c.s > 0.35 and (c.h < 0.06 or c.h > 0.93): img.set_pixel(x, y, Color.from_hsv(TINTS[colour], c.s * (0.8 if colour != "orange" else 1.0), minf(c.v * 1.05, 1.0), c.a))
+					img.generate_mipmaps()
+					pack.pictures[key] = {"w": img.get_width(), "h": img.get_height(), "mips": true, "format": Image.FORMAT_RGBA8, "data": img.get_data()}
+			if pack.pictures.has(key): q.picture = key
+		parts.append(q)
+	pack.things[name] = parts
+	return name
+
+
 ## Trees, rocks and flowers: always the same ones for a world. Nothing may cover a path, a mark, a house or another thing.
 static func _scatter(node: Node3D, pack: Dictionary, table: Dictionary, ground: Ground, spots: Array, shade: Image) -> void:
 	var luck := RandomNumberGenerator.new()
@@ -279,11 +315,17 @@ static func _scatter(node: Node3D, pack: Dictionary, table: Dictionary, ground: 
 	keep.append_array(ground.buildings)
 	var taken: Array[Vector3] = []        # x, z, radius
 	var places := {}                      # thing -> transforms
+	for b: Array in ground.blocks.places:
+		var r: Rect2 = b[0]
+		var step := maxf(r.size.y, 8.0)
+		for i in maxi(1, ceili(r.size.x / step)): _cast(shade, Vector2(minf(r.position.x + step * (i + 0.5), r.end.x - 2.0), r.end.y - r.size.y * 0.4), step * 0.62, 7.0, pack.light.to)
+		taken.append(Vector3(r.get_center().x, r.get_center().y, r.size.length() * 0.45))
 	for t: Array in ground.plants:                                  # first those that the DS map has, each in its own place
 		var n: String = table.get("plants", {}).get(t[0], "")
 		if not pack.things.has(n): continue
+		if t.size() > 3 and t[3] != "": n = tinted(pack, n, t[3])
 		var box: Vector3 = thing(pack, n, pack.light).size
-		var size: float = maxf(t[2], 12.0) / box.y
+		var size: float = maxf(t[2], 9.0) / box.y
 		var p: Vector2 = t[1]; var half := box.x * 0.5 * size
 		taken.append(Vector3(p.x, p.y, half * 0.8))
 		keep.append(Rect2(p.x - half, p.y - t[2] * 0.8, half * 2.0, t[2] * 0.8))

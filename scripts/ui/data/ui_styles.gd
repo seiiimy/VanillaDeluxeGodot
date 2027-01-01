@@ -104,6 +104,12 @@ static func had() -> int:
 	return DELUXE if CoreOptions.graphics() == CoreOptions.Graphics.DELUXE else NEW_UI
 
 
+## For those who only want to go between two (wish of 30 Dec): the one before, or the DS game when there was none
+static func other(from: int, before: int) -> int:
+	if before != from and before in ORDER and why_not(before) == "": return before
+	return next(from) if from == ORIGINAL else ORIGINAL
+
+
 static func next(from: int) -> int:
 	for n in range(1, ORDER.size()):
 		var i: int = ORDER[(ORDER.find(from) + n) % ORDER.size()]

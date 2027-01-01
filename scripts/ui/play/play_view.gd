@@ -522,6 +522,11 @@ func step(delta: float, input: bool) -> void:
 	game.advance(delta, pens, input and hud.picking < 0)
 
 
+## On the way back to the map, after a level, a Toad house or another world. A visitor's file is not touched: the game belongs to the first player
+static func saves_itself(ev: Array, st: GameState, first: int) -> bool:
+	return ev.has("scene") and st.scene == "map" and st.battle.is_empty() and first == 0 and UiSettings.num("autosave") == 1
+
+
 ## The microphone, only while the game listens to it and the player has turned it on. With several players on this PC it is
 ## that of the one with the keyboard and the mouse, else player 1's.
 func _listen(delta: float, input: bool) -> void:
@@ -574,6 +579,7 @@ func refresh() -> void:
 	else:
 		expansion_titles.present(game.expansion_roll, credits_tick)
 	var ev := st.update(current)
+	if saves_itself(ev, st, game.first_player()): CoreDsOptions.auto_save()
 	var words: String = hud.friend.get("message", "") if many.visible or not hud.shown() else ""
 	if words != _told:
 		_told = words

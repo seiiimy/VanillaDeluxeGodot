@@ -452,9 +452,8 @@ s32 ScrollingQuadGrid::TryInitOnCreate() {
     mTextureCoordEnd.mY = mQuadHeight << 8;
     if (mKind <= SCROLLING_QUAD_GRID_KIND_SEA_B) {
         s32 currentSlot = gCurrentSlot;
-        gPrevSurfaceHeights[currentSlot] = 0;
-        gSurfaceHeights[currentSlot] = 0;
-        if (coop_campaign()) gSurfaceHeights[0] = 0, gPrevSurfaceHeights[0] = 0;  // PORT: coop, the height of player 1 counts for all
+        if (!coop_own_cameras()) gPrevSurfaceHeights[currentSlot] = gSurfaceHeights[currentSlot] = 0;
+        if (coop_campaign()) coop_sea(mContainingRectId);  // PORT: coop
         mTextureCoordEnd.mX = mTextureCoordEnd.mX << 1;
         mTextureCoordEnd.mY = mTextureCoordEnd.mY << 1;
     }
@@ -599,9 +598,8 @@ void ScrollingQuadGrid::AdvanceScroll() {
 BOOL ScrollingQuadGrid::AdvanceNormalState() {
     if (mKind <= SCROLLING_QUAD_GRID_KIND_SEA_B) {
         s32 currentSlot = gCurrentSlot;
-        gPrevSurfaceHeights[currentSlot] = 0;
-        gSurfaceHeights[currentSlot] = 0;
-        if (coop_campaign()) gSurfaceHeights[0] = 0, gPrevSurfaceHeights[0] = 0;  // PORT: coop, the height of player 1 counts for all
+        if (!coop_own_cameras()) gPrevSurfaceHeights[currentSlot] = gSurfaceHeights[currentSlot] = 0;
+        if (coop_campaign()) coop_sea(mContainingRectId);  // PORT: coop
     }
     return TRUE;
 }

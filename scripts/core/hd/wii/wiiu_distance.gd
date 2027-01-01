@@ -52,6 +52,18 @@ vec3 below(vec3 c, vec2 at) {
 	return mix(rock, wall, smoothstep(edge - 0.6, edge + 0.6, at.y));
 }
 "
+## 1-1 of the DS is a bright morning: a strong blue sky over a clear green meadow, here both were pale and olive (report of 30 Dec). Only what is green or blue
+## gets more of it, by how green or blue it is: clouds, rock and the castle stay as they are.
+const MORNING := "
+uniform float morning = 0.0;
+vec3 brighten(vec3 c) {
+	float most = max(max(c.r, c.g), max(c.b, 0.001));
+	float green = clamp((c.g - max(c.r, c.b)) / most * 3.2, 0.0, 1.0) * morning;
+	float blue = clamp((c.b - max(c.r, c.g * 0.8)) / most * 2.2, 0.0, 1.0) * morning;
+	c = mix(c, c * vec3(0.62, 1.32, 0.80), green);
+	return mix(c, c * vec3(0.48, 0.80, 1.06), blue);
+}
+"
 var under := -1.0                                 # only below this line of the level (y down) and before another distance. -1 = everywhere
 var _shift := 0.0                                 # how far the horizon lies below the middle, share of half the height
 var _path := ""
@@ -191,8 +203,9 @@ func _ready() -> void:
 	_screen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var s := ShaderMaterial.new()
 	s.shader = Shader.new()
-	s.shader.code = "shader_type spatial;\nrender_mode unshaded, shadows_disabled, fog_disabled;\nuniform sampler2D view : source_color, filter_linear, repeat_disable;\nuniform vec4 quiet = vec4(1.0, 1.0, 1.0, 0.0);\nuniform float from = -1.0;\n" + Paint.CODE + BELOW + "void fragment() { if (from >= 0.0 && (UV.y - from) * 192.0 < -LIP) discard; vec3 c = repaint(texture(view, UV).rgb); c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), quiet.a) * quiet.rgb; ALBEDO = from >= 0.0 ? below(c, vec2(along + (UV.x - 0.5) * wide, (UV.y - from) * 192.0)) : c; }"
+	s.shader.code = "shader_type spatial;\nrender_mode unshaded, shadows_disabled, fog_disabled;\nuniform sampler2D view : source_color, filter_linear, repeat_disable;\nuniform vec4 quiet = vec4(1.0, 1.0, 1.0, 0.0);\nuniform float from = -1.0;\n" + Paint.CODE + BELOW + MORNING + "void fragment() { if (from >= 0.0 && (UV.y - from) * 192.0 < -LIP) discard; vec3 c = brighten(repaint(texture(view, UV).rgb)); c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))), quiet.a) * quiet.rgb; ALBEDO = from >= 0.0 ? below(c, vec2(along + (UV.x - 0.5) * wide, (UV.y - from) * 192.0)) : c; }"
 	s.set_shader_parameter("view", _port.get_texture())
+	s.set_shader_parameter("morning", place.get("morning", 0.0))
 	s.set_shader_parameter("quiet", place.get("quiet", Color(1, 1, 1, 0)))
 	Paint.give(s, place.get("paint", []), place.get("power", 1.0))
 	_screen.material_override = s

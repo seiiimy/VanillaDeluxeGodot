@@ -66,7 +66,6 @@ int coop_start(const CoopSession *s) {
     coop_own = s->view;
     coop_linked = s->mode != COOP_CAMPAIGN;
     coop_rules = s->rules;
-    if (coop_mode == COOP_CAMPAIGN && coop_players > 2) coop_rules.camera = COOP_CAMERA_SHARED;  // the level keeps two views at most
     for (s32 i = 0; coop_mode == COOP_CAMPAIGN && coop_rules.who != 0 && i < coop_players; i++) coop_who_wish(i, coop_rules.who >> (i * 2) & 3, (1u << i) - 1);      // one after the other: the first may take what the second usually is
     deluxe_reset(coop_mode == COOP_CAMPAIGN && coop_rules.deluxe);
     if (coop_mode == COOP_CAMPAIGN && coop_rules.camera == COOP_CAMERA_SHARED) coop_own = 0;  // one picture for all

@@ -211,8 +211,8 @@ func _pictures(feed, done: Dictionary) -> void:
 		if imported_only and w[0] == "coin": continue  # Hybrid owns the exact sprite and tile masks
 		if w[1] < 0: extra.append([i, k]); continue
 		var half := Vector2(s[k + 11], s[k + 12]) * 0.5
-		var now := Vector2(s[k + 5], s[k + 6]) / 4096.0 + half
-		var last := Vector2(s[k + 7], s[k + 8]) / 4096.0 + half
+		var now: Vector2 = Vector2(s[k + 5], s[k + 6]) / 4096.0 + half * feed.zoom      # sizes are those on the DS screen, places those in the level: see HdSprites
+		var last: Vector2 = Vector2(s[k + 7], s[k + 8]) / 4096.0 + half * feed.last_zoom
 		if not feed.has_level_lists: now += feed.camera; last += feed.last_camera
 		var grow := 1.0; var roll := 0.0; var right := flags & 16 != 0
 		if flags & 32 and not flags & 8:                 # upside down is half a turn of the mirrored picture
@@ -220,7 +220,8 @@ func _pictures(feed, done: Dictionary) -> void:
 		if flags & 8:                                    # turned or scaled: the matrix goes from the screen to the picture
 			var x := Vector2(s[k + 17], s[k + 19]) / 256.0; var y := Vector2(s[k + 18], s[k + 20]) / 256.0
 			var det := x.x * y.y - x.y * y.x
-			grow = 1.0 / maxf(sqrt(absf(det)), 0.05)
+			grow = feed.zoom / maxf(sqrt(absf(det)), 0.05)      # farther back the game makes the picture smaller, and our camera does it again
+			if feed.zoom != 1.0 and absf(grow - 1.0) < 0.02: grow = 1.0      # the matrix counts in 1/256
 			right = det < 0.0
 			roll = atan2(x.y, -x.x if right else x.x)       # against the clock, a whole turn
 		# from the middle of the picture to the object's place (feet), y up
@@ -244,6 +245,7 @@ func _pictures(feed, done: Dictionary) -> void:
 				now = own[0]; last = own[1] if own[1].distance_to(own[0]) < 24.0 else own[0]; r.exact = true
 		if not r.exact and r.get("number_was", w[1]) != w[1]: last = came_from(r.was, now, last)
 		r.last_place = Vector3(last.x, last.y, z); r.place = Vector3(now.x, now.y, z)
+		r.waits = now == last and (now.x > feed.camera.x + 256.0 * feed.zoom + 4.0 or now.x < feed.camera.x - 4.0)
 		r.walter = UiEgg.walters and w[0] == "item" and w[1] == 0 and w[7] != "green"      # the secret: no mushroom
 		if r.walter:
 			_drop(r)
@@ -331,6 +333,8 @@ func shadow_spots() -> Array:
 
 # How far through its pair of steps somebody is. The DS shows each of its few pictures for several steps: a figure that jumped from one to the
 # next stood still in between. So it walks on evenly, for as long as the picture before this one was shown.
+const WAITS := 24                 # steps with the same picture
+const WAITS_LONG := 6.0          # steps for each of its pictures then
 func _walk(r: Dictionary, n: int, all: int) -> float:
 	var was: int = r.get("picture", -1)
 	if was != n:
@@ -341,6 +345,9 @@ func _walk(r: Dictionary, n: int, all: int) -> float:
 			r.picture_by = signi(by)
 		r.picture = n
 		r.picture_from = _step
+	# The game wakes it when it comes into the picture of the DS. The wide picture shows it before, and it stood there like a statue: it marches on the
+	# spot (report of 30 Dec, 1-1)
+	if r.get("waits", false) and _step - r.picture_from > WAITS: return fposmod(n + (_step - r.picture_from - WAITS) / WAITS_LONG, all) / all
 	var part := clampf(float(_step - r.picture_from) / r.get("picture_long", 6.0), 0.0, 1.0)
 	return fposmod(n + part * r.get("picture_by", 1), all) / all
 
@@ -398,7 +405,7 @@ func _pose(r: Dictionary) -> bool:
 				if from == "wiiu" and not r.wings and _step - int(r.get("dance", -99)) <= DANCE:
 					r.clip = "dance"
 					r.phase = (_step - int(r.dance)) / float(DANCE)
-					r.faces = true
+					r.faces = false          # to the front, as on the DS (report of 30 Dec: they danced sideways)
 		"boo":
 			figure = "balloon_teresa"; tall = 21.0
 			r.up = -tall * 0.5
@@ -530,7 +537,8 @@ func _place(r: Dictionary, t: float) -> void:
 	var c: Character = r.character
 	if c == null or not r.seen: return
 	var p: Vector3 = r.last_place.lerp(r.place, t)
-	var want := (52.0 if r.right else -52.0) if r.faces else 0.0
+	var aside := 28.0 if r.name == "boo" else 52.0      # its face is flat on a ball: farther round only the mouth was left at the edge (report of 30 Dec)
+	var want := (aside if r.right else -aside) if r.faces else 0.0
 	if is_nan(r.yaw): r.yaw = want
 	r.yaw = move_toward(r.yaw, want, 110.0 / TURN_STEPS * get_process_delta_time() * 60.0)
 	var yaw: float = deg_to_rad(r.yaw)

@@ -17,6 +17,7 @@
 //   --pause FROM TO      host: his game stands during these seconds, while nobody visits him. Then it has to go on at once, else the result is 6
 //   --again AT           host: opens the game again then, after --close
 //   --stall AT MS        this program stands still for so long, like a busy PC. MS below 0: again and again, up to -MS
+//   --rom HEX            the number of the game file: a guest with another one hears "rom"
 //   --close AT           host: closes the game for others then   --remove AT      host: sends everybody home
 //   --wrong AT           guest: something in his game changes by itself: he has to notice and to catch up again
 #define WIN32_LEAN_AND_MEAN
@@ -120,6 +121,7 @@ int main(int argc, char **argv) {
         else if (a == "--close") close_at = atof(next());
         else if (a == "--again") again_at = atof(next());
         else if (a == "--remove") remove_at = atof(next());
+        else if (a == "--rom") net_command(("visit rom " + std::string(next())).c_str());
         else if (a == "--wrong") wrong = atof(next());
         else return printf("unknown option %s\n", a.c_str()), 2;
     }

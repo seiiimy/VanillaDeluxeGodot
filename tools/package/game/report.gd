@@ -12,6 +12,7 @@ const LOG := FOLDER + "log.txt"
 const BEFORE := FOLDER + "log-before.txt"
 const OPEN := FOLDER + "running.txt"
 const SENT := FOLDER + "crash_sent.txt"
+const FAULT := FOLDER + "fault.txt"       # written by core/ext/fault.cpp when the program itself crashes
 const CORE_LOG := "user://core/core.log"
 const LOG_MAX := 256 * 1024
 const KEEP := 10
@@ -69,11 +70,13 @@ var title: String = ProjectSettings.get_setting("application/config/name", "")
 var slow_frames := 0
 var frames := 0
 var unclean := false          # the session before did not end normally
+var driver_stopped := false   # because the graphics driver stopped, see GfxStart
 var sink := Sink.new()
 var _player: CorePlayer
 var _steps := 0
 var _stands := 0.0            # seconds
 var _told := false
+var _fault := ""              # what the program could still write down when it crashed
 
 
 func _enter_tree() -> void:
@@ -87,7 +90,14 @@ func _enter_tree() -> void:
 	if FileAccess.file_exists(LOG):
 		DirAccess.rename_absolute(LOG, BEFORE)
 	if unclean:
-		_write_note("The game did not close normally the last time.", "log of that session:\n" + _tail(BEFORE))
+		_fault = FileAccess.get_file_as_string(FAULT) if FileAccess.file_exists(FAULT) else ""
+		driver_stopped = GfxStart.driver_stopped(FileAccess.get_file_as_string(BEFORE) + _fault)
+		_write_note("The game did not close normally the last time.", (_fault + "\n\n" if _fault != "" else "") + "log of that session:\n" + _tail(BEFORE))
+	DirAccess.remove_absolute(FAULT)
+	if CoreNative.available() and ClassDB.class_exists(&"NsmbScreen"):      # asking loads the library
+		var where := ProjectSettings.globalize_path(FAULT).to_wchar_buffer()
+		where.append_array([0, 0])
+		ClassDB.instantiate(&"NsmbScreen").watch_faults(where)
 	var mark := FileAccess.open(OPEN, FileAccess.WRITE)
 	if mark:
 		mark.close()
@@ -150,6 +160,49 @@ func _process(delta: float) -> void:
 	if delta > 0.4 and frames > 120:
 		sink.add("one picture took %d ms" % int(delta * 1000.0))
 	_does_it_run(delta)
+	_how_online_runs(delta)
+
+
+## "It jerks although the ping is good" (reports of 30 Dec): once a minute the log says what the connection did. halts: how often the game stood
+## for more than three steps, stalls: how often it had to wait for another PC, corrections: how often a step was played again.
+const ONLINE_EVERY := 60.0
+var _online_for := 0.0
+var _halt := 0.0
+var _halts := 0
+var _online_steps := 0
+var _online_before := {}
+func _how_online_runs(delta: float) -> void:
+	if not is_instance_valid(_player) or _player.paused or _player.core == null or not _player.core.has_method(&"net_status"): return
+	_halt = _halt + minf(delta, 0.5) if _player.steps_done == _online_steps else 0.0
+	if _halt > 0.05 and _halt - delta <= 0.05: _halts += 1
+	_online_steps = _player.steps_done
+	_online_for += delta
+	if _online_for < ONLINE_EVERY: return
+	_online_for = 0.0
+	var line := online_line(JSON.parse_string(_player.core.net_status()), _online_before, _halts)
+	_halts = 0
+	if line != "": sink.add(line)
+
+
+## status: what net_status() says, before: the counters of the last time, filled in here. "" = this is no online game
+static func online_line(status: Variant, before: Dictionary, halts: int) -> String:
+	if not status is Dictionary: return ""
+	var out := PackedStringArray()
+	var now := {}
+	if status.get("game") is Dictionary:
+		var g: Dictionary = status.game
+		for k: String in ["stalls", "corrections", "repairs"]:
+			now[k] = int(g.get(k, 0))
+			out.append("%s %d" % [k, maxi(0, now[k] - int(before.get(k, 0)))])
+		out.append("guesses up to %d" % int(g.get("back", 0)))
+		for p: Dictionary in g.get("players", []):
+			if int(p.get("place", 0)) != int(g.get("own", 0)) and not p.get("gone", false): out.append("PC %d ping %.0f ms, loss %.1f %%, ahead %.1f" % [int(p.get("place", 0)) + 1, p.get("ping", 0.0), 100.0 * p.get("loss", 0.0), p.get("ahead", 0.0)])
+	if status.get("visit") is Dictionary:
+		if status.visit.get("role", "") == "guest": out.append("visiting, ping %d ms, %d steps in store" % [int(status.visit.get("ping", 0)), int(status.visit.get("behind", 0))])
+		for v: Dictionary in status.visit.get("visitors", []): out.append("visitor ping %d ms" % int(v.get("ping", 0)))
+	before.clear()
+	before.merge(now)
+	return "online: halts %d, %s" % [halts, ", ".join(out)] if not out.is_empty() else ""
 
 
 ## A game that stands although nobody paused it: "it froze" is hard to find without this.
@@ -191,7 +244,7 @@ func facts() -> PackedStringArray:
 func for_report() -> String:
 	var out := "\n".join(facts()) + "\n%d drawn frames, %d slow\n\nlog:\n%s\n\ngame log:\n%s" % [frames, slow_frames, _tail(LOG), _tail(CORE_LOG)]
 	if unclean:
-		out += "\n\nthe session before did not end normally:\n" + _tail(BEFORE)
+		out += "\n\nthe session before did not end normally:\n" + (_clean(_fault) + "\n" if _fault != "" else "") + _tail(BEFORE)
 	if FileAccess.file_exists(FOLDER + "rom.txt"):       # another version of the DS game: what was found in it
 		out += "\n\nDS game:\n" + _tail(FOLDER + "rom.txt")
 	out += _new_notes()

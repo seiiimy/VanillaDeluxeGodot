@@ -105,7 +105,7 @@ static int prepare(const char *settings) {
     if (campaign) {
         CoopSession together = {COOP_CAMPAIGN, net_players(), 0, COOP_START_MAP, 1, 0, {}, {}};
         together.rules.deluxe = strstr(settings, "\"deluxe\":true") != nullptr;
-        if (strstr(settings, "\"own_camera\":true") && together.players == 2) {
+        if (strstr(settings, "\"own_camera\":true") && (together.players == 2 || net_one_each())) {  // with two at one PC all see one picture
             together.rules.camera = COOP_CAMERA_OWN;
             together.view = net_own_place();
         }

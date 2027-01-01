@@ -82,7 +82,7 @@ BOOL EntranceCollider::TryStartOnPlayerContact() {
         }
         if (mConditionKind != ENTRANCE_COLLIDER_NO_IMMEDIATE_START && mIsImmediateStart != 0) {
             mStep = ENTRANCE_COLLIDER_STEP_STARTED;
-            contactSlotPlayer->StartBlockedWithAnimation(1);
+            contactSlotPlayer->StartBlockedWithAnimation(1), coop_nobody_follows(contactSlotPlayer);  // PORT: coop
             mGroupMask = mGroupMask & ~4;
             gCourseSceneFlags = gCourseSceneFlags | 1;
             StartEntrance(mContactPlayer);
@@ -95,7 +95,7 @@ BOOL EntranceCollider::TryStartOnPlayerContact() {
                 mTimerKind = ENTRANCE_COLLIDER_TIMER_KIND_SHOOT;
                 mStep = ENTRANCE_COLLIDER_STEP_COUNT_DOWN;
                 mContactPlayer = contactSlotPlayer;
-                contactSlotPlayer->StartBlockedWithAnimation(1);
+                contactSlotPlayer->StartBlockedWithAnimation(1), coop_nobody_follows(contactSlotPlayer);  // PORT: coop
                 mGroupMask = mGroupMask & ~4;
                 gCourseSceneFlags = gCourseSceneFlags | 1;
             }
@@ -105,7 +105,7 @@ BOOL EntranceCollider::TryStartOnPlayerContact() {
                 mTimerKind = ENTRANCE_COLLIDER_TIMER_KIND_NOT_SHOOT;
                 mStep = ENTRANCE_COLLIDER_STEP_COUNT_DOWN;
                 mContactPlayer = contactSlotPlayer;
-                contactSlotPlayer->StartBlockedWithAnimation(1);
+                contactSlotPlayer->StartBlockedWithAnimation(1), coop_nobody_follows(contactSlotPlayer);  // PORT: coop
                 mGroupMask = mGroupMask & ~4;
                 gCourseSceneFlags = gCourseSceneFlags | 1;
                 Vector *contactPlayerPos = &contactSlotPlayer->mPos;

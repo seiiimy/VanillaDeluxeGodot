@@ -56,6 +56,7 @@
 #include "main/view_bounds_checks.h"
 #include "autoload_3/transition_view_and_toon_state.h"
 #include "func_step.h"
+#include "coop.h"  // PORT
 
 inline ThreePartQuadObject::~ThreePartQuadObject() {}
 inline ZIndexReactiveObject::~ZIndexReactiveObject() {}
@@ -132,7 +133,7 @@ BOOL RiderStartedQuad::AdvanceShownState(s32 funcArgument) {
         if (mFlagGated != 0 && (gFlags & mFlagMask) == 0) {
             mLine.RemoveFromList();
             SetCurrentFunc(&RiderStartedQuad::AdvanceHiddenState, 0);
-        } else if (TryCombineRiderPushedSideBit() != 0) {
+        } else if (TryCombineRiderPushedSideBit() != 0 && !coop_others_arrive()) {  // PORT: coop, all of them get on
             SetCurrentFunc(&RiderStartedQuad::AdvanceMovingState, 0);
         }
         mLine.RefreshPointsFromOwner();

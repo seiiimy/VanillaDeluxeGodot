@@ -85,12 +85,12 @@ func _mark(m: HdMesh, wide: float, deep: float) -> void:
 func _used() -> ArrayMesh:
 	var m := HdMesh.new()
 	var r := look.num("blocks.round", 2.0)
-	m.tint = _c("used_dark")
+	m.tint = _toned("used_dark")
 	m.add_round_box(Vector3(16, 16, 16), r, 4)
-	m.tint = _c("used")
+	m.tint = _toned("used")
 	m.xf.origin = Vector3(0, 0, 7.6)
 	m.add_plate(_square(13.0, r * 0.8), 1.8, 0.7, 3)
-	m.tint = _c("used_dark")
+	m.tint = _toned("used_dark")
 	for x in [-1, 1]:
 		for y in [-1, 1]:
 			m.xf.origin = Vector3(x * 4.7, y * 4.7, 8.4)

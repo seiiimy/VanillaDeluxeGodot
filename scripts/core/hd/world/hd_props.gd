@@ -439,6 +439,15 @@ func _each(group: Dictionary, box: Rect2i, what: Callable) -> void:
 
 
 func _ring(group: Dictionary, box: Rect2i) -> void:
+	var own: Mesh = own_shape.call("donut") if own_shape.is_valid() else null
+	if own:
+		_each(group, box, func(x: float, y: float, _id: int, _c: Vector2i) -> void:
+			var node := MeshInstance3D.new()
+			node.mesh = own
+			node.position = Vector3(x + 8.0, -y - 8.0, 0)
+			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			_node.add_child(node))
+		return
 	_with("gold")
 	_each(group, box, func(x: float, y: float, _id: int, _c: Vector2i) -> void:
 		# the shape of _donut in wii/small_things.gd: that is the same block while somebody stands on it, red as on the DS
@@ -668,15 +677,13 @@ func _board(group: Dictionary, box: Rect2i) -> void:
 	_each(group, box, _step)
 
 
-# What a tile has of a step: the light part of its picture
+# A step is one board, 16 wide, as on the DS. Every second one lies half in its tile and half in the next one: each half was a small stone of its own,
+# with a gap between them (3-Ghost House, report of 30 Dec). The tile with the beam draws all of it: tile -> where it begins
+const STEP_AT := {421: 0, 423: 0, 425: 0, 426: 0, 428: 0, 430: 0, 437: -8, 439: -8, 441: -8, 442: 8, 444: 8, 446: 8}
 func _step(x: float, y: float, id: int, _cell: Vector2i) -> void:
-	if not _out(id): return
-	var one := Image.create_empty(CELL, CELL, false, Image.FORMAT_RGBA8)
-	pictures.paint(id, one, Vector2i.ZERO)
+	if not _out(id) or not STEP_AT.has(id): return
 	_with("block")
-	for a in _light_areas(one, 0.55):
-		var r: Rect2i = a[0]
-		if a[2] > 12: _box(x + r.position.x, y + r.position.y, r.size.x, r.size.y, 5, 12, 1.2, STEP)
+	_box(x + STEP_AT[id], y, 16, 11, 5, 12, 1.6, STEP)
 
 
 # A free standing wall of large blocks, 32 x 16 each
@@ -1105,13 +1112,15 @@ func _birch(group: Dictionary, box: Rect2i) -> void:
 			var n := 1
 			while group.get(c + Vector2i(0, n), 0) in [419, 435]: n += 1
 			_with("wood")
-			_bar(o + Vector2(8, -22), o + Vector2(8, n * 16 + 6), -8, 6.6, 8.2, BARK, 20)
+			_bar(o + Vector2(8, -22), o + Vector2(8, n * 16 + 14), -8, 6.6, 8.2, BARK, 20)
 			_marks(o.x + 8, o.y - 18, o.y + n * 16 + 4, -8, 7.4, c.x)
 		elif id == 393:   # the fork: tiles 393 394 / 409 410 411 / 425 426 / 441 442
 			_with("wood")
 			_bar(o + Vector2(7, 9), o + Vector2(20, 40), -8, 3.2, 5.4, BARK)
 			_bar(o + Vector2(34, 17), o + Vector2(20, 40), -8, 3.2, 5.4, BARK)
+			_bar(o + Vector2(4, 46), o + Vector2(20, 61), -7, 2.0, 3.4, BARK)      # and a short branch to the left below it
 			_with("wild")
+			_ball(o.x + 10, o.y + 47, -6, Vector3(7.5, 3.4, 4.4), white)
 			_ball(o.x + 17, o.y + 23, -6, Vector3(5.5, 3.6, 4), white)
 			_ball(o.x + 25, o.y + 20, -6, Vector3(6.5, 2.6, 4), white)
 			_ball(o.x + 32, o.y + 15.5, -6, Vector3(3.8, 2.0, 3.2), white)

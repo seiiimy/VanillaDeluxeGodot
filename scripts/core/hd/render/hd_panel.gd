@@ -38,6 +38,7 @@ func _init() -> void:
 	_root.add_child(_plate)
 	_words.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_words.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS      # the letters come out of a picture: they had steps at their edges (reports of 28 and 30 Dec)
 	_words.draw.connect(func() -> void: if write.is_valid() and not _lines.is_empty(): write.call(_words, _lines, Vector2((_words.size.x - DS.x * _words.size.y / DS.y) * 0.5, 0.0), _words.size.y / DS.y))
 	_words.draw.connect(func() -> void: if press.is_valid() and _button != Vector2.INF: press.call(_words, Vector2((_words.size.x - DS.x * _words.size.y / DS.y) * 0.5, 0.0) + _button * _words.size.y / DS.y))
 	_root.add_child(_words)

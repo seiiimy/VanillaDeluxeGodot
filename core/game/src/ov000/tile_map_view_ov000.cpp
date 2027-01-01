@@ -1584,6 +1584,31 @@ s32 TileMapView::AdvanceHorizontalCatchUp(s32 scroll, s32 position, s32 slotInde
     return scroll;
 }
 
+// PORT: coop, a camera each. In the last castle a switch turns the room over. The game knows only for the player who is shown whether his room can be turned,
+// took the camera of that one for all, and moved everything by it: two PCs did different things, and online the game ended there (report of 30 Dec 2026).
+// Now the first player in such a room leads on both PCs, and where the turned room is follows from the place.
+static struct { s32 x, y; } sTurnedScroll[PLAYER_SLOTS];
+static struct { s32 x, y; } sFrozenScroll[PLAYER_SLOTS];      // where each camera stood when it began
+static s32 sTurnLead;
+
+static BOOL turns_with(s32 slot) {
+    const SlotPlayer *p = slot >= 0 && slot < PLAYER_SLOTS ? GetObjectBySlot(slot) : NULL;
+    return p != NULL && GetBg2EntryOrFirst(GetRectBg2BackgroundId(p->mContainingRectId))->mScreenIndex == BG2_SCREEN_INDEX_MIRRORED;
+}
+
+s32 coop_turn_lead(void) {
+    for (s32 i = 0; i < PLAYER_SLOTS; i++) if (turns_with(i)) return i;
+    return -1;
+}
+
+// The player in whose room, one that can be turned, this place lies. -1: in none
+static s32 turn_room(u16 x, u16 y) {
+    for (s32 i = 0; i < PLAYER_SLOTS; i++)
+        if (turns_with(i) && x >= gSlotRectLeftRightFixed[i][0] >> 12 && x < gSlotRectLeftRightFixed[i][1] >> 12 &&
+            y >= -gSlotRectTopBottomNegatedFixed[i][0] >> 12 && y < -gSlotRectTopBottomNegatedFixed[i][1] >> 12) return i;
+    return -1;
+}
+
 void TileMapView::UpdateHorizontalScroll(ViewTransform *viewTransform, Vector *velocity, Vector *position,
                                          s32 slotIndex) {
     TileMapView *tileMapView;
@@ -1594,8 +1619,9 @@ void TileMapView::UpdateHorizontalScroll(ViewTransform *viewTransform, Vector *v
 
     tileMapView = this;
     zoneOffsetView = this;
-    if (tileMapView->mFrozenScrollX != 0) {
-        gHorizontalScrolls[slotIndex].mMainScroll = tileMapView->mFrozenScrollX;
+    if (coop_own_cameras() && gMirrorTransitionState != 0 && !turns_with(slotIndex)) {  // PORT: coop, he is in another room: nothing stands still for him
+    } else if (tileMapView->mFrozenScrollX != 0) {
+        gHorizontalScrolls[slotIndex].mMainScroll = coop_own_cameras() ? sFrozenScroll[slotIndex].x : tileMapView->mFrozenScrollX;
         return;
     }
     if ((gCourseEndFlags & 0x2000) != 0) {
@@ -1919,8 +1945,9 @@ void TileMapView::UpdateVerticalScroll(ViewTransform *viewTransform, Vector *pos
             return;
         }
     }
-    if (tileMapView->mFrozenScrollY != 0) {
-        gVerticalScrolls[slotIndex].mMainScroll = tileMapView->mFrozenScrollY;
+    if (coop_own_cameras() && gMirrorTransitionState != 0 && !turns_with(slotIndex)) {  // PORT: coop
+    } else if (tileMapView->mFrozenScrollY != 0) {
+        gVerticalScrolls[slotIndex].mMainScroll = coop_own_cameras() ? sFrozenScroll[slotIndex].y : tileMapView->mFrozenScrollY;
         return;
     }
     followScroll = tileMapView->AdvanceVerticalFollowScroll(transform, -position->y, slotIndex);
@@ -2857,18 +2884,21 @@ void TileMapView::AdvanceEruptions() {
     enum { FIRST = 30, AGAIN = 448 };
     static s32 sSteps, sTurn;
     if (!coop_own_cameras()) return;
-    BOOL here[2];
-    for (s32 i = 0; i < 2; i++) {
+    BOOL here[PLAYER_SLOTS] = {}, any = FALSE;
+    const s32 players = GetSlotCount();
+    for (s32 i = 0; i < players; i++) {
         const u16 screen = mBg3Layers[i].mScreenIndex;
         here[i] = GetObjectBySlot(i) != NULL && coop_player_plays(GetObjectBySlot(i)) && (screen == 15 || screen == 16);
+        any |= here[i];
     }
-    if (gCourseFrames < 2 || (!here[0] && !here[1])) {
+    if (gCourseFrames < 2 || !any) {
         sSteps = 0;
         return;
     }
     if (++sSteps % AGAIN != FIRST || (gCourseEndFlags & COURSE_END_SLOT_BITS) != 0) return;
-    sTurn ^= 1;
-    const s32 slot = here[sTurn] ? sTurn : sTurn ^ 1;
+    sTurn = (sTurn + 1) % players;
+    s32 slot = sTurn;
+    while (!here[slot]) slot = (slot + 1) % players;
     const BOOL first = mBg3Layers[slot].mScreenIndex == 15;
     Vector point;
     point.x = (first ? 0x2a000 : 0x38000) - (gHorizontalScrolls[slot].mBg3Scroll & 0xff000) + gHorizontalScrolls[slot].mMainScroll;
@@ -5868,6 +5898,7 @@ void TileMapView::StartMirrorTransitionIfChanged(s32 slotIndex) {
         gSlotRectTopBottomNegatedFixed[slotIndex][0];
     mFrozenScrollX = gHorizontalScrolls[slotIndex].mMainScroll;
     mFrozenScrollY = gVerticalScrolls[slotIndex].mMainScroll;
+    for (s32 i = 0; i < PLAYER_SLOTS; i++) sFrozenScroll[i].x = gHorizontalScrolls[i].mMainScroll, sFrozenScroll[i].y = gVerticalScrolls[i].mMainScroll;  // PORT: coop
     RequestEndAllOfKind(0xf4);
     RequestEndAllOfKind(0xf6);
     RequestEndAllOfKind(0xf2);
@@ -5957,10 +5988,26 @@ void TileMapView::ToggleMirrorAndBuildScreen(s32 slotIndex) {
     s32 endRow;
     u16 mirroredTop;
     mMirrorBuffer = (u16 *) AllocBufferFromCurrentHeap(0x2000);
-    mirroredTop = (u16) ((u16) (mMirroredScrollY >> 12) & 0xfff0);
+    s32 shownX = mMirroredScrollX, shownY = mMirroredScrollY;
+    if (coop_own_cameras()) {  // PORT: coop, every camera ends where it is itself. Half a turn takes a place to the other side of the middle
+        sTurnLead = slotIndex;
+        for (s32 i = 0; i < PLAYER_SLOTS; i++) {
+            if (!turns_with(i)) continue;
+            const s32 *side = gSlotRectLeftRightFixed[i], *level = gSlotRectTopBottomNegatedFixed[i];
+            sTurnedScroll[i].x = side[1] + side[0] - 2 * (mMirrorCenterX & -0x1000) + (gHorizontalScrolls[i].mMainScroll & -0x1000);
+            sTurnedScroll[i].y = -level[1] - level[0] - 2 * (mMirrorCenterY & -0x1000) + (gVerticalScrolls[i].mMainScroll & -0x1000);
+        }
+        shownX = sTurnedScroll[gCurrentSlot].x, shownY = sTurnedScroll[gCurrentSlot].y;
+    }
+    if (coop_own_cameras() && !turns_with(gCurrentSlot)) {  // he is in another room: his picture stays
+        MIi_CpuCopy16(BG2_SCR_U16(), mMirrorBuffer, 0x2000);
+        gMirrorTransitionState = 5;
+        return;
+    }
+    mirroredTop = (u16) ((u16) (shownY >> 12) & 0xfff0);
     endY = (u16) (mirroredTop + 0x170);
     startY = (u16) (mirroredTop - 0x80);
-    mirroredLeft = (u16) (mMirroredScrollX >> 12) + mMirrorWidth;
+    mirroredLeft = (u16) (shownX >> 12) + mMirrorWidth;
     endRow = (s16) endY;
     for (rowY = startY; (s16) rowY < endRow; rowY += 16) {
         CopyRowToBg2Screen((u16) (mirroredLeft & 0xfff0) - 0x80, rowY);
@@ -5976,14 +6023,19 @@ void TileMapView::ToggleMirrorAndBuildScreen(s32 slotIndex) {
 void TileMapView::AdvanceMirrorTransition(s32 slotIndex) {
     u8 handlerIndex;
 
-    if (mBg2Screens[slotIndex].mScreenIndex != BG2_SCREEN_INDEX_MIRRORED) {
+    const auto middle = [this](s32 slot) {
+        ViewTransform *view = mSlotViews[slot].mViews;
+        view->mCenterX = mMirrorCenterX >> 12;
+        view->mCenterY = mMirrorCenterY >> 12;
+    };
+    if (coop_own_cameras() && gMirrorTransitionState >= 1 && turns_with(slotIndex)) middle(slotIndex);  // PORT: coop, all of them turn around the same place
+    if (coop_own_cameras() ? slotIndex != coop_turn_lead() : mBg2Screens[slotIndex].mScreenIndex != BG2_SCREEN_INDEX_MIRRORED) {  // PORT: coop
         return;
     }
     handlerIndex = gMirrorTransitionState;
+    if (handlerIndex > 4) return;  // PORT: it waits for the picture
     if (handlerIndex >= 1) {
-        ViewTransform *view = mSlotViews[slotIndex].mViews;
-        view->mCenterX = mMirrorCenterX >> 12;
-        view->mCenterY = mMirrorCenterY >> 12;
+        middle(slotIndex);
     }
     (this->*gMirrorTransitionStateHandlers[handlerIndex])(slotIndex);
 }
@@ -6413,7 +6465,8 @@ void TileMapView::LoadTileFlagTable() {
 s32 TileMapView::GetTileFlagsForSlot(u16 pixelX, u16 pixelY, s32 slotIndex) {
     TileMapView *tileMapView = this;
 
-    if (tileMapView->mBg2Screens[slotIndex].mScreenIndex == BG2_SCREEN_INDEX_MIRRORED) {
+    if (coop_own_cameras() ? tileMapView->mMirrorWidth != 0 && turn_room(pixelX, pixelY) >= 0  // PORT: coop
+                           : tileMapView->mBg2Screens[slotIndex].mScreenIndex == BG2_SCREEN_INDEX_MIRRORED) {
         pixelX = pixelX + tileMapView->mMirrorWidth;
     }
     u16 *pageColumn = gTilePages[GetTilePageIndex(pixelX, pixelY)] + ((pixelX & 0xf0) >> 4);
@@ -6482,8 +6535,9 @@ void TileMapView::WriteTileValueFromTable(u16 pixelX, u16 pixelY, u16 valueIndex
         }
     }
     newTile = gTileValueTable[valueIndex];
-    if (tileMapView->mBg2Screens[slotIndex].mScreenIndex == BG2_SCREEN_INDEX_MIRRORED) {
-        oldTile = ReplaceTileValue(pixelX, pixelY, newTile, slotIndex);
+    const s32 turnedRoom = coop_own_cameras() ? turn_room(pixelX, pixelY) : tileMapView->mBg2Screens[slotIndex].mScreenIndex == BG2_SCREEN_INDEX_MIRRORED ? slotIndex : -1;  // PORT: coop
+    if (turnedRoom >= 0) {
+        oldTile = ReplaceTileValue(pixelX, pixelY, newTile, turnedRoom);
     } else {
         if ((u8) (gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP)) {
             pixelX &= tileMapView->mWrapMask;
@@ -6789,9 +6843,8 @@ void TileMapView::ResetBg1Layer(s32 slotIndex) {
     backgroundId = (u32) backgroundId;
     reg_G2_BG1CNT = reg_G2_BG1CNT & 0x43 | 0xc080 | backgroundId << 8 | 0x2008;
     if (screenIndex == 5 || screenIndex == 0x39) {
-        gSurfaceHeights[slotIndex] = 0;
-        gPrevSurfaceHeights[slotIndex] = 0;
-        if (coop_campaign()) gSurfaceHeights[0] = 0, gPrevSurfaceHeights[0] = 0;  // PORT: coop, the height of player 1 counts for all, whoever is shown
+        if (!coop_own_cameras()) gSurfaceHeights[slotIndex] = gPrevSurfaceHeights[slotIndex] = 0;  // PORT: coop, else coop_water_enter: this here is only done for the one who is shown
+        if (coop_campaign() && !coop_own_cameras()) gSurfaceHeights[0] = 0, gPrevSurfaceHeights[0] = 0;  // PORT: coop, the height of player 1 counts for all, whoever is shown
     }
 }
 
@@ -6909,7 +6962,33 @@ void TileMapView::ApplyPendingScreenChanges() {
     u16 i;
     PendingScreenWrite *pendingWrite;
 
-    if (gMirrorTransitionState == 5) {
+    if (gMirrorTransitionState == 5 && coop_own_cameras()) {  // PORT: coop, the same for all cameras on both PCs
+        tileMapView->MoveReactiveObjectsToMirroredScroll(sTurnLead);
+        MIi_CpuCopy16(tileMapView->mMirrorBuffer, G2_GetBG2ScrPtr(), 0x2000);
+        tileMapView->mRotationAngle = 0;
+        tileMapView->mFrozenScrollX = 0;
+        tileMapView->mFrozenScrollY = 0;
+        gMirrorTransitionState = 0;
+        for (s32 i = 0; i < PLAYER_SLOTS; i++) {
+            if (!turns_with(i)) continue;
+            gHorizontalScrolls[i].mMainScroll = sTurnedScroll[i].x;
+            gVerticalScrolls[i].mMainScroll = sTurnedScroll[i].y;
+            tileMapView->RefreshViewCenter(&gSlotViewCenterPos[i], i);
+            tileMapView->RefreshViewMatrix(i);
+            tileMapView->RefreshScaledScroll(i);
+        }
+        if (turns_with(slotIndex)) {
+            mirroredLeft = (u16) ((u16) (sTurnedScroll[slotIndex].x >> 12) + tileMapView->mMirrorWidth) & 0xfff0;
+            tileMapView->mFilledLeft = mirroredLeft - 0x80;
+            tileMapView->mFilledRight = mirroredLeft + 0x170;
+            mirroredTop = (u16) (sTurnedScroll[slotIndex].y >> 12) & 0xfff0;
+            tileMapView->mFilledTop = mirroredTop - 0x80;
+            tileMapView->mFilledBottom = mirroredTop + 0x170;
+            tileMapView->RefreshBgScrollPositions(slotIndex);
+            WriteBgScrollRegisters();
+        }
+        gCourseSceneFlags |= COURSE_SCENE_FLAG_MIRROR_END;
+    } else if (gMirrorTransitionState == 5) {
         tileMapView->MoveReactiveObjectsToMirroredScroll(slotIndex);
         mirroredLeft = (u16) ((u16) (tileMapView->mMirroredScrollX >> 12) + tileMapView->mMirrorWidth) & 0xfff0;
         tileMapView->mFilledLeft = mirroredLeft - 0x80;
@@ -7268,7 +7347,7 @@ void TileMapView::RefreshViewMatrix(s32 slotIndex) {
     BoundsRect *slotBounds;
 
     view = mSlotViews[slotIndex].mViews;
-    if (mRotationAngle != 0) {
+    if (mRotationAngle != 0 && (!coop_own_cameras() || turns_with(slotIndex))) {  // PORT: coop, who is in another room sees nothing of it
         view[0].mMatrixTopLeft = FX_SinCosTable_[((mRotationAngle >> 4) << 1) + 1];
         view[0].mMatrixTopRight = FX_SinCosTable_[(mRotationAngle >> 4) << 1];
         view[0].mMatrixBottomLeft = -view[0].mMatrixTopRight;

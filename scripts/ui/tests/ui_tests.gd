@@ -59,7 +59,7 @@ func _ready() -> void:
 	for t in [_texts, _settings, _rom_icon, _rom_files, _rom_versions, _chinese, _spanish, _fixed_pictures, _wide_both, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen, _new_version]:
 		part = t.get_method()
 		t.call()
-	for t in [_mobile_controls, _walk, _layout, _campaign_menu, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _online_who, _clothes, _display_parts, _controls_still, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _four_players, _hud_together, _hybrid_portraits, _hybrid_fonts, _hybrid_counters, _hybrid_reserves, _hybrid_objects, _hybrid_render_resolution, _hybrid_course_bar, _consoles, _versus_here, _microphone, _styles_flow, _own_cameras, _stop_menu, _one_menu, _states, _pause_shapes, _quick_flow, _join_flow, _updater, _own_toads]:
+	for t in [_mobile_controls, _walk, _layout, _campaign_menu, _hud_layout, _memory, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _online_who, _clothes, _display_parts, _controls_still, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _four_players, _hud_together, _hybrid_portraits, _hybrid_fonts, _hybrid_counters, _hybrid_reserves, _hybrid_objects, _hybrid_render_resolution, _hybrid_course_bar, _consoles, _versus_here, _microphone, _styles_flow, _own_cameras, _stop_menu, _one_menu, _states, _pause_shapes, _quick_flow, _join_flow, _updater, _own_toads]:
 		part = t.get_method()
 		if OS.get_environment("VD_ONLY") == "" or part in OS.get_environment("VD_ONLY").split(",") or OS.get_environment("VD_ONLY").begins_with("-") and not part in OS.get_environment("VD_ONLY").trim_prefix("-").split(","):
 			await t.call()
@@ -914,6 +914,48 @@ func _rom_versions() -> void:
 	ok(j.ok and j.get("from") == "A2DJ" and j.from in RomVersions.UNTRIED and j.bytes.size() == r.bytes.size(), "the Japanese version is taken the same way, and the player hears that it is new")
 	eq(RomVersions.number("/ARCHIVE/menu/title/JPN/vs.bmg"), RomVersions.number("/ARCHIVE/menu/title/USA/vs.bmg"), "its folders have the name of its region")
 	eq(RomVersions.missing(bytes), 0, "the game has all its files")
+	# The same game, copied by another program: without filler, with the start of the program in cipher, or both
+	var bare := bytes.slice(0, 0x13a5720 + 0x88)
+	var closed := bytes.duplicate()
+	for i in range(0x4000, 0x4800): closed[i] = i * 31 & 255
+	var both := closed.slice(0, 0x13a5720)
+	for w: Array in [[bare, "without filler"], [closed, "in cipher"], [both, "without filler and in cipher"]]:
+		var c := RomCheck.check_bytes(w[0], "x.nds")
+		ok(c.ok and c.key == "" and c.bytes.size() == bytes.size(), "the game %s is the USA version" % w[1])
+		ok(c.bytes.slice(0x4800, 0x13a5720) == bytes.slice(0x4800, 0x13a5720), "every part has its place")
+		eq(RomVersions.same_game(c.bytes), RomVersions.same_game(bytes), "and may play with the others")
+	var changed := bytes.duplicate()
+	changed[0x1000000] ^= 1
+	ok(RomVersions.same_game(changed) != RomVersions.same_game(bytes), "another game may not")
+	# Co-op of two versions: texts may be others, a level may not
+	var plays := RomVersions.same_play(bytes)
+	eq(RomVersions.same_play(j.bytes), plays, "a Japanese game with the same levels may play along")
+	ok(RomVersions.same_game(j.bytes) != RomVersions.same_game(bytes), "although it is another file")
+	for w: Array in [["bmg", true], ["/course/A01_1.bin", false], ["/enemy/", false]]:
+		var mod := bytes.duplicate()
+		for p: String in usa._paths:
+			if not (p.ends_with(w[0]) or p.contains(w[0])) or usa.get_file(p).size() < 64: continue
+			mod[NdsRom.u32(mod, NdsRom.u32(mod, 0x48) + usa._paths[p] * 8) + 40] ^= 1
+			break
+		ok(mod != bytes and (RomVersions.same_play(mod) == plays) == w[1], "a change in %s: %s" % [w[0], "the same game" if w[1] else "another game"])
+	var long := other.duplicate(); var cut := other.slice(0, 0x13a5720)
+	ok(RomCheck.check_bytes(long, "j.nds").bytes == RomCheck.check_bytes(cut, "j.nds").bytes, "the Japanese version comes out the same, however it was copied")
+	# A copy that 1.0.97 kept in another form is put right once
+	var kept_was := RomCheck.keep_path
+	RomCheck.keep_path = UiSettings.path.get_base_dir() + "/kept2.nds"
+	var old_way: PackedByteArray = RomVersions.to_usa(both).bytes
+	var list_at := old_way.decode_u32(RomVersions.MARK + 4)
+	eq(old_way.decode_u32(list_at + 4), RomVersions.MADE_ROW, "the first row says how it was made")
+	old_way.encode_u32(list_at + 8, 2)
+	var out_old := FileAccess.open(RomCheck.keep_path, FileAccess.WRITE)
+	out_old.store_buffer(old_way)
+	out_old.close()
+	eq(RomVersions.made(RomCheck.keep_path), 2, "made by an older version")
+	ok(RomCheck.mend(), "it is made once more")
+	eq(RomVersions.same_game(FileAccess.get_file_as_bytes(RomCheck.keep_path)), RomVersions.USA_GAME, "and is the USA version now")
+	ok(RomVersions.made(RomCheck.keep_path) == RomVersions.MADE and not RomCheck.mend(), "only once")
+	DirAccess.remove_absolute(RomCheck.keep_path)
+	RomCheck.keep_path = kept_was
 	var mod := bytes.duplicate()         # some files have other names now, as in a mod with levels of its own
 	var from := mod.decode_u32(0x40); var gone := 0
 	for i in range(from + 64, from + mod.decode_u32(0x44) - 12):
@@ -921,7 +963,7 @@ func _rom_versions() -> void:
 	ok(gone > 100 and RomVersions.missing(mod) == gone, "%d files are missed" % gone)
 	var refused := RomCheck.check_bytes(mod, "mod.nds")
 	ok(not refused.ok and refused.key == "rom.mod" and refused.bytes.is_empty(), "a mod with other files is not started, with words")
-	var few := bytes.duplicate(); few[few.size() - 1] ^= 1
+	var few := bytes.duplicate(); few[0x13a5000] ^= 1
 	eq(RomCheck.check_bytes(few, "translated.nds").key, "rom.changed", "one that only has other contents can still be tried")
 	other[0x0f] = 80                     # A2DP
 	ok(not RomCheck.check_bytes(other, "europe.nds").ok, "the European one is not")
@@ -933,6 +975,12 @@ func _rom_versions() -> void:
 	eq(r.bytes.decode_u32(places), 47, "three archives, 42 pictures and the pieces of the title logo are found in the program, and it says which state made it")
 	# The pieces of the title logo, out of the program: in this version they are those that were measured
 	var kit := preload("res://scripts/port/menu/menu_kit.gd")
+	var logo_kept: Dictionary = RomStore.files.duplicate()
+	ok(not MenuLogo.in_stripes(kit._objs_image(range(6, kit.pieces().size()))), "the logo of the game is whole")
+	var stripes := Image.create_empty(64, 32, false, Image.FORMAT_RGBA8)
+	for y in 32: for x in 64: if x % 8 < 3: stripes.set_pixel(x, y, Color.WHITE)
+	ok(MenuLogo.in_stripes(stripes) and not MenuLogo.in_stripes(Image.create_empty(64, 32, false, Image.FORMAT_RGBA8)), "one in stripes is found, and nothing is no logo")
+	RomStore.files = logo_kept
 	eq(RomVersions.logo_objs(usa), kit.TITLE_OBJS, "the pieces of the title logo")
 	eq(RomVersions.logo_objs(got), kit.TITLE_OBJS, "also in the new order")
 	var pieces := RomVersions.logo(usa)
@@ -991,7 +1039,7 @@ func _rom_archives(usa: PackedByteArray, folder: String) -> void:
 	ok(r.ok and not "is not there" in FileAccess.get_file_as_string(RomCheck.notes_path), "nothing is missing in its archives")
 	var was := RomVersions.restored(r.bytes)
 	was[0x0f] = 74
-	ok(was == japan, "the game as it was can be made again from the copy")
+	ok(was.slice(0, 0x13a5720) == japan.slice(0, 0x13a5720), "the game as it was can be made again from the copy")
 	ok(RomVersions.restored(usa).is_empty() and RomVersions.restored(PackedByteArray()).is_empty(), "nothing is done with one that was not made")
 	var old: PackedByteArray = r.bytes.duplicate()
 	var places := old.decode_u32(RomVersions.MARK + 4)
@@ -1000,7 +1048,7 @@ func _rom_archives(usa: PackedByteArray, folder: String) -> void:
 	var keep := RomCheck.keep_path
 	RomCheck.keep_path = folder + "/old.nds"
 	FileAccess.open(RomCheck.keep_path, FileAccess.WRITE).store_buffer(old)
-	ok(RomVersions.is_whole(RomCheck.keep_path) and not RomCheck.mend(), "an older copy with all pictures stays as it is")
+	ok(RomVersions.is_whole(RomCheck.keep_path) and RomCheck.mend() and FileAccess.get_file_as_bytes(RomCheck.keep_path) == r.bytes, "an older copy with all pictures only gets the form that all have")
 	for i in old.decode_u32(0x4c) / 8:   # it wrote them behind the game, one picture of each is empty
 		var row := old.decode_u32(0x48) + i * 8; var a := old.decode_u32(row)
 		if old.slice(a, a + 4).get_string_from_ascii() != "NARC": continue
@@ -2395,6 +2443,12 @@ func _styles_flow() -> void:
 
 
 func _first_start_flow() -> void:
+	for l: Dictionary in [UiText.TABLES.en, UiTextEs.TABLE, UiTextZh.TABLE]:
+		for k in ["start.body", "start.ready", "start.wiiu.body", "start.wiiu.kept"]:
+			if not l.has(k): continue
+			var fit := FirstStart.body_fit(l[k])
+			var low: float = 92.0 + MenuDraw.lines_of(l[k], fit.x, FirstStart.CARD.x - 56).size() * fit.y
+			ok(low <= FirstStart.CARD.y - 74.0 - 8.0, "%s ends above the buttons: %s, %s" % [k, low, l[k].left(12)])
 	await _make(Vector2i(1280, 720))
 	RomStore.forget_rom()
 	app.first_screen()
@@ -3049,6 +3103,8 @@ func _menu_flow() -> void:
 		typed.pressed = false
 		send(typed)
 	eq((app.top() as ReportScreen).text, "w a!", "letters that also move Mario are text here")
+	eq([ReportScreen.worded("lag", 3), ReportScreen.worded("lag", 0), ReportScreen.worded("", 1)], ["[slow] lag", "lag", "[picture]"], "the kind of a report goes before its words")
+	eq([UiStyles.other(UiStyles.DELUXE, UiStyles.NEW_UI), UiStyles.other(UiStyles.DELUXE, -1), UiStyles.other(UiStyles.DELUXE, UiStyles.DELUXE)], [UiStyles.NEW_UI, UiStyles.ORIGINAL, UiStyles.ORIGINAL], "the style key goes between two")
 	key(KEY_BACKSPACE)
 	key(KEY_ENTER)
 	ok(app.top() is PauseScreen, "Enter sends it and goes back")
@@ -3603,9 +3659,20 @@ func _online_paste() -> void:
 ## The option pages show a few rows, and all with the last one.
 func _options_few() -> void:
 	if app == null: await _make(Vector2i(1280, 720))
-	# A screen in HDR mode: the game asks once, in a 3D style only
 	var greeted := app._greeted
+	# The graphics driver stopped last time: asked in every style, once, and a No changes nothing
 	var style_before := UiStyles.now()
+	CoreOptions.reset()
+	UiStyles.use(UiStyles.ORIGINAL)
+	app._greeted = false; app.driver_stopped = true
+	_open("game")
+	app._greet()
+	if ok(app.top() is AskScreen and app.top().text == UiText.t("opt.driver.ask"), "the driver stopped: Direct3D 12 is offered"):
+		_check_screen(app.top(), "driver question")
+		app.top().accept(app.top().items[1])
+	ok(not CoreOptions.d3d12() and app._greeted, "No is kept")
+	app.driver_stopped = false
+	# A screen in HDR mode: the game asks once, in a 3D style only
 	GfxHdr.test_screen = 2
 	CoreOptions.reset()
 	app._greeted = false
@@ -3821,6 +3888,12 @@ func _controls_still() -> void:
 	eq([m._top_row(count, seen, 3), m.row], [clampi(6, 0, count - seen), 9], "with keys it follows the chosen row")
 
 
+## A warning before the memory runs out, not in the styles that need little
+func _memory() -> void:
+	ok(UiApp.memory_short(389, true) and not UiApp.memory_short(1349, true) and not UiApp.memory_short(389, false) and not UiApp.memory_short(0, true), "only when it is short, and only in 3D")
+	for l: Dictionary in [UiText.TABLES.en, UiTextEs.TABLE, UiTextZh.TABLE]: ok((l["guard.memory"] % 389).contains("389"), "the number is in the text")
+
+
 ## Parts of the display can be hidden, and the name of the course is there in every style.
 func _display_parts() -> void:
 	await _make(Vector2i(1920, 1080))
@@ -3844,6 +3917,19 @@ func _display_parts() -> void:
 		hud.draw_with(MenuDraw.recorder(1.0))
 		var lives: Rect2 = hud.parts.lives
 		ok(hud.parts.has("coins"), "%s: there are coins" % id)
+		if style == UiStyles.NEW_UI:                       # the map in a tall window: the DS writes the name of the world into its picture itself
+			var there: String = hud.st.scene
+			hud.st.scene = "map"; hud.counters = false
+			var name_of: String = UiText.t("mode.world") % hud.st.world
+			var tall := MenuDraw.recorder(1.0)
+			hud.draw_with(tall)
+			ok(not tall.texts.any(func(t: Dictionary) -> bool: return t.text == name_of), "%s: no second name over that of the DS" % id)
+			ok(tall.texts.all(func(t: Dictionary) -> bool: return t.text.length() < 2 or not t.text.begins_with("x") or t.px.position.y >= 1080.0 * 22.0 / 192.0), "%s: and the lives stand below it" % id)
+			hud.how = "side"; hud.gap = 300.0
+			var beside := MenuDraw.recorder(1.0)
+			hud.draw_with(beside)
+			ok(beside.texts.any(func(t: Dictionary) -> bool: return t.text == name_of), "%s: beside the picture there is ours" % id)
+			hud.st.scene = there; hud.counters = true; hud.how = "over"; hud.gap = 0.0
 		key(KEY_C)
 		ok(HudView.gone("coins") and not HudView.gone("lives"), "%s: one press hides them, and only them" % id)
 		hud.measure = false
@@ -3898,18 +3984,42 @@ func _clothes() -> void:
 		_check_screen(m, "clothes %s" % v)
 	port.size = Vector2i(1920, 1080)
 	await frames(1)
+	m.nav(&"down")
 	m.nav(&"right")
 	eq([UiSettings.num("cl_m_cap"), OwnColours.any(0), OwnColours.any(1)], [1, true, false], "right: the next colour")
 	m.nav(&"left"); m.nav(&"left")
 	eq(UiSettings.num("cl_m_cap"), OwnColours.PALETTE.size() - 1, "left of the first one is the last one")
-	for i in 5: m.nav(&"down")
+	m.nav(&"up"); m.nav(&"right")
+	eq(m.clothes.who, 1, "the first line turns the page to the other brother")
+	for i in 3: m.nav(&"down")
 	m.nav(&"right")
 	eq(UiSettings.num("cl_l_legs"), 1, "the last row: Luigi's overalls")
+	var tag := OwnColours.tag()
+	eq(tag.length(), 7, "the colours go in front of the name")
+	var told := {"game": {"players": [{"name": tag + "Jay", "place": 1}]}, "visit": {"names": [tag + "Ana", "Bo", "", ""]}, "error": tag + "Jay is not ready."}
+	NetLink.undress(told)
+	eq([told.game.players[0].name, told.game.players[0].dress, told.visit.names, told.visit.dresses, told.error], ["Jay", tag.substr(1), ["Ana", "Bo", "", ""], [tag.substr(1), "", "", ""], "Jay is not ready."], "and are taken off again")
+	ok(OwnColours.meet([], 0, 1, {0: "", 1: "aaabcd"}) and not OwnColours.meet([], 0, 1, {0: "", 1: "aaabcd"}), "somebody else's colours are taken once")
+	eq([OwnColours.number(1, 0), OwnColours.number(1, 1), OwnColours.number(1, 2), OwnColours.number(0, 0)], [1, 2, 3, OwnColours.own(0, 0)], "Luigi wears those of the one who plays him, Mario the own ones")
+	eq(OwnColours.own(1, 2), 1, "the own setting stays")
+	OwnColours.meet([1, 1, 2, 3], 0, 1, {1: "aaabcd"})
+	eq(OwnColours.number(1, 2), 1, "whoever plays the same brother here sees the own colours")
+	OwnColours.meet([2, 1, 0, 3], 0, 1, {0: "", 1: "", 2: "bcdaaa"})
+	eq([OwnColours.number(0, 0), OwnColours.number(1, 2)], [1, 0], "the third player is Mario; Luigi of somebody without own colours is as he always was")
+	OwnColours.theirs = {}
 	eq(OwnColours.line().split(" ").size(), 7, "six numbers for the game")
 	m.nav(&"alt")
-	ok(not OwnColours.any(0) and not OwnColours.any(1), "reset: as they always were")
+	ok(not OwnColours.any(1) and OwnColours.any(0), "reset: this brother as he always was")
+	for i in 3: m.nav(&"up")
+	m.nav(&"left"); m.nav(&"alt")
+	ok(not OwnColours.any(0) and OwnColours.tag() == "", "and the other one, then nothing goes with the name")
 	m.nav(&"back")
 	ok(m.state == MainMenu.S.OPTIONS and m._rows_of(3)[m.row].id == "clothes", "back is the row it was opened from")
+	m._crew = 1; m.picked.clear(); m._go(MainMenu.S.WHO, 1)
+	m.nav(&"alt")
+	eq([m.state, m.clothes.who], [MainMenu.S.CLOTHES, 1], "from Choose a Character to the clothes of the one who is chosen")
+	m.nav(&"back")
+	eq([m.state, m.sel], [MainMenu.S.WHO, 1], "and back to him")
 
 
 func _online_seats() -> void:
@@ -4592,9 +4702,18 @@ func _join_flow() -> void:
 	core.visit.events.append({"n": 2, "what": "out", "seat": 1, "name": "Cora"})
 	await get_tree().create_timer(0.25).timeout
 	ok(not game.company, "she left")
-	eq(app.leave_text(), "pause.leave", "leaving now ends it for nobody else")
+	eq(app.leave_text(), "pause.leave.auto", "leaving now ends it for nobody else, and the map has saved")
+	UiSettings.put("autosave", 0)
+	eq(app.leave_text(), "pause.leave", "without autosave: what came after the last save is lost")
+	var st := GameState.new(); st.scene = "map"
+	ok(not PlayView.saves_itself(["scene"], st, 0), "switched off: only where the DS asks")
+	UiSettings.put("autosave", 1)
+	ok(PlayView.saves_itself(["scene"], st, 0) and not PlayView.saves_itself([], st, 0), "the map saves once it is reached")
+	ok(not PlayView.saves_itself(["scene"], st, 1), "a visitor leaves it to the first player")
+	st.scene = "level"
+	ok(not PlayView.saves_itself(["scene"], st, 0), "a level does not save")
 	app.online_with = NetProvider.new()
-	eq(app.leave_text(), "pause.leave", "also in a room of friends whom everybody has left")
+	eq(app.leave_text(), "pause.leave.auto", "also in a room of friends whom everybody has left")
 	app.open_play.seen = {}
 	eq(app.leave_text(), "pause.leave.online", "a match ends for both")
 	app.online_with = null

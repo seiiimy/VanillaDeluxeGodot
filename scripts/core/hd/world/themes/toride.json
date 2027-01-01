@@ -24,17 +24,19 @@
 				{ "shape": "glow", "look": "beam", "x": 72, "y": 352, "w": 22, "h": 110, "slant": 46, "wider": 2.0, "every": 128, "every_y": 512, "z": 0 } ] },
 			{ "factor": 0.5, "rise": 0.5, "items": [
 				{ "shape": "pillar_tower", "x": 128, "y": 262, "every": 256, "every_y": 128, "z": -10 },
+				{ "shape": "pillar_tower", "x": 128, "y": 390, "every": 256, "z": -10 },
+				{ "shape": "pillar_tower", "x": 128, "y": 518, "every": 256, "z": -10 },
 				{ "shape": "beam_stone", "x": 0, "y": 246, "every": 128, "every_y": 512, "z": -6 },
 				{ "shape": "capital", "x": 128, "y": 274, "every": 256, "every_y": 512, "z": -4 },
 				{ "shape": "capital", "x": 128, "y": 220, "every": 256, "every_y": 512, "z": -4 },
-				{ "shape": "torch", "x": 128, "y": 76, "every": 256, "every_y": 512, "z": 0 },
-				{ "shape": "glow", "look": "flame", "x": 128, "y": 56, "w": 13, "h": 21, "every": 256, "every_y": 512, "z": 2 },
-				{ "shape": "glow", "look": "halo", "x": 128, "y": 11, "w": 110, "h": 110, "every": 256, "every_y": 512, "z": 1 },
-				{ "shape": "light", "colour": "warm", "x": 128, "y": 66, "power": 5, "range": 85, "every": 256, "every_y": 512, "z": 18 },
-				{ "shape": "torch", "x": 128, "y": 402, "every": 256, "every_y": 512, "z": 0 },
-				{ "shape": "glow", "look": "flame", "x": 128, "y": 382, "w": 13, "h": 21, "every": 256, "every_y": 512, "z": 2 },
-				{ "shape": "glow", "look": "halo", "x": 128, "y": 337, "w": 110, "h": 110, "every": 256, "every_y": 512, "z": 1 },
-				{ "shape": "light", "colour": "warm", "x": 128, "y": 392, "power": 5, "range": 85, "every": 256, "every_y": 512, "z": 18 } ] }
+				{ "shape": "torch", "x": 128, "y": 76, "every": 256, "every_y": 512, "z": 9 },
+				{ "shape": "glow", "look": "flame", "x": 128, "y": 56, "w": 13, "h": 21, "every": 256, "every_y": 512, "z": 11 },
+				{ "shape": "glow", "look": "halo", "x": 128, "y": 11, "w": 110, "h": 110, "every": 256, "every_y": 512, "z": 10 },
+				{ "shape": "light", "colour": "warm", "x": 128, "y": 66, "power": 5, "range": 85, "every": 256, "every_y": 512, "z": 27 },
+				{ "shape": "torch", "x": 128, "y": 402, "every": 256, "every_y": 512, "z": 9 },
+				{ "shape": "glow", "look": "flame", "x": 128, "y": 382, "w": 13, "h": 21, "every": 256, "every_y": 512, "z": 11 },
+				{ "shape": "glow", "look": "halo", "x": 128, "y": 337, "w": 110, "h": 110, "every": 256, "every_y": 512, "z": 10 },
+				{ "shape": "light", "colour": "warm", "x": 128, "y": 392, "power": 5, "range": 85, "every": 256, "every_y": 512, "z": 27 } ] }
 		],
 		"materials": {
 			"brick": { "s_rim": 0.15, "fill": 0.08 }, "gold": { "s_rim": 0.3 },

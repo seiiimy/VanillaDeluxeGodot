@@ -24,7 +24,7 @@ static var _lock := Mutex.new()
 ## The files are small, but reading them takes longer than a picture. So it is done when a level begins, on a thread of the engine.
 static func prepare() -> void:
 	WorkerThreadPool.add_task(func() -> void:
-		for archive: String in ["block_tsuta", "lift_han_wood", "goal_set"]: _read(archive)
+		for archive: String in ["block_tsuta", "lift_han_wood", "goal_set", "obj_chikuwa_block"]: _read(archive)
 		_lock.lock()
 		if _fire == null:
 			var root := Library._find_root("wiiu")
@@ -144,9 +144,9 @@ static func goal(part: String) -> ArrayMesh:
 	return _made[part]
 
 
-static func _pole(by: Dictionary, all: Dictionary, from: float, to: float, size: float, below := 0.0) -> void:
+static func _pole(by: Dictionary, all: Dictionary, from: float, to: float, size: float, below := 0.0, z := 0.0) -> void:
 	for p: Array in all.get("goal_flag", []):
-		if p[0] == "mat_goal_pole": _take(by, p, Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(0, -from * size, 0)), Vector2(-below, (to - from) * size))
+		if p[0] == "mat_goal_pole": _take(by, p, Transform3D(Basis.from_scale(Vector3.ONE * size), Vector3(0, -from * size, z)), Vector2(-below, (to - from) * size))
 
 
 ## The cloth of the goal pole ("flag", "flag_red"), as the DS model of it lies. Or the flag that goes up on the castle, who = see FLAGS
@@ -154,7 +154,7 @@ static func flag(name: String, who := 0) -> ArrayMesh:
 	var key := name if name != "flag_win" else str(who)
 	if not _made.has("cloth " + key):
 		var all := _read("goal_set"); var by := {}; var win := name == "flag_win"
-		if win: _pole(by, all, 22.0, 80.0, 0.85, 15.0)      # below: down behind the battlements. It ended above them, in the air (report of 30 Dec)
+		if win: _pole(by, all, 22.0, 80.0, 0.85, 15.0, -BACK)      # on the roof, the battlements of the front hide its foot. below: down behind the battlements. It ended above them, in the air (report of 30 Dec)
 		var turn := Basis(Vector3(0, 0, 0.85), Vector3(0, 0.85, 0), Vector3(-0.85, 0, 0)) if win else Basis.from_scale(Vector3(1.0, 1.25, 1.28))
 		for p: Array in all.get("goal_flag_player" if win else "goal_flag", []):
 			if p[0] == "mat_goal_pole": continue
@@ -162,7 +162,7 @@ static func flag(name: String, who := 0) -> ArrayMesh:
 			q[0] = "cloth " + key
 			q[1] = _flags.get(key)
 			q[6] = [0, 0]
-			_take(by, q, Transform3D(turn, Vector3(0, -22.0 * 0.85, 0) if win else Vector3(0, 1.5 - 49.75 * 1.25, 0)))
+			_take(by, q, Transform3D(turn, Vector3(0, -22.0 * 0.85, -BACK) if win else Vector3(0, 1.5 - 49.75 * 1.25, 0)))
 		_made["cloth " + key] = _mesh(by)
 		if _paints.has("cloth " + key):
 			_paints["cloth " + key].set_shader_parameter("cloth", Color(Color.html(FLAGS[key][1]), 1.0))
@@ -180,6 +180,72 @@ static func board(tiles: int) -> ArrayMesh:
 			for p: Array in models.get(WOOD[0 if i == 0 else 2 if i == tiles - 1 else 1], []):
 				_take(by, p, Transform3D(Basis.from_scale(Vector3(1, 1, 0.45)), Vector3((i + 0.5 - tiles * 0.5) * 16.0, 0, 0)))
 		_made[key] = _mesh(by)
+	return _made[key]
+
+
+## The block that falls when one stands on it, its middle is 0. red: somebody does (3-4, reports of 30 Dec: it looked like a coin that lies on its side)
+static func donut(red := false) -> ArrayMesh:
+	var key := "donut red" if red else "donut"
+	if not _made.has(key):
+		var by := {}
+		for p: Array in _read("obj_chikuwa_block").get("obj_chikuwa_block", []):
+			var q := p.duplicate()
+			if red: q[0] = "red " + q[0]
+			_take(by, q, Transform3D.IDENTITY)
+			if red and not _paints.has(q[0]): _paint(q[0], q[1], q[6], q[8]).set_shader_parameter("glow", Color(0.93, 0.10, 0.07, 0.93))
+		_made[key] = _mesh(by)
+	return _made[key]
+
+
+## The blue shell as a prize, so wide, its middle is 0: the shell of the Koopas of that game, painted blue as everywhere else
+static func shell(wide: float) -> ArrayMesh:
+	if not _made.has("shell"):
+		var by := {}; var parts: Array = _read("nokonokoA").get("nokonoko_shell", [])
+		var box := AABB()
+		for p: Array in parts:
+			for v: Vector3 in p[2]: box = AABB(v, Vector3.ZERO) if box == AABB() else box.expand(v)
+		if parts.size() and box.size.x > 0.0:
+			var size := wide / box.size.x
+			for p: Array in parts:
+				var q := p.duplicate()
+				q[0] = "shell " + q[0]
+				q[1] = _in_blue(p[1])
+				_take(by, q, Transform3D(Basis.from_scale(Vector3.ONE * size), -box.get_center() * size))
+		_made["shell"] = _mesh(by)
+	return _made["shell"]
+
+
+static func _in_blue(from: Image) -> Image:
+	if from == null: return null
+	var img := from.duplicate() as Image
+	if img.is_compressed() and img.decompress() != OK: return from
+	img.clear_mipmaps(); img.convert(Image.FORMAT_RGBA8)
+	for y in img.get_height():
+		for x in img.get_width():
+			var c := img.get_pixel(x, y)
+			if c.s > 0.4 and (c.h > 0.18 or c.h < 0.04): img.set_pixel(x, y, Color.from_hsv(0.615, minf(c.s, 0.82), minf(c.v * 1.15, 1.0), c.a))
+	img.generate_mipmaps()
+	return img
+
+
+## A prize as the picture that game has of it, so high. null = it has none
+static func item(name: String, high: float) -> ArrayMesh:
+	var key := "item %s %.0f" % [name, high]
+	if not _made.has(key):
+		_made[key] = null
+		var root := Library._find_root("wiiu")
+		var path := Library.folder_of("wiiu", root).get_base_dir().get_base_dir().get_base_dir().path_join("menu/%s.png" % name) if root != "" else ""
+		var img := Image.load_from_file(path) if path != "" and FileAccess.file_exists(path) else null
+		if img:
+			img = img.get_region(img.get_used_rect()); img.convert(Image.FORMAT_RGBA8); img.generate_mipmaps()
+			var quad := QuadMesh.new(); quad.size = Vector2(high * img.get_width() / img.get_height(), high)
+			var m := ArrayMesh.new()
+			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, quad.get_mesh_arrays())
+			var paint := StandardMaterial3D.new()
+			paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			paint.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; paint.albedo_texture = ImageTexture.create_from_image(img)
+			m.surface_set_material(0, paint)
+			_made[key] = m
 	return _made[key]
 
 

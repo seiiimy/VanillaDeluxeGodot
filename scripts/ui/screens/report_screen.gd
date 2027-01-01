@@ -8,15 +8,22 @@ const ROW := 38.0
 const MOST := 600
 const W := 940.0
 
+## What it is about, in the order of the button. The word goes before the text of the player, in English for those who read it (wish of 30 Dec)
+const KINDS := ["", "picture", "play", "slow", "online", "idea"]
+static var kind := 0           # kept for the next one: often several of a kind come one after the other
+var other: Image               # the same moment with the menu, or without it: what `shot` is not
+var with_menu := false
+
 var shot: Image
 var text := ""
 var place_now := ""            # taken when it was opened: while the player types the game stands still
 var _small: Texture2D
 
 
-static func make(picture: Image, where: String) -> ReportScreen:
+static func make(picture: Image, where: String, menu: Image = null) -> ReportScreen:
 	var s := ReportScreen.new()
 	s.shot = picture
+	s.other = menu
 	s.place_now = where
 	return s
 
@@ -28,6 +35,8 @@ func build() -> void:
 	add(UiItem.make("send", UiText.t("bug.send"), Color8(70, 180, 40), _send))
 	add(UiItem.make("cancel", UiText.t("bug.cancel"), Color8(90, 90, 100), back))
 	if shot: add(UiItem.make("mark", UiText.t("bug.mark"), Color8(200, 50, 60), mark))
+	add(UiItem.make("kind", _kind_word(), Color8(40, 120, 220), next_kind))
+	if other: add(UiItem.make("menu", UiText.t("bug.menu.on"), Color8(90, 90, 160), swap))
 	prompts = [["sides", "select"], ["accept", "ok"], ["back", "bug.cancel"]]
 
 
@@ -39,7 +48,11 @@ func place() -> void:
 	var b := _box()
 	items[0].rect = Rect2(V.x / 2.0 - 330, b.end.y - 90, 310, 60)
 	items[1].rect = Rect2(V.x / 2.0 + 20, b.end.y - 90, 310, 60)
-	if items.size() > 2: items[2].rect = Rect2(b.end.x - 350, b.position.y + 284, 310, 50)
+	for i in items:
+		match i.id:
+			"mark": i.rect = Rect2(b.end.x - 350, b.position.y + 284, 310 if other == null else 150, 50)
+			"menu": i.rect = Rect2(b.end.x - 190, b.position.y + 284, 150, 50)
+			"kind": i.rect = Rect2(b.position.x + 40, b.position.y + 28, 270, 46)
 
 
 func paint(d: MenuDraw) -> void:
@@ -48,7 +61,7 @@ func paint(d: MenuDraw) -> void:
 	d.card(b.grow(8), 36)
 	d.fill(b, 28, [[0.0, Color8(40, 66, 138)], [1.0, Color8(22, 34, 82)]])
 	d.line(b, 28, 1.5, Color8(12, 18, 50), Color8(12, 18, 50))
-	d.text(UiText.t("bug.title"), Vector2(V.x / 2.0, b.position.y + 50), 0.72, MenuDraw.ORANGE, 1, 1)
+	d.text(UiText.t("bug.title"), Vector2(b.position.x + 310.0 + (W - 350.0) / 2.0, b.position.y + 50), 0.72, MenuDraw.ORANGE, 1, 1, W - 380.0)      # beside the button with the kind
 	var wide := W - 80.0 - (330.0 if _small else 0.0)
 	var f := Rect2(b.position.x + 40, b.position.y + 96, wide, 238)
 	d.fill(f, 16, [[0.0, Color8(12, 18, 50)], [1.0, Color8(18, 26, 66)]])
@@ -68,6 +81,30 @@ func _pic_box() -> Rect2:
 	var room := Rect2(_box().end.x - 350, _box().position.y + 96, 310, 180)
 	var s := Vector2(_small.get_size()) * minf(room.size.x / _small.get_width(), room.size.y / _small.get_height())
 	return Rect2(room.get_center() - s / 2.0, s)
+
+
+func _kind_word() -> String: return UiText.t("bug.kind." + str(kind))
+
+
+func next_kind() -> void:
+	kind = (kind + 1) % KINDS.size()
+	item("kind").label = _kind_word()
+	UiSound.play("cursor")
+	face_part.queue_redraw()
+
+
+## The picture with the open menu instead of the game behind it, and back
+func swap() -> void:
+	var now_ := shot
+	shot = other; other = now_
+	with_menu = not with_menu
+	_small = ImageTexture.create_from_image(shot)
+	item("menu").label = UiText.t("bug.menu.off" if with_menu else "bug.menu.on")
+	UiSound.play("cursor")
+	face_part.queue_redraw()
+
+
+static func worded(what: String, n: int) -> String: return what if n == 0 else ("[%s] %s" % [KINDS[n], what]).strip_edges()
 
 
 func mark() -> void:
@@ -109,7 +146,7 @@ func _type(more: String) -> void:
 
 func _send() -> void:
 	var a: UiApp = app
-	a.bug.send(text.strip_edges(), shot, place_now)
+	a.bug.send(worded(text.strip_edges(), kind), shot, place_now)
 	a.pop()
 	a.toast(UiText.t("bug.thanks"))
 

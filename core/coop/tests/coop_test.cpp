@@ -43,10 +43,12 @@
 //   --continue          begins on the map of file 1, as the program and the online game do
 //   --goal PREFIX      pictures of every end of a level, and who took the flag or beat the boss
 //   --watch            fails when a player is held still for ever, nobody plays any more or the clock of the level stands
+//   --turn STEP        the room is turned over then, as by the switch in the last castle (--level 7 9 0). May be given more than once
 //   --hold STEP        player 2 is held still from this step on, for ever: the game must let him go
 //   --power N          both wear this when the level starts
 //   --tour E0,E1,...   goes through all areas of the level by the game's own way through doors, and to the first two again. En is an
 //                      entrance of area n. Prints the least free memory of every area
+//   --stay N           --tour: so many steps in every area (260)
 //   --from STEP        goes back only from this step on
 //   --at STEP          with --twice: also compares after each of the 40 steps from here on
 //   --twice            plays everything a second time and compares the complete memory byte by byte
@@ -586,6 +588,10 @@ static int outside(int step, int what, int a, int b, bool again = false) {
     else if (what == 3) return coop_bot_kill(a);
     else if (what == 4) coop_bot_hurry();
     else if (what == 5) coop_bot_stop();
+    else if (what == 6) coop_bot_turn();
+    else if (what == 7) coop_bot_red_coins();
+    else if (what == 8) game_set_lives(0, a);
+    else if (what == 9) coop_bot_flag(a);
     else coop_bot_go(a, b);
     return 1;
 }
@@ -593,7 +599,7 @@ static int outside(int step, int what, int a, int b, bool again = false) {
 // Doors: 260 steps in every area. The least free memory while it was there.
 static std::vector<int> sTour;
 static uint32_t sFree[4] = {0xffffffff, 0xffffffff, 0xffffffff, 0xffffffff};
-static int sTourAt, sTourSteps, sTourDone;
+static int sTourAt, sTourSteps, sTourDone, sTourStay = 260;
 static void tour_line(const char *what) {
     printf("area %d (now in %d) %s: free %u KB (largest piece %u), for objects %u KB (largest %u)\n", sTourAt % (int) sTour.size(), coop_bot_area(), what, sFree[0] >> 10, sFree[1] >> 10, sFree[2] >> 10, sFree[3] >> 10);
     fflush(stdout);
@@ -608,7 +614,7 @@ static void tour(int step) {
     uint32_t now[4];
     coop_bot_memory_free(now);
     for (int i = 0; i < 4; i++) sFree[i] = now[i] < sFree[i] ? now[i] : sFree[i];
-    if (++sTourSteps % 260) return;
+    if (++sTourSteps % sTourStay) return;
     tour_line("ok");
     if (++sTourAt == (int) sTour.size() + 2 || sTour.size() == 1) sTourDone = 2;  // no door leads into its own area
     else outside(step, 2, sTourAt % (int) sTour.size(), sTour[sTourAt % sTour.size()]);
@@ -643,19 +649,21 @@ int main(int argc, char **argv) {
     coop_bot_memory(bots);
     CoopSession session = {COOP_OFF, 2, 0, COOP_START_TITLE, 1, 0};
     auto &r = session.rules;
-    int steps = 600, every = 0, files = 0, logEvery = 0, back = 0;
+    int steps = 600, every = 0, files = 0, logEvery = 0, back = 0, guess = 0;
     bool verbose = false, twice = false, watch = false;
     bool story = false, personal = false;
     int dumpAt = -1;
     std::string dumpPath;
-    int hurryAt = -1, stopAt = -1, kill = -1, killAt = -1, killStopped = -1, stopped = 0;
+    int hurryAt = -1, stopAt = -1, kill = -1, killAt = -1, killStopped = -1, stopped = 0, redAt = -1;
+    bool showBalls = false;
+    std::vector<int> turnAt;
     int power = -1, hold = -1, from = 0, at = 1 << 30;
     int search = -1;
     int trialSeconds = 0;
     RouteSearch route;
     int objectsAt = -1, numbersAt = -1;
     std::string prefix, hashPath, savePath, goalPrefix, storyPath, padPath, trials, cameraPath;
-    std::vector<std::pair<int, int>> livesAt;
+    std::vector<std::pair<int, int>> livesAt, flagsAt;
     int goalAt = -1;
     bool on_map = false;
     bool sparseShots = false, mainShots = false;
@@ -687,7 +695,7 @@ int main(int argc, char **argv) {
             const int at = atoi(next());
             livesAt.push_back({at, atoi(next())});
         } else if (a == "--put") {
-            for (int k = 0; k < 4; k++) hw_place[k] = atoi(next());
+            for (int k = 0, second = hw_place[3] ? 5 : 0; k < 4; k++) hw_place[second + k] = atoi(next());      // given twice: a second place after the first
         } else if (a == "--camera") {
             wide_wanted = atoi(next()), cameraPath = next();
         } else if (a == "--hash-log") hashPath = next();
@@ -707,12 +715,14 @@ int main(int argc, char **argv) {
         else if (a == "--main-shots") mainShots = true;
         else if (a == "--shot-only") sparseShots = true;
         else if (a == "--no-draw") hw_no_draw = 1;
+        else if (a == "--hidden") hw_no_draw = hw_hidden = 1;     // what a step costs that is only played again
         else if (a == "--continue") on_map = true;
         else if (a == "--alone") r.alone = 1;
         else if (a == "--goal") goalPrefix = next();
         else if (a == "--bot") sBot = atoi(next());
         else if (a == "--spin") sSpin = true;
         else if (a == "--balls") sBalls = true, power = 2;         // with --players 4: everybody throws fire
+        else if (a == "--show-balls") showBalls = true;            // every ball in every step: player, place, speed
         else if (a == "--mash") sMash = strtoul(next(), nullptr, 0);
         else if (a == "--grab") sGrabSeed = strtoul(next(), nullptr, 0);
         else if (a == "--no-carry") r.no_carry = 1;
@@ -727,8 +737,14 @@ int main(int argc, char **argv) {
         else if (a == "--kill") kill = atoi(next()), killAt = atoi(next());          // player and step, from 0
         else if (a == "--kill-stopped") kill = atoi(next()), killStopped = atoi(next());  // so many steps after something has stopped the level
         else if (a == "--hold") hold = atoi(next());
+        else if (a == "--red-coins") redAt = atoi(next());           // seven are taken
+        else if (a == "--flag") {                                  // step and number: a switch of the level
+            const int at = atoi(next());
+            flagsAt.push_back({at, atoi(next())});
+        } else if (a == "--turn") turnAt.push_back(atoi(next()));
         else if (a == "--power") power = atoi(next());
         else if (a == "--tour") for (char *w = strtok((char *) next(), ","); w; w = strtok(nullptr, ",")) sTour.push_back(atoi(w));
+        else if (a == "--stay") sTourStay = atoi(next());
         else if (a == "--twice") twice = true;
         else if (a == "--climb") route.climb = true;
         else if (a == "--land") {
@@ -754,6 +770,7 @@ int main(int argc, char **argv) {
         else if (a == "--pad-out") padPath = next();
         else if (a == "--personal") personal = true;
         else if (a == "--rollback") back = atoi(next());
+        else if (a == "--guess") guess = atoi(next()), hw_no_draw = 1;
         else if (a == "--from") from = atoi(next());
         else if (a == "--at") at = atoi(next());
         else return fprintf(stderr, "unknown option %s\n", a.c_str()), 1;
@@ -824,6 +841,7 @@ int main(int argc, char **argv) {
         return fprintf(stderr, "Search needs a headless story without other input generators or overrides.\n"), 1;
     FILE *cameraLog = cameraPath.empty() ? nullptr : fopen(cameraPath.c_str(), "wb");
     if (back) state_open(back + 2);
+    if (guess) state_open(guess + 2);
     struct Kept { uint32_t save; CoopPad pads[COOP_MAX_PLAYERS]; };
     std::vector<Kept> kept;
     if (sparseShots && (shots.empty() || hw_no_draw || comparing || search >= 0 || every || !goalPrefix.empty()))
@@ -839,6 +857,8 @@ int main(int argc, char **argv) {
         if (r.deluxe) watch_extras(step);
         if (sFlowers) flowers(step);
         if (sBalls) balls(step, session.players);
+        if (int32_t b[16 * 5]; showBalls && sScene.kind == 3)
+            for (int i = 0, n = coop_bot_balls(b); i < n; i++) printf("ball %d player %d speed %d %d\n", step, b[i * 5 + 1] + 1, b[i * 5 + 2], b[i * 5 + 3]);
         CoopPad pads[COOP_MAX_PLAYERS];
         pads_for(step, pads);
         if (search >= 0 && step >= search && state_scene() == 3 && !route.decide(session.players, step, pads))
@@ -862,6 +882,20 @@ int main(int argc, char **argv) {
             if ((int) kept.size() > back) kept.erase(kept.begin());
         }
         if (sWear && sScene.kind == 3 && step % 300 == 0) for (int p = 0; p < session.players; p++) deluxe_wear(p, sWear);
+        if (guess && sScene.kind == 3) {     // online: so many steps ahead of the last buttons of player 1 that have arrived. Where is the shared picture then?
+            static CoopPad last;
+            const uint32_t here = state_save();
+            for (int i = 0; i < guess; i++) {
+                CoopPad ahead[COOP_MAX_PLAYERS];
+                pads_for(step + i, ahead);
+                ahead[0] = last;
+                coop_step(ahead);
+                int32_t n[40];
+                if (i >= guess - 2 && coop_player_numbers(0, n)) printf("guess %d %d %d %d %d\n", step, i - guess + 1, n[17], n[18], n[21]);  // the last two steps: that is what a picture is drawn from
+            }
+            if (state_load(here)) return fprintf(stderr, "state_load failed at step %d\n", step), 1;
+            last = pads[0];
+        }
         coop_step(pads);
         if (back && step > 60 && step >= from && (int) kept.size() == back) {
             uint64_t want = state_hash();
@@ -871,9 +905,11 @@ int main(int argc, char **argv) {
                 if (i) kept[i].save = state_save();
                 int draw = hw_no_draw;
                 hw_no_draw = 1;
+                hw_hidden = back - 1 - i > 2;    // as in host_ahead.cpp
                 if (const int at = step - back + 1 + i; sWear && sScene.kind == 3 && at % 300 == 0) for (int p = 0; p < session.players; p++) deluxe_wear(p, sWear);
                 coop_step(kept[i].pads);
                 hw_no_draw = draw;
+                hw_hidden = 0;
                 for (size_t k = i + 1 < back ? sOutside.size() : 0; k > 0 && sOutside[k - 1].step >= step - back + 1 + i;)
                     if (const Outside &o = sOutside[--k]; o.step == step - back + 1 + i) outside(o.step, o.what, o.a, o.b, true);
             }
@@ -897,10 +933,14 @@ int main(int argc, char **argv) {
         stopped = coop_bot_stopped() & 0x26 ? stopped + 1 : 0;
         if (verbose && stopped == 1) printf("step %d: the level stands (%x)\n", step, coop_bot_stopped());
         for (auto &l : livesAt)
-            if (l.first == step) game_set_lives(0, l.second);
+            if (l.first == step) outside(step, 8, l.second, 0);
         if ((step == killAt || (killStopped >= 0 && stopped == killStopped + 1 && step > 400)) && outside(step, 3, kill, 0)) printf("step %d: player %d dies\n", step, kill + 1), killStopped = -1;
         if (step == hurryAt) outside(step, 4, 0, 0);
         if (step == stopAt) outside(step, 5, 0, 0);
+        for (int at : turnAt) if (step == at) outside(step, 6, 0, 0);
+        for (auto &f : flagsAt) if (step == f.first) outside(step, 9, f.second, 0);
+        if (step == redAt) outside(step, 7, 0, 0);
+        if (static int was = -1; !turnAt.empty() && coop_bot_turned() != was) was = coop_bot_turned(), printf("step %d: the room %s\n", step, was < 0 ? "cannot be turned" : was == 0 ? "stands" : was == 1 ? "is turned over" : "turns");
         tour(step);
         if (sTourDone) steps = step < steps - 60 ? step + 60 : steps, sTour.clear();
         coop_bot_check();  // after the comparison: it asks the game for tiles, and the game remembers the last answer

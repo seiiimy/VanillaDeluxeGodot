@@ -134,7 +134,7 @@ def main():
     pads = [CORE / "input" / f for f in ("gc_protocol.cpp", "gc_adapter.cpp", "usb_win.cpp", "fast_input.cpp")]
     usb = ("setupapi", "hid", "winusb", "ole32", "advapi32", "user32")
     link = [EXT / f for f in ("link_client.cpp", "link_show.cpp", "link_win.cpp")] + [CORE / "platform" / f for f in ("ahead_view.cpp", "partner_view.cpp")]
-    build(BUILD / "nsmb_core.windows.x86_64.dll", DISPLAY, [EXT / "nsmb_core.cpp", EXT / "discord_pipe.cpp", EXT / "screen_light.cpp", EXT / "gd.cpp",
+    build(BUILD / "nsmb_core.windows.x86_64.dll", DISPLAY, [EXT / "nsmb_core.cpp", EXT / "discord_pipe.cpp", EXT / "screen_light.cpp", EXT / "fault.cpp", EXT / "gd.cpp",
             EXT / "lzma" / "LzmaDec.c", EXT / "lzma" / "Lzma2Dec.c",
           CORE / "platform" / "host_save.cpp", CORE / "hw" / "snd_out.cpp", CORE / "hw" / "snd_out_win.cpp", *link, *pads], usb)
     build(BUILD / "fake_core.exe", GAME, [EXT / "fake_core.cpp", *HOST], extra=QUIET)

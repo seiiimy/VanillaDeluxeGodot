@@ -124,7 +124,12 @@ BOOL IsBoundsOutsideEverySlotView(Vector *position, const BoundsRect *boundsRect
     BOOL isOutsideFirstSlotView;
     BOOL isOutsideSecondSlotView;
 
-    if (GetSlotCount() < 2 || GetSlotCount() > 2) {  // PORT: coop, three and four share one picture
+    if (GetSlotCount() > 2 && coop_own_cameras()) {  // PORT: coop, three and four with a camera each
+        for (s32 i = 0; i < GetSlotCount(); i++)
+            if (!((u8) (gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP) ? IsBoundsOutsideViewPaddedWrapped(position, boundsRect, i, rectId) : IsBoundsOutsideViewPadded(position, boundsRect, i, rectId))) return FALSE;
+        return TRUE;
+    }
+    if (GetSlotCount() < 2 || GetSlotCount() > 2) {  // PORT: coop, or with one picture
         if ((u8) (gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP)) {
             return IsBoundsOutsideViewPaddedWrapped(position, boundsRect, gCurrentSlot, rectId);
         }
@@ -148,7 +153,7 @@ BOOL IsBoundsOutsideView(const Vector *position, const BoundsRect *boundsRect, s
 
     wrapBit = gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP;
     if (coop_draws_for_both()) {  // PORT: coop, see there
-        for (s32 i = 0; i < 2; i++)
+        for (s32 i = 0; i < GetSlotCount(); i++)
             if (!(wrapBit ? IsBoundsOutsideViewWrapped(position, boundsRect, i) : IsBoundsOutsideViewPlain(position, boundsRect, i))) return FALSE;
         return TRUE;
     }

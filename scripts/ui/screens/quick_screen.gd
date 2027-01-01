@@ -74,7 +74,7 @@ func _process(delta: float) -> void:
 	if not is_inside_tree() or provider.state != NetProvider.State.WORKING: return
 	var v := provider.now()
 	if v.get("blocked", false) and now > 6.0: return _stop(UiText.t("quick.blocked"))
-	if code != "" and v.get("error", "") != "": return _stop(UiText.t({"full": "quick.full", "version": "online.code.other", "no_way": "quick.no_way", "code": "online.code.wrong"}.get(v.error, "quick.gone")))
+	if code != "" and v.get("error", "") != "": return _stop(UiText.t({"full": "quick.full", "version": "online.code.other", "rom": "online.code.rom", "no_way": "quick.no_way", "code": "online.code.wrong"}.get(v.error, "quick.gone")))
 	var end := until
 	if code == "" and int(v.get("found", 0)) > 0 or v.get("code_found", false): end += KNOCKS
 	left = maxi(0, ceili(end - now))

@@ -23,7 +23,7 @@ const MOST_THINGS := 1024
 const BUFFER_BITS := RenderingDevice.BUFFER_CREATION_DEVICE_ADDRESS_BIT | RenderingDevice.BUFFER_CREATION_AS_STORAGE_BIT \
 	| RenderingDevice.BUFFER_CREATION_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT
 enum Kind { STILL, SKIN, PIECES, SPIN }
-enum Flag { THIN = 1, GLOWS = 2, SHINY = 4, MOVES = 8, GRASS = 16, FIGURE = 32 }
+enum Flag { THIN = 1, GLOWS = 2, SHINY = 4, MOVES = 8, GRASS = 16, FIGURE = 32, OWN_LIGHT = 64 }      # OWN_LIGHT: its picture is finished, with the light of its own game in it
 enum Mask { SOLID = 1, GRASS = 2, FIGURE = 4 }
 
 ## Scenery shaders: where the colour of a thing comes from when it is not on the screen, and how it takes light.
@@ -523,6 +523,7 @@ func _row(p: Part, m: Material, info: Dictionary) -> PackedByteArray:
 	b.resize(ROW)
 	var flags: int = info.get("flags", 0)
 	if p.kind == Kind.SKIN or p.kind == Kind.PIECES: flags |= Flag.MOVES | Flag.FIGURE
+	if p.kind == Kind.SKIN and m is ShaderMaterial and m.shader and "hd_rays" in m.shader.code: flags |= Flag.OWN_LIGHT
 	if _number(m, "mirror", 0.0) > 0.0 or _number(m, "coat", 0.0) > 0.0 or _number(m, "metal", 0.0) > 0.0: flags |= Flag.SHINY
 	var c := _colour(m, info)
 	b.encode_u32(0, p.first[0])

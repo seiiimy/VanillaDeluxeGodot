@@ -7,7 +7,7 @@ namespace net {
 
 namespace {
 enum { ROOM_FULL = 255 };                    // instead of a number of seats: this PC finds none
-enum { SHORT_NAME = 14 };                    // letters of a name that the host tells the others, as many as the menu shows
+enum { SHORT_NAME = 21, LONG_NAME = 40 };    // with the colours in front of it, see clean_name(), letters of a name that the host tells the others, as many as the menu shows
 void write_addresses(Writer &w, const std::vector<Address> &list) {
     const int n = (int) std::min(list.size(), (size_t) 6);
     w.u8((uint32_t) n);
@@ -164,6 +164,8 @@ void Room::give_seats() {
             if (m.here && m.seats < one && m.wish >= one && all < most) m.seats = one, all++;
 }
 
+bool Room::same_game(const RoomMember &m) const { return m.rom == rom || (play && m.play == play && becomes_open(settings)); }
+
 void Room::start() {
     error.clear();
     if (!open_ || place_ != 0 || started_) return;
@@ -177,7 +179,7 @@ void Room::start() {
     for (int s = 1; s < n; s++) {
         const int p = seat_[s];
         if (member_[p].build != build) { error = member_[p].name + " has another version of the game program. Both need the same version."; return; }
-        if (member_[p].rom != rom) { error = member_[p].name + " uses another game file. Both need the same version of the game."; return; }
+        if (!same_game(member_[p])) { error = member_[p].name + " plays another DS game, for example the Japanese version or a mod. Both need the same."; return; }
         if (!member_[p].ready) { error = member_[p].name + " is not ready."; return; }
     }
     players_ = n;
@@ -207,11 +209,12 @@ void Room::tick(Micros now) {
         if (kind == 2) { m.here = false; continue; }
         if (kind != 1) continue;
         RoomMember t;
-        t.name = read_text(r, 32);
+        t.name = read_text(r, LONG_NAME);
         const uint32_t says = r.u8();           // ready, then the wish for a figure plus one
         t.ready = (says & 1) != 0, t.pick = std::min((int) (says >> 1 & 7), 4) - 1;
         t.build = r.u32();
         t.rom = r.u32();
+        t.play = r.u32();
         const bool from_host = r.u8() != 0;
         int seats[MAX_PLAYERS] = {};
         std::string s;
@@ -252,7 +255,7 @@ void Room::tick(Micros now) {
         if (!from_host) continue;
         // The host is told when he starts; the friend would wait for ever without a word
         if (m.build != build) error = m.name + " has another version of the game program. Both need the same version.";
-        else if (m.rom != rom) error = m.name + " uses another game file. Both need the same version of the game.";
+        else if (settings = s; !same_game(m)) error = m.name + " plays another DS game, for example the Japanese version or a mod. Both need the same.";
         settings = s;
         if (seats[place_] == ROOM_FULL && !started_) {
             leave(now);
@@ -295,10 +298,11 @@ void Room::tick(Micros now) {
         const bool local = dest.compare(0, 7, "direct ") == 0 && Address::parse(dest.c_str() + 7, &addr) && addr.home();
         Writer w(d, sizeof d);
         w.u8(1);
-        write_text(w, name, 32);
+        write_text(w, name, LONG_NAME);
         w.u8((ready ? 1u : 0u) | (uint32_t) (pick < 0 || pick > 3 ? 0 : pick + 1) << 1);
         w.u32(build);
         w.u32(rom);
+        w.u32(play);
         w.u8(place_ == 0);
         if (place_ == 0) {
             w.u8((uint32_t) (started_ ? players_ : 0));

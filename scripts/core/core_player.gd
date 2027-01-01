@@ -361,9 +361,13 @@ func _draw_ahead() -> void:
 		return
 	if deluxe:
 		deluxe.feed.set_corrections(ahead.steer, ahead.partner)
+		deluxe.feed.fade_camera(get_process_delta_time() * 1000.0)
 	if ahead.fresh:
 		if deluxe and CoreOptions.graphics() == CoreOptions.Graphics.DELUXE:
+			var was: Vector2 = deluxe.feed.camera
+			var zoom_was: float = deluxe.feed.zoom
 			deluxe.step(core)
+			if not ahead.partner.is_empty(): deluxe.feed.correct_camera(was, zoom_was, ahead.steps)
 			_fed += 1
 			if over: over.take(deluxe.feed.lists)
 			if rays: rays.step()
