@@ -206,6 +206,7 @@ int coop_pipe_stops_nobody(int slot);     // 1 = the world goes on while he goes
 int coop_goal_begin(int first, int32_t x, int32_t bottom, int32_t top, int broken);
 int coop_goal_on(void);                    // somebody has the flag
 int coop_goal_goes_on(int slot);          // this other player may still come to the pole
+int coop_pole_below(void *player);        // he slides down the pole onto somebody: 1 = and goes on with him, 2 = who has arrived
 int coop_goal_award(int slot, int32_t *x, int32_t *y);
 int coop_goal_waits(int slot);            // this first one still holds the pole for the others
 void coop_squash(int slot, void *scale);  // somebody has jumped on his head: the figure is pressed together for a moment, only in the picture

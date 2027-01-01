@@ -1,6 +1,7 @@
 // The players of the campaign: coming back after a loss, going through pipes together, touching each other.
 #include "coop.h"
 #include "visit.h"
+#include "../deluxe/deluxe.h"
 #include "platform.h"
 #include "types.h"
 #include "ov010/slot_player_pch.h"
@@ -299,7 +300,20 @@ BOOL SlotPlayer::AdvanceCoopCarried(s32 unused) {
     mSecondInvulnerableTimer = 2;  // what hits the pair hits the carrier
     hold_above(this, carrier);
     mRotation.mAngleY = ComputeFacingAngle(mFacing);
-    if (is_ducking(carrier) != (mAnimationIndex == PLAYER_ANIMATION_STOOP))
+    // He has his hands free: fire and ice fly from up there, too, with the throw of AdvanceAddProjectile (wish of Jay, 31 Dec)
+    if (mAnimationIndex == PLAYER_ANIMATION_FIRE_AT && !is_ducking(carrier)) {
+        if (DoesAnimationReachFrame(4) != 0) {
+            const Vec3 &hand = mCharacterModel.mNodeMatrices[1].mRows[3];
+            Vector from(hand.x, hand.y - 4 * PIXEL, hand.z);
+            if ((u8) (gCourseTables[0].mRecord->mBits & COURSE_TABLE_FLAG_WRAP) != 0) from.x &= gWrapMask;
+            if (!deluxe_throw_sound(mOwnerSlot)) StartSoundStacked(0x168, &mPos);
+            AddSlotProjectile(BALL_KIND_OF_SLOT(mOwnerSlot), &from, mFacing);
+        }
+        if (IsAnimationAtEnd() != 0) StartAnm(PLAYER_ANIMATION_WAIT, 1, 0, 0x1000, 0);
+    } else if (mPower == SLOT_PLAYER_STATE_POWER_PROJECTILE && deluxe_throws(mOwnerSlot) && sState[slot].frames > LIFT && !is_ducking(carrier) &&
+               gProjectileCounts[BALL_KIND_OF_SLOT(mOwnerSlot)] < 2 && IsProjectileKeyPressed() != 0) {
+        StartAnm(PLAYER_ANIMATION_FIRE_AT, 0, 0, 0x1000, 0);
+    } else if (is_ducking(carrier) != (mAnimationIndex == PLAYER_ANIMATION_STOOP))
         StartAnm(is_ducking(carrier) ? PLAYER_ANIMATION_STOOP : PLAYER_ANIMATION_WAIT, 1, 0, 0x1000, 0);
     AdvanceAnimation();
     BOOL jump = IsJumpKeyPressed();

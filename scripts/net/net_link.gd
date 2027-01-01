@@ -44,7 +44,7 @@ static func start_core(rom_path: String) -> RefCounted:
 	if made == null or not made.has_method(&"net_command") or not made.load_rom(rom):
 		no_core = made.get_info().get("error", "") if made else CoreNative.why()
 		return null
-	made.net_command("rom " + RomVersions.same_game(rom))
+	made.net_command("rom %s %s" % [RomVersions.same_game(rom), RomVersions.same_play(rom)])
 	return made
 
 

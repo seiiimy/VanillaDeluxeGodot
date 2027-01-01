@@ -911,6 +911,17 @@ func _rom_versions() -> void:
 	var changed := bytes.duplicate()
 	changed[0x1000000] ^= 1
 	ok(RomVersions.same_game(changed) != RomVersions.same_game(bytes), "another game may not")
+	# Co-op of two versions: texts may be others, a level may not
+	var plays := RomVersions.same_play(bytes)
+	eq(RomVersions.same_play(j.bytes), plays, "a Japanese game with the same levels may play along")
+	ok(RomVersions.same_game(j.bytes) != RomVersions.same_game(bytes), "although it is another file")
+	for w: Array in [["bmg", true], ["/course/A01_1.bin", false], ["/enemy/", false]]:
+		var mod := bytes.duplicate()
+		for p: String in usa._paths:
+			if not (p.ends_with(w[0]) or p.contains(w[0])) or usa.get_file(p).size() < 64: continue
+			mod[NdsRom.u32(mod, NdsRom.u32(mod, 0x48) + usa._paths[p] * 8) + 40] ^= 1
+			break
+		ok(mod != bytes and (RomVersions.same_play(mod) == plays) == w[1], "a change in %s: %s" % [w[0], "the same game" if w[1] else "another game"])
 	var long := other.duplicate(); var cut := other.slice(0, 0x13a5720)
 	ok(RomCheck.check_bytes(long, "j.nds").bytes == RomCheck.check_bytes(cut, "j.nds").bytes, "the Japanese version comes out the same, however it was copied")
 	# A copy that 1.0.97 kept in another form is put right once

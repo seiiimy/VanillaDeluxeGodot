@@ -17,7 +17,7 @@ const PARTS := {"new_body": ["question", -PI / 2, Vector3.ONE, Vector3.ZERO], "n
 	"seesaw_lift": ["seesaw", 0.0, Vector3(0.0625, 1, 1), Vector3.ZERO],
 	"square_lift": ["frame_square", 0.0, Vector3.ONE, Vector3.ZERO], "rect_lift": ["frame_rect", 0.0, Vector3.ONE, Vector3.ZERO], "tri_lift": ["frame_tri", 0.0, Vector3.ONE, Vector3.ZERO],
 	"rope_end": ["rope_end", 0.0, Vector3.ONE, Vector3.ZERO], "s_pulley": ["pulley", 0.0, Vector3.ONE, Vector3.ZERO],
-	"I_mominoki_eda": ["fir_right", 0.0, Vector3.ONE, Vector3.ZERO], "I_mominoki_eda2": ["fir_left", 0.0, Vector3.ONE, Vector3.ZERO],
+	"I_mominoki_eda": ["fir_right", 0.0, Vector3.ONE, Vector3(-32, 0, 0)], "I_mominoki_eda2": ["fir_left", 0.0, Vector3.ONE, Vector3(32, 0, 0)],      # their bone is in the middle of the picture, ours begin at the trunk: they hung in the air (5-1, report of 31 Dec)
 	"I_mominoki_yuki2": ["snow_lump", 0.0, Vector3.ONE, Vector3.ZERO], "I_mominoki_yuki3": ["snow_heap", 0.0, Vector3.ONE, Vector3.ZERO]}
 const WHOLE := ["pata_block", "I_hatena_pata", "I_hatena_block", "seesaw_lift", "square_lift", "rect_lift", "tri_lift", "rope_end", "s_pulley",
 	"I_mominoki_eda", "I_mominoki_eda2", "I_mominoki_yuki2", "I_mominoki_yuki3"]     # nothing of these stays

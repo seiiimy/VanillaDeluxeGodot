@@ -531,8 +531,10 @@ func _character(who: int, px: int, cam := 34.0, cam_y := 14.0) -> Dictionary:
 		if not own.is_empty(): return own
 		if not MenuFigure.is_ready(who, look): _early[key] = [who, look]
 	if v.is_empty():
-		var body := RomStore.get_model("/player/%s_model_LZ.bin" % name, 1)
-		var head := RomStore.get_model("/player/%s_head_cap_LZ.bin" % name, 1, {"@texmtx": 1})
+		# The Toads of this project are small ones, and so are the brothers beside them. Toads out of the player's own files are big: then the brothers, too (Jay, 31 Dec)
+		var size := 0 if look == 0 and OwnToads.zip() != "" else 1
+		var body := RomStore.get_model("/player/%s_model_LZ.bin" % name, size)
+		var head := RomStore.get_model("/player/%s_head_cap_LZ.bin" % name, size, {"@texmtx": 1})
 		var anim := RomStore.get_anim("/player/pl_%s_LZ.bin" % name)
 		if body == null or head == null or anim == null:
 			return {}

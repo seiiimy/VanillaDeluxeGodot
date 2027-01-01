@@ -1791,7 +1791,10 @@ int visit_net_command(const char *line) {
             at = end + 1;
         }
     }
-    else if (word == "rom") sRom = (uint32_t) strtoul(rest.substr(0, 8).c_str(), nullptr, 16);
+    else if (word == "rom") {                       // the second number: what decides how the game goes. Only the progress is sent here, so texts and pictures may be others
+        const size_t at = rest.find(' ');
+        sRom = (uint32_t) strtoul(rest.substr(at == std::string::npos ? 0 : at + 1, 8).c_str(), nullptr, 16);
+    }
     else if (word == "space") sSpace = rest.substr(0, 60);
     else if (word == "stun") { if (std::find(sStun.begin(), sStun.end(), rest) == sStun.end()) sStun.push_back(rest); }
     else if (word == "book") {

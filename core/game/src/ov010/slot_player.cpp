@@ -5392,6 +5392,7 @@ void SlotPlayer::StartTreePose() {
 
 BOOL SlotPlayer::AdvanceDropUntilGroundContact() {
     mPos.y = mPos.y + mVelocity.y;
+    if (const s32 on = coop_pole_below(this)) return on == 2;  // PORT: coop, nobody slides through somebody else
     if ((mMainTileContact.ClearDeltaRefreshTopContactWithLine() & TILE_CONTACT_TOP_MASK) != 0) {
         mVelocity.y = 0;
         return TRUE;

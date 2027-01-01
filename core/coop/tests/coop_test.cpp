@@ -369,6 +369,7 @@ int main(int argc, char **argv) {
     int dumpAt = -1;
     std::string dumpPath;
     int hurryAt = -1, stopAt = -1, kill = -1, killAt = -1, killStopped = -1, stopped = 0, redAt = -1;
+    bool showBalls = false;
     std::vector<int> turnAt;
     int power = -1, hold = -1, from = 0, at = 1 << 30;
     int objectsAt = -1, numbersAt = -1;
@@ -428,6 +429,7 @@ int main(int argc, char **argv) {
         else if (a == "--bot") sBot = atoi(next());
         else if (a == "--spin") sSpin = true;
         else if (a == "--balls") sBalls = true, power = 2;         // with --players 4: everybody throws fire
+        else if (a == "--show-balls") showBalls = true;            // every ball in every step: player, place, speed
         else if (a == "--mash") sMash = strtoul(next(), nullptr, 0);
         else if (a == "--grab") sGrabSeed = strtoul(next(), nullptr, 0);
         else if (a == "--no-carry") r.no_carry = 1;
@@ -504,6 +506,8 @@ int main(int argc, char **argv) {
         if (r.deluxe) watch_extras(step);
         if (sFlowers) flowers(step);
         if (sBalls) balls(step, session.players);
+        if (int32_t b[16 * 5]; showBalls && sScene.kind == 3)
+            for (int i = 0, n = coop_bot_balls(b); i < n; i++) printf("ball %d player %d speed %d %d\n", step, b[i * 5 + 1] + 1, b[i * 5 + 2], b[i * 5 + 3]);
         CoopPad pads[COOP_MAX_PLAYERS];
         pads_for(step, pads);
         if (sIce >= 0) ice_pads(step, pads[0]);
