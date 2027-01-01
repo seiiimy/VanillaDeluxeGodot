@@ -941,7 +941,12 @@ void coop_watch(int slot) {
         trip_begins(1 << slot, q->mOwnerSlot);
         return;
     }
-    w.on = 1, w.x = gSlotViewCenterPos[q->mOwnerSlot].x, w.y = gSlotViewCenterPos[q->mOwnerSlot].y;
+    // Softly, a third of the way in every step, as the shared picture: online the friend is put right again and again, and the picture jerked with him
+    // (report of 1 Jan 2027). From far away it is there at once, behind the curtain
+    const s32 to_x = gSlotViewCenterPos[q->mOwnerSlot].x, to_y = gSlotViewCenterPos[q->mOwnerSlot].y, off_x = to_x - w.x, off_y = to_y - w.y;
+    const BOOL soft = w.on && sTrip.step == TRIP_NONE && off_x < 64 * PIXEL && off_x > -64 * PIXEL && off_y < 64 * PIXEL && off_y > -64 * PIXEL;
+    w.x = soft ? w.x + off_x / 3 : to_x, w.y = soft ? w.y + off_y / 3 : to_y;
+    w.on = 1;
     gSlotViewCenterPos[slot].x = w.x, gSlotViewCenterPos[slot].y = w.y;
 }
 
