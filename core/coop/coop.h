@@ -225,6 +225,7 @@ int coop_bot_go(int area, int entry);  // tests: through a door to another area 
 int coop_bot_kill(int slot);            // tests: this player loses a life now
 void coop_bot_hurry(void);              // tests: the time is almost up
 int coop_bot_turned(void);
+int coop_bot_created(int i, int *what);
 void coop_bot_red_coins(void);    // tests: seven of the eight are taken, the next one is the last
 void coop_bot_flag(int flag);     // tests: a switch of the level, by the number that its things have in the level file
 void coop_bot_turn(void);         // the room is turned over, as by the switch in World 8

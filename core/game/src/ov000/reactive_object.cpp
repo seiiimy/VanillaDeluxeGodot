@@ -2474,7 +2474,7 @@ void InitFogAndClearTables(void) {
         CreateEntryObjectsForSlot(0, FALSE);
         CreateEntryObjectsForSlot(1, FALSE);
     } else {
-        for (s32 slot = 0; slot < (GetSlotCount() > 2 ? 1 : GetSlotCount()); slot++) {  // PORT: coop, was only for the own slot. Three and four share one picture
+        for (s32 slot = 0; slot < (GetSlotCount() > 2 && !coop_own_cameras() ? 1 : GetSlotCount()); slot++) {  // PORT: coop, was only for the own slot. Three and four may share one picture
             CreateEntryObjectsForSlot(coop_campaign() ? slot : gOwnParticipantIndex, FALSE);
         }
     }
@@ -2768,7 +2768,7 @@ void CreateEntriesAtEdge(EntryScanRange *scanRange, s32 slot, s32 isZoomUnchange
                 }
             }
             if (hitCount != 0) {
-                if (GetSlotCount() == 2 || coop_own_cameras()) {  // PORT: coop, the views of all others
+                if (coop_campaign() ? coop_own_cameras() : GetSlotCount() == 2) {  // PORT: coop, the views of all others. With one picture there is no other one
                     for (s32 other = 0; other < GetSlotCount(); other++)
                         if (other != slot && IsEntryInSlotView(entryCursor, kindRow, other)) hitCount = 0;
                 }
@@ -2844,6 +2844,16 @@ void CreateEntryObjectsForSlotView(s32 slot) {
     } else {
         viewLeftDelta = viewLeftInt - gPrevEntryViewLeft[slot];
         viewTopDelta = viewTopInt - gPrevEntryViewTop[slot];
+        // PORT: coop. Only the outermost column of tiles is looked at, and the pictures of several jump further than that in one step, when somebody is
+        // fetched or the middle between them changes: what lay in between was never made, at worst the pole at the end of the level. Then all of it
+        if (coop_campaign() && (viewLeftDelta > 15 || viewLeftDelta < -15 || viewTopDelta > 15 || viewTopDelta < -15)) {
+            CreateEntryObjectsForSlot(slot, TRUE);
+            gPrevEntryViewLeft[slot] = viewLeftInt;
+            gPrevEntryViewTop[slot] = viewTopInt;
+            gPrevEntryEdgeX[slot] = viewLeftDelta >= 0 ? scanRight : scanLeft;
+            gPrevEntryEdgeY[slot] = viewTopDelta >= 0 ? scanBottom : scanTop;
+            return;
+        }
         if (viewLeftDelta != 0) {
             if (viewLeftDelta > 0) {
                 edgeX = scanRight;
@@ -2907,6 +2917,7 @@ void AdvanceEntryObjects(void) {
     DecrementEntryTimersAndClearFlags();
     CreateEntryObjectsForSlotView(0);
     CreateEntryObjectsForSlotView(1);
+    for (s32 i = 2; i < GetSlotCount() && coop_own_cameras(); i++) CreateEntryObjectsForSlotView(i);  // PORT: coop, three and four with a camera each. What only they saw was never made (1.0.99)
 }
 
 void CreateObjectForEachEntry(s32 slot) {
@@ -3145,7 +3156,7 @@ void CreateEntryObjectsFromRectTable(s32 slot) {
                     }
                 }
                 if (hitCount != 0) {
-                    if (GetSlotCount() == 2 || coop_own_cameras()) {  // PORT: coop, the views of all others
+                    if (coop_campaign() ? coop_own_cameras() : GetSlotCount() == 2) {  // PORT: coop, the views of all others. With one picture there is no other one
                         for (s32 other = 0; other < GetSlotCount(); other++) {
                             if (other == slot || (u8) (gScreenTransitionHolder.mScreenTransition.mLevelFlags[other] & SCREEN_TRANSITION_FLAGS_BUSY_OR_ENDED)) continue;
                             if (IsEntryInSlotView(entryCursor, kindRow, other)) hitCount = 0;

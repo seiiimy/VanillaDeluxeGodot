@@ -71,7 +71,7 @@ func _process(delta: float) -> void:
 	if st and st.reserve > 0: _kinds[1] = st.reserve_kind
 	if visible and (how != "none" or room.has_area()) and st:
 		var sig := [UiStyles.now(), UiSettings.num("hudshow"), UiSettings.values.get("hudgone", {}).hash(), menu_here, st.page if menu_here else 0, room, friend.duplicate(), how, area, gap, taken, counters, picking, UiNav.picture_kind(), st.scene, st.sub, st.panel, st.wallpaper, st.world, st.node, st.lives, st.coins, st.score, st.time, st.star_coins.duplicate(),
-			st.star_total, st.battle, st.progress, st.checkpoint, st.character, st.reserve, st.reserve_kind, st.reserve_ready, st.crew, st.look, st.alive, st.challenge, st.bonus, st.worlds.duplicate()]
+			st.star_total, st.battle, st.progress, st.checkpoint, st.character, st.reserve, st.reserve_kind, st.reserve_ready, st.crew, st.look, st.alive, st.challenge, st.bonus, st.worlds.duplicate(), int(now / 10.0) if st.here > 1 else 0]
 		if sig != _drawn or _moves():
 			_drawn = sig
 			queue_redraw()
@@ -469,13 +469,16 @@ func _course(d: MenuDraw, r: Rect2) -> void:
 	d.rrect(road.grow(2.5), 7.5, MenuDraw.LINE)
 	d.fill(road, 5, [[0.0, Color8(74, 88, 134)], [1.0, Color8(104, 120, 170)]])
 	var span := road.size.x
-	if st.progress > 0.0:
-		d.fill(Rect2(road.position, Vector2(maxf(10.0, span * st.progress), 10)), 5, [[0.0, Color8(255, 248, 150)], [1.0, Color8(255, 178, 10)]])
+	# Several in one picture take turns, ten seconds each: his face, and how far he is (wish of 31 Dec 2026)
+	var here: Array = st.crew.filter(func(q: Dictionary) -> bool: return q.mine >= 0 and q.plays) if st.here > 1 else []
+	var who: Dictionary = here[int(now / 10.0) % here.size()] if here.size() > 1 else {"way": st.progress, "character": st.character, "look": st.look}
+	if who.way > 0.0:
+		d.fill(Rect2(road.position, Vector2(maxf(10.0, span * who.way), 10)), 5, [[0.0, Color8(255, 248, 150)], [1.0, Color8(255, 178, 10)]])
 	if st.checkpoint >= 0.0:
 		d.icon("flag", Vector2(road.position.x + span * st.checkpoint + 6, y - 14), 28)
 	d.icon("castle", Vector2(r.end.x - 12, y - 8), 32)
 	if st.alive or fmod(now, 8 * FRAME) >= 4 * FRAME:
-		_draw_face(d, st.character, st.look, Vector2(road.position.x + maxf(4.0, span * st.progress), y - 5), 28)
+		_draw_face(d, who.character, who.look, Vector2(road.position.x + maxf(4.0, span * who.way), y - 5), 28)
 
 
 static func item_pic(what: int, kind: int) -> String: return EXTRAS[kind] if what == 2 else ITEMS[what]

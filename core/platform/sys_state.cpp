@@ -329,8 +329,8 @@ extern "C" const char *hw_state_json(void) {
         const u32 i = gLinkSessionKind != 0 ? k ^ own : k;  // Mario vs. Luigi: the own one first
         SlotPlayer *p = player_of(i);
         if (p == NULL) continue;
-        n += snprintf(text + n, sizeof text - n, "%s{\"slot\":%u,\"x\":%d,\"y\":%d,\"power\":%d,\"reserve\":%u,\"character\":%u,\"box_kind\":%d,\"ready\":%s",
-                      text[n - 1] == '[' ? "" : ",", i, p->mPos.x, p->mPos.y, p->mPower,
+        n += snprintf(text + n, sizeof text - n, "%s{\"way\":%d,\"slot\":%u,\"x\":%d,\"y\":%d,\"power\":%d,\"reserve\":%u,\"character\":%u,\"box_kind\":%d,\"ready\":%s",
+                      text[n - 1] == '[' ? "" : ",", gSlotProgress[i], i, p->mPos.x, p->mPos.y, p->mPower,
                       GetSlotStoredPower(i), gLinkSessionKind != 0 ? gParticipantCharacterIndices[i] : coop_campaign() && coop_who[i & 3] != 0 ? GetSlotCharacter(i) & 1 : gCharacterIndex ^ (i & 1),
                       deluxe_box(i), box_ready(i) ? "true" : "false");
         if (coop_campaign())

@@ -756,6 +756,9 @@ void coop_trip_step(void) {
     } else {
         for (s32 i = 0; i < coop_players; i++) {
             if ((sTrip.mask >> i & 1) == 0) continue;
+            // The game has put the picture of the first place back to himself by now. Everything below looks at it: it was far away again, and the curtain
+            // closed anew, for ever (black picture without a life, report of 31 Dec 2026)
+            if (sTrip.to >= 0 && sWatch[i].on) gSlotViewCenterPos[i].x = sWatch[i].x, gSlotViewCenterPos[i].y = sWatch[i].y;
             ResetPrevViewAndCreateEntryObjects((u8) i);
             const u8 shape = t.mShapeIndex[i];
             t.mShapeIndex[i] = (gSlotFlags[i] & 8) != 0 ? 1 : shape == 8 ? 9 : shape == 9 ? 8 : GetShapeIndexForCharacter(GetSlotCharacter(i));
