@@ -728,8 +728,27 @@ func _close_game() -> void:
 
 
 ## The runner is a child of this node, so it steps after this function and before PlayView collects the pictures.
+## A PC without memory: the driver cannot make a picture any more, and everything stands still (8 GB, 0.4 free, report of 31 Dec). Said once, and only while
+## a 3D style is on. Free memory is the word of Windows, which counts what it can take back at once.
+const MEMORY_LOW := 500                # MB
+var _memory_told := false
+var _memory_in := 20.0
+
+static func memory_short(free_mb: int, in_3d: bool) -> bool: return free_mb > 0 and free_mb < MEMORY_LOW and in_3d
+
+func _watch_memory(delta: float) -> void:
+	_memory_in -= delta
+	if _memory_told or _memory_in > 0.0: return
+	_memory_in = 10.0
+	var free_mb: int = OS.get_memory_info().get("free", 0) >> 20
+	if memory_short(free_mb, view.game != null and CoreOptions.graphics() == CoreOptions.Graphics.DELUXE):
+		_memory_told = true
+		toast(UiText.t("guard.memory") % free_mb, 14.0)
+
+
 func _process(delta: float) -> void:
 	_read_pads()
+	_watch_memory(delta)
 	_fps.visible = UiSettings.num("showfps") == 1
 	if _fps.visible:
 		_fps.add_theme_font_size_override("font_size", roundi(size.y / 40.0))

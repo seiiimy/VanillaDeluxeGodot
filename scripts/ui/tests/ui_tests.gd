@@ -58,7 +58,7 @@ func _ready() -> void:
 	for t in [_texts, _settings, _rom_icon, _rom_files, _rom_versions, _chinese, _spanish, _fixed_pictures, _wide_both, _saves, _state, _nav_repeat, _plans, _gate, _bottom_screen, _new_version]:
 		part = t.get_method()
 		t.call()
-	for t in [_walk, _layout, _hud_layout, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _online_who, _clothes, _display_parts, _controls_still, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _four_players, _hud_together, _hybrid_portraits, _hybrid_fonts, _hybrid_counters, _hybrid_reserves, _hybrid_objects, _hybrid_render_resolution, _hybrid_course_bar, _consoles, _versus_here, _microphone, _styles_flow, _own_cameras, _stop_menu, _one_menu, _states, _pause_shapes, _quick_flow, _join_flow, _updater, _own_toads]:
+	for t in [_walk, _layout, _hud_layout, _memory, _first_start_flow, _play_flow, _map_flow, _wallpapers, _touch_flow, _menu_flow, _options_flow, _pick_flow, _secret_flow, _gamecube_pad, _save_flow, _online_flow, _online_texts, _online_paste, _online_seats, _online_who, _clothes, _display_parts, _controls_still, _options_few, _look_flow, _wiiu_flow, _close_flow, _controls, _pads, _two_players, _four_players, _hud_together, _hybrid_portraits, _hybrid_fonts, _hybrid_counters, _hybrid_reserves, _hybrid_objects, _hybrid_render_resolution, _hybrid_course_bar, _consoles, _versus_here, _microphone, _styles_flow, _own_cameras, _stop_menu, _one_menu, _states, _pause_shapes, _quick_flow, _join_flow, _updater, _own_toads]:
 		part = t.get_method()
 		if OS.get_environment("VD_ONLY") == "" or part in OS.get_environment("VD_ONLY").split(",") or OS.get_environment("VD_ONLY").begins_with("-") and not part in OS.get_environment("VD_ONLY").trim_prefix("-").split(","):
 			await t.call()
@@ -3721,6 +3721,12 @@ func _controls_still() -> void:
 	eq([m._top_row(count, seen, 3), m.row], [2, 8], "the wheel moves the list, the line under the pointer is chosen")
 	key(KEY_DOWN)
 	eq([m._top_row(count, seen, 3), m.row], [clampi(6, 0, count - seen), 9], "with keys it follows the chosen row")
+
+
+## A warning before the memory runs out, not in the styles that need little
+func _memory() -> void:
+	ok(UiApp.memory_short(389, true) and not UiApp.memory_short(1349, true) and not UiApp.memory_short(389, false) and not UiApp.memory_short(0, true), "only when it is short, and only in 3D")
+	for l: Dictionary in [UiText.TABLES.en, UiTextEs.TABLE, UiTextZh.TABLE]: ok((l["guard.memory"] % 389).contains("389"), "the number is in the text")
 
 
 ## Parts of the display can be hidden, and the name of the course is there in every style.
