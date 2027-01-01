@@ -26,7 +26,7 @@ func show_now(on: bool) -> void:
 
 func _process(_d: float) -> void:
 	if not visible: return
-	var sig := [size, hud.level_name(), hud.st.lives, hud.st.character, hud.st.look, hud.st.crew.size(), _light() < 1.0]
+	var sig := [size, hud.level_name(), hud.st.lives, hud.st.character, hud.st.look, faces(hud.st), _light() < 1.0]
 	if sig != _sig or _light() < 1.0: queue_redraw()
 	_sig = sig
 
@@ -39,14 +39,19 @@ func _draw() -> void:
 	paint(d, size / d.k)
 
 
+## Everybody who plays together. Nobody stands in the level yet, so up to 1.0.991 it was always one head (wish of 1 Jan 2027)
+static func faces(st: GameState) -> Array:
+	if st.crew.size() > 1: return st.crew.map(func(q: Dictionary) -> Array: return [q.character, q.look])
+	return st.heads if st.heads.size() > 1 else [[st.character, st.look]]
+
+
 func paint(d: MenuDraw, v: Vector2) -> void:
 	d.rect(Rect2(Vector2.ZERO, v), Color.BLACK)
 	d.alpha = _light() if _since >= 0.0 else 1.0
 	var st := hud.st
 	var mid := v / 2.0
 	var row := mid.y + 62.0
-	var who: Array = st.crew.map(func(q: Dictionary) -> Array: return [q.character, q.look])
-	if who.is_empty(): who = [[st.character, st.look]]
+	var who := faces(st)
 	var left := mid.x - 62.0 - (who.size() - 1) * 30.0
 	if HudWiiu.usable():
 		HudWiiu.say(d, "title", hud.level_name(), Vector2(mid.x, mid.y - 44.0), Vector2(62, 74), HudWiiu.PLAIN, 1, 2.0, v.x - 120.0)

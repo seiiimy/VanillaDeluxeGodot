@@ -26,6 +26,7 @@ var together := 1              # co-op: so many play, on all PCs
 ## Several players whose faces and items are shown, in their order: {slot, character, look, reserve, kind, ready, plays, mine: he sits
 ## at this PC, 0 to 3, else -1}. Two on two PCs see only their own, as on two consoles: then it is empty, as in a game for one.
 var crew: Array[Dictionary] = []
+var heads := []             # everybody who plays together, also before a level, when nobody stands anywhere yet: [brother, look]
 var reserve := 0               # 0 none, 1 mushroom, 2 fire flower, 3 shell, 4 mini, 5 mega
 var battle: Array = []         # Mario vs. Luigi: own Big Stars, those of the other one, how many win
 var tries: Array[int] = []     # and how many tries each has left, empty = without end
@@ -95,6 +96,7 @@ func update(d: Dictionary) -> Array[String]:
 	var who: Variant = d.get("who")             # several in the campaign: who has which place
 	if who is Array and who.size() == 4: look = PlayerLook.look_of(clampi(int(who[clampi(me, 0, 3)]), 0, 3))
 	together = clampi(_int(d, "together", 1), 1, 4)
+	heads = [] if not who is Array or who.size() != 4 else range(together).map(func(i: int) -> Array: return [int(who[i]) & 1, PlayerLook.look_of(clampi(int(who[i]), 0, 3))])
 	var own := {}
 	if players is Array and players.size() > 0 and players[0] is Dictionary:
 		# Mario vs. Luigi: the own player comes first. Campaign: player 1 comes first

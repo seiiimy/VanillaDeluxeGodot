@@ -1591,6 +1591,12 @@ BOOL ContentObject::AdvanceFlyUntilPlayerContact() {
             mParent->mChildMask |= 1;
             s32 currentSlot = gCurrentSlot;
             GetObjectBySlot(currentSlot);
+            // PORT: coop, the prize of a Toad house is for everybody who is there, not only for the one who hit the block (wish of 1 Jan 2027)
+            for (s32 other = 0; other < GetSlotCount() && coop_campaign(); other++) {
+                if (other == currentSlot || !coop_gets_prize(other, GetObjectBySlot(currentSlot))) continue;
+                if (mPowerTableIndex != 4) StorePowerIfStoredAllows(other, gPowerByTableIndex[mPowerTableIndex], GetSlotStoredPower(other));
+                else if (GetSlotStoredPower(other) != 5) SetSlotPowerAndStartBoxState(other, 5);
+            }
             if (mPowerTableIndex == 4) {
                 if (GetSlotStoredPower(currentSlot) == 5) {
                     AddScoreAboveSlotPlayer(4, currentSlot);

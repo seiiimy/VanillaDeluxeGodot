@@ -48,7 +48,12 @@ static struct { u32 steps; s32 next; struct { s32 what; u32 step; } told[TOLD]; 
 
 static s32 toad_of(int slot) { return !coop_campaign() ? solo_look : coop_look(slot); }   // as the picture has it, see SlotPlayer::Draw
 
-void coop_voice_step(void) { sTold.steps++; }
+extern u16 gCurrentKind;
+void coop_voices_card(void);
+void coop_voice_step(void) {
+    sTold.steps++;
+    if (gCurrentKind == 13) coop_voices_card();
+}
 
 void coop_voice_over(void) { coop_voice_pitch = 0, coop_voice_tracks = 0xffff, coop_voice_silent = 0; }
 
@@ -78,6 +83,17 @@ void coop_voice_start(int slot, uint32_t sound, const void *position) {
     if (coop_campaign()) gSoundCharacterIndex = coop_who[slot & 3] != 0 ? GetSlotCharacter(slot) & 1 : slot & 1;      // the body he has in this level
     if (!coop_voice(slot, sound)) StartSoundId(sound, (Vector *) position);
     gSoundCharacterIndex = kept, coop_voice_over();
+}
+
+// The first one says "Here we go!" when a level is entered. The others were silent: they answer as soon as the level is there, one after the other, once
+// for each card of a level and not behind every door (two wishes of 1 Jan 2027)
+static s32 sAnswers;
+void coop_voices_card(void) { sAnswers = 1; }
+void coop_voices_start(int slot, int frame, const void *position) {
+    enum { FROM = 50, EACH = 24 };
+    if (sAnswers == 0 || !coop_campaign() || frame < FROM) return;
+    if (frame > FROM + EACH * COOP_MAX_PLAYERS) { sAnswers = 0; return; }
+    if (slot > 0 && frame == FROM + EACH * (slot - 1)) coop_voice_start(slot, (coop_figure(slot) & 1) != 0 ? SE_VOC_LU_WOOO : SE_VOC_MA_WOOO, position);
 }
 
 int coop_voice_list(int32_t *out, int max) {

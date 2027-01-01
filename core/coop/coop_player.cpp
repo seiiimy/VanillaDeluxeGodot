@@ -104,6 +104,7 @@ enum {
     EDGE_LIMIT = 90,         // steps the edge of the picture holds one back for somebody who does nothing
     HELD_LIMIT = 1800,       // steps held still while the level runs: whatever held him is gone
     DROP_KEYS = 0xc03,       // A B X Y
+    BUBBLE_KEY = 4,          // Select
     GRAB_REACH = 22 * PIXEL, // distance between the two when one picks up the other
     GRAB_LEVEL = 10 * PIXEL, // and how much higher or lower the other may stand
     GRAB_KEY = 8,            // steps a press of the run button counts
@@ -125,6 +126,7 @@ static struct {
     s32 letting;     // carrier: steps since the throw began, 0 = none
     s32 from_x;      // where the other one stood
     s32 soft, touched;  // he has just appeared: goes through the others until they are apart. In contact with somebody, steps
+    s32 wish;        // in the bubble: steps since he or a friend wanted him out of it
     s32 squash;      // steps since somebody jumped on his head, 0 = nobody
 } sState[COOP_MAX_PLAYERS];
 enum { SQUASH_STEPS = 15 };
@@ -161,7 +163,19 @@ static void start_anew(SlotPlayer *p) {
     p->mStatusFlags |= key;
 }
 
-// A lost player floats beside the one who still plays and comes back with a jump button, or by himself after a while.
+// A friend touches the bubble: it bursts, as in the newer games
+static BOOL is_touched(SlotPlayer *p) {
+    for (s32 i = 0; i < coop_players; i++) {
+        SlotPlayer *q = GetObjectBySlot(i);
+        if (i == p->mOwnerSlot || q == NULL || visit_rival(i) || !coop_player_plays(q) || q->mActionsBlocked) continue;
+        const s32 dx = q->mPos.x - p->mPos.x, dy = p->mPos.y - q->mPos.y;
+        if (dx > -25 * PIXEL && dx < 25 * PIXEL && dy > -22 * PIXEL && dy < (q->mPower == 0 ? 22 : 34) * PIXEL) return TRUE;
+    }
+    return FALSE;
+}
+
+// A lost player floats in a bubble beside the one who still plays and comes back with a jump button, or when a friend touches him. It does not burst by itself
+// any more (wish of 1 Jan 2027). Only guests of an open game fall out of it after a while.
 BOOL SlotPlayer::AdvanceCoopReturn(s32 unused) {
     s32 slot = mOwnerSlot;
     SlotPlayer *partner = partner_of(slot);
@@ -192,6 +206,7 @@ BOOL SlotPlayer::AdvanceCoopReturn(s32 unused) {
             mPos.y = -gViewTop[slot] + 32 * PIXEL;
             mPos.z = 0x100000;
             sState[slot].frames = 0;
+            sState[slot].wish = 0;
             StartAnm(PLAYER_ANIMATION_JUMPED, 1, 0, 0x1000, 0);
             break;
         }
@@ -202,7 +217,10 @@ BOOL SlotPlayer::AdvanceCoopReturn(s32 unused) {
             mContainingRectId = partner->mContainingRectId;
             Vector goal = partner->mPos;
             // Where the partner stands in a corner there may be no room behind him: then the other side, and at last his own place
-            const s32 turn = frame <= RETURN_MAX + 30 ? 0 : (frame - RETURN_MAX - 30) / 60 % 3 + 1;
+            s32 &wish = sState[slot].wish;
+            if (wish > 0) wish++;
+            else if (frame >= RETURN_MIN && ((visit_on && frame >= RETURN_MAX) || (gParticipantInputBits[slot].mPressedBits & DROP_KEYS) != 0 || is_touched(this))) wish = 1;
+            const s32 turn = wish <= 30 ? 0 : (wish - 30) / 60 % 3 + 1;
             goal.x += turn == 3 ? 0 : (partner->mFacing != 0) == (turn != 1) ? 20 * PIXEL : -20 * PIXEL;
             goal.y += (turn == 3 ? 0 : 48 * PIXEL) + FX_SinIdx((u16) (frame * 0x300)) * (turn == 3 ? 0 : 4);
             ApproachTargetValueByFraction(&mPos.x, goal.x, 0x180, 0x5000, 0x100);
@@ -211,8 +229,7 @@ BOOL SlotPlayer::AdvanceCoopReturn(s32 unused) {
             mRotation.mAngleY = ComputeFacingAngle(mFacing);
             if (frame & 4) mActionFlags |= PLAYER_FLAG_HIDDEN;
             else mActionFlags &= ~PLAYER_FLAG_HIDDEN;
-            BOOL wants = frame >= RETURN_MAX || (gParticipantInputBits[slot].mPressedBits & DROP_KEYS) != 0;
-            if (frame < RETURN_MIN || !wants || !is_free(this) || partner->mActionsBlocked) break;
+            if (wish == 0 || !is_free(this) || partner->mActionsBlocked) break;
             mActionFlags &= ~PLAYER_FLAG_HIDDEN;
             start_anew(this);
             mPos.z = 0;
@@ -468,6 +485,22 @@ static void waits_for_boss(SlotPlayer *p) {
     p->SetActionFunc(first->mActionFunc, 0);
 }
 
+// The Toad of a house shows what there is: everybody looks on, not only the first one. StartDefaultActionWithGroundMove lets all of them go again
+void coop_all_look_on(void) {
+    SlotPlayer *first = GetObjectBySlot(0);
+    if (!coop_campaign() || coop_rules.alone) return;
+    for (s32 i = 0; i < coop_players && first != NULL; i++) if (GetObjectBySlot(i) != NULL && in_scene(GetObjectBySlot(i))) first = GetObjectBySlot(i);
+    for (s32 i = 0; i < coop_players && first != NULL && in_scene(first); i++) {
+        SlotPlayer *q = GetObjectBySlot(i);
+        if (q == NULL || q == first || !coop_player_plays(q) || in_scene(q)) continue;
+        s32 funcArgument = 1;
+        q->UnlinkObjectIfLinked();
+        q->mMoveSpeed = 0;
+        q->SetCurrentFunc(&SlotPlayer::AdvanceGroundMove, (s32) &funcArgument);
+        q->SetActionFunc(first->mActionFunc, 0);
+    }
+}
+
 // The tank of World 6 has no such scene, it only takes the buttons away
 void coop_nobody_moves(void *first) {
     ((SlotPlayer *) first)->mActionFlags |= PLAYER_FLAG_INPUT_CLEARED;
@@ -610,11 +643,19 @@ void coop_after_player(void *player) {
         coop_stands_beside(p);
     }
     if (slot == 0) let_go_on();
+    if (coop_player_plays(p)) coop_voices_start(slot, (s32) gCourseFrames, &p->mPos);
     // Out of a pipe, a door, the start of a level or floating back several can stand in the same place
     if (p->mActionsBlocked || coop_player_returns(p)) sState[slot].soft = 1;
     else if (sState[slot].touched == 0) sState[slot].soft = 0;
     if (sState[slot].touched > 0) sState[slot].touched--;
     if (sState[slot].squash > 0) sState[slot].squash = (sState[slot].squash + 1) % SQUASH_STEPS;
+    // Into the bubble with Select, when he cannot follow (wish of 1 Jan 2027)
+    if ((gParticipantInputBits[slot].mPressedBits & BUBBLE_KEY) != 0 && coop_rules.camera == COOP_CAMERA_SHARED && !coop_rules.alone && coop_player_plays(p) && !p->mActionsBlocked &&
+        !coop_player_carried(p) && p->mPower != SLOT_PLAYER_STATE_POWER_GIANT && p->mPower == p->mRequestedPower && coop_others_play(slot) && partner_of(slot) != NULL &&
+        !(visit_on && visit_leads(slot)) && (gCourseEndFlags & COURSE_END_SLOT_BITS) == 0 && (gCourseGateFlags & 1) == 0) {
+        p->SetActionFunc(&SlotPlayer::AdvanceCoopReturn, 0);
+        return;
+    }
     // He is lost and there was no life left for him: the next 1-Up brings him back
     if (IsDeathStarted(slot) && p->mLifeRemoved && !coop_player_returns(p) && GetSlotLivesRemaining(slot) != 0 && coop_others_play(slot) &&
         (gCourseEndFlags & COURSE_END_SLOT_BITS) == 0) {

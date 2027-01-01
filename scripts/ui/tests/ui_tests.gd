@@ -1578,6 +1578,11 @@ static func _players(n: int) -> Array:
 
 ## Two, three and four in one picture: lives once with everybody's face, a box for each with his item, and nothing on top of anything.
 func _hud_together() -> void:
+	var st := GameState.new()
+	st.heads = [[0, 0], [1, 0], [0, 1]]
+	eq(CourseCard.faces(st), [[0, 0], [1, 0], [0, 1]], "three heads on the card before anybody stands in the level")
+	st.heads = []
+	eq(CourseCard.faces(st).size(), 1, "alone there is one")
 	_fake_input()
 	fake.names = ["Xbox Controller", "PS5 Controller", "Xbox Controller"]
 	for v: Vector2i in SIZES:
@@ -1591,6 +1596,7 @@ func _hud_together() -> void:
 				var h := app.view.hud
 				h.now += 9.0
 				var what := "%s%s %s, %d players" % [v, " wide" if wide else "", h.how, n]
+				eq(CourseCard.faces(app.view.st).size(), n, what + ": the card of the level shows all of them")
 				eq(app.view.st.crew.map(func(q: Dictionary) -> Array: return [q.slot, q.character, q.look, q.reserve, q.mine]), range(n).map(func(i: int) -> Array: return [i, i & 1, maxi(0, i - 1), i + 1, i]), what + ": who is shown")
 				var d := MenuDraw.recorder(1.0)
 				h.draw_with(d)

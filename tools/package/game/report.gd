@@ -114,11 +114,13 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	if "--prepare" in OS.get_cmdline_args():
 		return
+	# Closed by the player: from here on it is no crash. The wait below can take minutes at a first start, without a window, and whoever started the game
+	# again in that time was told that it had not closed normally (report of 1 Jan 2027). At the end it would also be the mark of that new session
+	DirAccess.remove_absolute(OPEN)
 	var by_force := not _empty_queue()
 	sink.add("ended by force after %d s, waiting for jobs of the worker threads (shaders or scenery still being made)" % (LONGEST_END / 1000) if by_force else "closed normally after %d drawn frames, %d of them slow" % [frames, slow_frames])
 	OS.remove_logger(sink)
 	sink.close()
-	DirAccess.remove_absolute(OPEN)
 	if by_force:
 		if ClassDB.class_exists(&"NsmbVkHook"): ClassDB.instantiate(&"NsmbVkHook").end_program(FORCED)
 		OS.kill(OS.get_process_id())      # without the graphics library there is no own exit code, only the line above

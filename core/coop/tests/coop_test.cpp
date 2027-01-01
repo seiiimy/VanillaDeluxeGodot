@@ -64,6 +64,7 @@ extern "C" uint8_t hw_main_arena[];
 static std::vector<Input> sInput[COOP_MAX_PLAYERS];
 
 static unsigned sGrabSeed;
+static FILE *rawSound;
 static bool read_input(const char *path, std::vector<Input> &out) {
     static const struct { const char *name; unsigned bit; } kNames[] = {
         {"A", PADB_A}, {"B", PADB_B}, {"SELECT", PADB_SELECT}, {"START", PADB_START}, {"RIGHT", PADB_RIGHT},
@@ -411,6 +412,7 @@ int main(int argc, char **argv) {
         } else if (a == "--hash-log") hashPath = next();
         else if (a == "--log") logEvery = atoi(next());
         else if (a == "--verbose") verbose = true;
+        else if (a == "--raw") snd_muted = 0, rawSound = fopen(next(), "wb");      // the sound, 16 bits, two channels. Written only, nothing is played
         else if (a == "--created") created = true;                    // prints which things of the level list were ever made: number:kind@x,y in tiles (all_there.py)
         else if (a == "--objects") objectsAt = atoi(next());
         else if (a == "--find") for (char *w = strtok((char *) next(), ","); w; w = strtok(nullptr, ",")) sFind.push_back(atoi(w));  // every object of these kinds when it appears
@@ -582,6 +584,12 @@ int main(int argc, char **argv) {
         if (static int was = -1; !turnAt.empty() && coop_bot_turned() != was) was = coop_bot_turned(), printf("step %d: the room %s\n", step, was < 0 ? "cannot be turned" : was == 0 ? "stands" : was == 1 ? "is turned over" : "turns");
         tour(step);
         if (sTourDone) steps = step < steps - 60 ? step + 60 : steps, sTour.clear();
+        if (rawSound) {
+            static int16_t buffer[2048 * 2];
+            const int there = snd_ready(), n = there < 2048 ? there : 2048;
+            snd_mix(buffer, n);
+            fwrite(buffer, 4, n, rawSound);
+        }
         coop_bot_check();  // after the comparison: it asks the game for tiles, and the game remembers the last answer
         if (static int was = 9; (sGrabSeed || watch) && coop_bot_count()->inside > was) was = coop_bot_count()->inside, printf("step %d: enemy inside player %d for %d\n", step, (int) coop_bot_count()->inside_who, was);
         if (static int still = 0; coop_bot_count()->still != still && (still = coop_bot_count()->still) == 300) printf("step %d: the clock of the level stands while somebody plays\n", step);

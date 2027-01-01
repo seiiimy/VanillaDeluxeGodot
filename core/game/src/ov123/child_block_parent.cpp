@@ -1,3 +1,4 @@
+#include "coop.h"  // PORT: coop
 #include "ov123/child_block_parent.h"
 #include "ov000/course_scene.h"
 #include "ov000/world_object.h"
@@ -124,6 +125,7 @@ BOOL ChildBlockParent::AdvanceCreateItemsThenShuffle() {
         mIsGatherStarted = 0;
         mCreateStep = 0;
         (GetObjectBySlot(0))->StartGoalJumpSurpriseOrFacingZero(0);
+        coop_all_look_on();  // PORT: coop
     } else if (funcStep != FUNC_STEP_EXIT) {
         if (mWaitTimer != 0) {
             mWaitTimer = mWaitTimer - 1;
@@ -290,6 +292,7 @@ BOOL ChildBlockParent::AdvanceCreateBlockUntilBumpReady() {
         mCreateStep = 0;
         mIsBumpReady = 0;
         (GetObjectBySlot(0))->StartGoalJumpSurpriseOrFacingZero(0);
+        coop_all_look_on();  // PORT: coop
     } else if (funcStep != FUNC_STEP_EXIT) {
         if (mWaitTimer != 0) {
             mWaitTimer = mWaitTimer - 1;

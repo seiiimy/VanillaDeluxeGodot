@@ -168,6 +168,9 @@ void coop_show_floating(void *object);
 int coop_player_returns(void *player);  // floating back
 int coop_in_room(int slot);             // does he keep the things of the room he is in? Not an empty place of an open game
 int coop_player_numbers(int slot, int32_t *out);  // tests: the 33 numbers that coop_hash_part looks at, with his view
+void coop_voices_card(void);             // the card of a level is shown
+void coop_voices_start(int slot, int frame, const void *position);  // after a turn in the level: the others speak, too
+void coop_all_look_on(void);             // the Toad of a house shows what there is
 int coop_player_carried(void *player);  // held up by another player
 // Scenes with a boss are written for one player, often for the first one. The player who is in the scene: this one, or the
 // other one when he is not in the level now.

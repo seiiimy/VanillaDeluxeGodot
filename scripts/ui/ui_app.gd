@@ -655,6 +655,8 @@ func where_now() -> String:
 			view.game.place_name(), spot, ["Mario", "Luigi"][clampi(view.st.character, 0, 1)], view.st.time, str(view.st.keys.get("turn", "?"))]
 	out += " | %d pictures a second, quality %s, size %d %%, scale %d %%, %s" % [Engine.get_frames_per_second(), CoreOptions.QUALITY_NAMES[CoreOptions.deluxe_quality()], CoreOptions.deluxe_share(),
 		roundi(get_viewport().scaling_3d_scale * 100.0), RenderingServer.get_current_rendering_method()]
+	if view.game and not view.st.keys.get("players", []).is_empty(): out += ", %d players" % view.st.keys.players.size()
+	if view.game and not online_with and UiSettings.cheats(): out += ", cheats " + " ".join(UiSettings.CHEATS.filter(func(k: String) -> bool: return UiSettings.num(k) != 0))      # four reports of players nobody can hurt did not say (1 Jan 2027)
 	return "%s | graphics %s, style %s, window %s, online %s, controllers: %s" % [out, UiStyles.IDS[UiStyles.now()],
 		str(CoreOptions.deluxe_style()), str(get_window().size), online_game if online_with else "no",
 		", ".join(CoreInput.shared().devices.map(func(c: CoreDevice) -> String: return c.name))]
