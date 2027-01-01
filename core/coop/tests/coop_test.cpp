@@ -56,6 +56,7 @@
 #include "platform.h"
 #include "state.h"
 #include "wide.h"
+#include "../../hw/gfx3d.h"
 #include "../../achievements/ds_map.h"
 #include "ds_heap.h"
 
@@ -367,7 +368,10 @@ int main(int argc, char **argv) {
     CoopSession session = {COOP_OFF, 2, 0, COOP_START_TITLE, 1, 0};
     auto &r = session.rules;
     int steps = 600, every = 0, files = 0, logEvery = 0, back = 0, guess = 0;
-    bool created = false, verbose = false, twice = false, watch = false;
+    bool created = false, verbose = false, twice = false, watch = false, lists = false;
+    int rarely = 1, wrong = 0, spotsFrom = 0, spotsTo = -1;
+    std::vector<int> spots;
+    uint32_t dice = 0x2545f491;
     int dumpAt = -1;
     std::string dumpPath;
     int hurryAt = -1, stopAt = -1, kill = -1, killAt = -1, killStopped = -1, stopped = 0, redAt = -1;
@@ -448,7 +452,10 @@ int main(int argc, char **argv) {
         else if (a == "--stop") stopAt = atoi(next());
         else if (a == "--kill") kill = atoi(next()), killAt = atoi(next()), kills.push_back({killAt, kill});          // player and step, from 0. More than once: each of them
         else if (a == "--kill-stopped") kill = atoi(next()), killStopped = atoi(next());  // so many steps after something has stopped the level
-        else if (a == "--hold") hold = atoi(next());
+        else if (a == "--spots") {                                 // FROM TO x1,y1,x2,y2...: every player is held at a place of his own in these steps
+            spotsFrom = atoi(next()), spotsTo = atoi(next());
+            for (char *w = strtok((char *) next(), ","); w; w = strtok(nullptr, ",")) spots.push_back(atoi(w));
+        } else if (a == "--hold") hold = atoi(next());
         else if (a == "--red-coins") redAt = atoi(next());           // seven are taken
         else if (a == "--flag") {                                  // step and number: a switch of the level
             const int at = atoi(next());
@@ -458,7 +465,10 @@ int main(int argc, char **argv) {
         else if (a == "--tour") for (char *w = strtok((char *) next(), ","); w; w = strtok(nullptr, ",")) sTour.push_back(atoi(w));
         else if (a == "--stay") sTourStay = atoi(next());
         else if (a == "--twice") twice = true;
+        else if (a == "--lists") lists = true, gfx3d_list_enable(1), wide_wanted = 428;   // the lists of the 3D looks after every step, as online
         else if (a == "--rollback") back = atoi(next());
+        else if (a == "--wrong") wrong = atoi(next());              // plays up to so many steps ahead with buttons nobody pressed and takes them back. --hash-log must not change
+        else if (a == "--rarely") rarely = atoi(next());            // --rollback only after every so many steps
         else if (a == "--guess") guess = atoi(next()), hw_no_draw = 1;
         else if (a == "--from") from = atoi(next());
         else if (a == "--at") at = atoi(next());
@@ -503,6 +513,7 @@ int main(int argc, char **argv) {
     FILE *cameraLog = cameraPath.empty() ? nullptr : fopen(cameraPath.c_str(), "wb");
     if (back) state_open(back + 2);
     if (guess) state_open(guess + 2);
+    if (wrong && !back) state_open(4);
     struct Kept { uint32_t save; CoopPad pads[COOP_MAX_PLAYERS]; };
     std::vector<Kept> kept;
     sScene.kind = -1;
@@ -538,24 +549,45 @@ int main(int argc, char **argv) {
             if (state_load(here)) return fprintf(stderr, "state_load failed at step %d\n", step), 1;
             last = pads[0];
         }
+        if (step >= spotsFrom && step <= spotsTo) for (size_t k = 0; k + 1 < spots.size(); k += 2) coop_bot_place((int) k / 2, spots[k], spots[k + 1]);
+        if (wrong && step > 60 && step % rarely == 0) {
+            auto roll = [&] { dice ^= dice << 13, dice ^= dice >> 17; return dice ^= dice << 5; };
+            const uint32_t here = state_save();
+            const int reach = 1 + (int) (roll() % (uint32_t) wrong), draw = hw_no_draw;
+            CoopPad ahead[COOP_MAX_PLAYERS];
+            memcpy(ahead, pads, sizeof ahead);
+            hw_no_draw = 1;
+            for (int i = 0; i < reach; i++) {
+                for (CoopPad &q : ahead)
+                    if (roll() % 3 == 0) q.buttons = (uint16_t) (roll() & 0xff3), q.touch_x = roll() % 8 ? -1 : 128, q.touch_y = q.touch_x < 0 ? 0 : 160;
+                wide_skip_pass = hw_hidden = reach - 1 - i > 2;
+                coop_step(ahead);
+                if (lists) gfx3d_draw_list();
+            }
+            wide_skip_pass = hw_hidden = 0, hw_no_draw = draw;
+            if (state_load(here)) return fprintf(stderr, "state_load failed at step %d\n", step), 1;
+        }
         coop_step(pads);
-        if (back && step > 60 && step >= from && (int) kept.size() == back) {
-            uint64_t want = state_hash();
+        if (lists) gfx3d_draw_list();
+        if (back && step > 60 && step % rarely == 0 && step >= from && (int) kept.size() == back) {
+            uint64_t want = lists ? coop_hash() : state_hash();     // the lists leave notes of their own, as on two PCs with different pictures
             void *copy = verbose ? state_copy() : nullptr;
             if (state_load(kept[0].save)) return fprintf(stderr, "state_load failed at step %d\n", step), 1;
             for (int i = 0; i < back; i++) {
                 if (i) kept[i].save = state_save();
                 int draw = hw_no_draw;
                 hw_no_draw = 1;
-                hw_hidden = back - 1 - i > 2;    // as in host_ahead.cpp
+                wide_skip_pass = hw_hidden = back - 1 - i > 2;    // as in host_ahead.cpp
                 if (const int at = step - back + 1 + i; sWear && sScene.kind == 3 && at % 300 == 0) for (int p = 0; p < session.players; p++) deluxe_wear(p, sWear);
+                if (const int at = step - back + 1 + i; at >= spotsFrom && at <= spotsTo) for (size_t k = 0; k + 1 < spots.size(); k += 2) coop_bot_place((int) k / 2, spots[k], spots[k + 1]);
                 coop_step(kept[i].pads);
+                if (lists) gfx3d_draw_list();
                 hw_no_draw = draw;
-                hw_hidden = 0;
+                wide_skip_pass = hw_hidden = 0;
                 for (size_t k = i + 1 < back ? sOutside.size() : 0; k > 0 && sOutside[k - 1].step >= step - back + 1 + i;)
                     if (const Outside &o = sOutside[--k]; o.step == step - back + 1 + i) outside(o.step, o.what, o.a, o.b, true);
             }
-            if (state_hash() != want && bad++ < 5) {
+            if ((lists ? coop_hash() : state_hash()) != want && bad++ < 5) {
                 static char text[3000];
                 if (copy) state_compare(copy, text, sizeof text);
                 fprintf(stderr, "step %d: another state after going back %d steps %s\n", step, back, text);
@@ -669,6 +701,7 @@ int main(int argc, char **argv) {
     if (cameraLog) fclose(cameraLog);
     if (!back && !twice) state_open(2);
     if (r.deluxe) printf("items: %d fire, %d ice, %d propeller, %d acorn; frozen %d\n", sItems[0], sItems[1], sItems[2], sItems[3], sFrozen);
+    if (lists) printf("lists: %d refused\n", gfx3d_lists_refused());
     printf("end: step %d scene %d coop %016llx state %016llx, %d bad rollbacks\n", steps, state_scene(),
            (unsigned long long) coop_hash(), (unsigned long long) state_hash(), bad);
     if (created) {

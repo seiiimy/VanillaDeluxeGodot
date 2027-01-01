@@ -229,6 +229,7 @@ void coop_bot_check(void);
 int coop_bot_area(void);                // tests: number of the area in the level, -1 = none
 int coop_bot_go(int area, int entry);  // tests: through a door to another area of the same level, by the game's own way
 int coop_bot_kill(int slot);            // tests: this player loses a life now
+void coop_bot_place(int slot, int x, int y);   // tests: he stands here
 void coop_bot_hurry(void);              // tests: the time is almost up
 int coop_bot_turned(void);
 int coop_bot_created(int i, int *what);

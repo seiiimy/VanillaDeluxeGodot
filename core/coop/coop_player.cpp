@@ -175,6 +175,24 @@ static BOOL is_touched(SlotPlayer *p) {
     return FALSE;
 }
 
+// The scene of a boss holds the friend, and the bubble waited for him: whoever had been behind the wall of the fight hung in the air until the scene was over
+// (two reports of 1 Jan 2027). He is set down at once, on firm ground inside the wall.
+static BOOL in_scene(SlotPlayer *p);
+static BOOL set_down_x(SlotPlayer *p, SlotPlayer *partner, s32 *x) {
+    if ((gCourseGateFlags & 1) == 0 || !in_scene(partner)) return FALSE;
+    const s32 wall = gTileMapView->mScrollLimits[p->mOwnerSlot].mLeftLimit;
+    static const s32 kBeside[2] = {20 * PIXEL, -20 * PIXEL};
+    *x = partner->mPos.x;
+    for (u32 i = 0; i < 2; i++) {
+        const s32 there = partner->mPos.x + kBeside[i];
+        if ((wall == 0 || there >= wall + 20 * PIXEL) && GetTileValueAtFixedPos(there, partner->mPos.y + 8 * PIXEL) == 0 && GetTileValueAtFixedPos(there, partner->mPos.y - 8 * PIXEL) != 0) {
+            *x = there;
+            break;
+        }
+    }
+    return TRUE;
+}
+
 // A lost player floats in a bubble beside the one who still plays and comes back with a jump button, or when a friend touches him. It does not burst by itself
 // any more (wish of 1 Jan 2027). Only guests of an open game fall out of it after a while.
 BOOL SlotPlayer::AdvanceCoopReturn(s32 unused) {
@@ -223,6 +241,7 @@ BOOL SlotPlayer::AdvanceCoopReturn(s32 unused) {
             else if (frame >= RETURN_MIN && ((visit_on && frame >= RETURN_MAX) || (gParticipantInputBits[slot].mPressedBits & DROP_KEYS) != 0 || is_touched(this))) wish = 1;
             const s32 turn = wish <= 30 ? 0 : (wish - 30) / 60 % 3 + 1;
             goal.x += turn == 3 ? 0 : (partner->mFacing != 0) == (turn != 1) ? 20 * PIXEL : -20 * PIXEL;
+            const BOOL scene = set_down_x(this, partner, &goal.x);
             goal.y += (turn == 3 ? 0 : 48 * PIXEL) + FX_SinIdx((u16) (frame * 0x300)) * (turn == 3 ? 0 : 4);
             ApproachTargetValueByFraction(&mPos.x, goal.x, 0x180, 0x5000, 0x100);
             ApproachTargetValueByFraction(&mPos.y, goal.y, 0x180, 0x5000, 0x100);
@@ -230,7 +249,9 @@ BOOL SlotPlayer::AdvanceCoopReturn(s32 unused) {
             mRotation.mAngleY = ComputeFacingAngle(mFacing);
             if (frame & 4) mActionFlags |= PLAYER_FLAG_HIDDEN;
             else mActionFlags &= ~PLAYER_FLAG_HIDDEN;
-            if (wish == 0 || !is_free(this) || partner->mActionsBlocked) break;
+            const s32 away = mPos.x - goal.x;
+            if (scene && wish == 0 && away < 2 * PIXEL && away > -2 * PIXEL) wish = 1;
+            if (wish == 0 || !is_free(this) || (partner->mActionsBlocked && !scene)) break;
             mActionFlags &= ~PLAYER_FLAG_HIDDEN;
             start_anew(this);
             mPos.z = 0;

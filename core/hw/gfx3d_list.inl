@@ -1108,10 +1108,29 @@ void export_frame_settings(const List &l) {
 
 #include "gfx3d_smooth.inl"
 
+// Every number in the list points at something. Online a game stopped here once (report of 1 Jan 2027, tower of World 5): a corner
+// whose camera was no camera. A picture less is better than the end of the game.
+int g_lists_refused;
+bool whole(const List &l) {
+    const Track &t = l.t;
+    if (t.v.n != l.v.n || t.g.n < l.g.n) return false;
+    for (int i = 0; i < l.g.n; i++)
+        if ((u32) t.g[i].cam >= (u32) t.cam.n || t.g[i].model >= t.model.n) return false;
+    for (int i = 0; i < l.v.n; i++)
+        if ((u32) l.v[i].group >= (u32) l.g.n || t.v[i].mtl >= t.mtl.n) return false;
+    for (int i = 0; i < l.p.n; i++)
+        for (int k = 0; k < l.p[i].n; k++)
+            if ((u32) l.p[i].v[k] >= (u32) l.v.n) return false;
+    for (int i = 0; i < t.model.n; i++)
+        if ((u32) t.model[i].cam >= (u32) t.cam.n || t.model[i].first_bone + t.model[i].info.node_count > t.bone.n) return false;
+    return true;
+}
+
 const gfx3d_list *build_draw_list() {
     List &l = *g_shown;
     if (!l.t.on || l.t.v.n != l.v.n) return nullptr;
-    const bool can_blend = g_new_frame && g_last != g_shown && g_last->t.on && g_last->t.v.n == g_last->v.n;
+    if (!whole(l)) return g_lists_refused++, nullptr;
+    const bool can_blend = g_new_frame && g_last != g_shown && g_last->t.on && whole(*g_last);
     if (can_blend && l.linked != g_last->number) link_frames(*g_last, l);
     const Before before = {can_blend ? g_last : nullptr};
 
@@ -1292,6 +1311,8 @@ extern "C" const gfx3d_list *gfx3d_draw_list(void) {
     Locked lock;
     return build_draw_list();
 }
+
+extern "C" int gfx3d_lists_refused(void) { return g_lists_refused; }
 
 extern "C" const gfx3d_texture *gfx3d_find_texture(uint64_t key) {
     for (int i = 0; i < ls.tex.n; i++)

@@ -104,9 +104,10 @@ enum {
     RUN_SPEED = 0x1800,      // his speed
     CATCH_UP = 0x2800,       // of one who is far behind him
     FAR_BEHIND = 40 * PIXEL,
-    NEAR_POLE = 256 * PIXEL, // each with his own picture: only who is near plays on
+    NEAR_POLE = 256 * PIXEL, // each with his own picture: who is so near when the first one runs goes with him
+    ON_THE_WAY = 768 * PIXEL,// and so near is somebody who can still come. He had to stand still beyond one picture, three were enough for the end (report of 1 Jan 2027)
     PIPE_WAIT = 90,          // steps the first one waits in the pipe for the others
-    POLE_WAIT = 180,         // steps he holds on to the pole for them, when they are near
+    POLE_WAIT = 300,         // steps he holds on to the pole for them, when they are on the way
 };
 enum {  // mActionFuncStep of AdvanceCoopGoal
     GOAL_BEGIN = 0,
@@ -160,7 +161,7 @@ int coop_goal_begin(int first, int32_t x, int32_t bottom, int32_t top, int broke
         SlotPlayer *p = GetObjectBySlot(i);
         if (i == first || p == NULL || !visit_here(i)) continue;
         const s32 away = p->mPos.x - x;
-        sGoal.of[i].plays = coop_rules.camera == COOP_CAMERA_SHARED || (away < NEAR_POLE && away > -NEAR_POLE);
+        sGoal.of[i].plays = coop_rules.camera == COOP_CAMERA_SHARED || (away < ON_THE_WAY && away > -ON_THE_WAY);
         if (!sGoal.of[i].plays) p->TryEnterInertAction(1);
     }
     return 1;
@@ -173,7 +174,7 @@ int coop_goal_waits(int slot) {
         SlotPlayer *p = GetObjectBySlot(i);
         if (i == slot || p == NULL || !sGoal.of[i].plays || sGoal.of[i].rank != 0 || visit_rival(i) || !coop_player_plays(p) || p->mPower == SLOT_PLAYER_STATE_POWER_GIANT) continue;
         const s32 away = p->mPos.x - sGoal.x;
-        if (away > NEAR_POLE || away < -NEAR_POLE) continue;
+        if (coop_rules.camera != COOP_CAMERA_SHARED && (away > ON_THE_WAY || away < -ON_THE_WAY)) continue;
         sGoal.waited++;
         return 1;
     }
@@ -222,6 +223,12 @@ void coop_goal_after_player(void *player) {
     if (p->mActionsBlocked || p->mPowerChangeState != 0 || p->mPower != p->mRequestedPower || p->mPower == SLOT_PLAYER_STATE_POWER_GIANT) return;
     if (p->mActionFunc != &SlotPlayer::AdvanceDefaultAction) return;
     if (runs_home(first_one())) {
+        const s32 away = p->mPos.x - sGoal.x;
+        if (coop_rules.camera != COOP_CAMERA_SHARED && (away > NEAR_POLE || away < -NEAR_POLE)) {  // he did not come in time
+            sGoal.of[slot].plays = 0;
+            p->TryEnterInertAction(1);
+            return;
+        }
         if ((p->mContactFlags & SLOT_PLAYER_CONTACT_NEGATIVE_Y_BLOCKED) != 0) p->SetActionFunc(&SlotPlayer::AdvanceCoopGoal, 0);
         return;
     }

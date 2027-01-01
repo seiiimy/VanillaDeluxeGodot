@@ -67,6 +67,7 @@ typedef struct gfx3d_stats {
     int uses_simd;                     // 4 or 8 pixels at once
 } gfx3d_stats;
 void gfx3d_get_stats(gfx3d_stats *out);
+int gfx3d_lists_refused(void);             // draw lists with a number that points at nothing. 0, or something is wrong
 
 // ================================================================ draw list for the graphics card (Deluxe)
 // Everything the DS 3D unit draws in one frame, as triangles with full precision, for drawing at any size and at any

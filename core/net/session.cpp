@@ -936,7 +936,8 @@ Status Session::status() {
     }
     if (state_ == State::Playing && waiting_for_ >= 0 && now_ - waiting_since_ > 250000) {
         s.waiting_for = waiting_for_;
-        s.message = waiting_for_ == config_.local ? "This PC is too busy. Waiting." : "Waiting for " + peer_[waiting_for_].name;
+        const bool mending = repaired_times_ > 0 && repaired_at_ >= lines_.solid() - 600;   // one of the PCs plays everything again: it stood here like a hang, and everybody left (report of 1 Jan 2027)
+        s.message = mending ? "Bringing the games back together, please wait" : waiting_for_ == config_.local ? "This PC is too busy. Waiting." : "Waiting for " + peer_[waiting_for_].name;
     } else if (s.message.empty()) {
         if (state_ == State::Meeting) s.message = "Connecting";
         else if (state_ == State::Checking) s.message = "Checking the connection";

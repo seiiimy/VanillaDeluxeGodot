@@ -3,6 +3,7 @@
 #include "platform.h"
 #include "types.h"
 #include "state.h"
+#include "../coop/coop.h"
 #include "autoload_2/approach_target_values.h"
 #include "autoload_3/course_and_remembered_game_state.h"
 #include "main/display_and_geometry_init.h"
@@ -37,9 +38,11 @@ static void line(Values *v) {
 
 static void put_player(Values *v, u32 slot) {
     put(v, "player", slot);
-    put(v, "score", GetScore(slot));
-    put(v, "coins", GetCoinCount(slot));
-    put(v, "lives", GetSlotLivesRemaining(slot));
+    if (slot < 2) {   // the game counts for two, players 3 and 4 have no numbers of their own
+        put(v, "score", GetScore(slot));
+        put(v, "coins", GetCoinCount(slot));
+        put(v, "lives", GetSlotLivesRemaining(slot));
+    }
     SlotPlayer *p = gCurrentKind == 3 ? GetObjectBySlot(slot) : NULL;
     put(v, "exists", p != NULL);
     if (p != NULL) {
@@ -72,6 +75,7 @@ static u32 all_values(Values *v) {
     line(v);
     put_player(v, 0);
     put_player(v, 1);
+    for (s32 i = 2; i < coop_players && coop_campaign(); i++) put_player(v, i);   // a difference in them was only noticed when it reached the random numbers
     static StateObject objects[512];
     s32 n = state_objects(objects, 512), kept = 0;
     // Snow, haze and clouds lie around the shown view, and how many of them there are depends on it, too: they do not count.

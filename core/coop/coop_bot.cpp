@@ -198,6 +198,11 @@ extern "C" int coop_bot_kill(int slot) {
     p->SetActionFunc(&SlotPlayer::AdvanceDeath, 0);
     return 1;
 }
+// Here he stands, in whatever room this place is
+extern "C" void coop_bot_place(int slot, int x, int y) {
+    SlotPlayer *p = gCurrentKind == 3 ? GetObjectBySlot(slot) : NULL;
+    if (p != NULL && coop_player_plays(p)) p->mPos.x = x << 12, p->mPos.y = -(y << 12), p->mVelocity.x = p->mVelocity.y = p->mMoveSpeed = 0;
+}
 // The switch of World 8 that turns the room over
 extern "C" void coop_bot_red_coins(void) { for (s32 i = 0; i < 8; i++) gRedCoinCounts[i] = 7; }
 extern "C" void coop_bot_flag(int flag) { gFlags ^= 1ull << (flag - 1); }

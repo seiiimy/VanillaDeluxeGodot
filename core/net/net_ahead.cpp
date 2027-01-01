@@ -6,6 +6,7 @@
 #include "coop.h"
 #include "platform.h"
 #include "state.h"
+#include "wide.h"
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 
@@ -140,9 +141,12 @@ bool NetAhead::rebuild() {
     state_close();
     if (!session_.prepare || !session_.prepare(session_.prepare_user, session_.setup())) return false;
     // told_ is the last step that was final here
-    const int draw = hw_no_draw;
+    const int draw = hw_no_draw, hidden = hw_hidden, skips = wide_skip_pass;
     hw_no_draw = 1;
     for (Step s = 0; s <= told_; s++) {
+        // Nobody sees them: without corners, light and the wide picture, as every step that is played again. All 7500 steps with them took 33 s, and a
+        // game of half an hour would have stood for nine minutes (report of 1 Jan 2027). The last ones are whole, the next picture looks back at them
+        hw_hidden = wide_skip_pass = s < told_ - 4;
         Input in[MAX_PLAYERS], pc;
         for (int p = 0; p < MAX_PLAYERS; p++)
             if (session_.real_input(p, s, &pc))
@@ -150,7 +154,7 @@ bool NetAhead::rebuild() {
         if (hooks_.run) hooks_.run(in);
         else hw_step(in[0].pad, in[0].touch ? in[0].x : -1, in[0].y);
     }
-    hw_no_draw = draw;
+    hw_no_draw = draw, hw_hidden = hidden, wide_skip_pass = skips;
     started_ = false;    // the next work() starts the scheduler here
     return true;
 }
