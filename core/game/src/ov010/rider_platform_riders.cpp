@@ -72,8 +72,7 @@ void RiderPlatform::UpdateRiders() {
     s32 offset;
     mRiderOffsetSum = 0;
     u8 *riderFlags = mRiderFlags;
-    riderFlags[0] = 0;
-    riderFlags[1] = 0;
+    for (s32 i = 0; i < PLAYER_SLOTS; i++) riderFlags[i] = 0;  // PORT: coop, was 0 and 1. Players 3 and 4 stood on it for ever
     LineAttachment *entry = mLine.mFirstRider;
     while (entry != NULL) {
         ColliderObject *carried = entry->mOwner;
@@ -96,8 +95,7 @@ s32 RiderPlatform::AdvanceLineAndRiders(s32 funcArgument) {
         mDrawFunc = &RiderPlatform::FlushAndDraw;
         mLine.AddToList();
         u8 *flags = mRiderFlags;
-        flags[0] = 0;
-        flags[1] = 0;
+        for (s32 i = 0; i < PLAYER_SLOTS; i++) flags[i] = 0;  // PORT: coop, was 0 and 1. Players 3 and 4 stood on it for ever
     } else if (mCurrentFuncStep != FUNC_STEP_EXIT) {
         UpdateRiders();
         mLine.mAngle = mRotation.mAngleZ;
@@ -115,8 +113,7 @@ s32 RiderPlatform::TryInitOnCreate() {
     mRiderOffsetSum = 0;
     mRemoveFromListPending = 1;
     u8 *flags = mRiderFlags;
-    flags[0] = 0;
-    flags[1] = 0;
+    for (s32 i = 0; i < PLAYER_SLOTS; i++) flags[i] = 0;  // PORT: coop, was 0 and 1. Players 3 and 4 stood on it for ever
     s32 size = mCreationParam & 7;
     mLength = size << 16;
     mDrawOffset.x = -size << 15;

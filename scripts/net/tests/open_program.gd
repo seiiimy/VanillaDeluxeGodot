@@ -196,7 +196,7 @@ func _do(w: PackedStringArray) -> void:
 		"until": await until("the sign " + w[1], float(w[2]), func() -> bool: return FileAccess.file_exists(_file(w[1])))
 		"shot": await shot(w[1])
 		"style": app.choose_style(int(n))
-		"room", "enter": await _room(w[0] == "room", int(n), w.size() > 2)
+		"room", "enter": await _room(w[0] == "room", int(n), w.size() > 2, MenuOnline.GAMES.find(w[2]) if w.size() > 2 and w[2] in MenuOnline.GAMES else 1)      # own, versus or minigames
 		"name": UiSettings.values.nick = w[1]
 		"version": ProjectSettings.set_setting("application/config/version", w[1])
 		"coderoom":                   # a room with six letters, not started. The letters lie in the file "rcode"
@@ -229,7 +229,7 @@ func _do(w: PackedStringArray) -> void:
 
 
 ## A co-op room with a long invitation in a file for each friend, from the menu to the running game
-func _room(host: bool, pcs: int, own_camera := false) -> void:
+func _room(host: bool, pcs: int, own_camera := false, game := 1) -> void:
 	var m := MainMenu.at_state(MainMenu.S.ONLINE)
 	app.show_only(m)
 	await get_tree().process_frame
@@ -238,8 +238,8 @@ func _room(host: bool, pcs: int, own_camera := false) -> void:
 		o.open()
 		var i := o.list.find_custom(func(q: NetProvider) -> bool: return q.id() == "direct")
 		o._use(i)
-		o.game = 1
-		o.own_camera = own_camera
+		o.game = game
+		o.own_camera = own_camera and game == 1
 		o._press(0)
 		await until("the room is open", 20.0, func() -> bool: return o.page == MenuOnline.Page.ROOM and o.p.invitation() != "")
 		for k in range(1, pcs):

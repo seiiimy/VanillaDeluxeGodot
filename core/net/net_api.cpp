@@ -249,6 +249,8 @@ static int command(const char *line) {
         sPlay = at == std::string::npos ? sRoom.rom : 0;
         for (size_t i = 0; at != std::string::npos && i < 4 && at + 3 + i * 2 <= rest.size(); i++) ((uint8_t *) &sPlay)[i] = (uint8_t) strtoul(rest.substr(at + 1 + i * 2, 2).c_str(), nullptr, 16);
         sRoom.play = sPlay;
+        memset(sConfig.rom, 0, sizeof sConfig.rom);                         // and this is what the session compares
+        memcpy(sConfig.rom, &sPlay, 4);
     } else if (word == "delay") sConfig.setup.delay = atoi(rest.c_str()) > 3 ? 3 : atoi(rest.c_str());
     else if (word == "lab") Address::parse(rest.c_str(), &Udp::lab);
     else if (word == "display") {

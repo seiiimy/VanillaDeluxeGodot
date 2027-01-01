@@ -104,6 +104,7 @@ func _ready() -> void:
 	await _frames(2)   # the menu actions it sent must not reach the next test
 	test_audio_amount()
 	test_suit_sounds()
+	test_toad_voices()
 	await test_controls_screen()
 	if CoreNative.available():
 		await test_native()
@@ -1087,6 +1088,36 @@ func test_suit_sounds() -> void:
 		check(count.size() == first.size() and count.keys().all(func(n: String) -> bool: return count[n] <= first[n]), "no sound more often than at full speed")
 
 
+## Every word of a Toad comes from his own recordings, several of them in turn, and an older pack still has something for each.
+class ToadCore extends SuitCore:
+	func set_toad_voices(_on: bool) -> void: pass
+	func get_lists() -> Dictionary: return {"voices": rows}
+
+func test_toad_voices() -> void:
+	const Voice := preload("res://scripts/core/suit_voice.gd")
+	const Sounds := preload("res://scripts/core/hd/wii/suit_sounds.gd")
+	var full := {}; var old := {}
+	for job: Array in Sounds.jobs(): full[job[0] if job[1] == 1 else "%s~%d" % job] = AudioStreamWAV.new()
+	for n: String in Sounds.NAMES: old[n] = AudioStreamWAV.new()
+	for t: String in Sounds.TOADS: for w: String in Sounds.TOAD_WORDS: old[t + w] = AudioStreamWAV.new()
+	check(Voice._worth(full) == 4 and Voice._worth(old) == 2, "a pack of before is known as one: %d %d" % [Voice._worth(full), Voice._worth(old)])
+	var words := FileAccess.get_file_as_string("res://core/coop/coop_voices.cpp").get_slice("enum Voice {", 1).get_slice("}", 0).split(",")
+	check(words.size() - 1 == Voice.WORDS.size(), "each voice of the core has a word: %d, %d" % [words.size() - 1, Voice.WORDS.size()])
+	for streams: Dictionary in [full, old]:
+		var v := Voice.new(); add_child(v)
+		v._streams = streams; v.ready_now = true
+		var c := ToadCore.new(); var heard := []
+		Voice.told = func(n: String, on: bool) -> void: if on: heard.append(n)
+		for toad in [1, 2]:
+			for what: int in Voice.WORDS:
+				heard.clear()
+				for again in 6:
+					c.rows = PackedInt32Array([what | toad << 8, 0]); v.step(c, 1.0, 40)
+				check(heard.size() == 6 and heard.all(func(n: String) -> bool: return n.begins_with(Sounds.TOADS[toad - 1])), "voice %d of Toad %d: %s" % [what, toad, heard])
+				if streams == full and Voice.WORDS[what] not in Sounds.ONE_TAKE: check(range(5).all(func(i: int) -> bool: return heard[i] != heard[i + 1]), "not the same recording twice: %s" % [heard])
+		Voice.told = Callable(); v.free()
+
+
 func test_controls_screen() -> void:
 	var engine := FakeEngine.new()
 	engine.list = [0]
@@ -1577,6 +1608,15 @@ func test_open_sides_of_narrow_rooms() -> void:
 	check(not all.has(Vector2i(5, 5)) and c.cells.size() == 2, "nothing is changed inside of it")
 	w._take_sides(ground)
 	check(c.cells.size() > 2 and c.all_around({Vector2i(-1, 2): 0, Vector2i(16, 2): 0, Vector2i(3, 9): 0}) == {Vector2i(3, 9): 0}, "and the game, which has nothing there, does not take the walls away again")
+	var narrow := HdCourse.new(); narrow.cells = {Vector2i(0, 5): 7, Vector2i(1, 5): 7, Vector2i(15, 5): 9}; narrow.make_ring(16)      # 8-6, as wide as the DS picture
+	check(narrow.cells.get(Vector2i(16, 5)) == 7 and narrow.cells.get(Vector2i(-1, 5)) == 9 and narrow.cells.get(Vector2i(33, 5)) == 7 and narrow.cells.get(Vector2i(-32, 5)) == 7, "a narrow ring goes on as far as a wide picture looks")
+	var game := HdFeed.new(); var row := PackedInt32Array([-16, 5, 48, 1])
+	for x in range(-16, 32): row.append({0: 7, 1: 7, 15: 9}.get(x, 0))      # the game has every tile once
+	row.append(0); game.lists = {"level_tiles": row.duplicate()}
+	check(narrow.all_around(game.tiles_unlike(narrow.cells)).is_empty(), "what the game does not have beside its ring is no change")
+	row[4 + 16 + 15] = 0; game.lists = {"level_tiles": row.duplicate()}
+	var hit: Dictionary = narrow.all_around(game.tiles_unlike(narrow.cells))
+	check(hit.get(Vector2i(15, 5), 1) == 0 and hit.get(Vector2i(-1, 5), 1) == 0 and hit.get(Vector2i(31, 5), 1) == 0 and not hit.has(Vector2i(0, 5)), "a block that is gone is gone on all sides: %s" % hit)
 	c.fill = {}
 	c.tileset = "kaigan"; c.cells = {Vector2i(15, 10): 272, Vector2i(15, 11): 256}
 	all = w._with_sides(ground)

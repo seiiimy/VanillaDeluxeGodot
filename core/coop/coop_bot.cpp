@@ -15,6 +15,7 @@
 #include "main/slot_players.h"
 #include "ov000/course_scene.h"
 #include "ov000/world_object.h"
+#include "autoload_3/course_tables_rect_entries.h"
 #include "ov000/reactive_object.h"
 #include "ov000/tile_map_view_ov000.h"
 #include "ov010/slot_player.h"
@@ -26,6 +27,7 @@ struct BotMemory {
     CoopGrabCount count;
     u32 seen;
     s32 held[COOP_MAX_PLAYERS], nobody, clock, time, still;
+    u8 made[4096];      // things of the level list that were made at some time
 };
 static BotMemory *sMemory;
 extern "C" uint32_t coop_bot_memory(void *memory) {
@@ -186,6 +188,15 @@ extern "C" int coop_bot_stopped(void) { return gCurrentKind == 3 ? gExecuteBlock
 extern "C" void coop_bot_power(int power) {
     gSaveCache.mPower = power;
     for (s32 i = 0; i < coop_players; i++) SetSlotPower(i, (s8) power);
+}
+
+// --created: thing i of the level list. -1 = the list ends, 1 = it was there at some time. Call it in every step for what is there now
+extern "C" int coop_bot_created(int i, int *what) {
+    if (gCurrentKind != 3 || gCourseTables[6].mObjectEntries == NULL || i >= 4096) return -1;
+    const ObjectEntry &e = gCourseTables[6].mObjectEntries[i];
+    if (e.mKindIndex == OBJECT_ENTRY_KIND_INDEX_LIST_END) return -1;
+    what[0] = e.mKindIndex, what[1] = e.mTileX, what[2] = e.mTileY;
+    return sMemory->made[i] |= gEntryFlagTable[i] & 1;
 }
 
 extern "C" const CoopGrabCount *coop_bot_count(void) { return &coop_grabs; }

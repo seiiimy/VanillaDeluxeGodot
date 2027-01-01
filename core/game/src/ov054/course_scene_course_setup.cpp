@@ -292,9 +292,9 @@ void CourseScene::InitCourseSetup() {
     } else {
         *&gSlotEntryPositions[1] = ComputeEntryPositionAndSetSlotBit(gStartEntrySetup.mEntryIds[1], 1);
     }
-    for (s32 i = 2; coop_campaign() && i < coop_players; i++) {  // PORT: coop, between and just behind the first two: there is ground for sure
+    for (s32 i = 2; coop_campaign() && i < coop_players; i++) {  // PORT: coop, between the first two: there is ground for sure, and no wall (20 dots behind, player 4 began inside of the wall in 5-8 and 8-9)
         *&gSlotEntryPositions[i] = *&gSlotEntryPositions[0];
-        if (!coop_one_place(GetEntryById(gStartEntrySetup.mEntryIds[0])->mEntranceType)) gSlotEntryPositions[i].x -= i == 2 ? 0x8000 : 0x14000;
+        if (!coop_one_place(GetEntryById(gStartEntrySetup.mEntryIds[0])->mEntranceType)) gSlotEntryPositions[i].x -= i == 2 ? 0x8000 : 0xc000;
     }
     Vector slotPosition;
     s32 entrySlot;

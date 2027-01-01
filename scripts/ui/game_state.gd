@@ -105,7 +105,7 @@ func update(d: Dictionary) -> Array[String]:
 				var q: Dictionary = players[i]
 				var slot := clampi(_int(q, "slot", i), 0, 3)
 				var item := clampi(_int(q, "reserve", 0), 0, 5)
-				crew.append({"slot": slot, "character": clampi(_int(q, "character", slot & 1), 0, 1), "look": clampi(_int(q, "look", PlayerLook.of(slot)), 0, 2), "reserve": item, "kind": clampi(_int(q, "box_kind", 0), 0, 3) if item == 2 else 0,
+				crew.append({"way": _way(q, slot, before), "slot": slot, "character": clampi(_int(q, "character", slot & 1), 0, 1), "look": clampi(_int(q, "look", PlayerLook.of(slot)), 0, 2), "reserve": item, "kind": clampi(_int(q, "box_kind", 0), 0, 3) if item == 2 else 0,
 					"ready": bool(q.get("ready", false)), "plays": bool(q.get("plays", true)), "mine": slot - me if slot >= me and slot < me + here else -1})
 			for q in before:                    # between two places of a level somebody can be gone for a moment: his box stays
 				if q.slot < together and scene == old_scene and together > 2 and not crew.any(func(c: Dictionary) -> bool: return c.slot == q.slot): crew.append(q)
@@ -115,6 +115,7 @@ func update(d: Dictionary) -> Array[String]:
 		alive = bool(p.get("alive", alive))
 		character = clampi(_int(p, "character", character), 0, 1)
 		if p.has("look"): look = clampi(_int(p, "look", look), 0, 2)      # with others: everybody can be a Toad (coop_look)
+		if together > 1 and battle.is_empty() and _int(p, "way", -1) >= 0: progress = minf(_int(p, "way", 0) / 4096.0, 1.0)      # his own way, "progress" is that of player 1
 	elif d.has("character"):   # on the map nobody stands in a level
 		character = clampi(_int(d, "character", 0), 0, 1) ^ (me & 1)
 		if who is Array and who.size() == 4 and int(who[clampi(me, 0, 3)]) in [0, 1]: character = int(who[clampi(me, 0, 3)])
@@ -224,3 +225,11 @@ static func _int(d: Dictionary, key: String, other: int) -> int:
 static func _num(d: Dictionary, key: String, other: float) -> float:
 	var v = d.get(key, other)
 	return float(v) if v is int or v is float else other
+
+
+## How far somebody is on the course, 0 to 1. Who is not on it right now keeps his last place
+static func _way(q: Dictionary, slot: int, before: Array) -> float:
+	var v := int(q.get("way", -1))
+	if v >= 0: return minf(v / 4096.0, 1.0)
+	for c: Dictionary in before: if c.slot == slot: return c.get("way", 0.0)
+	return 0.0

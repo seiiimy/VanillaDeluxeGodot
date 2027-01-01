@@ -112,7 +112,7 @@ const TABLE := {
 	"online.way.code": "Código de sala", "online.way.text": "Invitación larga", "online.code.soon": "Preparando el código...",
 	"online.code.wrong": "Un código de sala tiene seis letras y cifras, por ejemplo K7QX9M.",
 	"online.code.none": "Ninguna sala tiene este código. Revisa las letras.",
-	"online.code.full": "Esta sala ya está llena.", "online.code.other": "Tu amigo tiene otra versión del juego. Los dos necesitan la misma: descarguen la más nueva.", "online.code.rom": "El juego de DS de tu amigo es otro, por ejemplo la versión japonesa o un mod. Los dos necesitan el mismo.",
+	"online.code.full": "Esta sala ya está llena.", "online.code.other": "Tu amigo tiene otra versión del juego. Los dos necesitan la misma: descarguen la más nueva.", "online.code.rom": "El juego de DS de tu amigo tiene otros niveles o enemigos, por ejemplo un mod. Los dos necesitan los mismos. La versión de EE. UU. y la japonesa pueden jugar juntas.",
 	"online.code.closed": "La sala de este código está cerrada. Pide a tu amigo un código nuevo.",
 	"online.code.blocked": "Esta red no deja pasar los códigos de sala. Elige Invitación larga.",
 	"online.code.no_way": "Se encontró la sala, pero sus PC no pudieron conectarse. Inténtenlo otra vez, o que el otro abra la sala.",

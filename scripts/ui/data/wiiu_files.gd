@@ -319,7 +319,7 @@ static func _source(path: String) -> Dictionary:
 			if not DirAccess.dir_exists_absolute(at.path_join(d)): continue
 			for f in DirAccess.get_files_at(at.path_join(d)): out.files.append(at.path_join(d).path_join(f))
 		out.key = ""; out.root = at
-		if FileAccess.file_exists(at.path_join(SOUND_FILE)): out.sounds = at.path_join(SOUND_FILE)
+		out.sounds = at.path_join(SOUND_FILE) if FileAccess.file_exists(at.path_join(SOUND_FILE)) else _sounds_near(path, at)
 		return out
 	for f in DirAccess.get_files_at(path):    # a folder with the zip in it
 		if f.get_extension().to_lower() == "zip":
@@ -328,6 +328,20 @@ static func _source(path: String) -> Dictionary:
 			if z.key == "locked": out.key = "locked"
 		elif f.get_extension().to_lower() in LOCKED: out.key = "locked"
 	return out
+
+
+# The sound file when it does not lie where the game has it: beside the chosen folder, or somewhere in it
+static func _sounds_near(path: String, at: String) -> String:
+	var todo := [[at, 4], [path, 4]]; var seen := {}; var looked := 0
+	while todo.size() and looked < 400:
+		var one: Array = todo.pop_front()
+		if seen.has(one[0]) or not DirAccess.dir_exists_absolute(one[0]): continue
+		seen[one[0]] = true; looked += 1
+		for f in DirAccess.get_files_at(one[0]):
+			if f.to_lower() == SOUND_FILE.get_file().to_lower(): return one[0].path_join(f)
+		if one[1] > 0:
+			for d in DirAccess.get_directories_at(one[0]): todo.append([one[0].path_join(d), one[1] - 1])
+	return ""
 
 
 static func _in_zip(path: String) -> Dictionary:
@@ -345,7 +359,7 @@ static func _in_zip(path: String) -> Dictionary:
 		if below >= 0: out.names[low.substr(below + 9)] = f
 		if low.contains(here): out.files.append(f); found = true
 		elif low.contains(levels): out.files.append(f)
-		elif low.ends_with("/" + SOUND_FILE.to_lower()): out.sounds = f
+		elif low.ends_with("/" + SOUND_FILE.get_file().to_lower()): out.sounds = f        # wherever it lies in there
 		elif f.get_extension().to_lower() in LOCKED: out.key = "locked"
 	if found: out.key = ""
 	return out

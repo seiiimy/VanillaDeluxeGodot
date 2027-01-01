@@ -650,7 +650,7 @@ int main(int argc, char **argv) {
     CoopSession session = {COOP_OFF, 2, 0, COOP_START_TITLE, 1, 0};
     auto &r = session.rules;
     int steps = 600, every = 0, files = 0, logEvery = 0, back = 0, guess = 0;
-    bool verbose = false, twice = false, watch = false;
+    bool created = false, verbose = false, twice = false, watch = false;
     bool story = false, personal = false;
     int dumpAt = -1;
     std::string dumpPath;
@@ -663,7 +663,7 @@ int main(int argc, char **argv) {
     RouteSearch route;
     int objectsAt = -1, numbersAt = -1;
     std::string prefix, hashPath, savePath, goalPrefix, storyPath, padPath, trials, cameraPath;
-    std::vector<std::pair<int, int>> livesAt, flagsAt;
+    std::vector<std::pair<int, int>> livesAt, flagsAt, kills;
     int goalAt = -1;
     bool on_map = false;
     bool sparseShots = false, mainShots = false;
@@ -701,6 +701,7 @@ int main(int argc, char **argv) {
         } else if (a == "--hash-log") hashPath = next();
         else if (a == "--log") logEvery = atoi(next());
         else if (a == "--verbose") verbose = true;
+        else if (a == "--created") created = true;                    // prints which things of the level list were ever made: number:kind@x,y in tiles (all_there.py)
         else if (a == "--objects") objectsAt = atoi(next());
         else if (a == "--find") for (char *w = strtok((char *) next(), ","); w; w = strtok(nullptr, ",")) sFind.push_back(atoi(w));  // every object of these kinds when it appears
         else if (a == "--ds-dump") dumpAt = atoi(next()), dumpPath = next(), ds_heap_wanted = 1;   // the 4 MB of the DS at this step, 0xEE where nothing is known
@@ -734,7 +735,7 @@ int main(int argc, char **argv) {
         else if (a == "--watch") watch = true;
         else if (a == "--hurry") hurryAt = atoi(next());
         else if (a == "--stop") stopAt = atoi(next());
-        else if (a == "--kill") kill = atoi(next()), killAt = atoi(next());          // player and step, from 0
+        else if (a == "--kill") kill = atoi(next()), killAt = atoi(next()), kills.push_back({killAt, kill});          // player and step, from 0. More than once: each of them
         else if (a == "--kill-stopped") kill = atoi(next()), killStopped = atoi(next());  // so many steps after something has stopped the level
         else if (a == "--hold") hold = atoi(next());
         else if (a == "--red-coins") redAt = atoi(next());           // seven are taken
@@ -934,6 +935,7 @@ int main(int argc, char **argv) {
         if (verbose && stopped == 1) printf("step %d: the level stands (%x)\n", step, coop_bot_stopped());
         for (auto &l : livesAt)
             if (l.first == step) outside(step, 8, l.second, 0);
+        for (auto &k : kills) if (k.first == step && (k.first != killAt || k.second != kill) && outside(step, 3, k.second, 0)) printf("step %d: player %d dies\n", step, k.second + 1);
         if ((step == killAt || (killStopped >= 0 && stopped == killStopped + 1 && step > 400)) && outside(step, 3, kill, 0)) printf("step %d: player %d dies\n", step, kill + 1), killStopped = -1;
         if (step == hurryAt) outside(step, 4, 0, 0);
         if (step == stopAt) outside(step, 5, 0, 0);
@@ -995,6 +997,7 @@ int main(int argc, char **argv) {
             }
             if (FILE *f = fopen(dumpPath.c_str(), "wb")) fwrite(all.data(), 1, all.size(), f), fclose(f);
         }
+        for (int i = 0, what[3]; created && coop_bot_created(i, what) >= 0; i++) {}
         if (step == objectsAt) {
             static StateObject o[1000];
             for (int i = 0, n = state_objects(o, 1000); i < n; i++)
@@ -1060,6 +1063,11 @@ int main(int argc, char **argv) {
     if (r.deluxe) printf("items: %d fire, %d ice, %d propeller, %d acorn; frozen %d\n", sItems[0], sItems[1], sItems[2], sItems[3], sFrozen);
     printf("end: step %d scene %d coop %016llx state %016llx, %d bad rollbacks\n", steps, state_scene(),
            (unsigned long long) coop_hash(), (unsigned long long) state_hash(), bad);
+    if (created) {
+        printf("created:");
+        for (int i = 0, what[3], there; (there = coop_bot_created(i, what)) >= 0; i++) if (there) printf(" %d:%d@%d,%d", i, what[0], what[1], what[2]);
+        puts("");
+    }
     if (sBalls) {
         for (int p = 0; p < session.players; p++) printf("player %d: his ball was there for %d steps\n", p + 1, sBallsSeen[p]), sBallsBad += sBallsSeen[p] < 1;      // a friend close by may stop it at once
         printf("balls: %s\n", sBallsBad ? "WRONG" : "ok");

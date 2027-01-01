@@ -318,6 +318,12 @@ func _read(key) -> void:
 		if data == null: _note("could not read %s in %s" % [at.model, at.archive])
 	if data == null and "ds" in sources:
 		var d = _ds_model(key)
+		if d and entry(key).has("painted"):
+			var worn: GDScript = load("res://scripts/core/hd/wii/worn_shell.gd")
+			var parts: Array = load("res://scripts/core/hd/wii/wiiu_shapes.gd")._read(entry(key).painted[0]).get(entry(key).painted[1], []) if "wiiu" in sources else []
+			var like = worn.painted(d, parts)      # the shape of the DS, the picture of the Wii U game
+			if like: d = like
+			if "#" in key: d = worn.narrower(d, key.get_slice("#", 1).to_float() / 100.0)
 		if d:
 			data = d.data
 			clips = [d]

@@ -38,14 +38,19 @@ func begin(core: RefCounted, muted: bool) -> void:
 	if core.has_method("set_toad_voices"): core.set_toad_voices(false)
 	if muted or not core.has_method("set_suit_sounds") or _task != -1: return
 	_task = WorkerThreadPool.add_task(func() -> void:
-		var found := _find()
-		_arrived.call_deferred(found))
+		_found.call_deferred(_have())          # what is there already is heard at once, better ones come when they are made
+		_arrived.call_deferred(_find()))
+
+
+func _found(found: Dictionary) -> void:
+	if _streams.is_empty() and _worth(found) > 0: _streams = found
 
 
 func _arrived(found: Dictionary) -> void:
 	if _task != -1: WorkerThreadPool.wait_for_task_completion(_task)
 	_task = -1
 	_streams = found
+	if ready_now: ready_now = false        # the core is told again what there is
 
 
 func _exit_tree() -> void:
@@ -54,15 +59,20 @@ func _exit_tree() -> void:
 
 
 static var _tried := false
-static func _worth(found: Dictionary) -> int: return 0 if not Sounds.enough(found) else 1 if not Sounds.has_toads(found) else 2 if not Sounds.has_more(found) else 3
+static func _worth(found: Dictionary) -> int: return 0 if not Sounds.enough(found) else 1 if not Sounds.has_toads(found) else 2 if not Sounds.has_more(found) else 3 if not Sounds.has_takes(found) else 4
+
+
+static func _have() -> Dictionary:
+	var out: Dictionary = Sounds.read(Files.COPY.path_join(Sounds.PACK))
+	if _worth(out) < 4:
+		var own := Sounds.read(OWN)
+		if _worth(own) > _worth(out): out = own
+	return out
 
 
 static func _find() -> Dictionary:
-	var out: Dictionary = Sounds.read(Files.COPY.path_join(Sounds.PACK))
-	if _worth(out) < 3:
-		var own := Sounds.read(OWN)
-		if _worth(own) > _worth(out): out = own
-	if _worth(out) == 3 or _worth(out) == 2 and _tried: return out
+	var out := _have()
+	if _worth(out) == 4 or _worth(out) >= 2 and _tried: return out
 	_tried = true                 # once: a copy of the game may lack the newest words for ever
 	for root: String in [OS.get_environment("WIIU_DIR"), Files.root()]:      # a folder that is used where it is
 		if root == "" or not FileAccess.file_exists(root.path_join(Sounds.PLACE)): continue
@@ -105,7 +115,7 @@ func step(core: RefCounted, volume: float, steps := 1) -> void:
 				play("SE_PLY_PRPL_JUMP", volume)
 				var who := _who(core, slot)
 				var toad: String = Sounds.TOADS[who - TOAD] + "PRPL_JUMP" if who >= TOAD else ""
-				play(toad if _streams.has(toad) else "SE_VOC_LU_PRPL_JUMP" if who == 1 else "SE_VOC_MA_PRPL_JUMP", volume)
+				play(_take(toad) if _streams.has(toad) else "SE_VOC_LU_PRPL_JUMP" if who == 1 else "SE_VOC_MA_PRPL_JUMP", volume)
 			elif not GOES_ON.has(is_now[0]):
 				for n: String in STARTS.get(is_now[0], []): play(n, volume)
 			had = [is_now[0], age, null, age]
@@ -130,8 +140,9 @@ static func _who(core: RefCounted, slot: int) -> int:
 
 
 # What the Toads say: rows of 2, see coop_voice_list in core/coop/coop_voices.cpp. The numbers are those of Voice there
-const WORDS := {1: "JUMP_2ND", 2: "JUMP_3RD", 3: "WALL_KICK", 4: "CLEAR_NORMAL", 5: "DAMAGE_ELEC", 6: "DAMAGE_FIRE", 7: "ROPE_RELEASE", 8: "CLIFF_UP", 9: "CLIFF_DOWN", 10: "ROPE_CATCH", 11: "CANNON_SHOT", 12: "CS_COURSE_IN_MULTI", 13: "DAMAGE_EATEN"}
-const OLDER := {"CS_COURSE_IN_MULTI": "ROPE_RELEASE", "DAMAGE_EATEN": "DAMAGE_FIRE"}      # what comes nearest in a pack of before 1.0.95
+const WORDS := {1: "JUMP_2ND", 2: "JUMP_3RD", 3: "WALL_KICK", 4: "CLEAR_NORMAL", 5: "DAMAGE_ELEC", 6: "DAMAGE_FIRE", 7: "ROPE_RELEASE", 8: "CLIFF_UP", 9: "CLIFF_DOWN", 10: "ROPE_CATCH", 11: "CANNON_SHOT", 12: "CS_COURSE_IN_MULTI", 13: "DAMAGE_EATEN",
+	14: "FLOOR_FALL", 15: "CANNON_SHOT_S", 16: "GET_STAR", 17: "QUAKE"}
+const OLDER := {"CS_COURSE_IN_MULTI": "ROPE_RELEASE", "DAMAGE_EATEN": "DAMAGE_FIRE", "FLOOR_FALL": "CLIFF_DOWN", "CANNON_SHOT_S": "CANNON_SHOT", "GET_STAR": "JUMP_3RD", "QUAKE": "DAMAGE_ELEC"}      # what comes nearest in an older pack
 func _toads(l: PackedInt32Array, volume: float) -> void:
 	for i in range(0, l.size() - 1, 2):
 		var at := _step - l[i + 1]
@@ -139,7 +150,18 @@ func _toads(l: PackedInt32Array, volume: float) -> void:
 		if l[i + 1] > LATE or absi(at - int(_heard.get(what, -1000))) <= NEAR: continue
 		_heard[what] = at
 		var who: String = Sounds.TOADS[clampi((l[i] >> 8 & 255) - 1, 0, 1)]; var word: String = WORDS.get(l[i] & 255, "")
-		play(who + (word if _streams.has(who + word) else OLDER.get(word, word)), volume)
+		play(_take(who + (word if _streams.has(who + word) else OLDER.get(word, word))), volume)
+
+
+var _took := {}                   # word -> the recording that was heard last
+## One of the recordings of a word, never the same twice in a row
+func _take(name: String) -> String:
+	var all := [name]
+	for k in range(2, Sounds.TAKES + 1):
+		if _streams.has("%s~%d" % [name, k]): all.append("%s~%d" % [name, k])
+	if all.size() > 1: all.erase(_took.get(name, ""))
+	_took[name] = all.pick_random()
+	return _took[name]
 
 
 func _single(what: int, ago: int, volume: float) -> void:

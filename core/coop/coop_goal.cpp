@@ -321,7 +321,7 @@ BOOL SlotPlayer::AdvanceCoopGoal(s32 unused) {
             break;
         case GOAL_LET_GO:
             if (DecrementTimer() != 0) {
-                static const s32 kPlaces[4] = {0, 0x700, -0x700, 0xe00};  // beside the first one, not in the same place
+                static const s32 kPlaces[4] = {0, 0xd00, -0xd00, 0x1a00};  // beside the first one. With half of it they stood inside of each other (reports of 31 Dec)
                 mActionFuncStep++;
                 StartGoalJump();
                 mMoveSpeed = RUN_SPEED + kPlaces[s.rank & 3];

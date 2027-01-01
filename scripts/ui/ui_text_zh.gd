@@ -111,7 +111,7 @@ const TABLE := {
 	"online.way.code": "房间代码", "online.way.text": "长邀请", "online.code.soon": "正在准备代码……",
 	"online.code.wrong": "房间代码由六个字母和数字组成，例如 K7QX9M。",
 	"online.code.none": "没有找到这个代码的房间。请检查字母。",
-	"online.code.full": "这个房间已经满了。", "online.code.other": "你的朋友使用的是其他版本的游戏。双方需要相同的版本：请使用最新版。", "online.code.rom": "你朋友的DS游戏文件不同，例如日版或改版。双方需要相同的游戏文件。",
+	"online.code.full": "这个房间已经满了。", "online.code.other": "你的朋友使用的是其他版本的游戏。双方需要相同的版本：请使用最新版。", "online.code.rom": "你朋友的DS游戏关卡或敌人不同，例如改版。双方需要相同的关卡。美版和日版可以一起玩。",
 	"online.code.closed": "这个代码的房间已经关闭。请向你的朋友要新的代码。",
 	"online.code.blocked": "这个网络不允许使用房间代码。请改用长邀请。",
 	"online.code.no_way": "找到了房间，但你们的电脑无法互相连接。请再试一次，或者让另一方创建房间。",
