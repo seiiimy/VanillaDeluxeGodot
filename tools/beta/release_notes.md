@@ -18,7 +18,7 @@ The beta uses a separate save folder. Back up existing saves before importing a 
 
 ## What we checked
 
-The installer preserves the original US image during setup. Clean installation, campaign discovery, invalid update recovery and restart passed. Four game processes on one Windows PC cleared 1-1 and 1-2 with simulated network delay and packet loss. We verified personal credit, matching shared stories, guest hosting and solo resume.
+The installer preserves the original US image during setup. Clean installation, campaign discovery, invalid update recovery and restart passed. Four game processes on one Windows PC cleared 1-1, 1-2 and the 8-10 minecart course with simulated network delay and packet loss. We verified personal credit, matching shared stories, guest hosting and solo resume.
 
 **Known limitation.** When four players spread out, the camera stops zooming out sooner to avoid missing tiles. Two older recordings (C03_1 and E06_1) no longer reach the exit. Both courses started in sync, and their completion remains unverified on this build.
 
