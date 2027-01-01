@@ -1,4 +1,29 @@
-# Vanilla Deluxe | Windows 1.1 Beta 2 verification report
+# Vanilla Deluxe | Windows 1.1 Beta 3 verification report
+
+## Windows build 201 | 1.1 Beta 3
+
+The Windows build incorporates 1.0.991 through 51fa414. The extracted package passed clean setup, exact original preservation, automatic discovery, native patching, rejection of a damaged archive, manual patch and image selection, and restart. Godot loaded 385 staged resources. Optional DLSS support was unavailable without the NGX SDK.
+
+### Shared camera routes
+
+C03_1 and E06_1 cleared with revised inputs on both Beta 2 and Beta 3. No level edits, teleports or forced exits were needed. On C03_1 three jumps were delayed by 30, 2 and 3 frames to finish climbing. E06_1 required a different approach to the rotating platforms and final ice pillars. Both recordings start from earlier guest saves. The shared zoom limit stays in place.
+
+On build 201, C03_1 returned to the map with normal exit 08 after 6,110 ticks and E06_1 after 6,130. Each also passed with four local Windows processes, separate profiles, 20 ms simulated delay, 3 ms jitter and 0.5% loss. Each run confirmed the native story block, normal exit and personal credit on every peer. All three guests resumed solo. No state differences or repairs were reported. A surviving teammate can finish for the group. These checks do not establish a public internet playthrough, four individual finishers, secrets or full completion. See docs/NEWER_NETWORK_201.jsonl and tools/routes in the source.
+
+### Animated tiles
+
+The native renderer was compared with a private control build showing only the first animation picture. The test uses forced entry and camera placement to isolate tiles. Across 86 frames, 68 differed at moving phases and 18 matched the first picture exactly. Co-op state digests matched. Reproduce with tools/check_newer_tiles.py and a private mounted campaign.
+
+| Tileset | Room | Visible motion | Frames differing from control |
+| --- | --- | --- | --- |
+| 4 | G02_1 | Spikes | 21 of 26 |
+| 7 | H11_1 | Tank treads | 20 of 26 |
+| 16 | H02_1 | Liquid | 21 of 26 |
+| 18 | F06_1 | Twinkling stars | 6 of 8 |
+
+### RetroAchievements
+
+The build 201 native test ran 3,400 steps and 1,270 corrections. The simulated awards occurred on the same steps as the plain run. The separate local menu and mock service suite passed 46 checks with 80 requests during development. This does not confirm a live award. The feature applies to eligible solo Original play only. No real unlock was submitted or verified.
 
 ## Windows build 200 | 1.1 Beta 2
 

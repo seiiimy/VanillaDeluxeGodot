@@ -1,5 +1,13 @@
 # Newer DS 1.19 | Compatibility checklist
 
+## Windows build 201 | Beta 3
+
+- [x] Confirm C03_1 and E06_1 normal exits using controller inputs and four local UDP processes with personal credit and solo resume.
+- [x] Verify visible motion on sets 4, 7, 16 and 18 in G02_1, H11_1, H02_1 and F06_1 respectively. The original suggested starting rooms did not all contain active tiles.
+- [x] Check simulated achievement awards through the native scheduler and a local mock service.
+- [ ] Verify a real RetroAchievements unlock in eligible solo Original play before promoting that feature.
+- [ ] Verify full campaign progression on this build and public internet sessions.
+
 ## Windows build 200 | Beta 2
 
 - [x] Preserve the verified original through setup and install Newer 1.19 directly from the official Windows archive.

@@ -44,7 +44,7 @@ def godot(name,*args,exe=engine):
     return data
 if "--bundle" not in sys.argv:
     print("staging",flush=True)
-    files=p.stage(p.STARTS["menus"],version,"Newer DS 1.1 Beta 2", None)
+    files=p.stage(p.STARTS["menus"],version,"Newer DS 1.1 Beta 3", None)
     preset=p.stage_preset(template,beta["version"])
     root=p.STAGE
     for name in ["scripts/ui/data/native_campaign.gd","scripts/port/mod_assets.gd","scripts/ui/data/campaign_pack.gd","scripts/ui/data/story_progress.gd"]:
@@ -76,7 +76,7 @@ if "--bundle" not in sys.argv:
     launcher["name"] = beta["title"]
     (preview/"recomplauncher.json").write_text(json.dumps(launcher, indent=2),encoding="utf-8")
     (preview/"Campaigns").mkdir(exist_ok=True)
-    (preview/"Read me.txt").write_text("Windows 1.1 Beta 2. Use a separate folder.",encoding="utf-8-sig")
+    (preview/"Read me.txt").write_text("Windows 1.1 Beta 3. Use a separate folder.",encoding="utf-8-sig")
     if "--export-only" in sys.argv:
         print("Export only. Script load and startup checks skipped.",flush=True)
         sys.exit(0)
@@ -108,7 +108,7 @@ else:
             raise RuntimeError(f"Local profile path in {binary}. Check debug symbols before packaging.")
     if any(f.is_symlink() for f in preview.rglob('*')):
         raise RuntimeError("Do not bundle links")
-    target = lab/"Vanilla-Deluxe-1.1-Windows-Beta-2.zip"
+    target = lab/"Vanilla-Deluxe-1.1-Windows-Beta-3.zip"
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=4) as z:
         for name in sorted(names | {"Campaigns/"}):
             z.write(preview/name, preview.name + "/" + name)

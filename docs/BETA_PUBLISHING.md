@@ -1,4 +1,4 @@
-# Windows 1.1 Beta 2 release guide
+# Windows 1.1 Beta 3 release guide
 
 This guide is for a tester prerelease of the optional Newer DS campaign. A campaign-complete launch still needs full four-player route, boss, secret, graphics and audio checks. There is no signed mobile build.
 
@@ -20,7 +20,7 @@ The default check stays local. It verifies the ZIP checksum, the exact list of f
 Run the following test with the ZIP, base game, offline archive and known-good patched image. The test extracts to a private temporary directory and runs the packaged executable headlessly with isolated saves. It checks automatic discovery, native patching, refusal of a damaged archive, reloading a patched image, explicit archive selection and restarting without installation arguments. It compares all three input files before and after testing. Requires Python 3.11 or newer.
 
 ```powershell
-py -3.12 -I tools/beta/check_install.py "$package/Vanilla-Deluxe-1.1-Windows-Beta-2.zip" $env:VD_ROM $env:VD_ARCHIVE $env:VD_PATCHED
+py -3.12 -I tools/beta/check_install.py "$package/Vanilla-Deluxe-1.1-Windows-Beta-3.zip" $env:VD_ROM $env:VD_ARCHIVE $env:VD_PATCHED
 ```
 
 ## Send a draft to GitHub
@@ -36,7 +36,7 @@ if (!$?) { throw 'Release access check failed' }
 
 This checks for a tag collision and scans branch history for private file extensions. It pushes only the current commit to feature/coop-progress-newer-ds at the explicit GitHub URL. The checkout's origin points to another local working tree. The script leaves origin and main alone. A rejected push should be reviewed before retrying. Avoid force pushing.
 
-The script prepares a [draft prerelease](https://cli.github.com/manual/gh_release_create) named Vanilla Deluxe | Windows 1.1 Beta 2 at v1.1.0-beta.2. Open [Releases](https://github.com/seiiimy/VanillaDeluxeGodot/releases), review the commit, limitations and both attachments. Confirm **Set as a pre-release** is checked and **Set as the latest release** is off. Publish the draft when ready for testers. Confirm [the stable link](https://github.com/seiiimy/VanillaDeluxeGodot/releases/latest) still points to the stable build. A draft alone cannot be downloaded by ordinary players.
+The script prepares a [draft prerelease](https://cli.github.com/manual/gh_release_create) named Vanilla Deluxe | Windows 1.1 Beta 3 at v1.1.0-beta.3. Open [Releases](https://github.com/seiiimy/VanillaDeluxeGodot/releases), review the commit, limitations and both attachments. Confirm **Set as a pre-release** is checked and **Set as the latest release** is off. Publish the draft when ready for testers. Confirm [the stable link](https://github.com/seiiimy/VanillaDeluxeGodot/releases/latest) still points to the stable build. A draft alone cannot be downloaded by ordinary players.
 
 ## Update the site separately
 
@@ -44,8 +44,8 @@ Set VD_SITE to the local site candidate. Compare it with the currently maintaine
 
 ```powershell
 $site = (Resolve-Path -LiteralPath $env:VD_SITE -ErrorAction Stop).Path
-$stage = '..\VanillaCoop-lab\site-release-beta2'
-$zip = Join-Path $package 'Vanilla-Deluxe-1.1-Windows-Beta-2.zip'
+$stage = '..\VanillaCoop-lab\site-release-beta3'
+$zip = Join-Path $package 'Vanilla-Deluxe-1.1-Windows-Beta-3.zip'
 py -3.12 -I tools\beta\stage_site.py $site $stage --published $zip
 if ($LASTEXITCODE) { throw 'Staging failed' }
 npx wrangler pages deploy $stage --project-name vanilla-deluxe-look --branch newer-beta
