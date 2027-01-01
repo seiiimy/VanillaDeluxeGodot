@@ -216,7 +216,9 @@ int coop_contact(void *first, void *second);
 uint32_t coop_bot(int player);     // buttons of a simple test player, coop_bot.cpp
 uint32_t coop_bot_grab(int player, uint32_t seed);  // one who picks up and throws the other all the time
 // held, nobody, clock: longest time in steps that a player was held still, that nobody played, that the level's clock stood
-typedef struct CoopGrabCount { int32_t picked, released, walls, x, y, frame, held, nobody, clock, still; } CoopGrabCount;
+// inside: longest time in steps that an enemy stood in somebody who could be hurt, and nothing happened
+// safe: longest time in steps that nothing could hurt somebody who plays and is not carried, safe_why: bits, see coop_bot_check
+typedef struct CoopGrabCount { int32_t picked, released, walls, x, y, frame, held, nobody, clock, still, safe, safe_why, safe_who, safe_frame, inside, inside_who, inside_kind, inside_frame; } CoopGrabCount;
 uint32_t coop_bot_memory(void *memory);   // needs so many bytes, set to 0, before the first bot. Starts with nothing of the game
 const CoopGrabCount *coop_bot_count(void);
 void coop_bot_check(void);

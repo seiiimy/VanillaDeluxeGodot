@@ -13,7 +13,7 @@ const UNTRIED := ["A2DJ"]               # made ready without such a game at hand
 const LIST := "res://data/ds_names.json"
 const FILES := 1957                      # of the USA version, without the parts of the program
 const MARK := 0x1f8                      # in the header, free in every DS game: "VDX1" and the place of the list
-const MADE := 3                          # which state of to_usa() made a file, in row MADE_ROW of the list. 2: with the pictures of the minigames (1.0.96), 3: without filler (1.0.98)
+const MADE := 4                          # which state of to_usa() made a file, in row MADE_ROW of the list. 2: with the pictures of the minigames (1.0.96), 3: without filler (1.0.98), 4: with the places of the letters (1.0.992)
 const MADE_ROW := 1000                   # the core looks for its rows by number and passes over this one
 ## Tables of the first program part, see RomStore.OV0_TABLES. They keep their distances in every version, so the first one leads to all.
 const TABLE_FIRST := "unt_hd"
@@ -562,6 +562,11 @@ static func _inside(from: NdsRom, list: Dictionary, notes: PackedStringArray) ->
 	else:
 		out[LOGO] = _logo_row(pieces)
 		notes.append("title logo: " + ", ".join(pieces.map(func(p: Array) -> String: return "%d,%d %s" % [p[0], p[1], (p[2] as PackedByteArray).hex_encode()])))
+	var letters := words(from)
+	if letters.is_empty(): notes.append("the places of the letters in the minigames were not found")
+	else:
+		out[WORDS] = _words_row(letters)
+		notes.append("letters of %d words, pieces: %s" % [letters.size(), ", ".join(letters.keys().map(func(k: int) -> String: return "%d: %d" % [k, letters[k].size() / 8]))])
 	return out
 
 
@@ -652,8 +657,63 @@ static func _one_picture(d: PackedByteArray, base: int, size: int, n: int, out: 
 	else: notes.append("picture %d: %d of size %d found" % [n, used.size(), size])
 
 
-static func _buttons(from: NdsRom, out: Dictionary, notes: PackedStringArray) -> void:
+const WORDS := 46
+## The words of the minigames (HIGH SCORE, TIME UP!) are pictures, one for each kind 3..46, and lists say where their letters are in them. The Japanese
+## words are others, TIME OVER, and with the lists of the USA version their letters were cut and lay on each other (reports of 30 Dec and 1 Jan). The
+## lists hang on 33 pointers in a row in part 127, for these kinds. {kind: pieces of 8 bytes}. Empty: not found, or a word has letters outside its list.
+const WORD_KINDS := [40, 8, 26, 2, 12, 20, 44, 45, 24, 39, 41, 42, 5, 21, 6, 13, 10, 27, 3, 14, 7, 22, 11, 15, 18, 4, 23, 9, 19, 43, 16, 25, 17]
+static func words(from: NdsRom) -> Dictionary:
 	var d := from.get_overlay(127); var base := from.overlay_address(127)
+	var pictures := _button_table(d, base)
+	if pictures.size() < BUTTONS.size(): return {}
+	var drawn := {}                      # kind -> the tiles with something in them
+	for k: int in WORD_KINDS:
+		if k < 3: continue
+		var tiles := NdsRom.lz77(d.slice(pictures[k - 3])); drawn[k] = []
+		for i in tiles.size() / 32: if tiles.slice(i * 32, i * 32 + 32).count(0) < 32: drawn[k].append(i)
+	var run := []
+	for o in range(0, d.size() - 4, 4):
+		run.append(_pieces(d, d.decode_u32(o) - base))
+		if run.size() > WORD_KINDS.size(): run.pop_front()
+		if run.size() < WORD_KINDS.size() or run.any(func(p: PackedByteArray) -> bool: return p.is_empty()): continue
+		if not range(WORD_KINDS.size()).all(func(i: int) -> bool: return WORD_KINDS[i] < 3 or _covers(run[i], drawn[WORD_KINDS[i]])): continue
+		var out := {}
+		for i in WORD_KINDS.size(): if WORD_KINDS[i] >= 3: out[WORD_KINDS[i]] = run[i]
+		return out
+	return {}
+
+
+# A list of pieces at this place of a program part, up to its end mark. Empty: there is none
+static func _pieces(d: PackedByteArray, at: int) -> PackedByteArray:
+	if at < 0 or at & 3: return PackedByteArray()
+	for o in range(at, mini(at + 32 * 8, d.size() - 7), 8):
+		var mark := d.decode_u16(o + 6)
+		if mark == 0xffff: return d.slice(at, o + 8)
+		if mark != 0: break
+	return PackedByteArray()
+
+
+# Do these pieces show every one of these tiles? The pictures are 32 tiles wide
+static func _covers(pieces: PackedByteArray, tiles: Array) -> bool:
+	const WIDE := [[1, 2, 4, 8], [2, 4, 4, 8], [1, 1, 2, 4]]; const HIGH := [[1, 2, 4, 8], [1, 1, 2, 4], [2, 4, 4, 8]]
+	var shown := {}
+	for o in range(0, pieces.size(), 8):
+		var shape := pieces.decode_u16(o) >> 14; var size := pieces.decode_u16(o + 2) >> 14; var first := pieces.decode_u16(o + 4) & 1023
+		if shape == 3: return false
+		for y: int in HIGH[shape][size]: for x: int in WIDE[shape][size]: shown[first + y * 32 + x] = true
+	return tiles.all(func(t: int) -> bool: return shown.has(t))
+
+
+# For the core: 47 times where the pieces of this kind begin, 0 = none. Then the pieces
+static func _words_row(letters: Dictionary) -> PackedByteArray:
+	var out := PackedByteArray(); out.resize(47 * 4)
+	for k: int in letters:
+		out.encode_u32(k * 4, out.size()); out.append_array(letters[k])
+	return out
+
+
+# The pictures of the kinds 3..46: one table with pointers to packed blocks
+static func _button_table(d: PackedByteArray, base: int) -> Array:
 	var best := []; var run := []
 	for o in range(0, d.size() - 4, 4):
 		var v := d.decode_u32(o) - base
@@ -661,6 +721,12 @@ static func _buttons(from: NdsRom, out: Dictionary, notes: PackedStringArray) ->
 			run.append(v)
 			if run.size() > best.size(): best = run.duplicate()
 		else: run = []
+	return best
+
+
+static func _buttons(from: NdsRom, out: Dictionary, notes: PackedStringArray) -> void:
+	var d := from.get_overlay(127)
+	var best := _button_table(d, from.overlay_address(127))
 	if best.size() != BUTTONS.size():
 		notes.append("touch buttons: %d in the table, %d expected" % [best.size(), BUTTONS.size()])
 		if best.size() < BUTTONS.size(): return

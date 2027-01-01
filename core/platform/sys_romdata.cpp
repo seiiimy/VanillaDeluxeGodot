@@ -148,6 +148,17 @@ extern "C" OamSourceEntry *rom_logo(u32 i, s32 *x, s32 *y) {
     }
     return NULL;
 }
+// Where the letters of a word of the minigames are in its picture: number 46. kind: TouchButton.mKind. NULL: as in the USA.
+extern "C" OamSourceEntry *rom_word(s32 kind) {
+    u32 size;
+    const u8 *d = rom_extra(46, &size);
+    if (d == NULL || size < 47 * 4 || kind < 3 || kind >= 47 || ((u32) d & 3) != 0) return NULL;
+    const u32 from = *(const u32 *) (d + kind * 4);
+    if (from < 47 * 4 || (from & 3) != 0) return NULL;
+    for (u32 at = from; at <= size - 8 && at < from + 32 * 8; at += 8)
+        if (*(const u16 *) (d + at + 6) == 0xffff) return (OamSourceEntry *) (d + from);
+    return NULL;
+}
 extern "C" BOOL rom_has_extras(void) { return hw_rom_size >= 0x200 && word(0x1f8) == 0x31584456; }
 
 // The Chinese font is far larger than the heaps of the USA version expect: such a font gets a place of its own. NULL: load it as usual.

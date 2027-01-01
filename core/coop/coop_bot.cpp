@@ -13,9 +13,11 @@
 #include "main/course_table.h"
 #include "main/set_next_and_loaded_object_id.h"
 #include "main/slot_players.h"
+#include "ov000/collider.h"
 #include "ov000/course_scene.h"
 #include "ov000/world_object.h"
 #include "autoload_3/course_tables_rect_entries.h"
+#include "autoload_3/slot_and_material_texture_state.h"
 #include "ov000/reactive_object.h"
 #include "ov000/tile_map_view_ov000.h"
 #include "ov010/slot_player.h"
@@ -26,7 +28,7 @@ struct BotMemory {
     struct { s32 hold, rest, wall, was; } grab[COOP_MAX_PLAYERS];
     CoopGrabCount count;
     u32 seen;
-    s32 held[COOP_MAX_PLAYERS], nobody, clock, time, still;
+    s32 held[COOP_MAX_PLAYERS], safe[COOP_MAX_PLAYERS], inside[COOP_MAX_PLAYERS], nobody, clock, time, still;
     u8 made[4096];      // things of the level list that were made at some time
 };
 static BotMemory *sMemory;
@@ -91,6 +93,11 @@ static uint32_t dice(uint32_t v) {
 extern "C" uint32_t coop_bot_grab(int player, uint32_t seed) {
     if (gCurrentKind != 3) return 0;
     SlotPlayer *p = GetObjectBySlot(player), *q = GetObjectBySlot(player ^ 1);
+    for (s32 i = 0; coop_players > 2 && p != NULL && i < coop_players; i++) {  // the nearest one
+        SlotPlayer *o = GetObjectBySlot(i);
+        if (i == player || o == NULL || !coop_player_plays(o)) continue;
+        if (q == NULL || q == p || __builtin_abs(o->mPos.x - p->mPos.x) < __builtin_abs(q->mPos.x - p->mPos.x)) q = o;
+    }
     if (p == NULL || q == NULL) return 0;
     uint32_t r = dice(seed * 77 + player * 1013 + gCourseFrames / 12), pad = 0;
     auto &g = sGrab[player];
@@ -132,6 +139,25 @@ extern "C" void coop_bot_check(void) {
         any |= plays;
         sMemory->held[i] = plays && p->mActionsBlocked ? sMemory->held[i] + 1 : 0;
         if (sMemory->held[i] > coop_grabs.held) coop_grabs.held = sMemory->held[i];
+        const s32 why = !plays || p->mActionsBlocked || coop_player_carried(p) || gInvincibleTimers[i] != 0 || p->mPower == SLOT_PLAYER_STATE_POWER_GIANT ? 0 :
+            (p->mCollider.mDisabledBits != 0) | (p->mInvulnerableTimer != 0) << 1 | (p->mSecondInvulnerableTimer != 0) << 2 | ((p->mStatusFlags & PLAYER_FLAG_NO_DAMAGE) != 0) << 3 |
+            (p->mPower != p->mRequestedPower) << 4 | (p->mPowerChangeState != 0) << 5 | (p->mKind == SLOT_PLAYER_KIND_KNOCK_BACK_OR_E_SHOCK || p->mKind == SLOT_PLAYER_KIND_DEATH) << 6 |
+            ((p->mStatusFlags & PLAYER_FLAG_ROUND_WON) != 0) << 7 | ((p->mActionFlags & PLAYER_FLAG_SLIPPING) != 0) << 8;
+        sMemory->safe[i] = why ? sMemory->safe[i] + 1 : 0;
+        if (sMemory->safe[i] > coop_grabs.safe) coop_grabs.safe = sMemory->safe[i], coop_grabs.safe_why = why, coop_grabs.safe_who = i + 1, coop_grabs.safe_frame = gCourseFrames;
+        s32 kind = 0;
+        if (why == 0 && plays && !p->mActionsBlocked && !coop_player_carried(p) && gInvincibleTimers[i] == 0 && p->mPower != SLOT_PLAYER_STATE_POWER_GIANT)
+            for (ObjectLink *link = gExecuteList.mUnk_00; link != NULL && kind == 0; link = link->mNextLink) {
+                WorldObject *o = (WorldObject *) link->mOwner;
+                if (o->mCategory != 2 || o->mGroup != 2 || o->mKindNumber < 0x53 || o->mKindNumber > 0x60) continue;  // Goombas, Koopas and the like
+                ReactiveObject *e = (ReactiveObject *) o;
+                if (e->mCollider.mParams.mContactCallback == NULL || e->mCollider.mDisabledBits != 0 || o->mKindNumber == 0x5e || o->mVelocity.x == 0) continue;  // a shell that lies there and a squashed one do nothing
+                if (e->mCollider.mPrev == NULL && gColliderHead != &e->mCollider) continue;       // squashed
+                const s32 dx = o->mPos.x - p->mPos.x, dy = o->mPos.y - p->mPos.y;
+                if (dx > -6 * 0x1000 && dx < 6 * 0x1000 && dy > -8 * 0x1000 && dy < 12 * 0x1000) kind = o->mKindNumber;
+            }
+        sMemory->inside[i] = kind ? sMemory->inside[i] + 1 : 0;
+        if (sMemory->inside[i] > coop_grabs.inside) coop_grabs.inside = sMemory->inside[i], coop_grabs.inside_who = i + 1, coop_grabs.inside_kind = kind, coop_grabs.inside_frame = gCourseFrames;
     }
     sMemory->nobody = any ? 0 : sMemory->nobody + 1;
     if (sMemory->nobody > coop_grabs.nobody) coop_grabs.nobody = sMemory->nobody;

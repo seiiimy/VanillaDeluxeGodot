@@ -583,6 +583,7 @@ int main(int argc, char **argv) {
         tour(step);
         if (sTourDone) steps = step < steps - 60 ? step + 60 : steps, sTour.clear();
         coop_bot_check();  // after the comparison: it asks the game for tiles, and the game remembers the last answer
+        if (static int was = 9; (sGrabSeed || watch) && coop_bot_count()->inside > was) was = coop_bot_count()->inside, printf("step %d: enemy inside player %d for %d\n", step, (int) coop_bot_count()->inside_who, was);
         if (static int still = 0; coop_bot_count()->still != still && (still = coop_bot_count()->still) == 300) printf("step %d: the clock of the level stands while somebody plays\n", step);
         if (twice && step >= at && step < at + 40) {  // --at STEP: the first bytes that differ in the second game
             static void *there[40];
@@ -671,6 +672,8 @@ int main(int argc, char **argv) {
         bad += sBallsBad;
     }
     if (sGrabSeed) printf("picked up %d, let go %d, in a wall %d (last at %d %d, course step %d)\n", (int) coop_bot_count()->picked, (int) coop_bot_count()->released, (int) coop_bot_count()->walls, (int) coop_bot_count()->x, (int) coop_bot_count()->y, (int) coop_bot_count()->frame);
+    if (sGrabSeed || watch) printf("safe for %d steps at most: player %d, why %x, course step %d\n", (int) coop_bot_count()->safe, (int) coop_bot_count()->safe_who, (unsigned) coop_bot_count()->safe_why, (int) coop_bot_count()->safe_frame);
+    if (sGrabSeed || watch) printf("enemy inside for %d steps at most: player %d, kind %d, course step %d\n", (int) coop_bot_count()->inside, (int) coop_bot_count()->inside_who, (int) coop_bot_count()->inside_kind, (int) coop_bot_count()->inside_frame);
     if (watch) {  // every level must be able to end: nobody held for ever, and the clock runs
         const CoopGrabCount &n = *coop_bot_count();
         const bool stuck = n.held > 1900 || n.nobody > 900 || n.clock > 2400 || n.still > 600;

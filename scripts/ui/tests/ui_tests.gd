@@ -973,7 +973,7 @@ func _rom_versions() -> void:
 	eq(RomStore._level_tables(got), RomStore._level_tables(usa), "the tables of level pictures say the same")
 	eq(got.get_font(), usa.get_font(), "the font is found")
 	var places: int = r.bytes.decode_u32(RomVersions.MARK + 4)
-	eq(r.bytes.decode_u32(places), 47, "three archives, 42 pictures and the pieces of the title logo are found in the program, and it says which state made it")
+	eq(r.bytes.decode_u32(places), 48, "three archives, 42 pictures and the pieces of the title logo and of the words are found in the program, and it says which state made it")
 	# The pieces of the title logo, out of the program: in this version they are those that were measured
 	var kit := preload("res://scripts/port/menu/menu_kit.gd")
 	var logo_kept: Dictionary = RomStore.files.duplicate()
@@ -1061,6 +1061,41 @@ func _rom_archives(usa: PackedByteArray, folder: String) -> void:
 	ok(RomCheck.mend(), "it repairs itself")
 	ok(FileAccess.get_file_as_bytes(RomCheck.keep_path) == r.bytes, "and is the same as a new one")
 	RomCheck.keep_path = keep
+	_rom_words(usa)
+
+
+## The words of the minigames with letters in other places: HIGH SCORE and TIME OVER of the Japanese version were cut and lay on each other (reports of 30 Dec and 1 Jan).
+func _rom_words(usa: PackedByteArray) -> void:
+	var from := NdsRom.new()
+	eq(from.open(usa), "", "the own game opens")
+	var letters := RomVersions.words(from)
+	eq(letters.size(), 32, "the lists of 32 words are found")
+	var d := from.get_overlay(127); var base := from.overlay_address(127)
+	var pictures := RomVersions._button_table(d, base)
+	var a := 20; var b := 43                             # these two change places, picture and letters: another version as far as the game can tell
+	for o in range(0, d.size() - 4, 4):
+		var v := d.decode_u32(o) - base
+		if v == pictures[a - 3]: d.encode_u32(o, base + pictures[b - 3])
+		elif v == pictures[b - 3]: d.encode_u32(o, base + pictures[a - 3])
+		elif RomVersions._pieces(d, v) == letters[a]: d.encode_u32(o, _place_of(d, letters[b]) + base)
+		elif RomVersions._pieces(d, v) == letters[b]: d.encode_u32(o, _place_of(d, letters[a]) + base)
+	var other := usa.duplicate()
+	var part := other.decode_u32(0x50) + 127 * 32; var row := other.decode_u32(0x48) + other.decode_u32(part + 24) * 8
+	other.encode_u32(part + 28, 0)                       # not packed
+	other.encode_u32(row, other.size()); other.encode_u32(row + 4, other.size() + d.size()); other.append_array(d)
+	from = NdsRom.new()
+	eq(from.open(other), "", "the other version opens")
+	var theirs := RomVersions.words(from)
+	ok(theirs.size() == 32 and theirs[a] == letters[b] and theirs[b] == letters[a] and theirs[17] == letters[17], "its own letters are taken for each word")
+	var line := RomVersions._words_row(letters)
+	eq(RomVersions._pieces(line, line.decode_u32(17 * 4)), letters[17], "the core finds the pieces by the number of the word")
+	eq(line.decode_u32(2 * 4), 0, "and nothing for one without a picture")
+
+
+func _place_of(d: PackedByteArray, pieces: PackedByteArray) -> int:
+	for o in range(0, d.size() - pieces.size(), 4):
+		if d.decode_u32(o) == pieces.decode_u32(0) and d.slice(o, o + pieces.size()) == pieces: return o
+	return -1
 
 
 ## Every word is there in Chinese, too, with the same places for numbers and names, and long lines are broken between the signs.

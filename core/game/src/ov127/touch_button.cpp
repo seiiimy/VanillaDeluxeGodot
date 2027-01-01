@@ -1094,6 +1094,7 @@ void TouchButton::DrawEntriesBobbing() {
     DrawEntriesOnScreen(mEntries, positions[0].mColumn, positions[0].mRow, mScreen, mPriority);
 }
 
+extern "C" OamSourceEntry *rom_word(s32 kind);  // PORT
 void TouchButton::Open(s32 kind, s32 column, s32 row, s32 screen, s32 priority, s16 entranceStyle) {
     u8 *primaryVram;
     u8 *secondaryVram;
@@ -1264,6 +1265,7 @@ void TouchButton::Open(s32 kind, s32 column, s32 row, s32 screen, s32 priority, 
     }
 
     entryList = gKindEntryLists[mKind];
+    if (OamSourceEntry *own = rom_word(mKind)) entryList = own;  // PORT: another version has other words, core/platform/sys_romdata.cpp
     if (mKind >= TOUCH_BUTTON_KIND_PARTICIPANT_FIRST && mKind <= TOUCH_BUTTON_KIND_PARTICIPANT_LAST) {
         i = mKind - TOUCH_BUTTON_KIND_PARTICIPANT_FIRST;
         if (i == gOwnParticipantIndex) {
