@@ -242,8 +242,7 @@ static func same_game(rom: PackedByteArray) -> String:
 
 
 ## What decides how the game goes: levels, enemies and their movements, players, the rules of the tiles, and the notes of the music, because Koopas dance to
-## it. Texts, pictures, menus and voices may be others. With the same numbers here a USA and a Japanese game are the same game online, when only the progress
-## is sent and not the memory of the host: that is co-op with one picture (Seimy, 31 Dec 2026).
+## it. Texts, pictures, menus and voices may be others. With the same numbers here a USA and a Japanese game are the same game online (Seimy, 31 Dec 2026).
 const PLAY_FOLDERS := ["course", "enemy", "map", "player", "obj", "BG_chk", "BG_unt", "BG_pnl"]
 
 static func play_parts(rom: PackedByteArray) -> Dictionary:
@@ -262,13 +261,25 @@ static func play_parts(rom: PackedByteArray) -> Dictionary:
 		var list: Array = files.get(folder, [])
 		list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 		for f: Array in list:
-			var d := from.get_file(f[1])
+			var d := _shape_of(from.get_file(f[1]))
 			var head := PackedByteArray(); head.resize(16); head.encode_s64(0, f[0]); head.encode_s64(8, d.size())
 			h.update(head)
 			if d.size(): h.update(d)
 		out[folder] = h.finish().hex_encode().left(8)
 	out["music"] = _notes_of(from.get_file("/sound_data.sdat"))
 	return out
+
+
+## A model without its pictures: another paint changes nothing in the game. A file of pictures only is empty here
+static func _shape_of(d: PackedByteArray) -> PackedByteArray:
+	if d.size() < 0x18: return d
+	match d.slice(0, 4).get_string_from_ascii():
+		"BTX0": return PackedByteArray()
+		"BMD0":
+			for i in d.decode_u16(0xe):
+				var at := d.decode_u32(0x10 + i * 4) if 0x14 + i * 4 <= d.size() else d.size()
+				if at + 8 <= d.size() and d.slice(at, at + 4).get_string_from_ascii() == "MDL0": return d.slice(at, mini(at + d.decode_u32(at + 4), d.size()))
+	return d
 
 
 ## The pieces of music in a sound archive, without the instruments
@@ -284,8 +295,15 @@ static func _notes_of(sdat: PackedByteArray) -> String:
 	return h.finish().hex_encode().left(8)
 
 
+## The same of the USA version
+const USA_PLAY := {"course": "54a72fc3", "enemy": "c44deed6", "map": "6754f27f", "player": "58ed9764", "obj": "68912767", "BG_chk": "d1c8d9e8", "BG_unt": "ebf7423d", "BG_pnl": "025cf03f", "music": "0149f01b"}
+## The other versions that Nintendo made have the same levels. When these are equal to the last byte, a small difference in a model or in the music does not
+## keep two players apart: both PCs compare the game itself all the time they play, and say so when it goes another way.
+const LEVELS := ["course", "BG_chk", "BG_unt"]
+
 static func same_play(rom: PackedByteArray) -> String:
 	var parts := play_parts(rom)
+	if (is_made(rom) or OTHERS.has(rom.slice(0xc, 0x10).get_string_from_ascii())) and LEVELS.all(func(k: String) -> bool: return parts.get(k, "") == USA_PLAY[k]): parts = USA_PLAY
 	return _sum(JSON.stringify(parts, "", true).to_utf8_buffer()) if not parts.is_empty() else same_game(rom)
 
 

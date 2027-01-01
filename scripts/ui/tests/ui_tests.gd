@@ -922,6 +922,23 @@ func _rom_versions() -> void:
 			mod[NdsRom.u32(mod, NdsRom.u32(mod, 0x48) + usa._paths[p] * 8) + 40] ^= 1
 			break
 		ok(mod != bytes and (RomVersions.same_play(mod) == plays) == w[1], "a change in %s: %s" % [w[0], "the same game" if w[1] else "another game"])
+	eq(RomVersions.play_parts(bytes), RomVersions.USA_PLAY, "the numbers of the USA version are the known ones")
+	# The real Japanese game was never here. A small difference in an enemy must not keep anybody out, other levels must
+	for w: Array in [["/enemy/", true], ["/course/A01_1.bin", false]]:
+		var japan: PackedByteArray = j.bytes.duplicate(); var inside := NdsRom.new(); inside.open(japan)
+		for p: String in inside._paths:
+			if not p.contains(w[0]) or inside.get_file(p).size() < 64: continue
+			japan[NdsRom.u32(japan, NdsRom.u32(japan, 0x48) + inside._paths[p] * 8) + 40] ^= 1
+			break
+		ok(japan != j.bytes and (RomVersions.same_play(japan) == plays) == w[1], "a Japanese game with a change in %s: %s" % [w[0], "plays along" if w[1] else "does not"])
+	# Another paint on a model is no other game
+	for p: String in usa._paths:
+		var model := usa.get_file(p)
+		if not p.begins_with("/enemy/") or not p.ends_with(".nsbmd") or model.size() < 0x40 or model.decode_u16(0xe) < 2: continue
+		var painted := bytes.duplicate()
+		painted[NdsRom.u32(painted, NdsRom.u32(painted, 0x48) + usa._paths[p] * 8) + model.size() - 2] ^= 1
+		eq(RomVersions.same_play(painted), plays, "another paint on %s is the same game" % p)
+		break
 	var long := other.duplicate(); var cut := other.slice(0, 0x13a5720)
 	ok(RomCheck.check_bytes(long, "j.nds").bytes == RomCheck.check_bytes(cut, "j.nds").bytes, "the Japanese version comes out the same, however it was copied")
 	# A copy that 1.0.97 kept in another form is put right once

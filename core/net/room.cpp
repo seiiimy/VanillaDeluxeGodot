@@ -164,7 +164,9 @@ void Room::give_seats() {
             if (m.here && m.seats < one && m.wish >= one && all < most) m.seats = one, all++;
 }
 
-bool Room::same_game(const RoomMember &m) const { return m.rom == rom || (play && m.play == play && becomes_open(settings)); }
+// Levels, enemies and their movements decide how a game goes, and nothing of the memory is ever sent: with the same number for those the USA and the
+// Japanese version play together in every mode (1.0.99: only with one picture for all)
+bool Room::same_game(const RoomMember &m) const { return m.rom == rom || (play && m.play == play); }
 
 void Room::start() {
     error.clear();
@@ -179,7 +181,7 @@ void Room::start() {
     for (int s = 1; s < n; s++) {
         const int p = seat_[s];
         if (member_[p].build != build) { error = member_[p].name + " has another version of the game program. Both need the same version."; return; }
-        if (!same_game(member_[p])) { error = member_[p].name + " plays another DS game, for example the Japanese version or a mod. Both need the same."; return; }
+        if (!same_game(member_[p])) { error = member_[p].name + " plays a DS game with other levels or enemies, for example a mod. Both need the same ones."; return; }
         if (!member_[p].ready) { error = member_[p].name + " is not ready."; return; }
     }
     players_ = n;
@@ -255,7 +257,7 @@ void Room::tick(Micros now) {
         if (!from_host) continue;
         // The host is told when he starts; the friend would wait for ever without a word
         if (m.build != build) error = m.name + " has another version of the game program. Both need the same version.";
-        else if (settings = s; !same_game(m)) error = m.name + " plays another DS game, for example the Japanese version or a mod. Both need the same.";
+        else if (settings = s; !same_game(m)) error = m.name + " plays a DS game with other levels or enemies, for example a mod. Both need the same ones.";
         settings = s;
         if (seats[place_] == ROOM_FULL && !started_) {
             leave(now);

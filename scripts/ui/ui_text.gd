@@ -87,7 +87,7 @@ const TABLES := {"en": {
 	"online.way.code": "Room Code", "online.way.text": "Long Invitation", "online.code.soon": "The code gets ready...",
 	"online.code.wrong": "A room code has six letters and digits, for example K7QX9M.",
 	"online.code.none": "No room has this code. Check the letters.",
-	"online.code.full": "This room is full already.", "online.code.other": "Your friend has another version of the game. Both need the same one: get the newest.", "online.code.rom": "Your friend's DS game is another one, for example the Japanese version or a mod. Both need the same.",
+	"online.code.full": "This room is full already.", "online.code.other": "Your friend has another version of the game. Both need the same one: get the newest.", "online.code.rom": "Your friend's DS game has other levels or enemies, for example a mod. Both need the same ones. The USA and the Japanese version play together.",
 	"online.code.closed": "The room with this code is closed. Ask your friend for a new code.",
 	"online.code.blocked": "This network does not let room codes through. Choose Long Invitation instead.",
 	"online.code.no_way": "The room was found, but your PCs could not reach each other. Try again, or let the other one open the room.",
