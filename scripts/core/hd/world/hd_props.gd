@@ -1112,13 +1112,15 @@ func _birch(group: Dictionary, box: Rect2i) -> void:
 			var n := 1
 			while group.get(c + Vector2i(0, n), 0) in [419, 435]: n += 1
 			_with("wood")
-			_bar(o + Vector2(8, -22), o + Vector2(8, n * 16 + 6), -8, 6.6, 8.2, BARK, 20)
+			_bar(o + Vector2(8, -22), o + Vector2(8, n * 16 + 14), -8, 6.6, 8.2, BARK, 20)
 			_marks(o.x + 8, o.y - 18, o.y + n * 16 + 4, -8, 7.4, c.x)
 		elif id == 393:   # the fork: tiles 393 394 / 409 410 411 / 425 426 / 441 442
 			_with("wood")
 			_bar(o + Vector2(7, 9), o + Vector2(20, 40), -8, 3.2, 5.4, BARK)
 			_bar(o + Vector2(34, 17), o + Vector2(20, 40), -8, 3.2, 5.4, BARK)
+			_bar(o + Vector2(4, 46), o + Vector2(20, 61), -7, 2.0, 3.4, BARK)      # and a short branch to the left below it
 			_with("wild")
+			_ball(o.x + 10, o.y + 47, -6, Vector3(7.5, 3.4, 4.4), white)
 			_ball(o.x + 17, o.y + 23, -6, Vector3(5.5, 3.6, 4), white)
 			_ball(o.x + 25, o.y + 20, -6, Vector3(6.5, 2.6, 4), white)
 			_ball(o.x + 32, o.y + 15.5, -6, Vector3(3.8, 2.0, 3.2), white)

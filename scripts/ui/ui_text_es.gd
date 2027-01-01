@@ -374,7 +374,7 @@ const TABLE := {
 	"opt.discord": "Estado en Discord", "opt.discord.help": "Tus amigos en Discord ven el mundo, el nivel y quién juega. Si estás en una sala, pueden unirse. También se muestran los nombres de tu sala.",
 	"discord.join": "Un amigo de Discord te invita a la sala %s. ¿Salir del juego y unirte?",
 	"guard.wide": "Tu controlador gráfico se detuvo mientras el juego dibujaba la imagen ancha. Ahora el juego muestra la imagen de DS en 4:3 en este PC. Un controlador más nuevo para tu tarjeta gráfica puede ayudar.",
-	"guard.memory": "Solo quedan %d MB de memoria libre. Cuando se acaba, el controlador gráfico se detiene y el juego se congela. Cierra otros programas o elige el estilo Original: necesita menos.",
+	"guard.memory": "Solo quedan %d MB de memoria. Cierra otros programas o el juego puede congelarse.",
 	"guard.style": "Tu controlador gráfico se detuvo dos veces con este estilo. Ahora el juego empieza con el estilo Original. Puedes elegir otro cuando quieras. Un controlador más nuevo para tu tarjeta gráfica puede ayudar.",
 	"guard.narrow": "La imagen de DS se queda en 4:3 con esta tarjeta gráfica: la ancha puede detener su controlador. Wii U y Deluxe son anchos.",
 	"bug.last": "La última vez el juego no se cerró bien. Pulsa F1 para contárnoslo.",

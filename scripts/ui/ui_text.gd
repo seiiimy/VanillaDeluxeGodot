@@ -375,7 +375,7 @@ const TABLES := {"en": {
 	"opt.discord": "Discord Status", "opt.discord.help": "Friends on Discord see the world, the level and who plays. In a room they can join. The names in your room are shown, too.",
 	"discord.join": "A friend on Discord invites you to the room %s. Leave the game and join?",
 	"guard.wide": "Your graphics driver stopped while the game drew its wide picture. The game now shows the DS picture in 4:3 on this PC. A newer driver for your graphics card may help.",
-	"guard.memory": "Only %d MB of memory are free. When it runs out, the graphics driver stops and the game freezes. Please close other programs, or choose the Original style: it needs less.",
+	"guard.memory": "Only %d MB of memory left. Please close other programs, or the game can freeze.",
 	"guard.style": "Your graphics driver stopped twice in this style. The game starts in the Original style now. You can choose another one at any time. A newer driver for your graphics card may help.",
 	"guard.narrow": "The DS picture stays 4:3 on this graphics card: the wide one can stop its driver. Wii U and Deluxe are wide.",
 	"bug.last": "The game did not close properly last time. Press F1 to tell us.",
