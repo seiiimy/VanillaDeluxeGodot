@@ -124,8 +124,9 @@ func make_ring(width: int) -> void:
 	ring = width
 	for c: Vector2i in cells.keys():
 		if c.x < 0 or c.x >= width: continue
-		if c.x < BEYOND: cells[c + Vector2i(width, 0)] = cells[c]
-		if c.x >= width - BEYOND: cells[c - Vector2i(width, 0)] = cells[c]
+		for k in range(-ceili(float(BEYOND) / width), ceili(float(BEYOND) / width) + 1):      # a ring can be narrower than that: 8-6 has 16 tiles
+			var at := c.x + k * width
+			if k != 0 and at >= -BEYOND and at < width + BEYOND: cells[Vector2i(at, c.y)] = cells[c]
 
 
 ## About the middle of the picture at the start of the level: inside the camera zone of that place.
@@ -173,9 +174,12 @@ func all_around(changes: Dictionary) -> Dictionary:
 	for c: Vector2i in fill: changes.erase(c)         # the game has nothing there
 	if ring == 0: return changes
 	var out := {}
+	# The game has its tiles once. Beside them it has nothing, and that is no change: the ground of 8-6 went away and came back with every look at it, so it
+	# was there or not by chance, most of all after a change of the look (reports of 1 Jan 2027)
 	for c: Vector2i in changes:
-		var x := posmod(c.x, ring)
-		for at: int in [x, x + ring, x - ring]:
+		if c.x < 0 or c.x >= ring: continue
+		for k in range(-ceili(float(BEYOND) / ring), ceili(float(BEYOND) / ring) + 1):
+			var at := c.x + k * ring
 			if at >= -BEYOND and at < ring + BEYOND: out[Vector2i(at, c.y)] = changes[c]
 	return out
 

@@ -1585,6 +1585,15 @@ func test_open_sides_of_narrow_rooms() -> void:
 	check(not all.has(Vector2i(5, 5)) and c.cells.size() == 2, "nothing is changed inside of it")
 	w._take_sides(ground)
 	check(c.cells.size() > 2 and c.all_around({Vector2i(-1, 2): 0, Vector2i(16, 2): 0, Vector2i(3, 9): 0}) == {Vector2i(3, 9): 0}, "and the game, which has nothing there, does not take the walls away again")
+	var narrow := HdCourse.new(); narrow.cells = {Vector2i(0, 5): 7, Vector2i(1, 5): 7, Vector2i(15, 5): 9}; narrow.make_ring(16)      # 8-6, as wide as the DS picture
+	check(narrow.cells.get(Vector2i(16, 5)) == 7 and narrow.cells.get(Vector2i(-1, 5)) == 9 and narrow.cells.get(Vector2i(33, 5)) == 7 and narrow.cells.get(Vector2i(-32, 5)) == 7, "a narrow ring goes on as far as a wide picture looks")
+	var game := HdFeed.new(); var row := PackedInt32Array([-16, 5, 48, 1])
+	for x in range(-16, 32): row.append({0: 7, 1: 7, 15: 9}.get(x, 0))      # the game has every tile once
+	row.append(0); game.lists = {"level_tiles": row.duplicate()}
+	check(narrow.all_around(game.tiles_unlike(narrow.cells)).is_empty(), "what the game does not have beside its ring is no change")
+	row[4 + 16 + 15] = 0; game.lists = {"level_tiles": row.duplicate()}
+	var hit: Dictionary = narrow.all_around(game.tiles_unlike(narrow.cells))
+	check(hit.get(Vector2i(15, 5), 1) == 0 and hit.get(Vector2i(-1, 5), 1) == 0 and hit.get(Vector2i(31, 5), 1) == 0 and not hit.has(Vector2i(0, 5)), "a block that is gone is gone on all sides: %s" % hit)
 	c.fill = {}
 	c.tileset = "kaigan"; c.cells = {Vector2i(15, 10): 272, Vector2i(15, 11): 256}
 	all = w._with_sides(ground)
