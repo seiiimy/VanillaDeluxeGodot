@@ -1,6 +1,12 @@
-# Vanilla Deluxe | Windows 1.1 Beta 1
+# Vanilla Deluxe | Windows 1.1 Beta 2
 
-Build 199 is a Windows tester beta. Clean installation, four-player clears of 1-1 and 1-2, guest hosting and solo resume passed in local automated checks. The included 80-level results are from earlier builds. Keep the stable installation in its own folder.
+Build 200 is a Windows beta with the 1.0.99 fixes and eight campaign and graphics fixes. Use the same beta on every PC. Keep stable installations in a separate folder.
+
+- Minecart riders now collect coins along the rails. Rainbow Road has moving color panels and its music starts correctly.
+- Used long question blocks display their spent artwork. The shared camera stops before the level edges expose missing tiles. Distant hills and clouds remain steady during zoom. Poison stays opaque over pits.
+- Deluxe and Wii U show the campaign’s own HD art and the selected HUD in Newer DS. Custom 3D scenery for Newer DS is unavailable.
+- Two camera-sensitive recordings (C03_1 and E06_1) no longer clear their courses. See Verification.txt for the scope of testing.
+- Beta 1 Android remains a separate download. These fixes are Windows only.
 
 **Optional Hammer gear** works with your own exported MMIM assets in Hybrid or Wii U style with a supported body. Drop a folder named `mod_assets`, `mod_assets.zip` or `Hammer.zip` on the main menu. You can also put `mod_assets` or `mod_assets.zip` beside the executable before starting. No Ice Flower file is required.
 

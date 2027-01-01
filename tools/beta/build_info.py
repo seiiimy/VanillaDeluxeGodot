@@ -7,5 +7,5 @@ match = re.search(r"^Build ([1-9][0-9]*)\b", notes, flags=re.MULTILINE)
 if not match or int(match[1]) > 65535:
     raise ValueError("Start the latest beta release note with Build and a valid Windows revision")
 revision = int(match[1])
-title = f"Vanilla Deluxe | 1.1 Beta 1 (Build {revision})"
+title = f"Vanilla Deluxe | 1.1 Beta 2 (Build {revision})"
 version = f"1.1.0.{revision}"

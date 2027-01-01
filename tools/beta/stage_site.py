@@ -7,8 +7,8 @@ import shutil
 import subprocess
 
 REPO = "seiiimy/VanillaDeluxeGodot"
-TAG = "v1.1.0-beta.1"
-ZIP = "Vanilla-Deluxe-1.1-Windows-Beta-1.zip"
+TAG = "v1.1.0-beta.2"
+ZIP = "Vanilla-Deluxe-1.1-Windows-Beta-2.zip"
 
 
 def published_action(archive):
@@ -22,7 +22,7 @@ def published_action(archive):
     url = f"https://github.com/{REPO}/releases/download/{TAG}/{ZIP}"
     if asset["browser_download_url"] != url:
         raise ValueError("Unexpected asset URL")
-    return (f'<a class="cta" href="{url}">Download Windows 1.1 Beta 1</a>'
+    return (f'<a class="cta" href="{url}">Download Windows 1.1 Beta 2</a>'
             f'<a href="https://github.com/{REPO}/releases/tag/{TAG}">Release notes</a>')
 
 

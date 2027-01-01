@@ -1,4 +1,19 @@
-# Vanilla Deluxe | Windows 1.1 Beta 1 verification report
+# Vanilla Deluxe | Windows 1.1 Beta 2 verification report
+
+## Windows build 200 | 1.1 Beta 2
+
+Includes the eight handoff fixes and published changes through stable 1.0.99 (5636fcb). The first integrated build rewrote the padding of a verified US base, preventing archive installation. Setup now preserves the original bytes for that exact image. A new regression check compares the saved copy with the input before discovering the campaign.
+
+The final Windows export loaded 384 resources. The extracted package passed clean setup, exact base preservation, automatic archive discovery, native patching, corrupt archive rejection with the previous installation intact, explicit archive and patched image selection, and restart. Input hashes stayed unchanged.
+
+Automated gameplay used the build 200 native code with controller recordings and private profiles on one Windows PC. These are local tests with network simulation. No external internet session or manual end-to-end playthrough was performed.
+
+- Four UDP processes cleared 1-1, then a guest hosted the shared story and cleared both rooms of 1-2. All four earned personal credit and retained matching stories. All three guests resumed solo. The sessions used a 20 ms delay, 3 ms jitter and 0.5% packet loss. No state differences or repairs were reported. The updated 1-2 recording earned the normal exit only. The Beta 1 second Star Coin result belongs to that earlier recording.
+- A separate four-seat replay in 8-10 (H10_1) began from a previously earned H08_1 guest save. Two transitions now take 90 fewer frames each. Removing those waits from the recording cleared the course in 6,077 ticks. The coin counter rose from 23 to 60. The local course timer changes from 250 to 350 in the minecart room, then back to 250. The first UDP test mistakenly expected 350 at entry.
+- Four-process entry checks passed for C03_1, E06_1, F10_1 and H10_1 with 300 simulated ticks per course. Older full-length inputs for C03_1 and E06_1 entered the expected rooms and failed to earn normal exits. When players spread apart the camera now caps zoom sooner. Both routes need new completion evidence. A missed recording alone cannot establish that the level is blocked.
+- Native frames at ticks 765 and 775 showed the Rainbow Road color panel changing. The other four tilesets still need visual confirmation at the relevant tiles. The independent handoff reported 80 starts and 11 synchronized entry checks before the stable merge. The historical CSV covers multiple older builds.
+
+Remaining checks include a full campaign on this build, secrets and collectibles, real internet reconnects, a real RetroAchievements unlock and broader visual and audio coverage. DLSS was omitted because the optional NGX SDK was unavailable. No mobile build was produced.
 
 ## Windows build 199 | Windows tester beta
 

@@ -4,10 +4,10 @@ param([Parameter(Mandatory=$true)][string]$Package, [switch]$Draft, [switch]$Che
       [ValidatePattern("^[a-zA-Z0-9][a-zA-Z0-9-]{0,38}$")][string]$Account)
 $ErrorActionPreference = "Stop"
 $dir = (Resolve-Path -LiteralPath $Package).Path
-$zip = Join-Path $dir 'Vanilla-Deluxe-1.1-Windows-Beta-1.zip'
+$zip = Join-Path $dir 'Vanilla-Deluxe-1.1-Windows-Beta-2.zip'
 $checksum = "$zip.sha256"
 $repo = 'seiiimy/VanillaDeluxeGodot'
-$tag = 'v1.1.0-beta.1'
+$tag = 'v1.1.0-beta.2'
 $branch = 'feature/coop-progress-newer-ds'
 $notes = Join-Path $PSScriptRoot 'release_notes.md'
 function Invoke-CheckedCommand {
@@ -72,7 +72,7 @@ try {
         }
     } finally { $archive.Dispose() }
     $head = Invoke-CheckedCommand git @('rev-parse','HEAD')
-    if ((Invoke-CheckedCommand git @('branch','--show-current')) -ne $branch) { throw 'Wrong branch.' }
+    if ((Invoke-CheckedCommand git @('branch','--show-current')) -notin @($branch, 'release/windows-1.1-beta-2')) { throw 'Wrong branch.' }
     if (Invoke-CheckedCommand git @('status','--porcelain')) { throw 'Review uncommitted changes first.' }
     Write-Output "Verified $zip at $head"
     if (!$Draft -and !$CheckAccess) { Write-Output 'Local check only. Nothing sent.'; return }
@@ -98,7 +98,7 @@ try {
     }
     Invoke-CheckedCommand git @('-c','credential.helper=','-c','credential.helper=!gh auth git-credential','push',$url,"${head}:refs/heads/$branch")
     Invoke-CheckedCommand gh @('release','create',$tag,$zip,$checksum,'--repo',$repo,'--target',$head,
-        '--draft','--prerelease','--latest=false','--title','Vanilla Deluxe | Windows 1.1 Beta 1',
+        '--draft','--prerelease','--latest=false','--title','Vanilla Deluxe | Windows 1.1 Beta 2',
         '--notes-file',$notes)
 } finally {
     if ($Account) { $env:GH_TOKEN = $previousToken }

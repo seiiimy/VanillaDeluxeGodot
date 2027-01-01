@@ -55,6 +55,9 @@ def check(game, directory, original, archive, patched):
 
     if "Newer DS installed" in launch("base") or list(profile.rglob("current.txt")):
         raise RuntimeError("Unexpected expansion on clean install")
+    originals = list(profile.rglob("rom/nsmb.nds"))
+    if len(originals) != 1 or sha(originals[0]) != sha(original):
+        raise RuntimeError("Setup changed the original US image before campaign import")
     inbox = game.parent / "Campaigns"
     (inbox / archive.name).write_bytes(archive.read_bytes())
     if "Newer DS added" not in launch("discover"):

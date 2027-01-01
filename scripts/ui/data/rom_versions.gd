@@ -291,6 +291,10 @@ static func same_play(rom: PackedByteArray) -> String:
 
 ## The USA version as every PC keeps it, when this is that game, however it was copied. Else empty.
 static func usa(rom: PackedByteArray) -> PackedByteArray:
+	# The 1.19 patch checks the entire source including bytes after the last file.
+	# Preserve the verified original. Network comparisons still use same_game().
+	if rom.size() == USA_SIZE and NativeCampaign.digest(rom) == NativeCampaign.US_SHA256:
+		return rom
 	return _filled(rom.slice(0, _end(rom)), USA_SIZE) if same_game(rom) == USA_GAME else PackedByteArray()
 
 

@@ -1,5 +1,14 @@
 # Newer DS 1.19 | Compatibility checklist
 
+## Windows build 200 | Beta 2
+
+- [x] Preserve the verified original through setup and install Newer 1.19 directly from the official Windows archive.
+- [x] Confirm four-player clears of 1-1 and 1-2 with a guest rehost and independent credit.
+- [x] Verify the counter increases during the 8-10 ride and the updated recording reaches the normal exit.
+- [x] Inspect the changing color panel on Rainbow Road and check four-process entry in both rooms flagged for shared zoom changes.
+- [ ] Confirm visible animated tiles in sets 4, 7, 16 and 18 and review the broader campaign after the stable merge.
+- [ ] Verify a RetroAchievements unlock on a real account before advertising it in the trailer.
+
 ## Windows build 199 | Upstream integration
 
 - [x] Clear 1-1 with four local UDP processes and verify matching stories and individual credit.
